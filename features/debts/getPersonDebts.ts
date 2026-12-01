@@ -4,8 +4,9 @@ import {
   PAYABLE_ROOT,
   RECEIVABLE_ROOT,
   type PersonDebt,
-  parseBalances,
+  netByCommodityArgs,
   parseNet,
+  parseNetByCommodity,
   peopleFromBalance,
   personPatterns,
 } from './parse';
@@ -37,23 +38,10 @@ export const personRegister = async (
   return registerViews(['-X', base, '--', ...personPatterns(person)]);
 };
 
-/**
- * A person's balance per commodity as booked — no `-X`, so AUD stays AUD.
- * `--group-by commodity` runs one register per commodity, and each one's last
- * running total is that commodity's balance: ledger sums it, JS only reads it.
- */
+/** A person's balance per commodity as booked — no `-X`, so AUD stays AUD. */
 export const personBalances = async (person: string): Promise<DebtAmount[]> => {
   if (!isSafeLedgerArg(person)) return [];
-  const stdout = await runLedger([
-    'register',
-    '--group-by',
-    'commodity',
-    '--format',
-    NET_FORMAT,
-    '--',
-    ...personPatterns(person),
-  ]);
-  return parseBalances(stdout);
+  return parseNetByCommodity(await runLedger(netByCommodityArgs(person)));
 };
 
 export const netForPerson = async (

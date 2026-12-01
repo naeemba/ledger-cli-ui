@@ -1,4 +1,4 @@
-import { type DebtAmount, directionClass } from './parse';
+import { type DebtAmount, directionClass, directionLabel } from './parse';
 
 /**
  * A person's balance per commodity as ledger booked it (no base conversion),
@@ -11,8 +11,7 @@ export const NativeBalances = ({ balances }: { balances: DebtAmount[] }) => (
         key={balance.commodity}
         className={directionClass(balance.direction)}
       >
-        {balance.direction === 'owes-you' ? 'owes you' : 'you owe'}{' '}
-        {balance.amount}
+        {directionLabel(balance.direction)} {balance.amount}
       </span>
     ))}
   </div>

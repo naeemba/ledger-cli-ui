@@ -45,6 +45,10 @@ const escapeLedgerRegex = (value: string): string =>
 export const directionClass = (direction: PersonDebt['direction']): string =>
   direction === 'owes-you' ? 'text-positive' : 'text-negative';
 
+/** Words for a debt direction, as every debts view and export prints it. */
+export const directionLabel = (direction: PersonDebt['direction']): string =>
+  direction === 'owes-you' ? 'owes you' : 'you owe';
+
 /** Two anchored register patterns matching exactly one person's account tree. */
 export const personAccountPatterns = (
   root: string,
@@ -90,13 +94,58 @@ export const parseNet = (stdout: string): DebtAmount | null => {
   };
 };
 
+// Framing that can't occur in ledger's rendered amounts: a record separator
+// before each row and a unit separator between fields.
+const RECORD = '\x1e';
+const FIELD = '\x1f';
+
 /**
- * Read a `register --group-by commodity` run in the {@link parseNet} format:
- * one blank-line-separated block per commodity, headed by its name, each
- * block's last line that commodity's running total. Settled commodities drop.
+ * One person's net per commodity, as booked (no `-X`). `quantity()` can't read
+ * a multi-commodity total, so ledger groups by commodity: a bare header line
+ * per group, then one collapsed row per transaction whose running total is that
+ * commodity's net so far. The key is the posting's own commodity: a total
+ * that nets to zero renders with none, which would leave a settled commodity's
+ * last non-zero row standing as its net. `side` lets a caller flip the sign (`--amount
+ * -amount` reads it from the other person's side). `--` stops option parsing
+ * so a person name can't smuggle a flag.
  */
-export const parseBalances = (stdout: string): DebtAmount[] =>
-  stdout
-    .split(/\n\s*\n/)
-    .map(parseNet)
-    .filter((balance): balance is DebtAmount => balance !== null);
+export const netByCommodityArgs = (
+  person: string,
+  side: string[] = []
+): string[] => [
+  'register',
+  ...side,
+  '--group-by',
+  'commodity',
+  '--collapse',
+  '--format',
+  `${RECORD}%(quantity(scrub(display_total)))${FIELD}%(commodity)${FIELD}%(scrub(abs(display_total)))\n`,
+  '--',
+  ...personPatterns(person),
+];
+
+/**
+ * Keep the last row per commodity (its final net) and read only the sign of
+ * ledger's quantity. A zero net is a settled commodity and is dropped, and so
+ * is a quantity that is not a number rather than guess its direction.
+ */
+export const parseNetByCommodity = (stdout: string): DebtAmount[] => {
+  const lastByCommodity = new Map<string, DebtAmount>();
+  for (const record of stdout.split(RECORD)) {
+    // A group header follows the previous row on its own line; keep line one.
+    const [quantityText, commodity, amount] = (
+      record.split('\n')[0] ?? ''
+    ).split(FIELD);
+    if (amount === undefined) continue;
+    const quantity = Number(quantityText);
+    lastByCommodity.set(commodity.trim(), {
+      quantity,
+      commodity: commodity.trim(),
+      amount: amount.trim(),
+      direction: quantity > 0 ? 'owes-you' : 'you-owe',
+    });
+  }
+  return [...lastByCommodity.values()].filter(
+    ({ quantity }) => Number.isFinite(quantity) && quantity !== 0
+  );
+};

@@ -210,6 +210,80 @@ const settleAccounts = (
     ? [f.cashAccount, `${RECEIVABLE_ROOT}:${person}`]
     : [`${PAYABLE_ROOT}:${person}`, f.cashAccount];
 
+const SettleForm = ({
+  fields,
+  update,
+  accounts,
+  defaultCurrency,
+}: FieldsProps<SettleFields>) => {
+  const theyPaid = fields.direction === 'they-paid-you';
+  const people = knownPeople(accounts);
+  const latestPerson = useRef('');
+  // Picking someone who already owes, or is owed, defaults the debt's currency
+  // to the one ledger holds their balance in. Several currencies is ambiguous,
+  // so the pick stays the user's; a reply for a name since changed is dropped.
+  const choosePerson = (person: string) => {
+    update({ person });
+    const name = cleanPerson(person);
+    latestPerson.current = name;
+    if (!people.includes(name)) return;
+    void personCurrenciesAction(name).then((currencies) => {
+      if (latestPerson.current === name && currencies.length === 1) {
+        update({ currency: currencies[0] });
+      }
+    });
+  };
+  return (
+    <>
+      <ChoiceToggle
+        value={fields.direction}
+        onChange={(direction) => update({ direction })}
+        options={[
+          { value: 'they-paid-you', label: 'They paid you back' },
+          { value: 'you-paid-them', label: 'You paid them back' },
+        ]}
+      />
+
+      <Field label="Name">
+        <Combobox
+          value={fields.person}
+          onChange={choosePerson}
+          options={people}
+          placeholder="e.g. Alex"
+        />
+      </Field>
+
+      <AmountRow
+        label="Amount of the debt"
+        amount={fields.amount}
+        currency={fields.currency || defaultCurrency}
+        onAmount={(amount) => update({ amount })}
+        onCurrency={(currency) => update({ currency })}
+      />
+
+      <AmountRow
+        label={
+          theyPaid
+            ? 'Received in another currency (optional)'
+            : 'Paid in another currency (optional)'
+        }
+        amount={fields.paidAmount}
+        currency={fields.paidCurrency}
+        onAmount={(paidAmount) => update({ paidAmount })}
+        onCurrency={(paidCurrency) => update({ paidCurrency })}
+      />
+
+      <AccountField
+        label={theyPaid ? 'Received into' : 'Paid from'}
+        role={MONEY_ROLES}
+        accounts={accounts}
+        value={fields.cashAccount}
+        onChange={(cashAccount) => update({ cashAccount })}
+      />
+    </>
+  );
+};
+
 export const settleSpec: QuickEntrySpec<SettleFields> = {
   kind: 'settle',
   label: 'Settle up',
@@ -277,79 +351,5 @@ export const settleSpec: QuickEntrySpec<SettleFields> = {
       ctx
     );
   },
-  Fields: (props) => <SettleForm {...props} />,
-};
-
-// A component of its own, not an inline `Fields`, because it holds a ref.
-const SettleForm = ({
-  fields,
-  update,
-  accounts,
-  defaultCurrency,
-}: FieldsProps<SettleFields>) => {
-  const theyPaid = fields.direction === 'they-paid-you';
-  const latestPerson = useRef('');
-  // Picking someone who already owes, or is owed, defaults the debt's currency
-  // to the one ledger holds their balance in. Several currencies is ambiguous,
-  // so the pick stays the user's; a reply for a name since changed is dropped.
-  const choosePerson = (person: string) => {
-    update({ person });
-    const name = cleanPerson(person);
-    latestPerson.current = name;
-    if (!knownPeople(accounts).includes(name)) return;
-    void personCurrenciesAction(name).then((currencies) => {
-      if (latestPerson.current === name && currencies.length === 1) {
-        update({ currency: currencies[0] });
-      }
-    });
-  };
-  return (
-    <>
-      <ChoiceToggle
-        value={fields.direction}
-        onChange={(direction) => update({ direction })}
-        options={[
-          { value: 'they-paid-you', label: 'They paid you back' },
-          { value: 'you-paid-them', label: 'You paid them back' },
-        ]}
-      />
-
-      <Field label="Name">
-        <Combobox
-          value={fields.person}
-          onChange={choosePerson}
-          options={knownPeople(accounts)}
-          placeholder="e.g. Alex"
-        />
-      </Field>
-
-      <AmountRow
-        label="Amount of the debt"
-        amount={fields.amount}
-        currency={fields.currency || defaultCurrency}
-        onAmount={(amount) => update({ amount })}
-        onCurrency={(currency) => update({ currency })}
-      />
-
-      <AmountRow
-        label={
-          theyPaid
-            ? 'Received in another currency (optional)'
-            : 'Paid in another currency (optional)'
-        }
-        amount={fields.paidAmount}
-        currency={fields.paidCurrency}
-        onAmount={(paidAmount) => update({ paidAmount })}
-        onCurrency={(paidCurrency) => update({ paidCurrency })}
-      />
-
-      <AccountField
-        label={theyPaid ? 'Received into' : 'Paid from'}
-        role={MONEY_ROLES}
-        accounts={accounts}
-        value={fields.cashAccount}
-        onChange={(cashAccount) => update({ cashAccount })}
-      />
-    </>
-  );
+  Fields: SettleForm,
 };

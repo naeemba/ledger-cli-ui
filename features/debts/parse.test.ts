@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  parseBalances,
-  parseNet,
-  peopleFromBalance,
-  personAccountPatterns,
-} from './parse';
+import { parseNet, peopleFromBalance, personAccountPatterns } from './parse';
 
 describe('personAccountPatterns anchors a person to their own account tree', () => {
   it('emits an exact-account and a sub-account pattern', () => {
@@ -80,32 +75,5 @@ describe('parseNet reads the final running-total line', () => {
   it('no matching postings → null', () => {
     expect(parseNet('\n')).toBeNull();
     expect(parseNet('')).toBeNull();
-  });
-});
-
-describe('parseBalances reads one total per commodity block', () => {
-  it('keeps each block’s last line and drops settled commodities', () => {
-    const stdout =
-      'AUD\n-300|AUD|AUD 300.00\n0||\n\n' +
-      'Kirt\n6758|Kirt|Kirt 6758\n\n' +
-      'USD\n-1875|USD|USD 1875\n';
-    expect(parseBalances(stdout)).toEqual([
-      {
-        quantity: 6758,
-        commodity: 'Kirt',
-        amount: 'Kirt 6758',
-        direction: 'owes-you',
-      },
-      {
-        quantity: -1875,
-        commodity: 'USD',
-        amount: 'USD 1875',
-        direction: 'you-owe',
-      },
-    ]);
-  });
-
-  it('no postings → no balances', () => {
-    expect(parseBalances('')).toEqual([]);
   });
 });
