@@ -17,8 +17,10 @@ export const VALID_EXTS = ['.ledger', '.dat', '.journal', '.txt'];
 // DATA_DIR is read lazily (via process.env) so this module stays free of
 // module-load-time env validation. The Zod-validated `env` from `@/lib/env`
 // is the source of truth in production; tests set process.env directly.
+// Absolute even under the relative default: a scratch journal in a temp dir
+// that `include`s the main file must not resolve it against the temp dir.
 export const getJournalDir = (userId: string): string =>
-  path.join(process.env.DATA_DIR ?? './data', 'journals', userId);
+  path.resolve(process.env.DATA_DIR ?? './data', 'journals', userId);
 
 export const getJournalCacheTag = (userId: string): string =>
   `ledger:${userId}`;
