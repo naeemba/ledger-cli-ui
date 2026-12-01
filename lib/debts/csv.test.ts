@@ -5,8 +5,10 @@ import type { PersonDebt } from '@/features/debts';
 const debt = (over: Partial<PersonDebt>): PersonDebt => ({
   person: 'Alex',
   quantity: 30,
+  commodity: '$',
   amount: '$ 30.00',
   direction: 'owes-you',
+  balances: [],
   ...over,
 });
 

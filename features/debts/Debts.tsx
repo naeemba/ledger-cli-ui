@@ -1,3 +1,4 @@
+import { NativeBalances, SeveralCurrenciesNote } from './NativeBalances';
 import { getPersonDebts } from './getPersonDebts';
 import { directionClass } from './parse';
 import { personDebtsPath } from './personDebtsPath';
@@ -56,6 +57,7 @@ const Debts = async () => {
             <thead>
               <tr>
                 <th>Person</th>
+                <th className="whitespace-nowrap text-right">By currency</th>
                 <th className="whitespace-nowrap text-right">
                   Net ({base.toUpperCase()})
                 </th>
@@ -65,7 +67,7 @@ const Debts = async () => {
               {debts.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={2}
+                    colSpan={3}
                     className="py-6 text-center text-muted-foreground"
                   >
                     No open debts
@@ -91,6 +93,10 @@ const Debts = async () => {
                           Shared
                         </span>
                       )}
+                      <SeveralCurrenciesNote balances={debt.balances} />
+                    </td>
+                    <td className="whitespace-nowrap text-right">
+                      <NativeBalances balances={debt.balances} />
                     </td>
                     <td
                       className={`whitespace-nowrap text-right tabular-nums ${directionClass(debt.direction)}`}

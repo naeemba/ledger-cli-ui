@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { NET_FORMAT, personRegister } from './getPersonDebts';
+import { NET_FORMAT, personBalances, personRegister } from './getPersonDebts';
 import { parseNet, personAccountPatterns, RECEIVABLE_ROOT } from './parse';
 import {
   RECORD_SEPARATOR,
@@ -115,7 +115,6 @@ describe('ledger 3.4.1: the list total and the header net agree', () => {
         ])
       );
       const net = parseNet(
-        'Bob',
         // runLedger pushes `--sort -date` in front of every caller that does
         // not opt out, and netForPerson does not — under a revalued register
         // the two orders walk different running totals to the same end, so
@@ -158,4 +157,58 @@ describe('ledger 3.4.1: the list total and the header net agree', () => {
       // header.
       expect(rows.at(-1)?.runningTotal).toBe('$ 23.00');
     }));
+});
+
+// Fred's debt was booked in USD and his repayment in Kirt, as two unrelated
+// single-currency entries — the case the Debts page has to show per currency.
+const TWO_CURRENCIES = [
+  '2026/01/10 Fred paid my bill',
+  '    Expenses:Bills               USD 1875',
+  '    Liabilities:Payable:Fred',
+  '',
+  '2026/02/10 Repaid Fred in Toman',
+  '    Assets:Receivable:Fred       Kirt 6758',
+  '    Assets:Cash',
+  '',
+  '2026/03/01 Bashir paid my subscription',
+  '    Expenses:Subscriptions       AUD 300.00',
+  '    Liabilities:Payable:Bashir',
+  '',
+  '2026/03/20 Settle up with Bashir',
+  '    Liabilities:Payable:Bashir   AUD 300.00 @@ USDT 195.00',
+  '    Assets:Crypto:LBank          USDT -195.00',
+  '',
+].join('\n');
+
+describe('personBalances (ledger 3.4.1)', () => {
+  beforeEach(() => {
+    runLedger.mockReset();
+    // Same default order runLedger gives every caller that does not opt out.
+    runLedger.mockImplementation((args: string[]) =>
+      withLedgerJournal(TWO_CURRENCIES, (ledger) =>
+        ledger(['--sort', '-date', ...args])
+      )
+    );
+  });
+
+  it('reports each currency a person holds, unconverted', async () => {
+    expect(await personBalances('Fred')).toEqual([
+      {
+        quantity: 6758,
+        commodity: 'Kirt',
+        amount: 'Kirt 6758',
+        direction: 'owes-you',
+      },
+      {
+        quantity: -1875,
+        commodity: 'USD',
+        amount: 'USD 1875',
+        direction: 'you-owe',
+      },
+    ]);
+  });
+
+  it('a debt settled in another currency holds nothing', async () => {
+    expect(await personBalances('Bashir')).toEqual([]);
+  });
 });

@@ -1,3 +1,4 @@
+import { NativeBalances, SeveralCurrenciesNote } from './NativeBalances';
 import { netForPerson, personRegister } from './getPersonDebts';
 import { PAYABLE_ROOT, RECEIVABLE_ROOT, directionClass } from './parse';
 import Help from '@/components/Help';
@@ -93,8 +94,14 @@ const PersonDebts = async ({ person }: { person: string }) => {
           >
             {net ? net.amount : 'Settled'}
           </div>
+          {net && (
+            <div className="mt-1 text-sm">
+              <NativeBalances balances={net.balances} />
+            </div>
+          )}
         </div>
       </div>
+      {net && <SeveralCurrenciesNote balances={net.balances} />}
 
       <RegisterList views={views} />
     </PageContainer>

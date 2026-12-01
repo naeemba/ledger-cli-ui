@@ -3,14 +3,24 @@ import type { BalanceRow } from '@/lib/balance/parse';
 export const RECEIVABLE_ROOT = 'Assets:Receivable';
 export const PAYABLE_ROOT = 'Liabilities:Payable';
 
-export type PersonDebt = {
-  person: string;
-  // Signed net from ledger. Only its SIGN is read (for direction) — never summed
-  // or otherwise recomputed in JS.
+/** One ledger-computed amount a person owes or is owed, in one commodity. */
+export type DebtAmount = {
+  // Signed total from ledger. Only its SIGN is read (for direction) — never
+  // summed or otherwise recomputed in JS.
   quantity: number;
-  // Ledger-rendered net magnitude, e.g. "$ 30.00" (already base-converted).
+  // The commodity ledger reports the total in, e.g. "AUD".
+  commodity: string;
+  // Ledger-rendered magnitude, e.g. "$ 30.00".
   amount: string;
   direction: 'owes-you' | 'you-owe';
+};
+
+export type PersonDebt = DebtAmount & {
+  person: string;
+  // The same balance per commodity as booked, before any base conversion. More
+  // than one means a debt and its repayment were entered in different
+  // currencies and never tied together.
+  balances: DebtAmount[];
 };
 
 // Capture only the first account segment after the root, so nested sub-accounts
@@ -66,16 +76,27 @@ export const peopleFromBalance = (rows: BalanceRow[]): string[] => {
  * settled (zero) or empty balance. The quantity's sign — not any JS arithmetic —
  * decides direction; the net figure itself comes straight from ledger.
  */
-export const parseNet = (person: string, stdout: string): PersonDebt | null => {
+export const parseNet = (stdout: string): DebtAmount | null => {
   const last = stdout.trim().split('\n').filter(Boolean).pop();
   if (!last) return null;
-  const [quantityRaw, , rendered] = last.split('|');
+  const [quantityRaw, commodity, rendered] = last.split('|');
   const quantity = Number(quantityRaw);
   if (!Number.isFinite(quantity) || quantity === 0) return null;
   return {
-    person,
     quantity,
+    commodity: (commodity ?? '').trim(),
     amount: (rendered ?? '').trim(),
     direction: quantity > 0 ? 'owes-you' : 'you-owe',
   };
 };
+
+/**
+ * Read a `register --group-by commodity` run in the {@link parseNet} format:
+ * one blank-line-separated block per commodity, headed by its name, each
+ * block's last line that commodity's running total. Settled commodities drop.
+ */
+export const parseBalances = (stdout: string): DebtAmount[] =>
+  stdout
+    .split(/\n\s*\n/)
+    .map(parseNet)
+    .filter((balance): balance is DebtAmount => balance !== null);

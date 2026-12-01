@@ -1,8 +1,10 @@
 import 'server-only';
 import {
+  type DebtAmount,
   PAYABLE_ROOT,
   RECEIVABLE_ROOT,
   type PersonDebt,
+  parseBalances,
   parseNet,
   peopleFromBalance,
   personPatterns,
@@ -35,6 +37,25 @@ export const personRegister = async (
   return registerViews(['-X', base, '--', ...personPatterns(person)]);
 };
 
+/**
+ * A person's balance per commodity as booked — no `-X`, so AUD stays AUD.
+ * `--group-by commodity` runs one register per commodity, and each one's last
+ * running total is that commodity's balance: ledger sums it, JS only reads it.
+ */
+export const personBalances = async (person: string): Promise<DebtAmount[]> => {
+  if (!isSafeLedgerArg(person)) return [];
+  const stdout = await runLedger([
+    'register',
+    '--group-by',
+    'commodity',
+    '--format',
+    NET_FORMAT,
+    '--',
+    ...personPatterns(person),
+  ]);
+  return parseBalances(stdout);
+};
+
 export const netForPerson = async (
   base: string,
   person: string
@@ -43,17 +64,21 @@ export const netForPerson = async (
   // A collapsed register's final running total nets the two accounts into one
   // figure (ledger's math, base-converted). `--` stops option parsing so a
   // person name can't smuggle a flag.
-  const stdout = await runLedger([
-    'register',
-    '-X',
-    base,
-    '--collapse',
-    '--format',
-    NET_FORMAT,
-    '--',
-    ...personPatterns(person),
+  const [stdout, balances] = await Promise.all([
+    runLedger([
+      'register',
+      '-X',
+      base,
+      '--collapse',
+      '--format',
+      NET_FORMAT,
+      '--',
+      ...personPatterns(person),
+    ]),
+    personBalances(person),
   ]);
-  return parseNet(person, stdout);
+  const net = parseNet(stdout);
+  return net && { ...net, person, balances };
 };
 
 /**
