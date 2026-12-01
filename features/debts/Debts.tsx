@@ -1,4 +1,5 @@
-import { NativeBalances, SeveralCurrenciesNote } from './NativeBalances';
+import { NativeBalances } from './NativeBalances';
+import { SeveralCurrenciesNote } from './SeveralCurrenciesNote';
 import { getPersonDebts } from './getPersonDebts';
 import { directionClass, directionLabel } from './parse';
 import { personDebtsPath } from './personDebtsPath';

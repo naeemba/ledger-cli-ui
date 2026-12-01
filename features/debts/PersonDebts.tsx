@@ -1,4 +1,5 @@
-import { NativeBalances, SeveralCurrenciesNote } from './NativeBalances';
+import { NativeBalances } from './NativeBalances';
+import { SeveralCurrenciesNote } from './SeveralCurrenciesNote';
 import { netForPerson, personRegister } from './getPersonDebts';
 import { PAYABLE_ROOT, RECEIVABLE_ROOT, directionClass } from './parse';
 import Help from '@/components/Help';
