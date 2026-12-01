@@ -2,6 +2,7 @@
 
 import React from 'react';
 import AmountInput from '../../AmountInput';
+import DecimalsHint from '../../DecimalsHint';
 import type { ExtraItem } from '../types/extraItems';
 import { CurrencyCombobox, optionsForRoles, SectionLabel } from './fields';
 import Combobox from '@/components/Combobox';
@@ -114,6 +115,11 @@ export function ExtraItemsField({
               ×
             </Button>
           </div>
+          <DecimalsHint
+            amount={item.amount}
+            currency={item.currency}
+            className="@sm:col-span-full"
+          />
         </div>
       ))}
 

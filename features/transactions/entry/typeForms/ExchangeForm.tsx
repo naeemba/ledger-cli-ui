@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import AmountInput from '../../AmountInput';
+import DecimalsHint from '../../DecimalsHint';
 import { headerOf } from '../types/adapter';
 import { exchangeAdapter, type ExchangeFields } from '../types/exchange';
 import { ExtraItemsField } from './ExtraItemsField';
@@ -35,19 +36,22 @@ export function ExchangeForm({
     onAmount: (v: string) => void,
     onCurrency: (v: string) => void
   ) => (
-    <div className="flex gap-2">
-      <AmountInput
-        value={amount}
-        onChange={onAmount}
-        placeholder="Amount"
-        className="flex-1 text-right tabular-nums"
-      />
-      <CurrencyCombobox
-        value={currency}
-        onChange={onCurrency}
-        className="w-24"
-      />
-    </div>
+    <>
+      <div className="flex gap-2">
+        <AmountInput
+          value={amount}
+          onChange={onAmount}
+          placeholder="Amount"
+          className="flex-1 text-right tabular-nums"
+        />
+        <CurrencyCombobox
+          value={currency}
+          onChange={onCurrency}
+          className="w-24"
+        />
+      </div>
+      <DecimalsHint amount={amount} currency={currency} />
+    </>
   );
 
   return (

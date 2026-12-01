@@ -3,6 +3,7 @@
 
 import React, { useMemo, useState } from 'react';
 import AmountInput from '../../AmountInput';
+import DecimalsHint from '../../DecimalsHint';
 import { headerOf } from '../types/adapter';
 import { expenseAdapter, type ExpenseFields } from '../types/expense';
 import { ExtraItemsField } from './ExtraItemsField';
@@ -56,6 +57,7 @@ export function ExpenseForm({
               className="w-24"
             />
           </div>
+          <DecimalsHint amount={fields.amount} currency={fields.currency} />
         </Field>
 
         <AccountField

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import AmountInput from '../AmountInput';
+import DecimalsHint from '../DecimalsHint';
 import type { DraftAction, DraftPosting, DraftState } from './draftReducer';
 import {
   ChoiceToggle,
@@ -191,6 +192,11 @@ const PostingRow = ({
         ×
       </Button>
     </div>
+    <DecimalsHint
+      amount={posting.amount}
+      currency={posting.currency}
+      className="@sm:col-span-full"
+    />
   </div>
 );
 

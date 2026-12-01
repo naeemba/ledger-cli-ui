@@ -2,6 +2,7 @@
 
 import React, { useTransition } from 'react';
 import AmountInput from '../../AmountInput';
+import DecimalsHint from '../../DecimalsHint';
 import type { DraftStatus } from '../draftReducer';
 import { accountsForRole, type AccountRole } from '../types/accountRole';
 import Combobox from '@/components/Combobox';
@@ -162,6 +163,7 @@ export const AmountRow = ({
         className="w-24"
       />
     </div>
+    <DecimalsHint amount={amount} currency={currency} />
   </Field>
 );
 

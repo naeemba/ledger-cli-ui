@@ -4,6 +4,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AmountInput from '../../AmountInput';
 import { groupAmountInput, decimalPlaces } from '../../AmountInput.util';
+import DecimalsHint from '../../DecimalsHint';
 import { headerOf } from '../types/adapter';
 import { fixBalanceAdapter, type FixBalanceFields } from '../types/fixBalance';
 import { HeaderFieldsEditor } from './HeaderFields';
@@ -103,6 +104,10 @@ export function FixBalanceForm({
               className="w-24"
             />
           </div>
+          <DecimalsHint
+            amount={fields.targetAmount}
+            currency={fields.targetCurrency}
+          />
         </Field>
 
         <div className="text-xs text-muted-foreground tabular-nums">
