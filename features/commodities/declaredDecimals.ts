@@ -13,14 +13,14 @@ export const forgetDeclaredDecimals = () => {
 };
 
 const fetchDeclaredDecimals = (): Promise<Declared> => {
+  // Null is a rate limit; a failed fetch is treated the same.
   const request = listDeclaredDecimalsAction()
+    .catch(() => null)
     .then((value) => {
-      if (value === null) throw new Error('rate limited');
-      return value;
-    })
-    .catch((): Declared => {
-      if (declaredDecimals === request) forgetDeclaredDecimals();
-      return {};
+      if (value === null && declaredDecimals === request) {
+        forgetDeclaredDecimals();
+      }
+      return value ?? {};
     });
   return request;
 };
