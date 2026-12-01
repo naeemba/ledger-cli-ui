@@ -4,6 +4,8 @@ import {
   groupAmountInput,
   caretAfterFormat,
   decimalPlaces,
+  isUnreadableAmount,
+  keepsTypedText,
 } from './AmountInput.util';
 
 describe('cleanAmountInput', () => {
@@ -101,5 +103,73 @@ describe('caretAfterFormat', () => {
   it('counts the minus sign as significant', () => {
     // caret after "-1" of "-1234" → after "1" in "-1,234" (index 2)
     expect(caretAfterFormat('-1,234', 2)).toBe(2);
+  });
+});
+
+describe('isUnreadableAmount', () => {
+  it('keeps text cleaning would turn into a different number', () => {
+    expect(isUnreadableAmount('4.290,50')).toBe(true);
+    expect(isUnreadableAmount('۴٬۲۹۰٫۵۰')).toBe(true);
+    expect(isUnreadableAmount('290,50')).toBe(true);
+    expect(isUnreadableAmount('4,50')).toBe(true);
+    expect(isUnreadableAmount('1.234.567')).toBe(true);
+    expect(isUnreadableAmount('0,125')).toBe(true);
+    expect(isUnreadableAmount('-0,125')).toBe(true);
+    expect(isUnreadableAmount('1234,567')).toBe(true);
+    expect(isUnreadableAmount('1.234,567')).toBe(true);
+    expect(isUnreadableAmount('1.000,000')).toBe(true);
+  });
+
+  it('lets grouped, signed and currency-marked amounts be cleaned', () => {
+    expect(isUnreadableAmount('4,290.50')).toBe(false);
+    expect(isUnreadableAmount('-1,000')).toBe(false);
+    expect(isUnreadableAmount('$1 234abc.5')).toBe(false);
+    expect(isUnreadableAmount('EUR 12.5')).toBe(false);
+    expect(isUnreadableAmount('10,000')).toBe(false);
+    expect(isUnreadableAmount('1,000,000.5')).toBe(false);
+  });
+});
+
+// Replays keystrokes through the field's decision: each key appends `key` to
+// the stored value (grouped for display), and the result is the stored value.
+const typeKeys = (keys: string): string =>
+  [...keys].reduce((stored, key) => {
+    const shown = isUnreadableAmount(stored)
+      ? stored
+      : groupAmountInput(stored);
+    const typed = shown + key;
+    return keepsTypedText(stored, typed, key, false)
+      ? typed
+      : cleanAmountInput(typed);
+  }, '');
+
+describe('keepsTypedText', () => {
+  it('keeps a typed decimal comma as text instead of shifting the number', () => {
+    expect(typeKeys('290,50')).toBe('290,50');
+    expect(typeKeys('4,50')).toBe('4,50');
+    expect(typeKeys('4.290,50')).toBe('4.290,50');
+    expect(typeKeys('0,125')).toBe('0,125');
+    expect(typeKeys('-0,125')).toBe('-0,125');
+    expect(typeKeys('1.234,567')).toBe('1.234,567');
+  });
+
+  it('cleans grouping commas typed by habit once each group is complete', () => {
+    expect(typeKeys('1,000')).toBe('1000');
+    expect(typeKeys('1,234.5')).toBe('1234.5');
+    expect(typeKeys('12,345,678')).toBe('12345678');
+  });
+
+  it('cleans a grouped value backspaced through a group', () => {
+    // `1,000` shown, backspace deletes a zero: no text is inserted.
+    expect(keepsTypedText('1000', '1,00', null, false)).toBe(false);
+    expect(cleanAmountInput('1,00')).toBe('100');
+  });
+
+  it('judges pasted text on its separators', () => {
+    expect(keepsTypedText('', '290,50', '290,50', true)).toBe(true);
+    expect(keepsTypedText('', '4,290.50', '4,290.50', true)).toBe(false);
+    expect(keepsTypedText('', '0,125', '0,125', true)).toBe(true);
+    expect(keepsTypedText('', '1234,567', '1234,567', true)).toBe(true);
+    expect(keepsTypedText('', '12.345,678', '12.345,678', true)).toBe(true);
   });
 });

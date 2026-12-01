@@ -408,7 +408,10 @@ const Dashboard = async () => {
           </Help>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          {formatDate(now.toISOString(), Format.MONTH_YEAR)} overview
+          {formatDate(now.toISOString(), Format.MONTH_YEAR)} overview ·{' '}
+          <Link href="/monthly-check" className="underline">
+            Monthly check
+          </Link>
         </p>
       </div>
       {widgets

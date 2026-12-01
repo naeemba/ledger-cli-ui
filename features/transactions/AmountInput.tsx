@@ -6,6 +6,8 @@ import {
   cleanAmountInput,
   countSignificant,
   groupAmountInput,
+  isUnreadableAmount,
+  keepsTypedText,
 } from './AmountInput.util';
 import { Input } from '@/components/ui/input';
 
@@ -18,8 +20,10 @@ type AmountInputProps = Omit<
 };
 
 // A controlled amount field that displays comma-grouped digits while emitting
-// the raw, un-grouped string to its parent — so balance maths and submission
-// keep working unchanged. Restores the caret after each reformat so inserting a
+// the raw, un-grouped string to its parent, or the text as typed when cleaning
+// would change the number (see `keepsTypedText`), so the server rejects it by
+// row. The parent must therefore tolerate a `value` that is not a number.
+// Restores the caret after each reformat so inserting a
 // digit that shifts a comma doesn't jump the cursor to the end.
 const AmountInput = ({ value, onChange, ...props }: AmountInputProps) => {
   const ref = React.useRef<HTMLInputElement>(null);
@@ -34,6 +38,12 @@ const AmountInput = ({ value, onChange, ...props }: AmountInputProps) => {
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const typed = event.target.value;
+    const nativeEvent = event.nativeEvent as InputEvent;
+    const pasted = nativeEvent.inputType?.startsWith('insertFrom') ?? false;
+    if (keepsTypedText(value, typed, nativeEvent.data ?? null, pasted)) {
+      onChange(typed);
+      return;
+    }
     const selectionStart = event.target.selectionStart ?? typed.length;
     const significantBefore = countSignificant(typed, selectionStart);
     const raw = cleanAmountInput(typed);
@@ -49,7 +59,7 @@ const AmountInput = ({ value, onChange, ...props }: AmountInputProps) => {
       ref={ref}
       type="text"
       inputMode="decimal"
-      value={groupAmountInput(value)}
+      value={isUnreadableAmount(value) ? value : groupAmountInput(value)}
       onChange={handleChange}
       {...props}
     />

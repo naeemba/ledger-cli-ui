@@ -17,6 +17,45 @@ export const cleanAmountInput = (input: string): string => {
   return (negative ? '-' : '') + single;
 };
 
+// A character cleaning would drop although it carries the number: anything
+// other than ASCII digits, separators, a minus, spaces, letters or a currency
+// symbol (Persian digits `۴٬۲۹۰`).
+export const hasUnreadableCharacter = (input: string): boolean =>
+  /[^0-9.,\-\s\p{L}\p{Sc}]/u.test(input);
+
+// True when cleaning would silently turn pasted text into a different number:
+// a comma not followed by exactly three digits, so it is a decimal comma
+// (`290,50`, `4.290,50`), a comma no grouped integer can carry (`0,125`,
+// `1234,567`, or any comma after a dot: `1.234,567`), more than one dot
+// (`1.234.567`), or an unreadable character. Such text is kept as typed so the
+// server rejects it by name instead of booking the wrong amount. A bare `1.234`
+// stays ambiguous. Known limit: `1234,567` typed key by key is judged as the
+// displayed `1,234,`, the same text as habitual grouping in `12,345,678`, so it
+// still cleans to `1234567`; telling them apart needs keystroke history.
+export const isUnreadableAmount = (input: string): boolean =>
+  /,(?!\d{3}(?!\d))/.test(input) ||
+  /(?<!\d)0,|\d{4},|\.\d*,/.test(input) ||
+  (input.match(/\./g) ?? []).length > 1 ||
+  hasUnreadableCharacter(input);
+
+// Whether the field should keep `typed` as text rather than clean it. Pasted
+// text, a keystroke that inserts a comma, and an edit to a value already kept
+// as text are judged strictly, so a phone's decimal comma (`290,50`) is never
+// cleaned into `29050`. Other keystrokes edit the grouped display, so `1,000`
+// backspaced to `1,00` still cleans to `100`.
+export const keepsTypedText = (
+  previous: string,
+  typed: string,
+  insertedText: string | null,
+  pasted: boolean
+): boolean => {
+  const strict =
+    pasted ||
+    (insertedText ?? '').includes(',') ||
+    isUnreadableAmount(previous);
+  return strict ? isUnreadableAmount(typed) : hasUnreadableCharacter(typed);
+};
+
 // Renders a raw number string with comma thousands separators for display in
 // the input. Preserves a trailing dot and the exact decimals the user typed so
 // editing stays lossless; tolerates already-grouped input defensively. The
