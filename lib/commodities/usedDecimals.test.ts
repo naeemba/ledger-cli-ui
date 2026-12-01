@@ -35,8 +35,23 @@ describe('parseUsedDecimals', () => {
       parseUsedDecimals(await run(USED_DECIMALS_ARGS))
     );
     // The display shows the 0.00003744 fee as BTC 0.00; the count does not.
-    // USD 2000.00 is 2000 to ledger, so it uses no decimals at all.
-    expect(used).toEqual({ BTC: 8, USD: 0, BTC2: 3 });
+    // The only USD posting is the elided one ledger computed, so it is skipped.
+    expect(used).toEqual({ BTC: 8, BTC2: 3 });
+  });
+
+  it('ignores the full-precision amount ledger computes for an elided posting', async () => {
+    const journal = `commodity USD
+\tformat USD 1,000.00
+
+2024/02/20 buy
+    Assets:Crypto:Wallet1     0.00003744 BTC @ 40,123.45 USD
+    Assets:Bank
+`;
+    const used = await withLedgerJournal(journal, async (run) =>
+      parseUsedDecimals(await run(USED_DECIMALS_ARGS))
+    );
+    // Assets:Bank is USD -1.502221968 to ledger, but nobody wrote it.
+    expect(used).toEqual({ BTC: 8 });
   });
 });
 
@@ -62,5 +77,6 @@ describe('decimalsWarning', () => {
 
   it('names a half-unit threshold for a 0-decimal format', () => {
     expect(decimalsWarning('IRR', 0, 2)?.message).toContain('under 0.5 IRR');
+    expect(decimalsWarning('JOD', 1, 3)?.message).toContain('shows 1 decimal,');
   });
 });

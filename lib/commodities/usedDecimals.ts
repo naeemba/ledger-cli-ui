@@ -7,11 +7,17 @@ import { MAX_DECIMAL_PLACES, unquote } from './blocks';
  * `format BTC 1,000.00`), so they would hide exactly what this looks for;
  * `quantity(scrub(amount))` is the stored value, ungrouped, with trailing zeros
  * dropped. `--empty` keeps postings that display as zero — the fees this is
- * about. Verified against ledger 3.4.1 in usedDecimals.test.ts.
+ * about. `--limit 'not calculated'` skips postings ledger filled in itself: an
+ * elided posting balancing `0.00003744 BTC @ 40,123.45 USD` carries the
+ * full-precision product (USD -1.502221968), which no one wrote and which
+ * would make a 2-decimal fiat format look too short. Verified against ledger
+ * 3.4.1 in usedDecimals.test.ts.
  */
 export const USED_DECIMALS_ARGS = [
   'reg',
   '--empty',
+  '--limit',
+  'not calculated',
   '--format',
   '%(commodity(scrub(amount)))\t%(quantity(scrub(amount)))\n',
 ];
@@ -58,7 +64,7 @@ export const decimalsWarning = (
   return {
     target,
     message:
-      `${symbol} shows ${declared} decimals, but your journal uses up to ${used}. ` +
+      `${symbol} shows ${declared} decimal${declared === 1 ? '' : 's'}, but your journal uses up to ${used}. ` +
       `Amounts under ${threshold} ${symbol} show as 0, and transactions off by less than that are accepted.`,
   };
 };
