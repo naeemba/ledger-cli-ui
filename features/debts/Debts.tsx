@@ -57,7 +57,6 @@ const Debts = async () => {
             <thead>
               <tr>
                 <th>Person</th>
-                <th className="whitespace-nowrap text-right">By currency</th>
                 <th className="whitespace-nowrap text-right">
                   Net ({base.toUpperCase()})
                 </th>
@@ -67,7 +66,7 @@ const Debts = async () => {
               {debts.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={3}
+                    colSpan={2}
                     className="py-6 text-center text-muted-foreground"
                   >
                     No open debts
@@ -95,13 +94,13 @@ const Debts = async () => {
                       )}
                       <SeveralCurrenciesNote balances={debt.balances} />
                     </td>
-                    <td className="whitespace-nowrap text-right">
-                      <NativeBalances balances={debt.balances} />
-                    </td>
                     <td
                       className={`whitespace-nowrap text-right tabular-nums ${directionClass(debt.direction)}`}
                     >
                       {debt.amount}
+                      <div className="mt-1 text-xs">
+                        <NativeBalances balances={debt.balances} />
+                      </div>
                     </td>
                   </tr>
                 ))
