@@ -25,13 +25,16 @@ const fetchDeclaredDecimals = (): Promise<Declared> => {
   return request;
 };
 
+/** The shared decimals fetch, started on first use and reused until dropped. */
+export const loadDeclaredDecimals = (): Promise<Declared> =>
+  (declaredDecimals ??= fetchDeclaredDecimals());
+
 /** Decimals each commodity (and alias) is declared to show; empty until loaded. */
 export const useDeclaredDecimals = (): Declared => {
   const [declared, setDeclared] = useState<Declared>({});
   useEffect(() => {
     let live = true;
-    declaredDecimals ??= fetchDeclaredDecimals();
-    void declaredDecimals.then((value) => {
+    void loadDeclaredDecimals().then((value) => {
       if (live) setDeclared(value);
     });
     return () => {
