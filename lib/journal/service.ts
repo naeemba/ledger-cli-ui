@@ -3,6 +3,7 @@ import path from 'path';
 import AdmZip from 'adm-zip';
 import 'server-only';
 import {
+  appendBlock,
   appendTransactions,
   type AddTransactionResult,
   type AddTransactionsResult,
@@ -207,61 +208,22 @@ export class JournalService {
     return result;
   }
 
-  // Shared write body for periodic (`~`) directives: quota check, append,
-  // ledger-verify, push, rollback on failure. Used by both addRecurring
-  // (bills, tracks :handled:) and addBudget (budget lines, no :handled:).
+  // Periodic (`~`) directives, for addRecurring (bills, tracks :handled:)
+  // and addBudget (budget lines, no :handled:).
   private async appendPeriodicDirective(
     userId: string,
     draft: RecurringDraft,
     uid: string
   ): Promise<AddTransactionResult> {
-    return withUserLock(userId, async () => {
-      await pull(userId);
-      const { mainPath } = await this.repo.ensureLayout(userId);
-      const snapshot = await this.repo.readFile(mainPath);
-      const block = `\n\n${formatRecurring(draft)}\n`;
-      const projected =
-        (await getJournalDirSize(userId)) + Buffer.byteLength(block);
-      if (projected > journalQuotaBytes()) {
-        return {
-          ok: false,
-          reason: 'quota',
-          fieldErrors: {},
-          formError: `This entry would exceed your ${journalQuotaMb()} MB journal limit.`,
-        };
-      }
-      try {
-        await this.repo.appendFile(mainPath, block);
-      } catch (e) {
-        return {
-          ok: false,
-          reason: 'write-failed',
-          fieldErrors: {},
-          formError: e instanceof Error ? e.message : 'Failed to write journal',
-        };
-      }
-      // Ledger is the authority on the period expression — a bad one fails
-      // `ledger stats` here and the write rolls back.
-      const verify = await verifyJournalParseable(mainPath);
-      if (!verify.ok) {
-        await this.repo.writeFileAtomic(mainPath, snapshot);
-        return {
-          ok: false,
-          reason: 'parse-failed',
-          fieldErrors: {},
-          formError: `Ledger rejected the recurring entry: ${verify.message}`,
-        };
-      }
-      try {
-        await push(userId);
-      } catch (e) {
-        await this.repo.writeFileAtomic(mainPath, snapshot);
-        const formError = storageFailureMessage(e);
-        return { ok: false, reason: 'stale', fieldErrors: {}, formError };
-      }
-      invalidateCache(userId);
-      return { ok: true, uid };
-    });
+    const result = await appendBlock(
+      this.repo,
+      userId,
+      `\n\n${formatRecurring(draft)}\n`,
+      { quota: 'This entry', rejected: 'the recurring entry' }
+    );
+    if (!result.ok) return result;
+    invalidateCache(userId);
+    return { ok: true, uid };
   }
 
   async addRecurring(

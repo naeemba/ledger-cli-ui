@@ -2,11 +2,12 @@
 
 import { useState, useTransition } from 'react';
 import { previewMonthlyCheckAction, saveMonthlyCheckAction } from './actions';
-import type {
-  CheckedPlace,
-  DifferenceTarget,
-  LedgerAmount,
-  MonthlyCheckPreview,
+import {
+  DEFAULT_TARGET,
+  type CheckedPlace,
+  type DifferenceTarget,
+  type LedgerAmount,
+  type MonthlyCheckPreview,
 } from './monthlyCheck';
 import Combobox from '@/components/Combobox';
 import { Button } from '@/components/ui/button';
@@ -93,7 +94,7 @@ const MonthlyCheckView = ({
     places: places.map((place): CheckedPlace => ({
       ...place,
       amount: amounts[keyOf(place)] ?? '',
-      target: targets[keyOf(place)] ?? 'fee',
+      target: targets[keyOf(place)] ?? DEFAULT_TARGET,
     })),
   });
 
@@ -199,7 +200,7 @@ const MonthlyCheckView = ({
                     />
                     <select
                       aria-label={`Where the difference for ${place.account} in ${place.commodity} goes`}
-                      value={targets[key] ?? 'fee'}
+                      value={targets[key] ?? DEFAULT_TARGET}
                       onChange={(event) => {
                         const target = event.target.value as DifferenceTarget;
                         setTargets((current) => ({

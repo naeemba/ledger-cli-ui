@@ -93,12 +93,15 @@ export const parseLedgerAmounts = (stdout: string): LedgerAmount[] =>
  */
 const targetSchema = z.enum(['fee', 'unexplained']);
 
+/** A row nobody marked: a gap is a fee unless the owner says otherwise. */
+export const DEFAULT_TARGET = 'fee' satisfies z.infer<typeof targetSchema>;
+
 /** A place's balance as the owner read it off its app; empty means unchecked. */
 const checkedPlaceSchema = z.object({
   account: z.string(),
   commodity: z.string(),
   amount: z.string(),
-  target: targetSchema.default('fee'),
+  target: targetSchema.default(DEFAULT_TARGET),
 });
 
 /** What the page sends; parsed here since a server action takes any body. */

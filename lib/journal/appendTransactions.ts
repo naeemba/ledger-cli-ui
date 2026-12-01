@@ -21,6 +21,75 @@ type AddFailure = {
 export type AddTransactionResult = { ok: true; uid: string } | AddFailure;
 export type AddTransactionsResult = { ok: true; uids: string[] } | AddFailure;
 
+/** How a failure names what was being written, in its two messages. */
+type BlockWording = {
+  /** Subject of "… would exceed your journal limit", e.g. "This entry". */
+  quota: string;
+  /** Object of "Ledger rejected …", e.g. "the recurring entry". */
+  rejected: string;
+};
+
+/**
+ * Appends a block of journal text to the main file under the user's lock:
+ * quota check, append, ledger verify, push, and a rollback to the snapshot
+ * when any step after the append fails, so the journal is never left
+ * half-written. Every add path (transactions, periodic directives) goes
+ * through here.
+ */
+export const appendBlock = (
+  repo: JournalRepository,
+  userId: string,
+  block: string,
+  wording: BlockWording
+): Promise<{ ok: true } | AddFailure> =>
+  withUserLock(userId, async () => {
+    await pull(userId);
+    const { mainPath } = await repo.ensureLayout(userId);
+    // Snapshot the file so we can roll back if ledger rejects the result.
+    const snapshot = await repo.readFile(mainPath);
+    const projected =
+      (await getJournalDirSize(userId)) + Buffer.byteLength(block);
+    if (projected > journalQuotaBytes()) {
+      return {
+        ok: false,
+        reason: 'quota',
+        fieldErrors: {},
+        formError: `${wording.quota} would exceed your ${journalQuotaMb()} MB journal limit.`,
+      };
+    }
+    try {
+      await repo.appendFile(mainPath, block);
+    } catch (e) {
+      return {
+        ok: false,
+        reason: 'write-failed',
+        fieldErrors: {},
+        formError: e instanceof Error ? e.message : 'Failed to write journal',
+      };
+    }
+    // ledger is the authority on what the block says: a bad amount or period
+    // expression fails `ledger stats` here and the write rolls back.
+    const verify = await verifyJournalParseable(mainPath);
+    if (!verify.ok) {
+      await repo.writeFileAtomic(mainPath, snapshot);
+      return {
+        ok: false,
+        reason: 'parse-failed',
+        fieldErrors: {},
+        formError: `Ledger rejected ${wording.rejected}: ${verify.message}`,
+      };
+    }
+    try {
+      await push(userId);
+    } catch (e) {
+      // Local is ahead of canonical — roll back so we never diverge.
+      await repo.writeFileAtomic(mainPath, snapshot);
+      const formError = storageFailureMessage(e);
+      return { ok: false, reason: 'stale', fieldErrors: {}, formError };
+    }
+    return { ok: true };
+  });
+
 /**
  * Appends the drafts to the main journal as one write: either every one lands
  * and is pushed, or the journal is put back as it was. A caller whose
@@ -46,59 +115,18 @@ export const appendTransactions = async (
     }
     drafts.push(parsed.data);
   }
-
-  return withUserLock(userId, async () => {
-    const uids = drafts.map(() => generateUid());
-    await pull(userId);
-    const { mainPath } = await repo.ensureLayout(userId);
-    // Snapshot the file so we can roll back if ledger rejects the result.
-    const snapshot = await repo.readFile(mainPath);
-    // Leading "\n\n" guards against imported files that lack a trailing newline.
-    const block = drafts
-      .map(
-        (draft, index) =>
-          `\n\n${formatTransaction({ ...draft, uid: uids[index] })}\n`
-      )
-      .join('');
-    const projected =
-      (await getJournalDirSize(userId)) + Buffer.byteLength(block);
-    if (projected > journalQuotaBytes()) {
-      return {
-        ok: false,
-        reason: 'quota',
-        fieldErrors: {},
-        formError: `This transaction would exceed your ${journalQuotaMb()} MB journal limit.`,
-      };
-    }
-    try {
-      await repo.appendFile(mainPath, block);
-    } catch (e) {
-      return {
-        ok: false,
-        reason: 'write-failed',
-        fieldErrors: {},
-        formError: e instanceof Error ? e.message : 'Failed to write journal',
-      };
-    }
-    const verify = await verifyJournalParseable(mainPath);
-    if (!verify.ok) {
-      // Roll back so the journal stays parseable.
-      await repo.writeFileAtomic(mainPath, snapshot);
-      return {
-        ok: false,
-        reason: 'parse-failed',
-        fieldErrors: {},
-        formError: `Ledger rejected the new transaction: ${verify.message}`,
-      };
-    }
-    try {
-      await push(userId);
-    } catch (e) {
-      // Local is ahead of canonical — roll back so we never diverge.
-      await repo.writeFileAtomic(mainPath, snapshot);
-      const formError = storageFailureMessage(e);
-      return { ok: false, reason: 'stale', fieldErrors: {}, formError };
-    }
-    return { ok: true, uids };
+  const uids = drafts.map(() => generateUid());
+  // Leading "\n\n" guards against imported files that lack a trailing newline.
+  const block = drafts
+    .map(
+      (draft, index) =>
+        `\n\n${formatTransaction({ ...draft, uid: uids[index] })}\n`
+    )
+    .join('');
+  const single = drafts.length === 1;
+  const result = await appendBlock(repo, userId, block, {
+    quota: single ? 'This transaction' : 'These transactions',
+    rejected: single ? 'the new transaction' : 'the new transactions',
   });
+  return result.ok ? { ok: true, uids } : result;
 };
