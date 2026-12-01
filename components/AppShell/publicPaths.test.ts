@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  bouncesSignedInToDashboard,
+  bouncesSignedInToHome,
   isPublicPath,
   isSharedPagePath,
 } from './publicPaths';
@@ -23,21 +23,21 @@ describe('isPublicPath', () => {
   });
 });
 
-describe('bouncesSignedInToDashboard', () => {
+describe('bouncesSignedInToHome', () => {
   it('bounces a signed-in visitor away from the marketing landing', () => {
-    expect(bouncesSignedInToDashboard('/')).toBe(true);
+    expect(bouncesSignedInToHome('/')).toBe(true);
   });
 
   it('does NOT bounce /account/deleted — the goodbye page must stay reachable even with a stale session cookie present', () => {
     // Guards commit 9352138: when signOut() fails, the cookie lingers and a
     // presence-only bounce would strand the just-deleted user on /dashboard.
     expect(isPublicPath('/account/deleted')).toBe(true);
-    expect(bouncesSignedInToDashboard('/account/deleted')).toBe(false);
+    expect(bouncesSignedInToHome('/account/deleted')).toBe(false);
   });
 
   it('does not bounce non-public paths', () => {
-    expect(bouncesSignedInToDashboard('/dashboard')).toBe(false);
-    expect(bouncesSignedInToDashboard('/reports')).toBe(false);
+    expect(bouncesSignedInToHome('/dashboard')).toBe(false);
+    expect(bouncesSignedInToHome('/reports')).toBe(false);
   });
 });
 

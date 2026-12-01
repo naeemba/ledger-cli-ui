@@ -42,7 +42,7 @@ function CryptoBrandPanel() {
       {/* wordmark */}
       <Link
         href="/"
-        // Locked users get bounced /→/dashboard→/crypto/unlock, so prefetching
+        // Locked users get bounced /→/notebook→/crypto/unlock, so prefetching
         // this wordmark replays that redirect chain on a loop in production
         // (a storm of `unlock?_rsc` requests). Home is one click away; skip it.
         prefetch={false}
@@ -157,7 +157,7 @@ function UnlockForm() {
     try {
       await unlockWithPasskey();
       await finalizeEncryption().catch(() => {});
-      window.location.assign(resolveCallbackUrl('callbackUrl', '/dashboard'));
+      window.location.assign(resolveCallbackUrl('callbackUrl', '/notebook'));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : CRYPTO_COPY.errors.unlockFailed
@@ -185,7 +185,7 @@ function UnlockForm() {
       // not block entry, since the DEK is now in-session and the data layer
       // re-encrypts on the next mutating push regardless.
       await finalizeEncryption().catch(() => {});
-      window.location.assign(resolveCallbackUrl('callbackUrl', '/dashboard'));
+      window.location.assign(resolveCallbackUrl('callbackUrl', '/notebook'));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : CRYPTO_COPY.errors.unlockFailed

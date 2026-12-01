@@ -18,17 +18,17 @@ export const isPublicPath = (pathname: string): boolean =>
   PUBLIC_PATHS.has(pathname) || isSharedPagePath(pathname);
 
 // The subset of public paths that should *also* bounce a signed-in visitor to
-// their dashboard. This is deliberately narrower than PUBLIC_PATHS: the
+// their notebook. This is deliberately narrower than PUBLIC_PATHS: the
 // marketing landing has no use for an authenticated user, so the proxy sends
-// them to `/dashboard` on a cheap cookie check.
+// them to `/notebook` on a cheap cookie check.
 //
 // `/account/deleted` is intentionally NOT here. The deletion flow can leave a
 // stale session cookie behind when `authClient.signOut()` fails (the exact case
 // commit 9352138 tolerates), and a presence-only cookie check would then bounce
-// the just-deleted user to `/dashboard` instead of the goodbye page —
+// the just-deleted user to `/notebook` instead of the goodbye page —
 // nullifying that fix. The goodbye page must stay reachable even with a stale
 // cookie present, so it is public-for-everyone but never redirected.
 export const BOUNCE_SIGNED_IN_PATHS = new Set(['/']);
 
-export const bouncesSignedInToDashboard = (pathname: string): boolean =>
+export const bouncesSignedInToHome = (pathname: string): boolean =>
   BOUNCE_SIGNED_IN_PATHS.has(pathname);

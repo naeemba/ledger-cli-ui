@@ -12,6 +12,7 @@ import {
   Gauge,
   GitCompareArrows,
   ListChecks,
+  NotebookPen,
   PiggyBank,
   Wallet,
   PlusCircle,
@@ -51,13 +52,22 @@ export const getNavSections = (): NavSection[] => {
       title: 'Reports',
       items: [
         {
+          id: 'notebook',
+          title: 'Notebook',
+          href: '/notebook',
+          match: 'exact',
+          description: 'Write what you spent and see this month.',
+          icon: NotebookPen,
+          keywords: ['home', 'spend', 'expense', 'today'],
+        },
+        {
           id: 'dashboard',
           title: 'Dashboard',
           href: '/dashboard',
           match: 'exact',
           description: 'Snapshot of this month and year-to-date totals.',
           icon: Gauge,
-          keywords: ['home', 'overview', 'summary'],
+          keywords: ['overview', 'summary'],
         },
         {
           id: 'accounts',

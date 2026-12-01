@@ -17,7 +17,7 @@ import { authClient } from '@/lib/auth-client';
 import { useWebAuthnSupported } from '@naeemba/next-starter/client';
 import Link from 'next/link';
 
-const CALLBACK_URL = '/dashboard';
+const CALLBACK_URL = '/notebook';
 const ERROR_CALLBACK_URL = '/sign-in/error';
 const googleEnabled = process.env.NEXT_PUBLIC_ENABLE_GOOGLE === '1';
 
