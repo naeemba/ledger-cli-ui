@@ -17,6 +17,13 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { CommodityRow } from '@/lib/commodities';
+import { MAX_DECIMAL_PLACES } from '@/lib/commodities/usedDecimals';
+
+/** Crypto symbols that get 8 decimals by default even when the user has not
+ * mapped them as crypto: their network fees are fractions of a cent, and a
+ * 2-decimal format would show those as 0 and let a transaction off by that
+ * much pass as balanced. */
+const KNOWN_CRYPTO_SYMBOLS = ['BTC', 'ETH', 'USDT', 'DAI', 'TRX'];
 
 type Mode =
   | { kind: 'create'; symbol: string }
@@ -27,6 +34,8 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mode: Mode;
+  /** Symbols mapped as crypto; creating one defaults to 8 decimals. */
+  cryptoSymbols?: string[];
   onSaved: () => void;
 };
 
@@ -34,6 +43,7 @@ export default function CommodityDialog({
   open,
   onOpenChange,
   mode,
+  cryptoSymbols = [],
   onSaved,
 }: Props) {
   const editingRow = mode.kind !== 'create' ? mode.row : null;
@@ -41,9 +51,17 @@ export default function CommodityDialog({
 
   const [note, setNote] = useState(editingRow?.note ?? '');
   const [aliases, setAliases] = useState(editingRow?.aliases.join(', ') ?? '');
-  const [decimalPlaces, setDecimalPlaces] = useState(
-    editingRow?.decimalPlaces != null ? String(editingRow.decimalPlaces) : ''
-  );
+  const [decimalPlaces, setDecimalPlaces] = useState(() => {
+    if (editingRow) {
+      return editingRow.decimalPlaces != null
+        ? String(editingRow.decimalPlaces)
+        : '';
+    }
+    const isCrypto = [...KNOWN_CRYPTO_SYMBOLS, ...cryptoSymbols].includes(
+      symbol
+    );
+    return isCrypto ? String(MAX_DECIMAL_PLACES) : '';
+  });
   const [nomarket, setNomarket] = useState(editingRow?.nomarket ?? false);
   const [isDefault, setIsDefault] = useState(editingRow?.isDefault ?? false);
   const [raw, setRaw] = useState(mode.kind === 'edit-raw' ? mode.row.raw : '');
@@ -154,7 +172,7 @@ export default function CommodityDialog({
                   id="commodity-decimals"
                   type="number"
                   min={0}
-                  max={8}
+                  max={MAX_DECIMAL_PLACES}
                   value={decimalPlaces}
                   onChange={(event) => setDecimalPlaces(event.target.value)}
                 />
