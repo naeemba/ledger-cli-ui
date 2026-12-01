@@ -215,8 +215,13 @@ const isNegative = (quantity: string) => quantity.startsWith('-');
 /**
  * Splits ledger's postings for the candidates into the per-place differences
  * and what each target account takes. A target below zero means more money
- * than the books expected; the places that grew in that commodity are named,
- * since the likely cause is an income or conversion not entered yet.
+ * than the books expected; the places that grew in that commodity, within
+ * that target's own transaction, are named, since the likely cause is an
+ * income or conversion not entered yet.
+ *
+ * `reg` prints each candidate's postings in file order, its target postings
+ * last, so a place posting right after a target posting starts the next
+ * candidate.
  */
 export const summarizePreview = (
   stdout: string,
@@ -225,22 +230,35 @@ export const summarizePreview = (
   const postings = parseLedgerAmounts(stdout);
   const isTarget = (posting: LedgerAmount) =>
     targetAccounts.includes(posting.account);
-  const booked = postings.filter(isTarget);
-  const differences = postings.filter((posting) => !isTarget(posting));
-  const gainCommodities = new Set(
-    booked
-      .filter((amount) => isNegative(amount.quantity))
-      .map((amount) => amount.commodity)
-  );
-  const gains = differences
-    .filter(
-      (difference) =>
-        gainCommodities.has(difference.commodity) &&
-        !isNegative(difference.quantity)
-    )
-    .map(
-      (difference) =>
-        `${leafName(difference.account)} has ${difference.quantity} ${difference.commodity} more than your books. Probably an income or conversion you have not entered yet.`
+  const transactions: LedgerAmount[][] = [];
+  postings.forEach((posting, index) => {
+    const previous = postings[index - 1];
+    if (!previous || (isTarget(previous) && !isTarget(posting))) {
+      transactions.push([]);
+    }
+    transactions.at(-1)?.push(posting);
+  });
+  const gains = transactions.flatMap((transaction) => {
+    const gainCommodities = new Set(
+      transaction
+        .filter((posting) => isTarget(posting) && isNegative(posting.quantity))
+        .map((posting) => posting.commodity)
     );
-  return { differences, booked, gains };
+    return transaction
+      .filter(
+        (posting) =>
+          !isTarget(posting) &&
+          gainCommodities.has(posting.commodity) &&
+          !isNegative(posting.quantity)
+      )
+      .map(
+        (difference) =>
+          `${leafName(difference.account)} has ${difference.quantity} ${difference.commodity} more than your books. Probably an income or conversion you have not entered yet.`
+      );
+  });
+  return {
+    differences: postings.filter((posting) => !isTarget(posting)),
+    booked: postings.filter(isTarget),
+    gains,
+  };
 };

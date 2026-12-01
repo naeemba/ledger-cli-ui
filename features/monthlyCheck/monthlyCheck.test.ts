@@ -184,6 +184,25 @@ describe('monthly check against the real ledger', () => {
       { account: DEFAULT_UNEXPLAINED_ACCOUNT, quantity: '4', commodity: 'USD' },
     ]);
   });
+
+  it('names a gain only within the target that came out negative', async () => {
+    const preview = await previewOf(mainPath, [
+      { ...place('Assets:Bank:Savings', 'USD', '30'), target: 'fee' },
+      { ...place('Assets:Cash', 'USD', '3'), target: 'fee' },
+      { ...place('Assets:Bank', 'USD', '104'), target: 'unexplained' },
+    ]);
+    expect(preview.booked).toEqual([
+      { account: DEFAULT_FEE_ACCOUNT, quantity: '17', commodity: 'USD' },
+      {
+        account: DEFAULT_UNEXPLAINED_ACCOUNT,
+        quantity: '-4',
+        commodity: 'USD',
+      },
+    ]);
+    expect(preview.gains).toEqual([
+      'Bank has 4 USD more than your books. Probably an income or conversion you have not entered yet.',
+    ]);
+  });
 });
 
 describe('buildMonthlyCheckDrafts', () => {
