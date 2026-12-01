@@ -178,6 +178,19 @@ const TWO_CURRENCIES = [
   '    Liabilities:Payable:Bashir   AUD 300.00 @@ USDT 195.00',
   '    Assets:Crypto:LBank          USDT -195.00',
   '',
+  // A partial "you paid them back" repayment books a lot on Sam's payable.
+  '2026/03/01 Sam paid my subscription',
+  '    Expenses:Subscriptions       AUD 300.00',
+  '    Liabilities:Payable:Sam',
+  '',
+  '2026/03/20 Settle up with Sam',
+  '    Liabilities:Payable:Sam      AUD 100.00 @@ USDT 65.00',
+  '    Assets:Crypto:LBank          USDT -65.00',
+  '',
+  '2026/03/21 Sam paid again',
+  '    Expenses:Subscriptions       AUD 50.00',
+  '    Liabilities:Payable:Sam',
+  '',
 ].join('\n');
 
 describe('personBalances (ledger 3.4.1)', () => {
@@ -210,5 +223,16 @@ describe('personBalances (ledger 3.4.1)', () => {
 
   it('a debt settled in another currency holds nothing', async () => {
     expect(await personBalances('Bashir')).toEqual([]);
+  });
+
+  it('nets a partial repayment lot instead of adding it to the debt', async () => {
+    expect(await personBalances('Sam')).toEqual([
+      {
+        quantity: -250,
+        commodity: 'AUD',
+        amount: 'AUD 250.00',
+        direction: 'you-owe',
+      },
+    ]);
   });
 });
