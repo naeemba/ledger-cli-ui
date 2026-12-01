@@ -5,17 +5,14 @@ import {
   chipsFrom,
   expenseHistoryArgs,
   lastPaidFrom,
-  lastTotalLines,
+  loadPeople,
   monthEntriesArgs,
   monthTotalArgs,
   monthViews,
   parseCategoryRows,
-  peopleNetArgs,
-  peopleTotalArgs,
   spentByCategoryArgs,
   totalLines,
 } from './notebookLedger';
-import { parseNet } from '@/features/debts/parse';
 import { createLogger } from '@/lib/log';
 import { getBaseCurrency } from '@/lib/settings';
 import { getAccountSuggestions } from '@/lib/transactions/suggestions';
@@ -35,23 +32,6 @@ const orNull = <T>(what: string, promise: Promise<T>): Promise<T | null> =>
     log.error({ err: error }, `failed to load ${what}`);
     return null;
   });
-
-/**
- * Everyone's debts netted in `base`: one amount with its direction, or, when
- * ledger cannot read the net as one amount (a debt commodity with no price to
- * `base`), its `%T` lines with no direction.
- */
-const loadPeople = async (base: string) => {
-  try {
-    return { net: parseNet(await unsorted(peopleNetArgs(base))), lines: [] };
-  } catch (error) {
-    unstable_rethrow(error);
-    return {
-      net: null,
-      lines: lastTotalLines(await unsorted(peopleTotalArgs(base))),
-    };
-  }
-};
 
 export const loadNotebook = async () => {
   // Whatever needs the base currency waits for it; nothing else does.
@@ -86,7 +66,10 @@ export const loadNotebook = async () => {
       'spending by category',
       inBase(spentByCategoryArgs).then(parseCategoryRows)
     ),
-    orNull('people', basePromise.then(loadPeople)),
+    orNull(
+      'people',
+      basePromise.then((base) => loadPeople(base, unsorted))
+    ),
   ]);
   return {
     base,

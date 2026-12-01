@@ -6,7 +6,7 @@ import {
   chipsFrom,
   expenseHistoryArgs,
   lastPaidFrom,
-  lastTotalLines,
+  loadPeople,
   monthEntriesArgs,
   monthTotalArgs,
   monthViews,
@@ -140,13 +140,22 @@ describe('notebook ledger queries', () => {
       ]);
     }));
 
+  it('nets the people total as one amount when ledger can convert it', () =>
+    withLedgerJournal(JOURNAL, async (run) => {
+      const people = await loadPeople('USD', (args) => run([...NOW, ...args]));
+      expect(people.lines).toEqual([]);
+      expect(people.net).toMatchObject({
+        amount: 'USD 28.00',
+        direction: 'owes-you',
+      });
+    }));
+
   it('shows the people total per commodity when the net has no price to base', () =>
     withLedgerJournal(UNPRICED_JOURNAL, async (run) => {
       // The single-amount net cannot read USD + GBP; the fallback can.
       await expect(run([...NOW, ...peopleNetArgs('USD')])).rejects.toThrow();
-      expect(
-        lastTotalLines(await run([...NOW, ...peopleTotalArgs('USD')]))
-      ).toEqual(['GBP -20', 'USD 50']);
+      const people = await loadPeople('USD', (args) => run([...NOW, ...args]));
+      expect(people).toEqual({ net: null, lines: ['GBP -20', 'USD 50'] });
     }));
 
   it("lists this month's expenses newest first, the last written on top within a day", () =>

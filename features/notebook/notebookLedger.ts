@@ -3,6 +3,7 @@ import {
   PAYABLE_ROOT,
   RECEIVABLE_ROOT,
   isPersonAccount,
+  parseNet,
 } from '@/features/debts/parse';
 import { classifyAccount } from '@/features/transactions/entry/types/accountRole';
 import {
@@ -12,6 +13,7 @@ import {
   splitRegisterRows,
 } from '@/features/transactions/row/registerRows';
 import type { TransactionRowView } from '@/features/transactions/row/rowView';
+import { unstable_rethrow } from 'next/navigation';
 
 // The ledger side of the Notebook page: every argument list it hands to ledger,
 // and the parsing of what comes back. Ledger does every sum and conversion
@@ -100,6 +102,26 @@ export const peopleTotalArgs = (base: string): string[] => [
 /** The last record's total lines, or none when there is no record. */
 export const lastTotalLines = (stdout: string): string[] =>
   totalLines(stdout.split(RECORD_SEPARATOR).pop() ?? '');
+
+/**
+ * Everyone's debts netted in `base`: one amount with its direction, or, when
+ * ledger cannot read the net as one amount (a debt commodity with no price to
+ * `base`), its `%T` lines with no direction.
+ */
+export const loadPeople = async (
+  base: string,
+  run: (args: string[]) => Promise<string>
+) => {
+  try {
+    return { net: parseNet(await run(peopleNetArgs(base))), lines: [] };
+  } catch (error) {
+    unstable_rethrow(error);
+    return {
+      net: null,
+      lines: lastTotalLines(await run(peopleTotalArgs(base))),
+    };
+  }
+};
 
 // Ascending, so within one day the entry written last stays last; callers
 // read it backwards for newest first.
