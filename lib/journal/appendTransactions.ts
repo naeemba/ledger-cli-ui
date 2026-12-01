@@ -37,16 +37,16 @@ type BlockWording = {
  * through here.
  */
 export const appendBlock = (
-  repo: JournalRepository,
+  repository: JournalRepository,
   userId: string,
   block: string,
   wording: BlockWording
 ): Promise<{ ok: true } | AddFailure> =>
   withUserLock(userId, async () => {
     await pull(userId);
-    const { mainPath } = await repo.ensureLayout(userId);
+    const { mainPath } = await repository.ensureLayout(userId);
     // Snapshot the file so we can roll back if ledger rejects the result.
-    const snapshot = await repo.readFile(mainPath);
+    const snapshot = await repository.readFile(mainPath);
     const projected =
       (await getJournalDirSize(userId)) + Buffer.byteLength(block);
     if (projected > journalQuotaBytes()) {
@@ -58,20 +58,21 @@ export const appendBlock = (
       };
     }
     try {
-      await repo.appendFile(mainPath, block);
-    } catch (e) {
+      await repository.appendFile(mainPath, block);
+    } catch (error) {
       return {
         ok: false,
         reason: 'write-failed',
         fieldErrors: {},
-        formError: e instanceof Error ? e.message : 'Failed to write journal',
+        formError:
+          error instanceof Error ? error.message : 'Failed to write journal',
       };
     }
     // ledger is the authority on what the block says: a bad amount or period
     // expression fails `ledger stats` here and the write rolls back.
     const verify = await verifyJournalParseable(mainPath);
     if (!verify.ok) {
-      await repo.writeFileAtomic(mainPath, snapshot);
+      await repository.writeFileAtomic(mainPath, snapshot);
       return {
         ok: false,
         reason: 'parse-failed',
@@ -81,10 +82,10 @@ export const appendBlock = (
     }
     try {
       await push(userId);
-    } catch (e) {
+    } catch (error) {
       // Local is ahead of canonical — roll back so we never diverge.
-      await repo.writeFileAtomic(mainPath, snapshot);
-      const formError = storageFailureMessage(e);
+      await repository.writeFileAtomic(mainPath, snapshot);
+      const formError = storageFailureMessage(error);
       return { ok: false, reason: 'stale', fieldErrors: {}, formError };
     }
     return { ok: true };
@@ -98,7 +99,7 @@ export const appendBlock = (
  * half-saved state. Field errors are keyed by the first failing draft's path.
  */
 export const appendTransactions = async (
-  repo: JournalRepository,
+  repository: JournalRepository,
   userId: string,
   rawDrafts: unknown[]
 ): Promise<AddTransactionsResult> => {
@@ -124,7 +125,7 @@ export const appendTransactions = async (
     )
     .join('');
   const single = drafts.length === 1;
-  const result = await appendBlock(repo, userId, block, {
+  const result = await appendBlock(repository, userId, block, {
     quota: single ? 'This transaction' : 'These transactions',
     rejected: single ? 'the new transaction' : 'the new transactions',
   });
