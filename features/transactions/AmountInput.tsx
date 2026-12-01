@@ -6,6 +6,7 @@ import {
   cleanAmountInput,
   countSignificant,
   groupAmountInput,
+  hasUnreadableCharacter,
   isUnreadableAmount,
 } from './AmountInput.util';
 import { Input } from '@/components/ui/input';
@@ -35,7 +36,12 @@ const AmountInput = ({ value, onChange, ...props }: AmountInputProps) => {
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const typed = event.target.value;
-    if (isUnreadableAmount(typed)) {
+    // Keystrokes edit the grouped display, so `1,000` backspaced to `1,00`
+    // must still clean; only pasted or dropped text is judged on its separators.
+    const pasted = (event.nativeEvent as InputEvent).inputType?.startsWith(
+      'insertFrom'
+    );
+    if (pasted ? isUnreadableAmount(typed) : hasUnreadableCharacter(typed)) {
       onChange(typed);
       return;
     }

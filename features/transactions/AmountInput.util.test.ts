@@ -109,6 +109,9 @@ describe('isUnreadableAmount', () => {
   it('keeps text cleaning would turn into a different number', () => {
     expect(isUnreadableAmount('4.290,50')).toBe(true);
     expect(isUnreadableAmount('۴٬۲۹۰٫۵۰')).toBe(true);
+    expect(isUnreadableAmount('290,50')).toBe(true);
+    expect(isUnreadableAmount('4,50')).toBe(true);
+    expect(isUnreadableAmount('1.234.567')).toBe(true);
   });
 
   it('lets grouped, signed and currency-marked amounts be cleaned', () => {
