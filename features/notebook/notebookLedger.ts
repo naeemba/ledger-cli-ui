@@ -60,7 +60,7 @@ export const peopleNetArgs = (base: string): string[] => [
 
 // Ascending, so within one day the entry written last stays last; callers
 // read it backwards for newest first.
-export const MONTH_FORMAT = registerFormat(['%D', '%P', '%A', '%t']);
+const MONTH_FORMAT = registerFormat(['%D', '%P', '%A', '%t']);
 export const monthEntriesArgs = (): string[] => [
   'register',
   '--format',
@@ -71,27 +71,24 @@ export const monthEntriesArgs = (): string[] => [
   '^Expenses',
 ];
 
+// Enough recent postings to find 8 distinct categories and the last account
+// paid from, without reading the whole journal's history on every load.
+const HISTORY_POSTINGS = '200';
+
 /**
- * Every expense posting and the postings beside it, oldest first: the recent
- * categories and the last account paid from both come from reading it
- * backwards.
+ * The newest expense postings oldest first, or with `related` the postings
+ * beside them (the accounts they were paid from): the recent categories and
+ * the last account paid from both come from reading it backwards.
  */
-export const EXPENSE_HISTORY_FORMAT = '%A\n';
-export const expenseCategoriesArgs = (): string[] => [
+export const expenseHistoryArgs = (related = false): string[] => [
   'register',
+  ...(related ? ['--related'] : []),
   '--format',
-  EXPENSE_HISTORY_FORMAT,
+  '%A\n',
   '--sort',
   'date',
-  '^Expenses',
-];
-export const paidFromHistoryArgs = (): string[] => [
-  'register',
-  '--related',
-  '--format',
-  EXPENSE_HISTORY_FORMAT,
-  '--sort',
-  'date',
+  '--tail',
+  HISTORY_POSTINGS,
   '^Expenses',
 ];
 

@@ -12,7 +12,10 @@ import {
 import type { ExpenseFields } from '@/features/transactions/entry/types/expense';
 import { leafOf } from '@/features/transactions/quickEntryKit';
 import { expenseSpec } from '@/features/transactions/quickEntrySpecs';
-import { saveNewTransaction } from '@/features/transactions/saveNewTransaction';
+import {
+  saveErrorMessage,
+  saveNewTransaction,
+} from '@/features/transactions/saveNewTransaction';
 import { useRouter } from 'next/navigation';
 
 // AmountInput keeps its own ref for the caret, so focus goes by id.
@@ -51,19 +54,15 @@ export default function NotebookEntryLine({
     const invalid = expenseSpec.validate(fields);
     if (invalid) return setError(invalid);
     setError(undefined);
-    const payee = fields.payee.trim() || leafOf(fields.spentOn);
+    const payee =
+      fields.payee.trim() || expenseSpec.resolvePayee?.(fields) || '';
     startTransition(async () => {
       const result = await saveNewTransaction(
         expenseSpec.compile({ ...fields, payee }, { defaultCurrency: base }),
         expenseSpec.label,
         () => router.refresh()
       );
-      if (!result.ok) {
-        const fieldError = result.fieldErrors
-          ? Object.values(result.fieldErrors).flat()[0]
-          : undefined;
-        return setError(result.formError ?? fieldError ?? 'Could not save.');
-      }
+      if (!result.ok) return setError(saveErrorMessage(result));
       // Keep currency, account and date for the next line; clear the rest.
       update({ amount: '', payee: '', spentOn: '' });
       document.getElementById(AMOUNT_ID)?.focus();

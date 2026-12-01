@@ -6,6 +6,7 @@ import type { DraftState } from './entry/draftReducer';
 import { Field } from './entry/typeForms/fields';
 import type { HeaderFields } from './entry/types/adapter';
 import type { QuickEntrySpec } from './quickEntrySpecs';
+import { saveErrorMessage } from './saveNewTransaction';
 import { Button } from '@/components/ui/button';
 import {
   DialogContent,
@@ -34,9 +35,6 @@ export type QuickTypeFormProps = {
   // the dialog can ask before an accidental dismiss throws the entry away.
   onDirtyChange?: (dirty: boolean) => void;
 };
-
-const firstFieldError = (state: TransactionActionState): string | undefined =>
-  state.fieldErrors ? Object.values(state.fieldErrors)[0] : undefined;
 
 /**
  * One simplified entry type's form. Owns field state and compiles via the spec's
@@ -79,10 +77,7 @@ export function QuickTypeForm({
     startTransition(async () => {
       const result = await onSave(compile());
       if (result.ok) onDone();
-      else
-        setError(
-          result.formError ?? firstFieldError(result) ?? 'Could not save.'
-        );
+      else setError(saveErrorMessage(result));
     });
   };
 

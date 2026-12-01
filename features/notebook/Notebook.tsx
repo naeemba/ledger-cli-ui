@@ -61,16 +61,14 @@ const Numbers = ({ data }: { data: NotebookData }) => (
     <Link href="/debts" className={`${tile} hover:bg-accent`}>
       <span className={label}>People</span>
       {data.people ? (
-        <span className="text-lg font-semibold tabular-nums">
-          <span
-            className={`block text-xs font-normal ${directionClass(data.people.direction)}`}
-          >
+        <>
+          <span className={`text-xs ${directionClass(data.people.direction)}`}>
             {data.people.direction === 'owes-you'
               ? 'owed to you, net'
               : 'you owe, net'}
           </span>
-          {formatAmount(data.people.amount, true)}
-        </span>
+          <Total lines={[data.people.amount]} />
+        </>
       ) : (
         <span className="text-lg font-semibold">All settled</span>
       )}

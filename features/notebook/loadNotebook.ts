@@ -2,11 +2,10 @@ import 'server-only';
 import {
   FEES_QUERY,
   SPENT_QUERY,
-  expenseCategoriesArgs,
   lastPaidFrom,
+  expenseHistoryArgs,
   monthEntriesArgs,
   monthTotalArgs,
-  paidFromHistoryArgs,
   peopleNetArgs,
   recentCategories,
   spentByCategoryArgs,
@@ -49,8 +48,12 @@ const monthViews = (stdout: string): TransactionRowView[] =>
     .reverse();
 
 export const loadNotebook = async () => {
-  const base = await getBaseCurrency();
+  // Whatever needs the base currency waits for it; nothing else does.
+  const basePromise = getBaseCurrency();
+  const inBase = (args: (base: string) => string[]) =>
+    basePromise.then((base) => unsorted(args(base)));
   const [
+    base,
     accounts,
     categoryHistory,
     paidFromHistory,
@@ -60,14 +63,15 @@ export const loadNotebook = async () => {
     byCategory,
     people,
   ] = await Promise.all([
+    basePromise,
     getAccountSuggestions(),
-    unsorted(expenseCategoriesArgs()),
-    unsorted(paidFromHistoryArgs()),
+    unsorted(expenseHistoryArgs()),
+    unsorted(expenseHistoryArgs(true)),
     unsorted(monthEntriesArgs()),
-    unsorted(monthTotalArgs(SPENT_QUERY, base)),
-    unsorted(monthTotalArgs(FEES_QUERY, base)),
-    unsorted(spentByCategoryArgs(base)),
-    unsorted(peopleNetArgs(base)),
+    inBase((base) => monthTotalArgs(SPENT_QUERY, base)),
+    inBase((base) => monthTotalArgs(FEES_QUERY, base)),
+    inBase(spentByCategoryArgs),
+    inBase(peopleNetArgs),
   ]);
   return {
     base,

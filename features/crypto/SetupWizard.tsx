@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { type FormEvent, useState, useRef, useEffect } from 'react';
+import { HOME_PATH } from '@/components/AppShell/publicPaths';
 import '@/features/auth/auth.css';
 import { PasskeyStep } from '@/features/crypto/PasskeyStep';
 import { finalizeEncryption } from '@/features/crypto/actions/finalizeEncryption';
@@ -758,7 +759,7 @@ export function SetupWizard() {
         return;
       }
       // Hard navigate so the session gate sees `ready`.
-      window.location.assign('/notebook');
+      window.location.assign(HOME_PATH);
     } catch (err) {
       setFatalRetryStep('passkey');
       setFatalError(

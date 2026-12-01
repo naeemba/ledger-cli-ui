@@ -2,6 +2,7 @@
 
 import { KeyRound, ShieldCheck } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
+import { HOME_PATH } from '@/components/AppShell/publicPaths';
 import '@/features/auth/auth.css';
 import { resolveCallbackUrl } from '@/features/auth/callbackUrl';
 import { finalizeEncryption } from '@/features/crypto/actions/finalizeEncryption';
@@ -157,7 +158,7 @@ function UnlockForm() {
     try {
       await unlockWithPasskey();
       await finalizeEncryption().catch(() => {});
-      window.location.assign(resolveCallbackUrl('callbackUrl', '/notebook'));
+      window.location.assign(resolveCallbackUrl('callbackUrl', HOME_PATH));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : CRYPTO_COPY.errors.unlockFailed
@@ -185,7 +186,7 @@ function UnlockForm() {
       // not block entry, since the DEK is now in-session and the data layer
       // re-encrypts on the next mutating push regardless.
       await finalizeEncryption().catch(() => {});
-      window.location.assign(resolveCallbackUrl('callbackUrl', '/notebook'));
+      window.location.assign(resolveCallbackUrl('callbackUrl', HOME_PATH));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : CRYPTO_COPY.errors.unlockFailed

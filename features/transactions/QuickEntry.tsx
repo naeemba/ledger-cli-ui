@@ -5,7 +5,7 @@ import { useState, useTransition } from 'react';
 import { QuickTypeForm } from './QuickTypeForm';
 import type { DraftState } from './entry/draftReducer';
 import { QUICK_ENTRY_SPECS, todayLocal } from './quickEntrySpecs';
-import { saveNewTransaction } from './saveNewTransaction';
+import { saveErrorMessage, saveNewTransaction } from './saveNewTransaction';
 import { useDiscardGuard } from './useDiscardGuard';
 import { Button } from '@/components/ui/button';
 import {
@@ -61,10 +61,7 @@ function RepeatTemplate({
       if (result.ok) {
         onDone();
       } else {
-        const fieldError = result.fieldErrors
-          ? Object.values(result.fieldErrors).flat()[0]
-          : undefined;
-        setError(result.formError ?? fieldError ?? 'Could not save.');
+        setError(saveErrorMessage(result));
       }
     });
 

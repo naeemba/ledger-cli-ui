@@ -23,6 +23,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { HOME_PATH } from '@/components/AppShell/publicPaths';
 import { endOfMonth, startOfMonth, toISODate } from '@/utils/date';
 
 export type NavItem = {
@@ -54,7 +55,7 @@ export const getNavSections = (): NavSection[] => {
         {
           id: 'notebook',
           title: 'Notebook',
-          href: '/notebook',
+          href: HOME_PATH,
           match: 'exact',
           description: 'Write what you spent and see this month.',
           icon: NotebookPen,

@@ -2,11 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   FEES_QUERY,
   SPENT_QUERY,
-  expenseCategoriesArgs,
+  expenseHistoryArgs,
   lastPaidFrom,
   monthEntriesArgs,
   monthTotalArgs,
-  paidFromHistoryArgs,
   peopleNetArgs,
   recentCategories,
   spentByCategoryArgs,
@@ -125,13 +124,13 @@ describe('notebook ledger queries', () => {
 
   it('reads the recent categories and the last account paid from', () =>
     withLedgerJournal(JOURNAL, async (run) => {
-      const categories = await run(expenseCategoriesArgs());
+      const categories = await run(expenseHistoryArgs());
       expect(recentCategories(categories, 3)).toEqual([
         'Expenses:Household',
         'Expenses:Food:Groceries',
         'Expenses:Fees',
       ]);
-      expect(lastPaidFrom(await run(paidFromHistoryArgs()))).toBe(
+      expect(lastPaidFrom(await run(expenseHistoryArgs(true)))).toBe(
         'Liabilities:Card'
       );
     }));

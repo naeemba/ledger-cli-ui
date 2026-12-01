@@ -20,14 +20,17 @@ export const isPublicPath = (pathname: string): boolean =>
 // The subset of public paths that should *also* bounce a signed-in visitor to
 // their notebook. This is deliberately narrower than PUBLIC_PATHS: the
 // marketing landing has no use for an authenticated user, so the proxy sends
-// them to `/notebook` on a cheap cookie check.
+// them to `HOME_PATH` on a cheap cookie check.
 //
 // `/account/deleted` is intentionally NOT here. The deletion flow can leave a
 // stale session cookie behind when `authClient.signOut()` fails (the exact case
 // commit 9352138 tolerates), and a presence-only cookie check would then bounce
-// the just-deleted user to `/notebook` instead of the goodbye page —
+// the just-deleted user home instead of the goodbye page —
 // nullifying that fix. The goodbye page must stay reachable even with a stale
 // cookie present, so it is public-for-everyone but never redirected.
+/** Where a signed-in user lands: after sign-in, unlock, setup, and from `/`. */
+export const HOME_PATH = '/notebook';
+
 export const BOUNCE_SIGNED_IN_PATHS = new Set(['/']);
 
 export const bouncesSignedInToHome = (pathname: string): boolean =>
