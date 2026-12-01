@@ -27,7 +27,9 @@ export const previewMonthlyCheck = async (
   targetAccounts: string[]
 ): Promise<MonthlyCheckPreview> => {
   const candidates = drafts
-    .map((draft) => formatTransaction({ ...draft, note: `:${PREVIEW_TAG}:` }))
+    .map((draft, index) =>
+      formatTransaction({ ...draft, note: `${PREVIEW_TAG}: ${index}` })
+    )
     .join('\n\n');
   const stdout = await withLedgerJournal(
     `include ${mainPath}\n\n${candidates}\n`,

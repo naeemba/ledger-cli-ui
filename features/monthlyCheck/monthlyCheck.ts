@@ -17,7 +17,11 @@ export const DEFAULT_FEE_ACCOUNT = 'Expenses:Fees:MovingMoney';
 export const DEFAULT_UNEXPLAINED_ACCOUNT = 'Expenses:Unreconciled';
 const MONTHLY_CHECK_PAYEE = 'Monthly check';
 
-/** Marks the candidate transaction in a preview run, so `reg` prints only it. */
+/**
+ * Marks each candidate transaction in a preview run, so `reg` prints only
+ * them. Its value is the draft's index, printed on every posting, so each
+ * posting can be traced back to the transaction that holds it.
+ */
 export const PREVIEW_TAG = 'LedgeriaMonthlyCheckPreview';
 
 const amountPartsFormat = (expression: string) =>
@@ -52,13 +56,13 @@ export const BOOK_BALANCES_ARGS = [
   amountPartsFormat('amount'),
 ];
 
-/** Every posting ledger computed for the candidate transaction. */
+/** Every posting ledger computed for the candidates, led by its draft's index. */
 export const PREVIEW_ARGS = [
   'register',
   '--limit',
   `has_tag("${PREVIEW_TAG}")`,
   '--format',
-  amountPartsFormat('display_amount'),
+  `%(tag("${PREVIEW_TAG}"))|${amountPartsFormat('display_amount')}`,
 ];
 
 /** One amount as ledger printed it: its account, quantity and commodity. */
@@ -212,16 +216,15 @@ const leafName = (account: string) => account.split(':').at(-1) ?? account;
 const isNegative = (quantity: string) => quantity.startsWith('-');
 
 /**
- * Splits ledger's postings for the candidates into the per-place differences
- * and what each target account takes. A target below zero means more money
+ * One candidate transaction's postings, split into the per-place differences
+ * and what its target account takes. A target below zero means more money
  * than the books expected; the places that grew in that commodity are named,
  * since the likely cause is an income or conversion not entered yet.
  */
-export const summarizePreview = (
-  stdout: string,
+const summarizeTransaction = (
+  postings: LedgerAmount[],
   targetAccounts: string[]
 ): MonthlyCheckPreview => {
-  const postings = parseLedgerAmounts(stdout);
   const isTarget = (posting: LedgerAmount) =>
     targetAccounts.includes(posting.account);
   const booked = postings.filter(isTarget);
@@ -242,4 +245,37 @@ export const summarizePreview = (
         `${leafName(difference.account)} has ${difference.quantity} ${difference.commodity} more than your books. Probably an income or conversion you have not entered yet.`
     );
   return { differences, booked, gains };
+};
+
+/**
+ * Summarizes each candidate transaction on its own, grouped by the draft index
+ * every line starts with: a row marked for one account never warns because of
+ * what another account took. Grouping on the target posting would not do, since
+ * a transaction whose differences cancel out prints none.
+ */
+export const summarizePreview = (
+  stdout: string,
+  targetAccounts: string[]
+): MonthlyCheckPreview => {
+  const postingsByDraft = Map.groupBy(
+    stdout.split('\n').flatMap((line) => {
+      const indexEnd = line.indexOf('|');
+      return parseLedgerAmounts(line.slice(indexEnd + 1)).map((posting) => ({
+        draft: line.slice(0, indexEnd),
+        posting,
+      }));
+    }),
+    (line) => line.draft
+  );
+  const summaries = [...postingsByDraft.values()].map((lines) =>
+    summarizeTransaction(
+      lines.map((line) => line.posting),
+      targetAccounts
+    )
+  );
+  return {
+    differences: summaries.flatMap((summary) => summary.differences),
+    booked: summaries.flatMap((summary) => summary.booked),
+    gains: summaries.flatMap((summary) => summary.gains),
+  };
 };

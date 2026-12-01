@@ -184,6 +184,38 @@ describe('monthly check against the real ledger', () => {
       { account: DEFAULT_UNEXPLAINED_ACCOUNT, quantity: '4', commodity: 'USD' },
     ]);
   });
+
+  // Bank and Cash differ by +5 and -5 USD: as fees they cancel out, and ledger
+  // prints no fee posting for them. Savings grew by 4 USD, so its unexplained
+  // posting is negative. That must warn about Savings alone, never about Bank.
+  it('warns on a row only from its own transaction', async () => {
+    const cancellingPath = path.join(directory, 'cancelling.ledger');
+    await fs.writeFile(
+      cancellingPath,
+      [
+        '2026/01/01 Opening',
+        '    Assets:Bank                      USD 100',
+        '    Assets:Cash                      USD 10',
+        '    Assets:Savings                   USD 50',
+        '    Equity:Opening',
+        '',
+      ].join('\n')
+    );
+    const feeRows = [
+      place('Assets:Bank', 'USD', '105'),
+      place('Assets:Cash', 'USD', '5'),
+    ];
+    const alone = await previewOf(cancellingPath, feeRows);
+    const withUnexplained = await previewOf(cancellingPath, [
+      ...feeRows,
+      { ...place('Assets:Savings', 'USD', '54'), target: 'unexplained' },
+    ]);
+    expect(alone.gains).toEqual([]);
+    expect(withUnexplained.gains).toEqual([
+      ...alone.gains,
+      'Savings has 4 USD more than your books. Probably an income or conversion you have not entered yet.',
+    ]);
+  });
 });
 
 describe('buildMonthlyCheckDrafts', () => {
