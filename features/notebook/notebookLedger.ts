@@ -105,9 +105,17 @@ const newestFirst = (stdout: string): string[] => totalLines(stdout).reverse();
 export const recentCategories = (stdout: string, limit: number): string[] =>
   [...new Set(newestFirst(stdout))].slice(0, limit);
 
+// A person's debt account sits beside an expense someone else paid for you;
+// it is not an account you pay from, so it never becomes the default.
+const isDebtAccount = (account: string) =>
+  account.startsWith(`${RECEIVABLE_ROOT}:`) ||
+  account.startsWith(`${PAYABLE_ROOT}:`);
+
 /** The money account the newest expense was paid from, or '' if none. */
 export const lastPaidFrom = (stdout: string): string =>
   newestFirst(stdout).find((account) => {
     const role = classifyAccount(account);
-    return role === 'asset' || role === 'liability';
+    return (
+      (role === 'asset' || role === 'liability') && !isDebtAccount(account)
+    );
   }) ?? '';

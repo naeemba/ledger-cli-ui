@@ -93,6 +93,14 @@ export default function NotebookEntryLine({
       </div>
 
       <div className="flex flex-col gap-1.5">
+        <AccountField
+          label="What for"
+          role="expense"
+          accounts={accounts}
+          value={fields.spentOn}
+          onChange={(spentOn) => update({ spentOn })}
+          placeholder="Search categories"
+        />
         {chips.length > 0 && (
           <div
             role="group"
@@ -115,14 +123,6 @@ export default function NotebookEntryLine({
             ))}
           </div>
         )}
-        <AccountField
-          label="What for"
-          role="expense"
-          accounts={accounts}
-          value={fields.spentOn}
-          onChange={(spentOn) => update({ spentOn })}
-          placeholder="Search categories"
-        />
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">

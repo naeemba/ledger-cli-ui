@@ -135,6 +135,11 @@ describe('notebook ledger queries', () => {
       );
     }));
 
+  it('never defaults to a debt account someone else paid from', () => {
+    const history = ['Assets:Bank', 'Liabilities:Payable:Sara'].join('\n');
+    expect(lastPaidFrom(history)).toBe('Assets:Bank');
+  });
+
   it('reads no last account from a journal with no expenses', () => {
     expect(lastPaidFrom('')).toBe('');
     expect(recentCategories('', 8)).toEqual([]);
