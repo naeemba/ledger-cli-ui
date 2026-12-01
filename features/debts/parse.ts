@@ -1,3 +1,7 @@
+import {
+  FIELD_SEPARATOR,
+  RECORD_SEPARATOR,
+} from '@/features/transactions/row/registerRows';
 import type { BalanceRow } from '@/lib/balance/parse';
 
 export const RECEIVABLE_ROOT = 'Assets:Receivable';
@@ -94,18 +98,16 @@ export const parseNet = (stdout: string): DebtAmount | null => {
   };
 };
 
-// Framing that can't occur in ledger's rendered amounts: a record separator
-// before each row and a unit separator between fields.
-const RECORD = '\x1e';
-const FIELD = '\x1f';
-
 /**
  * One person's net per commodity, as booked (no `-X`). `quantity()` can't read
  * a multi-commodity total, so ledger groups by commodity: a bare header line
  * per group, then one collapsed row per transaction whose running total is that
  * commodity's net so far. The key is the posting's own commodity: a total
  * that nets to zero renders with none, which would leave a settled commodity's
- * last non-zero row standing as its net. `side` lets a caller flip the sign (`--amount
+ * last non-zero row standing as its net. The magnitude is `abs(scrub(...))`,
+ * not `scrub(abs(...))`: a cross-currency repayment books a lot on the
+ * person's account, and `abs` before `scrub` would take each lot's magnitude
+ * before merging them (AUD -350 and a +100 lot read 450, not 250). `side` lets a caller flip the sign (`--amount
  * -amount` reads it from the other person's side). `--` stops option parsing
  * so a person name can't smuggle a flag.
  */
@@ -119,7 +121,7 @@ export const netByCommodityArgs = (
   'commodity',
   '--collapse',
   '--format',
-  `${RECORD}%(quantity(scrub(display_total)))${FIELD}%(commodity)${FIELD}%(scrub(abs(display_total)))\n`,
+  `${RECORD_SEPARATOR}%(quantity(scrub(display_total)))${FIELD_SEPARATOR}%(commodity)${FIELD_SEPARATOR}%(abs(scrub(display_total)))\n`,
   '--',
   ...personPatterns(person),
 ];
@@ -131,11 +133,11 @@ export const netByCommodityArgs = (
  */
 export const parseNetByCommodity = (stdout: string): DebtAmount[] => {
   const lastByCommodity = new Map<string, DebtAmount>();
-  for (const record of stdout.split(RECORD)) {
+  for (const record of stdout.split(RECORD_SEPARATOR)) {
     // A group header follows the previous row on its own line; keep line one.
     const [quantityText, commodity, amount] = (
       record.split('\n')[0] ?? ''
-    ).split(FIELD);
+    ).split(FIELD_SEPARATOR);
     if (amount === undefined) continue;
     const quantity = Number(quantityText);
     lastByCommodity.set(commodity.trim(), {
