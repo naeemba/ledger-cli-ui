@@ -15,7 +15,7 @@ const DEFINITIONS = `commodity BTC
 \tnomarket
 `;
 
-const render = async (definitions: string) => {
+const render = async (definitions: string, editable = true) => {
   const journal = `${definitions}
 2024/02/21 network fee
     Expenses:Fees              0.00003744 BTC
@@ -27,7 +27,7 @@ const render = async (definitions: string) => {
   const rows = parseCommodityBlocks(definitions).map((block) => ({
     ...block,
     file: 'definitions.ledger',
-    editable: true,
+    editable,
   }));
   return renderToStaticMarkup(
     <CommoditiesView
@@ -46,6 +46,12 @@ describe('CommoditiesView precision warning', () => {
       'BTC shows 2 decimals, but your journal uses up to 8.'
     );
     expect(html).toContain('>Raise to 8</button>');
+  });
+
+  it('warns without a Raise button on a row it cannot rewrite', async () => {
+    const html = await render(DEFINITIONS, false);
+    expect(html).toContain('your journal uses up to 8');
+    expect(html).not.toContain('Raise to');
   });
 
   it('stays quiet once BTC shows 8 decimals', async () => {
