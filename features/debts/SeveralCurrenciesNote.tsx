@@ -15,6 +15,6 @@ export const SeveralCurrenciesNote = ({
     <p className="text-xs text-muted-foreground">
       Balances in several currencies. If a repayment was entered in a different
       currency than the debt, delete that entry and record it again with Settle
-      up, under paid in another currency.
+      up, filling in the amount in the other currency.
     </p>
   ) : null;
