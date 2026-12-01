@@ -1,45 +1,11 @@
+import NotebookPeople from './NotebookPeople';
 import NotebookTotal from './NotebookTotal';
+import NotebookUnavailable from './NotebookUnavailable';
 import type { NotebookData } from './loadNotebook';
-import { directionClass } from '@/features/debts/parse';
+import { label, tile } from './notebookStyles';
 import Link from 'next/link';
 
-export const label =
-  'text-xs font-medium uppercase tracking-wider text-muted-foreground';
-const tile =
-  'flex flex-col gap-1 rounded-2xl border border-border bg-card p-4 shadow-sm';
 const linkTile = `${tile} hover:bg-accent`;
-
-// What a number that failed to load shows: the way to its own page.
-const Unavailable = ({ page }: { page: string }) => (
-  <span className="text-sm text-muted-foreground">
-    Could not load. See {page} ›
-  </span>
-);
-
-const People = ({ people }: { people: NotebookData['people'] }) => {
-  if (!people) return <Unavailable page="Debts" />;
-  if (people.lines.length > 0)
-    return (
-      <>
-        <span className="text-xs text-muted-foreground">
-          net, in several currencies
-        </span>
-        <NotebookTotal lines={people.lines} />
-      </>
-    );
-  if (!people.net)
-    return <span className="text-lg font-semibold">All settled</span>;
-  return (
-    <>
-      <span className={`text-xs ${directionClass(people.net.direction)}`}>
-        {people.net.direction === 'owes-you'
-          ? 'owed to you, net'
-          : 'you owe, net'}
-      </span>
-      <NotebookTotal lines={[people.net.amount]} />
-    </>
-  );
-};
 
 /** This month's three numbers: spent (by category), fees, and people. */
 const NotebookNumbers = ({ data }: { data: NotebookData }) => (
@@ -59,8 +25,8 @@ const NotebookNumbers = ({ data }: { data: NotebookData }) => (
         <ul className="mt-2 flex flex-col gap-1 text-sm">
           {!data.byCategory && (
             <li>
-              <Link href="/monthly" className="text-muted-foreground">
-                Could not load. See Monthly ›
+              <Link href="/monthly">
+                <NotebookUnavailable page="Monthly" />
               </Link>
             </li>
           )}
@@ -81,7 +47,7 @@ const NotebookNumbers = ({ data }: { data: NotebookData }) => (
     ) : (
       <Link href="/monthly" className={linkTile}>
         <span className={label}>Spent this month</span>
-        <Unavailable page="Monthly" />
+        <NotebookUnavailable page="Monthly" />
       </Link>
     )}
     <Link href="/monthly-check" className={linkTile}>
@@ -89,12 +55,12 @@ const NotebookNumbers = ({ data }: { data: NotebookData }) => (
       {data.fees ? (
         <NotebookTotal lines={data.fees} />
       ) : (
-        <Unavailable page="Monthly check" />
+        <NotebookUnavailable page="Monthly check" />
       )}
     </Link>
     <Link href="/debts" className={linkTile}>
       <span className={label}>People</span>
-      <People people={data.people} />
+      <NotebookPeople people={data.people} />
     </Link>
   </section>
 );

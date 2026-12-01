@@ -1,6 +1,7 @@
 import NotebookEntryLine from './NotebookEntryLine';
-import NotebookNumbers, { label } from './NotebookNumbers';
+import NotebookNumbers from './NotebookNumbers';
 import { type NotebookData, loadNotebook } from './loadNotebook';
+import { label } from './notebookStyles';
 import LedgerErrorCard from '@/components/LedgerErrorCard';
 import PageContainer from '@/components/PageContainer';
 import RegisterList from '@/features/transactions/row/RegisterList';
