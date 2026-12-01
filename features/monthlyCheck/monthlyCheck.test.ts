@@ -15,9 +15,12 @@ import { formatTransaction } from '@/lib/transactions/schema';
 
 // The card's rehearsal: 0.1 BTC opened in Wallet1, 0.05 BTC sold on LBank for
 // 4,500 USDT, 195 USDT sent to a cousin, and the transfers between the
-// owner's own wallets never recorded.
+// owner's own wallets never recorded. The bank holds a savings sub-account,
+// whose money must not show up again in the bank's own row.
 const REHEARSAL = `2026/01/01 Opening
     Assets:Crypto:Wallet1            BTC 0.1
+    Assets:Bank                      USD 100
+    Assets:Bank:Savings              USD 50
     Equity:Opening
 
 2026/02/01 Sell BTC on LBank
@@ -78,6 +81,8 @@ describe('monthly check against the real ledger', () => {
     expect(parseLedgerAmounts(stdout)).toEqual([
       { account: 'Assets:Crypto:LBank', quantity: '-0.05', commodity: 'BTC' },
       { account: 'Assets:Crypto:Wallet1', quantity: '0.1', commodity: 'BTC' },
+      { account: 'Assets:Bank', quantity: '100', commodity: 'USD' },
+      { account: 'Assets:Bank:Savings', quantity: '50', commodity: 'USD' },
       { account: 'Assets:Crypto:LBank', quantity: '4305', commodity: 'USDT' },
       { account: 'Assets:Crypto:Wallet2', quantity: '-10', commodity: 'USDT' },
     ]);
@@ -128,6 +133,18 @@ describe('monthly check against the real ledger', () => {
       'LBank has 120 USDT more than your books. Probably an income or conversion you have not entered yet.',
     ]);
   });
+
+  it('books nothing when a parent and its sub-account match the books', async () => {
+    const preview = await previewMonthlyCheck(
+      mainPath,
+      draftOf([
+        place('Assets:Bank', 'USD', '100'),
+        place('Assets:Bank:Savings', 'USD', '50'),
+      ]),
+      DEFAULT_FEE_ACCOUNT
+    );
+    expect(preview).toEqual({ differences: [], fees: [], gains: [] });
+  });
 });
 
 describe('buildMonthlyCheckDraft', () => {
@@ -153,6 +170,13 @@ describe('buildMonthlyCheckDraft', () => {
     expect(
       buildMonthlyCheckDraft(input({ feeAccount: 'Equity:Adjustments' }))
     ).toMatchObject({ ok: false });
+  });
+
+  it('refuses a body that is not a check', () => {
+    expect(buildMonthlyCheckDraft({ ...input({}), places: null })).toEqual({
+      ok: false,
+      message: 'The check could not be read.',
+    });
   });
 
   it('names the row a bad amount came from', () => {

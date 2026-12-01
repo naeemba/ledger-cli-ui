@@ -7,12 +7,16 @@ import type {
   LedgerAmount,
   MonthlyCheckPreview,
 } from './monthlyCheck';
+import Combobox from '@/components/Combobox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { TableScroll } from '@/components/ui/table';
 import DecimalsHint from '@/features/transactions/DecimalsHint';
-import { AccountField } from '@/features/transactions/entry/typeForms/fields';
+import {
+  AccountField,
+  Field,
+} from '@/features/transactions/entry/typeForms/fields';
 import { toISODate } from '@/utils/date';
 
 type Props = {
@@ -31,7 +35,8 @@ type Outcome =
   | { kind: 'error'; message: string }
   | { kind: 'saved' };
 
-const show = (amount: LedgerAmount) => `${amount.commodity} ${amount.quantity}`;
+const formatLedgerAmount = (amount: LedgerAmount) =>
+  `${amount.commodity} ${amount.quantity}`;
 
 const MonthlyCheckView = ({
   balances,
@@ -51,6 +56,11 @@ const MonthlyCheckView = ({
   const [pending, startTransition] = useTransition();
 
   const preview = outcome?.kind === 'preview' ? outcome.preview : null;
+  // Offered when adding a place: ledger commodities are case-sensitive, so a
+  // typed `usdt` next to the books' `USDT` would start a second commodity.
+  const commodities = [
+    ...new Set(balances.map((balance) => balance.commodity)),
+  ];
   const booksByKey = new Map(
     balances.map((balance) => [keyOf(balance), balance])
   );
@@ -105,7 +115,11 @@ const MonthlyCheckView = ({
       commodity: newPlace.commodity.trim(),
     };
     if (!place.account || !place.commodity) return;
-    setAdded((current) => [...current, place]);
+    setAdded((current) =>
+      current.some((existing) => keyOf(existing) === keyOf(place))
+        ? current
+        : [...current, place]
+    );
     setHidden((current) => current.filter((key) => key !== keyOf(place)));
     setNewPlace({ account: '', commodity: '' });
     edited();
@@ -207,19 +221,17 @@ const MonthlyCheckView = ({
             }
           />
         </div>
-        <div className="w-28 space-y-1">
-          <Label htmlFor="monthly-check-new-commodity">Commodity</Label>
-          <Input
-            id="monthly-check-new-commodity"
-            placeholder="USDT"
-            value={newPlace.commodity}
-            onChange={(event) =>
-              setNewPlace((current) => ({
-                ...current,
-                commodity: event.target.value,
-              }))
-            }
-          />
+        <div className="w-36">
+          <Field label="Commodity">
+            <Combobox
+              value={newPlace.commodity}
+              options={commodities}
+              placeholder="Commodity"
+              onChange={(commodity) =>
+                setNewPlace((current) => ({ ...current, commodity }))
+              }
+            />
+          </Field>
         </div>
         <Button variant="outline" onClick={addPlace}>
           Add row
@@ -261,7 +273,7 @@ const MonthlyCheckView = ({
             <p>
               Goes to {feeAccount}:{' '}
               <span className="font-medium tabular-nums">
-                {preview.fees.map(show).join(' + ')}
+                {preview.fees.map(formatLedgerAmount).join(' + ')}
               </span>
             </p>
           )}

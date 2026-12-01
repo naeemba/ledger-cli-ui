@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { classifyAccount } from '@/features/transactions/entry/types/accountRole';
 import {
   transactionDraftSchema,
@@ -18,14 +19,19 @@ const MONTHLY_CHECK_PAYEE = 'Monthly check';
 /** Marks the candidate transaction in a preview run, so `reg` prints only it. */
 export const PREVIEW_TAG = 'LedgeriaMonthlyCheckPreview';
 
-const AMOUNT_PARTS = (expression: string) =>
+const amountPartsFormat = (expression: string) =>
   `%(account)|%(quantity(scrub(${expression})))|%(commodity(scrub(${expression})))\n`;
 
 /**
  * Every Assets account except receivables (money owed to the owner is not in
  * a place they can look at), one line per account and commodity it holds.
- * `--group-by commodity` splits a multi-commodity balance so each line's total
+ * `--group-by commodity` splits a multi-commodity balance so each line's amount
  * is a single amount ledger can hand back as quantity and commodity.
+ *
+ * Each line is the account's own balance (`amount`), not its total with
+ * sub-accounts (`display_total`): a balance assignment sets the own balance,
+ * so listing the total would make `Assets:Bank` show its savings sub-account's
+ * money too, and typing that number back would book it as a gain.
  */
 export const BOOK_BALANCES_ARGS = [
   'balance',
@@ -38,7 +44,7 @@ export const BOOK_BALANCES_ARGS = [
   '--group-by',
   'commodity',
   '--format',
-  AMOUNT_PARTS('display_total'),
+  amountPartsFormat('amount'),
 ];
 
 /** Every posting ledger computed for the candidate transaction. */
@@ -47,7 +53,7 @@ export const PREVIEW_ARGS = [
   '--limit',
   `has_tag("${PREVIEW_TAG}")`,
   '--format',
-  AMOUNT_PARTS('display_amount'),
+  amountPartsFormat('display_amount'),
 ];
 
 /** One amount as ledger printed it: its account, quantity and commodity. */
@@ -76,17 +82,21 @@ export const parseLedgerAmounts = (stdout: string): LedgerAmount[] =>
   });
 
 /** A place's balance as the owner read it off its app; empty means unchecked. */
-export type CheckedPlace = {
-  account: string;
-  commodity: string;
-  amount: string;
-};
+const checkedPlaceSchema = z.object({
+  account: z.string(),
+  commodity: z.string(),
+  amount: z.string(),
+});
 
-export type MonthlyCheckInput = {
-  date: string;
-  feeAccount: string;
-  places: CheckedPlace[];
-};
+/** What the page sends; parsed here since a server action takes any body. */
+const monthlyCheckInputSchema = z.object({
+  date: z.string(),
+  feeAccount: z.string(),
+  places: z.array(checkedPlaceSchema),
+});
+
+export type CheckedPlace = z.infer<typeof checkedPlaceSchema>;
+export type MonthlyCheckInput = z.infer<typeof monthlyCheckInputSchema>;
 
 /**
  * The one transaction the check writes: a balance assignment (`= CUR amt`,
@@ -94,8 +104,15 @@ export type MonthlyCheckInput = {
  * the difference in every commodity at once. Places left empty write nothing.
  */
 export const buildMonthlyCheckDraft = (
-  input: MonthlyCheckInput
-): { ok: true; draft: TransactionDraft } | { ok: false; message: string } => {
+  body: unknown
+):
+  | { ok: true; draft: TransactionDraft; feeAccount: string }
+  | { ok: false; message: string } => {
+  const parsedInput = monthlyCheckInputSchema.safeParse(body);
+  if (!parsedInput.success) {
+    return { ok: false, message: 'The check could not be read.' };
+  }
+  const input = parsedInput.data;
   const feeAccount = input.feeAccount.trim();
   if (classifyAccount(feeAccount) !== 'expense') {
     return {
@@ -132,7 +149,7 @@ export const buildMonthlyCheckDraft = (
         : issue.message,
     };
   }
-  return { ok: true, draft: parsed.data };
+  return { ok: true, draft: parsed.data, feeAccount };
 };
 
 export type MonthlyCheckPreview = {
