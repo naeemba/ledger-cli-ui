@@ -51,7 +51,7 @@ export const maskJournalDirectory = (text: string, dir: string): string =>
  * line instead. Falls back to the first non-empty line when there is no
  * `Error:` marker.
  */
-const sanitize = (stderr: string): string => {
+export const sanitizeLedgerError = (stderr: string): string => {
   const lines = stderr.split('\n').map(redactLedgerPaths);
   const nonEmpty = lines.filter((l) => l.trim());
   if (nonEmpty.length === 0) return 'unknown error';
@@ -102,7 +102,9 @@ export const verifyJournalParseable = async (
     const err = e as { stderr?: string; message?: string };
     return {
       ok: false,
-      message: sanitize(err.stderr ?? err.message ?? 'unknown error'),
+      message: sanitizeLedgerError(
+        err.stderr ?? err.message ?? 'unknown error'
+      ),
     };
   }
 };

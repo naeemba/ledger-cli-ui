@@ -10,6 +10,7 @@ import { auditService, auditRequestMeta } from '@/lib/audit';
 import { requireUser } from '@/lib/auth/require-user';
 import { journalRepository, journalService } from '@/lib/journal';
 import { getJournalDirSize } from '@/lib/journal/quota';
+import { sanitizeLedgerError } from '@/lib/journal/verify';
 import { rateLimit, READ, WRITE, RATE_LIMIT_MESSAGE } from '@/lib/rate-limit';
 import { userSettingService } from '@/lib/settings/instances';
 import { revalidatePath } from 'next/cache';
@@ -39,10 +40,10 @@ export async function previewMonthlyCheckAction(
       )),
     };
   } catch (error) {
-    const stderr = (error as { stderr?: string }).stderr?.trim();
+    const { stderr } = error as { stderr?: string };
     return {
       ok: false,
-      message: `Ledger rejected the check: ${stderr || 'unknown error'}`,
+      message: `Ledger rejected the check: ${sanitizeLedgerError(stderr ?? '')}`,
     };
   }
 }

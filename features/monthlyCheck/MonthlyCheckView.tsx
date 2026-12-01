@@ -12,12 +12,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { TableScroll } from '@/components/ui/table';
 import DecimalsHint from '@/features/transactions/DecimalsHint';
+import { AccountField } from '@/features/transactions/entry/typeForms/fields';
 import { toISODate } from '@/utils/date';
 
 type Props = {
   balances: LedgerAmount[];
-  assetAccounts: string[];
-  expenseAccounts: string[];
+  accounts: string[];
   feeAccount: string;
 };
 
@@ -25,12 +25,17 @@ type Place = { account: string; commodity: string };
 
 const keyOf = (place: Place) => `${place.account}|${place.commodity}`;
 
+/** What the panel under the table shows: ledger's last answer, or a result. */
+type Outcome =
+  | { kind: 'preview'; preview: MonthlyCheckPreview }
+  | { kind: 'error'; message: string }
+  | { kind: 'saved' };
+
 const show = (amount: LedgerAmount) => `${amount.commodity} ${amount.quantity}`;
 
 const MonthlyCheckView = ({
   balances,
-  assetAccounts,
-  expenseAccounts,
+  accounts,
   feeAccount: rememberedFeeAccount,
 }: Props) => {
   const [amounts, setAmounts] = useState<Record<string, string>>({});
@@ -42,26 +47,26 @@ const MonthlyCheckView = ({
   });
   const [feeAccount, setFeeAccount] = useState(rememberedFeeAccount);
   const [date, setDate] = useState(() => toISODate(new Date()));
-  const [preview, setPreview] = useState<MonthlyCheckPreview | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const booksByKey = new Map(balances.map((b) => [keyOf(b), b]));
+  const preview = outcome?.kind === 'preview' ? outcome.preview : null;
+  const booksByKey = new Map(
+    balances.map((balance) => [keyOf(balance), balance])
+  );
   const places: Place[] = [
     ...balances,
     ...added.filter((place) => !booksByKey.has(keyOf(place))),
   ].filter((place) => !hidden.includes(keyOf(place)));
   const differenceByKey = new Map(
-    (preview?.differences ?? []).map((d) => [keyOf(d), d])
+    (preview?.differences ?? []).map((difference) => [
+      keyOf(difference),
+      difference,
+    ])
   );
 
   // Any edit makes ledger's last answer stale.
-  const edited = () => {
-    setPreview(null);
-    setMessage(null);
-    setSaved(false);
-  };
+  const edited = () => setOutcome(null);
 
   const input = () => ({
     date,
@@ -75,22 +80,23 @@ const MonthlyCheckView = ({
   const runPreview = () =>
     startTransition(async () => {
       const result = await previewMonthlyCheckAction(input());
-      setMessage(result.ok ? null : result.message);
-      setPreview(result.ok ? result : null);
+      setOutcome(
+        result.ok
+          ? { kind: 'preview', preview: result }
+          : { kind: 'error', message: result.message }
+      );
     });
 
   const save = () =>
     startTransition(async () => {
       const result = await saveMonthlyCheckAction(input());
       if (!result.ok) {
-        setMessage(result.message);
+        setOutcome({ kind: 'error', message: result.message });
         return;
       }
       setAmounts({});
       setAdded([]);
-      setPreview(null);
-      setMessage(null);
-      setSaved(true);
+      setOutcome({ kind: 'saved' });
     });
 
   const addPlace = () => {
@@ -138,10 +144,10 @@ const MonthlyCheckView = ({
                       inputMode="decimal"
                       className="w-36"
                       value={amount}
-                      onChange={(e) => {
+                      onChange={(event) => {
                         setAmounts((current) => ({
                           ...current,
-                          [key]: e.target.value,
+                          [key]: event.target.value,
                         }));
                         edited();
                       }}
@@ -153,11 +159,8 @@ const MonthlyCheckView = ({
                     />
                   </td>
                   <td className="py-2 text-right tabular-nums">
-                    {difference
-                      ? difference.quantity
-                      : preview && amount.trim() !== ''
-                        ? '0'
-                        : ''}
+                    {difference?.quantity ??
+                      (preview && amount.trim() !== '' ? '0' : '')}
                   </td>
                   <td className="py-1 text-right">
                     <Button
@@ -183,32 +186,26 @@ const MonthlyCheckView = ({
           variant="link"
           size="sm"
           className="self-start"
-          onClick={() => setHidden([])}
+          onClick={() => {
+            setHidden([]);
+            edited();
+          }}
         >
           Show {hidden.length} hidden place{hidden.length === 1 ? '' : 's'}
         </Button>
       )}
 
       <div className="flex flex-wrap items-end gap-2">
-        <div className="space-y-1">
-          <Label htmlFor="monthly-check-new-account">Add a place</Label>
-          <Input
-            id="monthly-check-new-account"
-            list="monthly-check-asset-accounts"
-            placeholder="Assets:Crypto:LBank"
+        <div className="min-w-64">
+          <AccountField
+            label="Add a place"
+            role="asset"
+            accounts={accounts}
             value={newPlace.account}
-            onChange={(e) =>
-              setNewPlace((current) => ({
-                ...current,
-                account: e.target.value,
-              }))
+            onChange={(account) =>
+              setNewPlace((current) => ({ ...current, account }))
             }
           />
-          <datalist id="monthly-check-asset-accounts">
-            {assetAccounts.map((account) => (
-              <option key={account} value={account} />
-            ))}
-          </datalist>
         </div>
         <div className="w-28 space-y-1">
           <Label htmlFor="monthly-check-new-commodity">Commodity</Label>
@@ -216,10 +213,10 @@ const MonthlyCheckView = ({
             id="monthly-check-new-commodity"
             placeholder="USDT"
             value={newPlace.commodity}
-            onChange={(e) =>
+            onChange={(event) =>
               setNewPlace((current) => ({
                 ...current,
-                commodity: e.target.value,
+                commodity: event.target.value,
               }))
             }
           />
@@ -236,30 +233,23 @@ const MonthlyCheckView = ({
             id="monthly-check-date"
             type="date"
             value={date}
-            onChange={(e) => {
-              setDate(e.target.value);
+            onChange={(event) => {
+              setDate(event.target.value);
               edited();
             }}
           />
         </div>
-        <div className="min-w-64 flex-1 space-y-1">
-          <Label htmlFor="monthly-check-fee-account">
-            Book the difference to
-          </Label>
-          <Input
-            id="monthly-check-fee-account"
-            list="monthly-check-expense-accounts"
+        <div className="min-w-64 flex-1">
+          <AccountField
+            label="Book the difference to"
+            role="expense"
+            accounts={accounts}
             value={feeAccount}
-            onChange={(e) => {
-              setFeeAccount(e.target.value);
+            onChange={(account) => {
+              setFeeAccount(account);
               edited();
             }}
           />
-          <datalist id="monthly-check-expense-accounts">
-            {expenseAccounts.map((account) => (
-              <option key={account} value={account} />
-            ))}
-          </datalist>
         </div>
       </div>
 
@@ -286,8 +276,10 @@ const MonthlyCheckView = ({
           ))}
         </div>
       )}
-      {message && <p className="text-sm text-destructive">{message}</p>}
-      {saved && (
+      {outcome?.kind === 'error' && (
+        <p className="text-sm text-destructive">{outcome.message}</p>
+      )}
+      {outcome?.kind === 'saved' && (
         <p className="text-sm text-green-600">
           Saved. The books now match what you typed.
         </p>

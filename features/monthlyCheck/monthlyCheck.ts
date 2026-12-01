@@ -1,3 +1,4 @@
+import { classifyAccount } from '@/features/transactions/entry/types/accountRole';
 import {
   transactionDraftSchema,
   type TransactionDraft,
@@ -12,7 +13,7 @@ import {
  */
 
 export const DEFAULT_FEE_ACCOUNT = 'Expenses:Fees:MovingMoney';
-export const MONTHLY_CHECK_PAYEE = 'Monthly check';
+const MONTHLY_CHECK_PAYEE = 'Monthly check';
 
 /** Marks the candidate transaction in a preview run, so `reg` prints only it. */
 export const PREVIEW_TAG = 'LedgeriaMonthlyCheckPreview';
@@ -87,8 +88,6 @@ export type MonthlyCheckInput = {
   places: CheckedPlace[];
 };
 
-const isExpensesAccount = (account: string) => /^Expenses(:|$)/.test(account);
-
 /**
  * The one transaction the check writes: a balance assignment (`= CUR amt`,
  * blank amount) per place the owner typed, and one blank posting that takes
@@ -98,7 +97,7 @@ export const buildMonthlyCheckDraft = (
   input: MonthlyCheckInput
 ): { ok: true; draft: TransactionDraft } | { ok: false; message: string } => {
   const feeAccount = input.feeAccount.trim();
-  if (!isExpensesAccount(feeAccount)) {
+  if (classifyAccount(feeAccount) !== 'expense') {
     return {
       ok: false,
       message: 'The difference must go to an Expenses account.',
@@ -160,16 +159,22 @@ export const summarizePreview = (
   feeAccount: string
 ): MonthlyCheckPreview => {
   const postings = parseLedgerAmounts(stdout);
-  const fees = postings.filter((p) => p.account === feeAccount);
-  const differences = postings.filter((p) => p.account !== feeAccount);
+  const fees = postings.filter((posting) => posting.account === feeAccount);
+  const differences = postings.filter(
+    (posting) => posting.account !== feeAccount
+  );
   const gains = fees
     .filter((fee) => isNegative(fee.quantity))
     .flatMap((fee) =>
       differences
-        .filter((d) => d.commodity === fee.commodity && !isNegative(d.quantity))
+        .filter(
+          (difference) =>
+            difference.commodity === fee.commodity &&
+            !isNegative(difference.quantity)
+        )
         .map(
-          (d) =>
-            `${leafName(d.account)} has ${d.quantity} ${d.commodity} more than your books. Probably an income or conversion you have not entered yet.`
+          (difference) =>
+            `${leafName(difference.account)} has ${difference.quantity} ${difference.commodity} more than your books. Probably an income or conversion you have not entered yet.`
         )
     );
   return { differences, fees, gains };

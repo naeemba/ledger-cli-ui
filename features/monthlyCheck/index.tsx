@@ -39,8 +39,7 @@ const MonthlyCheck = async () => {
       </div>
       <MonthlyCheckView
         balances={parseLedgerAmounts(balancesStdout)}
-        assetAccounts={accounts.filter((a) => a.startsWith('Assets:'))}
-        expenseAccounts={accounts.filter((a) => a.startsWith('Expenses:'))}
+        accounts={accounts}
         feeAccount={setting?.monthlyCheckFeeAccount ?? DEFAULT_FEE_ACCOUNT}
       />
     </PageContainer>
