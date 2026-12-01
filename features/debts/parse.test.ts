@@ -51,29 +51,29 @@ describe('peopleFromBalance', () => {
 
 describe('parseNet reads the final running-total line', () => {
   it('positive net → owes you', () => {
-    expect(parseNet('Carol', '10|$|$ 10.00\n-100|$|$ 100.00\n')).toEqual({
-      person: 'Carol',
+    expect(parseNet('10|$|$ 10.00\n-100|$|$ 100.00\n')).toEqual({
       quantity: -100,
+      commodity: '$',
       amount: '$ 100.00',
       direction: 'you-owe',
     });
   });
 
   it('positive net → owes you (direction from sign)', () => {
-    expect(parseNet('Alex', '50|$|$ 50.00\n30|$|$ 30.00\n')).toEqual({
-      person: 'Alex',
+    expect(parseNet('50|$|$ 50.00\n30|$|$ 30.00\n')).toEqual({
       quantity: 30,
+      commodity: '$',
       amount: '$ 30.00',
       direction: 'owes-you',
     });
   });
 
   it('nets to zero → hidden (null)', () => {
-    expect(parseNet('Alex', '30|$|$ 30.00\n0|$|$ 0.00\n')).toBeNull();
+    expect(parseNet('30|$|$ 30.00\n0|$|$ 0.00\n')).toBeNull();
   });
 
   it('no matching postings → null', () => {
-    expect(parseNet('Zed', '\n')).toBeNull();
-    expect(parseNet('Zed', '')).toBeNull();
+    expect(parseNet('\n')).toBeNull();
+    expect(parseNet('')).toBeNull();
   });
 });

@@ -1,5 +1,7 @@
+import { NativeBalances } from './NativeBalances';
+import { SeveralCurrenciesNote } from './SeveralCurrenciesNote';
 import { getPersonDebts } from './getPersonDebts';
-import { directionClass } from './parse';
+import { directionClass, directionLabel } from './parse';
 import { personDebtsPath } from './personDebtsPath';
 import ExportButton from '@/components/ExportButton';
 import Help from '@/components/Help';
@@ -84,18 +86,22 @@ const Debts = async () => {
                       <span
                         className={`ml-2 text-xs ${directionClass(debt.direction)}`}
                       >
-                        {debt.direction === 'owes-you' ? 'owes you' : 'you owe'}
+                        {directionLabel(debt.direction)}
                       </span>
                       {shared.has(debt.person) && (
                         <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
                           Shared
                         </span>
                       )}
+                      <SeveralCurrenciesNote balances={debt.balances} />
                     </td>
                     <td
                       className={`whitespace-nowrap text-right tabular-nums ${directionClass(debt.direction)}`}
                     >
                       {debt.amount}
+                      <div className="mt-1 text-xs">
+                        <NativeBalances balances={debt.balances} />
+                      </div>
                     </td>
                   </tr>
                 ))

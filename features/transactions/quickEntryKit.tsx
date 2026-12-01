@@ -13,7 +13,7 @@ import type { TransferFields } from './entry/types/transfer';
 
 export type QuickEntryContext = { accounts: string[]; defaultCurrency: string };
 
-type FieldsProps<F> = {
+export type FieldsProps<F> = {
   fields: F;
   update: (patch: Partial<F>) => void;
 } & QuickEntryContext;
