@@ -172,7 +172,7 @@ const newestFirst = (stdout: string): string[] => totalLines(stdout).reverse();
 export const recentCategories = (stdout: string, limit: number): string[] =>
   [...new Set(newestFirst(stdout))].slice(0, limit);
 
-export const CHIP_COUNT = 8;
+const CHIP_COUNT = 8;
 export const HOUSEHOLD = 'Expenses:Household';
 
 /**
