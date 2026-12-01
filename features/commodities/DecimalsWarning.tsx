@@ -2,8 +2,8 @@
 
 import { useState, useTransition } from 'react';
 import { updateCommodityAction } from './actions';
+import { forgetDeclaredDecimals } from './declaredDecimals';
 import { Button } from '@/components/ui/button';
-import { forgetDeclaredDecimals } from '@/features/transactions/DecimalsHint';
 import type { CommodityRow } from '@/lib/commodities';
 import type { DecimalsWarning as Warning } from '@/lib/commodities/usedDecimals';
 

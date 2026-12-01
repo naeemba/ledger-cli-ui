@@ -6,6 +6,7 @@ import {
   deleteCommodityAction,
   updateCommodityAction,
 } from './actions';
+import { forgetDeclaredDecimals } from './declaredDecimals';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -16,7 +17,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { forgetDeclaredDecimals } from '@/features/transactions/DecimalsHint';
 import type { CommodityRow } from '@/lib/commodities';
 import { MAX_DECIMAL_PLACES } from '@/lib/commodities/blocks';
 

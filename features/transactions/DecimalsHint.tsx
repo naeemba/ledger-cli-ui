@@ -1,31 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { decimalsHint } from './decimalsHint';
-import { listDeclaredDecimalsAction } from '@/features/commodities/actions';
-
-// Fetched once and shared by every amount field; dropped when a commodity is
-// saved, so the next form sees the new decimals.
-let declaredDecimals: Promise<Record<string, number>> | null = null;
-
-export const forgetDeclaredDecimals = () => {
-  declaredDecimals = null;
-};
-
-const useDeclaredDecimals = (): Record<string, number> => {
-  const [declared, setDeclared] = useState<Record<string, number>>({});
-  useEffect(() => {
-    let live = true;
-    declaredDecimals ??= listDeclaredDecimalsAction().catch(() => ({}));
-    void declaredDecimals.then((value) => {
-      if (live) setDeclared(value);
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
-  return declared;
-};
+import { useDeclaredDecimals } from '@/features/commodities/declaredDecimals';
 
 /** Shown under an amount field whose amount has more decimals than its
  * commodity displays. */

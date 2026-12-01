@@ -1,0 +1,42 @@
+import { useEffect, useState } from 'react';
+import { listDeclaredDecimalsAction } from './actions';
+
+type Declared = Record<string, number>;
+
+// Fetched once and shared by every amount field. Dropped when a commodity is
+// saved or a journal is imported, so the next form sees the new decimals, and
+// never kept after a failed or rate-limited fetch, so the next field retries.
+let declaredDecimals: Promise<Declared> | null = null;
+
+export const forgetDeclaredDecimals = () => {
+  declaredDecimals = null;
+};
+
+const fetchDeclaredDecimals = (): Promise<Declared> => {
+  const request = listDeclaredDecimalsAction()
+    .then((value) => {
+      if (value === null) throw new Error('rate limited');
+      return value;
+    })
+    .catch((): Declared => {
+      if (declaredDecimals === request) forgetDeclaredDecimals();
+      return {};
+    });
+  return request;
+};
+
+/** Decimals each commodity (and alias) is declared to show; empty until loaded. */
+export const useDeclaredDecimals = (): Declared => {
+  const [declared, setDeclared] = useState<Declared>({});
+  useEffect(() => {
+    let live = true;
+    declaredDecimals ??= fetchDeclaredDecimals();
+    void declaredDecimals.then((value) => {
+      if (live) setDeclared(value);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  return declared;
+};
