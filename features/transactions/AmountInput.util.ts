@@ -17,6 +17,15 @@ export const cleanAmountInput = (input: string): string => {
   return (negative ? '-' : '') + single;
 };
 
+// True when cleaning would silently turn the text into a different number: a
+// comma after the last dot (a comma-decimal `4.290,50`) or a character other
+// than ASCII digits, separators, a minus, spaces, letters or a currency symbol
+// (Persian digits `۴٬۲۹۰`). Such text is kept as typed so the server rejects it
+// by name instead of booking the wrong amount.
+export const isUnreadableAmount = (input: string): boolean =>
+  (input.includes('.') && input.lastIndexOf(',') > input.lastIndexOf('.')) ||
+  /[^0-9.,\-\s\p{L}\p{Sc}]/u.test(input);
+
 // Renders a raw number string with comma thousands separators for display in
 // the input. Preserves a trailing dot and the exact decimals the user typed so
 // editing stays lossless; tolerates already-grouped input defensively. The

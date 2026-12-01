@@ -202,4 +202,15 @@ describe('buildMonthlyCheckDraft', () => {
       message: 'Assets:Bank (USD): Amount must be a number',
     });
   });
+
+  it('names the row of a comma-decimal amount the field kept as typed', () => {
+    expect(
+      buildMonthlyCheckDraft(
+        input({ places: [place('Assets:Bank', 'EUR', '4.290,50')] })
+      )
+    ).toEqual({
+      ok: false,
+      message: 'Assets:Bank (EUR): Amount must be a number',
+    });
+  });
 });

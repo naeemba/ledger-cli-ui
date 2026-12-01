@@ -4,6 +4,7 @@ import {
   groupAmountInput,
   caretAfterFormat,
   decimalPlaces,
+  isUnreadableAmount,
 } from './AmountInput.util';
 
 describe('cleanAmountInput', () => {
@@ -101,5 +102,19 @@ describe('caretAfterFormat', () => {
   it('counts the minus sign as significant', () => {
     // caret after "-1" of "-1234" → after "1" in "-1,234" (index 2)
     expect(caretAfterFormat('-1,234', 2)).toBe(2);
+  });
+});
+
+describe('isUnreadableAmount', () => {
+  it('keeps text cleaning would turn into a different number', () => {
+    expect(isUnreadableAmount('4.290,50')).toBe(true);
+    expect(isUnreadableAmount('۴٬۲۹۰٫۵۰')).toBe(true);
+  });
+
+  it('lets grouped, signed and currency-marked amounts be cleaned', () => {
+    expect(isUnreadableAmount('4,290.50')).toBe(false);
+    expect(isUnreadableAmount('-1,000')).toBe(false);
+    expect(isUnreadableAmount('$1 234abc.5')).toBe(false);
+    expect(isUnreadableAmount('EUR 12.5')).toBe(false);
   });
 });

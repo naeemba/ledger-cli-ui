@@ -6,6 +6,7 @@ import {
   cleanAmountInput,
   countSignificant,
   groupAmountInput,
+  isUnreadableAmount,
 } from './AmountInput.util';
 import { Input } from '@/components/ui/input';
 
@@ -34,6 +35,10 @@ const AmountInput = ({ value, onChange, ...props }: AmountInputProps) => {
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const typed = event.target.value;
+    if (isUnreadableAmount(typed)) {
+      onChange(typed);
+      return;
+    }
     const selectionStart = event.target.selectionStart ?? typed.length;
     const significantBefore = countSignificant(typed, selectionStart);
     const raw = cleanAmountInput(typed);
@@ -49,7 +54,7 @@ const AmountInput = ({ value, onChange, ...props }: AmountInputProps) => {
       ref={ref}
       type="text"
       inputMode="decimal"
-      value={groupAmountInput(value)}
+      value={isUnreadableAmount(value) ? value : groupAmountInput(value)}
       onChange={handleChange}
       {...props}
     />
