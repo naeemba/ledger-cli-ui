@@ -26,12 +26,15 @@ export const hasUnreadableCharacter = (input: string): boolean =>
 // True when cleaning would silently turn pasted text into a different number:
 // a comma not followed by exactly three digits, so it is a decimal comma
 // (`290,50`, `4.290,50`), a comma no grouped integer can carry (`0,125`,
-// `1234,567`), more than one dot (`1.234.567`), or an unreadable character.
-// Such text is kept as typed so the server rejects it by name instead of
-// booking the wrong amount. A bare `1.234` stays ambiguous.
+// `1234,567`, or any comma after a dot: `1.234,567`), more than one dot
+// (`1.234.567`), or an unreadable character. Such text is kept as typed so the
+// server rejects it by name instead of booking the wrong amount. A bare `1.234`
+// stays ambiguous. Known limit: `1234,567` typed key by key is judged as the
+// displayed `1,234,`, the same text as habitual grouping in `12,345,678`, so it
+// still cleans to `1234567`; telling them apart needs keystroke history.
 export const isUnreadableAmount = (input: string): boolean =>
   /,(?!\d{3}(?!\d))/.test(input) ||
-  /(?<!\d)0,|\d{4},/.test(input) ||
+  /(?<!\d)0,|\d{4},|\.\d*,/.test(input) ||
   (input.match(/\./g) ?? []).length > 1 ||
   hasUnreadableCharacter(input);
 

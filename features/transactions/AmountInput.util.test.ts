@@ -116,6 +116,8 @@ describe('isUnreadableAmount', () => {
     expect(isUnreadableAmount('0,125')).toBe(true);
     expect(isUnreadableAmount('-0,125')).toBe(true);
     expect(isUnreadableAmount('1234,567')).toBe(true);
+    expect(isUnreadableAmount('1.234,567')).toBe(true);
+    expect(isUnreadableAmount('1.000,000')).toBe(true);
   });
 
   it('lets grouped, signed and currency-marked amounts be cleaned', () => {
@@ -148,6 +150,7 @@ describe('keepsTypedText', () => {
     expect(typeKeys('4.290,50')).toBe('4.290,50');
     expect(typeKeys('0,125')).toBe('0,125');
     expect(typeKeys('-0,125')).toBe('-0,125');
+    expect(typeKeys('1.234,567')).toBe('1.234,567');
   });
 
   it('cleans grouping commas typed by habit once each group is complete', () => {
@@ -167,5 +170,6 @@ describe('keepsTypedText', () => {
     expect(keepsTypedText('', '4,290.50', '4,290.50', true)).toBe(false);
     expect(keepsTypedText('', '0,125', '0,125', true)).toBe(true);
     expect(keepsTypedText('', '1234,567', '1234,567', true)).toBe(true);
+    expect(keepsTypedText('', '12.345,678', '12.345,678', true)).toBe(true);
   });
 });
