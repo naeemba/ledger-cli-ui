@@ -3,6 +3,7 @@ import {
   Banknote,
   Bookmark,
   Briefcase,
+  ClipboardCheck,
   CalendarRange,
   Coins,
   FileBarChart,
@@ -165,6 +166,15 @@ export const getNavSections = (): NavSection[] => {
           description: 'Append a new transaction to your journal.',
           icon: PlusCircle,
           keywords: ['new', 'create', 'entry'],
+        },
+        {
+          id: 'monthly-check',
+          title: 'Monthly check',
+          href: '/monthly-check',
+          description:
+            "Type each place's balance; ledger books what went missing as fees.",
+          icon: ClipboardCheck,
+          keywords: ['balance', 'fees', 'wallet', 'exchange', 'assert'],
         },
         {
           id: 'recurring',
