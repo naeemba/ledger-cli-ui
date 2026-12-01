@@ -11,6 +11,8 @@ export type CommodityDefinition = {
 export const MAX_DECIMAL_PLACES = 8;
 
 export type CommodityBlock = CommodityDefinition & {
+  /** The `format` argument as written (`BTC 1,000.00 ₿`), or null without one. */
+  format: string | null;
   startLine: number;
   endLine: number;
   opaque: boolean;
@@ -30,7 +32,7 @@ const renderSymbol = (symbol: string): string =>
 // Only a thousands-grouped sample is editable: serialization always emits
 // `1,000...`, so accepting a non-grouped sample (`100000`) would silently
 // switch the commodity to grouped display on the first edit.
-const GROUPED_NUMBER_TOKEN = /-?\d{1,3}(?:,\d{3})+(?:\.(\d+))?/;
+const GROUPED_NUMBER_TOKEN = /\d{1,3}(?:,\d{3})+(?:\.(\d+))?/;
 
 /** Decimal places of a format sample, or null when it has no grouped numeric token. */
 const sampleDecimalPlaces = (sample: string): number | null => {
@@ -71,6 +73,7 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
         note: '',
         aliases: [],
         decimalPlaces: null,
+        format: null,
         nomarket: false,
         isDefault: false,
         startLine: index,
@@ -100,7 +103,10 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
       else {
         const decimals = sampleDecimalPlaces(argument);
         if (decimals === null) current.opaque = true;
-        else current.decimalPlaces = decimals;
+        else {
+          current.decimalPlaces = decimals;
+          current.format = argument;
+        }
       }
     } else current.opaque = true; // comment or unknown sub-directive
   });
@@ -111,8 +117,13 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
 const formatSample = (decimalPlaces: number): string =>
   decimalPlaces > 0 ? `1,000.${'0'.repeat(decimalPlaces)}` : '1,000';
 
+/**
+ * Serializes a block. Given the `format` argument it was read with, the
+ * existing line keeps its layout and only its number changes, so a suffix
+ * symbol (`1,000.00 BTC`) or trailing text (`BTC 1,000.00 ₿`) stays put.
+ */
 export const serializeCommodityBlock = (
-  definition: CommodityDefinition
+  definition: CommodityDefinition & { format?: string | null }
 ): string => {
   const lines = [`commodity ${renderSymbol(definition.symbol)}`];
   if (definition.note) lines.push(`\tnote ${definition.note}`);
@@ -123,11 +134,12 @@ export const serializeCommodityBlock = (
     const sample = formatSample(definition.decimalPlaces);
     // A quoted symbol goes after the sample (the form ledger accepts for
     // symbols containing separator characters); a plain one prefixes it.
-    lines.push(
-      needsQuoting(definition.symbol)
-        ? `\tformat ${sample} ${renderSymbol(definition.symbol)}`
-        : `\tformat ${definition.symbol} ${sample}`
-    );
+    const argument = definition.format
+      ? definition.format.replace(GROUPED_NUMBER_TOKEN, sample)
+      : needsQuoting(definition.symbol)
+        ? `${sample} ${renderSymbol(definition.symbol)}`
+        : `${definition.symbol} ${sample}`;
+    lines.push(`\tformat ${argument}`);
   }
   if (definition.nomarket) lines.push('\tnomarket');
   if (definition.isDefault) lines.push('\tdefault');

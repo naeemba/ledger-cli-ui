@@ -122,6 +122,25 @@ describe('serializeCommodityBlock', () => {
     );
   });
 
+  it('rewrites only the number of an existing format line', () => {
+    const raise = (text: string) => {
+      const [block] = parseCommodityBlocks(text);
+      return serializeCommodityBlock({ ...block, decimalPlaces: 8 });
+    };
+    expect(raise('commodity BTC\n\tformat BTC 1,000.00 ₿')).toBe(
+      'commodity BTC\n\tformat BTC 1,000.00000000 ₿'
+    );
+    expect(raise('commodity BTC\n\tformat 1,000.00 BTC')).toBe(
+      'commodity BTC\n\tformat 1,000.00000000 BTC'
+    );
+    expect(raise('commodity $\n\tformat $1,000.00')).toBe(
+      'commodity $\n\tformat $1,000.00000000'
+    );
+    expect(raise('commodity $\n\tformat $-1,000.00')).toBe(
+      'commodity $\n\tformat $-1,000.00000000'
+    );
+  });
+
   it('round-trips: parse(serialize(definition)) equals definition', () => {
     const [block] = parseCommodityBlocks(serializeCommodityBlock(base));
     expect(block).toMatchObject(base);
