@@ -227,12 +227,18 @@ describe('buildMonthlyCheckDrafts', () => {
   it('refuses a difference account outside Expenses', () => {
     expect(
       buildMonthlyCheckDrafts(input({ feeAccount: 'Equity:Adjustments' }))
-    ).toMatchObject({ ok: false });
+    ).toEqual({
+      ok: false,
+      message: 'The fee account must be an Expenses account.',
+    });
     expect(
       buildMonthlyCheckDrafts(
         input({ unexplainedAccount: 'Equity:Adjustments' })
       )
-    ).toMatchObject({ ok: false });
+    ).toEqual({
+      ok: false,
+      message: 'The unexplained account must be an Expenses account.',
+    });
   });
 
   it('writes one transaction when both targets are the same account', () => {

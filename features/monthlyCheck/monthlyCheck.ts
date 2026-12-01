@@ -143,15 +143,14 @@ export const buildMonthlyCheckDrafts = (
     fee: input.feeAccount.trim(),
     unexplained: input.unexplainedAccount.trim(),
   };
-  if (
-    Object.values(accountFor).some(
-      (account) => classifyAccount(account) !== 'expense'
-    )
-  ) {
-    return {
-      ok: false,
-      message: 'The difference must go to an Expenses account.',
-    };
+  // Both are checked even when no row uses one: a save remembers both.
+  for (const [target, account] of Object.entries(accountFor)) {
+    if (classifyAccount(account) !== 'expense') {
+      return {
+        ok: false,
+        message: `The ${target} account must be an Expenses account.`,
+      };
+    }
   }
   const checked = input.places.filter((place) => place.amount.trim() !== '');
   if (checked.length === 0) {
