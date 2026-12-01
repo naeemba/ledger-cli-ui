@@ -128,14 +128,16 @@ const MonthlyCheckView = ({
   return (
     <div className="flex flex-col gap-6">
       <TableScroll>
-        <table className="w-full text-sm">
+        {/* globals.css pads every cell 1rem outside any layer; a phone needs
+            half that for the four columns to fit 390px without scrolling. */}
+        <table className="w-full text-sm max-sm:[&_td]:px-2! max-sm:[&_th]:px-2!">
           <thead>
             <tr className="text-left text-muted-foreground">
-              <th className="py-1">Place</th>
+              <th>Place</th>
               <th className="hidden sm:table-cell">Commodity</th>
               <th className="text-right">Books</th>
-              <th className="pl-4">App shows</th>
-              <th className="text-right">Difference</th>
+              <th>App shows</th>
+              <th className="hidden text-right sm:table-cell">Difference</th>
               <th />
             </tr>
           </thead>
@@ -145,9 +147,12 @@ const MonthlyCheckView = ({
               const books = booksByKey.get(key);
               const difference = differenceByKey.get(key);
               const amount = amounts[key] ?? '';
+              const differenceText =
+                difference?.quantity ??
+                (preview && amount.trim() !== '' ? '0' : '');
               return (
                 <tr key={key} className="border-t align-top">
-                  <td className="py-2">
+                  <td>
                     {/* Wrap only at the colons: a phone keeps the input in view. */}
                     {place.account
                       .split(':')
@@ -157,15 +162,13 @@ const MonthlyCheckView = ({
                           : [':', <wbr key={index} />, segment]
                       )}
                   </td>
-                  <td className="hidden py-2 sm:table-cell">
-                    {place.commodity}
-                  </td>
-                  <td className="py-2 text-right tabular-nums">
+                  <td className="hidden sm:table-cell">{place.commodity}</td>
+                  <td className="text-right tabular-nums">
                     {books ? books.quantity : '0'}
                     {/* A phone folds the commodity column in here. */}
                     <span className="sm:hidden"> {place.commodity}</span>
                   </td>
-                  <td className="py-1 pl-4">
+                  <td>
                     <Input
                       aria-label={`What the app shows for ${place.account} in ${place.commodity}`}
                       inputMode="decimal"
@@ -184,12 +187,17 @@ const MonthlyCheckView = ({
                       currency={place.commodity}
                       className="block"
                     />
+                    {/* A phone folds the difference column in here. */}
+                    {differenceText && (
+                      <span className="mt-1 block text-xs text-muted-foreground tabular-nums sm:hidden">
+                        Difference {differenceText}
+                      </span>
+                    )}
                   </td>
-                  <td className="py-2 text-right tabular-nums">
-                    {difference?.quantity ??
-                      (preview && amount.trim() !== '' ? '0' : '')}
+                  <td className="hidden text-right tabular-nums sm:table-cell">
+                    {differenceText}
                   </td>
-                  <td className="py-1 text-right">
+                  <td className="text-right">
                     <Button
                       variant="ghost"
                       size="sm"
