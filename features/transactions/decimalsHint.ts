@@ -15,5 +15,5 @@ export const decimalsHint = (
   if (declared === undefined) return null;
   const typed = decimalPlaces(amount.replace(/0+$/, ''));
   if (typed <= declared) return null;
-  return `${currency} is set to show ${declared} decimals, so this will display rounded.`;
+  return `${currency} is set to show ${declared} decimal${declared === 1 ? '' : 's'}, so this will display rounded.`;
 };
