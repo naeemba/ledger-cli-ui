@@ -2,13 +2,11 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import AmountInput from '../../AmountInput';
 import { groupAmountInput, decimalPlaces } from '../../AmountInput.util';
-import DecimalsHint from '../../DecimalsHint';
 import { headerOf } from '../types/adapter';
 import { fixBalanceAdapter, type FixBalanceFields } from '../types/fixBalance';
 import { HeaderFieldsEditor } from './HeaderFields';
-import { Field, SectionLabel, AccountField, CurrencyCombobox } from './fields';
+import { AmountRow, SectionLabel, AccountField } from './fields';
 import type { TypeFormProps } from './props';
 
 export type FixBalanceFormProps = TypeFormProps & {
@@ -88,27 +86,14 @@ export function FixBalanceForm({
           onChange={(account) => update({ ...fields, account })}
         />
 
-        <Field label="Target balance">
-          <div className="flex gap-2">
-            <AmountInput
-              value={fields.targetAmount}
-              onChange={(targetAmount) => update({ ...fields, targetAmount })}
-              placeholder="Target"
-              className="flex-1 text-right tabular-nums"
-            />
-            <CurrencyCombobox
-              value={fields.targetCurrency}
-              onChange={(targetCurrency) =>
-                update({ ...fields, targetCurrency })
-              }
-              className="w-24"
-            />
-          </div>
-          <DecimalsHint
-            amount={fields.targetAmount}
-            currency={fields.targetCurrency}
-          />
-        </Field>
+        <AmountRow
+          label="Target balance"
+          placeholder="Target"
+          amount={fields.targetAmount}
+          currency={fields.targetCurrency}
+          onAmount={(targetAmount) => update({ ...fields, targetAmount })}
+          onCurrency={(targetCurrency) => update({ ...fields, targetCurrency })}
+        />
 
         <div className="text-xs text-muted-foreground tabular-nums">
           {current === null

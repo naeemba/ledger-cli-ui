@@ -4,25 +4,24 @@ import { useEffect, useState } from 'react';
 import { decimalsHint } from './decimalsHint';
 import { listDeclaredDecimalsAction } from '@/features/commodities/actions';
 
-// One fetch per open form, shared by its amount fields. Dropped when the last
-// field unmounts, so a form opened after raising a commodity's decimals on the
-// Currencies page sees the new value.
+// Fetched once and shared by every amount field; dropped when a commodity is
+// saved, so the next form sees the new decimals.
 let declaredDecimals: Promise<Record<string, number>> | null = null;
-let mountedHints = 0;
+
+export const forgetDeclaredDecimals = () => {
+  declaredDecimals = null;
+};
 
 const useDeclaredDecimals = (): Record<string, number> => {
   const [declared, setDeclared] = useState<Record<string, number>>({});
   useEffect(() => {
     let live = true;
-    mountedHints += 1;
     declaredDecimals ??= listDeclaredDecimalsAction().catch(() => ({}));
     void declaredDecimals.then((value) => {
       if (live) setDeclared(value);
     });
     return () => {
       live = false;
-      mountedHints -= 1;
-      if (mountedHints === 0) declaredDecimals = null;
     };
   }, []);
   return declared;

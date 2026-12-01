@@ -142,19 +142,21 @@ export const AmountRow = ({
   currency,
   onAmount,
   onCurrency,
+  placeholder = '0.00',
 }: {
   label: string;
   amount: string;
   currency: string;
   onAmount: (value: string) => void;
   onCurrency: (value: string) => void;
+  placeholder?: string;
 }) => (
   <Field label={label}>
     <div className="flex gap-2">
       <AmountInput
         value={amount}
         onChange={onAmount}
-        placeholder="0.00"
+        placeholder={placeholder}
         className="flex-1 text-right tabular-nums"
       />
       <CurrencyCombobox

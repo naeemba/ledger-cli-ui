@@ -1,3 +1,5 @@
+import { decimalPlaces } from './AmountInput.util';
+
 /**
  * The entry hint for an amount typed with more decimals than its commodity is
  * set to show. A hint only: it counts typed digits (trailing zeros don't show,
@@ -11,7 +13,7 @@ export const decimalsHint = (
 ): string | null => {
   const declared = declaredDecimals[currency];
   if (declared === undefined) return null;
-  const typed = amount.split('.')[1]?.replace(/0+$/, '').length ?? 0;
+  const typed = decimalPlaces(amount.replace(/0+$/, ''));
   if (typed <= declared) return null;
   return `${currency} is set to show ${declared} decimals, so this will display rounded.`;
 };

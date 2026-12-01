@@ -1,5 +1,4 @@
-/** The most decimals a commodity can be set to show (CommodityDialog's max). */
-export const MAX_DECIMAL_PLACES = 8;
+import { MAX_DECIMAL_PLACES, unquote } from './blocks';
 
 /**
  * `ledger reg` args that print every posting's commodity and its UNROUNDED
@@ -27,7 +26,7 @@ export const parseUsedDecimals = (stdout: string): Record<string, number> => {
   for (const line of stdout.split('\n')) {
     const [rawSymbol, quantity] = line.split('\t');
     if (!rawSymbol || quantity === undefined) continue;
-    const symbol = rawSymbol.replace(/^"(.*)"$/, '$1');
+    const symbol = unquote(rawSymbol);
     const decimals = quantity.trim().split('.')[1]?.length ?? 0;
     used[symbol] = Math.max(used[symbol] ?? 0, decimals);
   }

@@ -7,6 +7,9 @@ export type CommodityDefinition = {
   isDefault: boolean;
 };
 
+/** The most decimals a commodity format can be set to show. */
+export const MAX_DECIMAL_PLACES = 8;
+
 export type CommodityBlock = CommodityDefinition & {
   startLine: number;
   endLine: number;
@@ -14,7 +17,8 @@ export type CommodityBlock = CommodityDefinition & {
   raw: string;
 };
 
-const unquote = (symbol: string): string => symbol.replace(/^"(.*)"$/, '$1');
+export const unquote = (symbol: string): string =>
+  symbol.replace(/^"(.*)"$/, '$1');
 
 // Ledger requires quoting when the symbol contains digits or the characters
 // it tokenizes on.

@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react';
 import { updateCommodityAction } from './actions';
 import { Button } from '@/components/ui/button';
+import { forgetDeclaredDecimals } from '@/features/transactions/DecimalsHint';
 import type { CommodityRow } from '@/lib/commodities';
 import type { DecimalsWarning as Warning } from '@/lib/commodities/usedDecimals';
 
@@ -28,20 +29,14 @@ export default function DecimalsWarning({ row, warning, onRaised }: Props) {
     startTransition(async () => {
       const result = await updateCommodityAction({
         symbol: row.symbol,
-        definition: {
-          symbol: row.symbol,
-          note: row.note,
-          aliases: row.aliases,
-          decimalPlaces: warning.target,
-          nomarket: row.nomarket,
-          isDefault: row.isDefault,
-        },
+        definition: { ...row, decimalPlaces: warning.target },
       });
       if (!result.ok) {
         setError(result.message);
         return;
       }
       setError(null);
+      forgetDeclaredDecimals();
       onRaised();
     });
 

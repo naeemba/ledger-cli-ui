@@ -16,8 +16,9 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { forgetDeclaredDecimals } from '@/features/transactions/DecimalsHint';
 import type { CommodityRow } from '@/lib/commodities';
-import { MAX_DECIMAL_PLACES } from '@/lib/commodities/usedDecimals';
+import { MAX_DECIMAL_PLACES } from '@/lib/commodities/blocks';
 
 /** Crypto symbols that get 8 decimals by default even when the user has not
  * mapped them as crypto: their network fees are fractions of a cent, and a
@@ -35,7 +36,7 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   mode: Mode;
   /** Symbols mapped as crypto; creating one defaults to 8 decimals. */
-  cryptoSymbols?: string[];
+  cryptoSymbols: string[];
   onSaved: () => void;
 };
 
@@ -43,7 +44,7 @@ export default function CommodityDialog({
   open,
   onOpenChange,
   mode,
-  cryptoSymbols = [],
+  cryptoSymbols,
   onSaved,
 }: Props) {
   const editingRow = mode.kind !== 'create' ? mode.row : null;
@@ -51,17 +52,15 @@ export default function CommodityDialog({
 
   const [note, setNote] = useState(editingRow?.note ?? '');
   const [aliases, setAliases] = useState(editingRow?.aliases.join(', ') ?? '');
-  const [decimalPlaces, setDecimalPlaces] = useState(() => {
-    if (editingRow) {
-      return editingRow.decimalPlaces != null
-        ? String(editingRow.decimalPlaces)
-        : '';
-    }
-    const isCrypto = [...KNOWN_CRYPTO_SYMBOLS, ...cryptoSymbols].includes(
-      symbol
-    );
-    return isCrypto ? String(MAX_DECIMAL_PLACES) : '';
-  });
+  const isCrypto =
+    KNOWN_CRYPTO_SYMBOLS.includes(symbol) || cryptoSymbols.includes(symbol);
+  const [decimalPlaces, setDecimalPlaces] = useState(
+    editingRow
+      ? (editingRow.decimalPlaces?.toString() ?? '')
+      : isCrypto
+        ? String(MAX_DECIMAL_PLACES)
+        : ''
+  );
   const [nomarket, setNomarket] = useState(editingRow?.nomarket ?? false);
   const [isDefault, setIsDefault] = useState(editingRow?.isDefault ?? false);
   const [raw, setRaw] = useState(mode.kind === 'edit-raw' ? mode.row.raw : '');
@@ -106,6 +105,7 @@ export default function CommodityDialog({
         return;
       }
       setError(null);
+      forgetDeclaredDecimals();
       onSaved();
     });
 
@@ -117,6 +117,7 @@ export default function CommodityDialog({
         return;
       }
       setError(null);
+      forgetDeclaredDecimals();
       onSaved();
     });
 

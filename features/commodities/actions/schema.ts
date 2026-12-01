@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_DECIMAL_PLACES } from '@/lib/commodities/blocks';
 
 export const symbolSchema = z
   .string()
@@ -15,7 +16,7 @@ export const commodityDefinitionSchema = z
     symbol: symbolSchema,
     note: z.string().trim().max(200, 'Note is too long').default(''),
     aliases: z.array(symbolSchema).max(10).default([]),
-    decimalPlaces: z.number().int().min(0).max(8).nullable(),
+    decimalPlaces: z.number().int().min(0).max(MAX_DECIMAL_PLACES).nullable(),
     nomarket: z.boolean().default(false),
     isDefault: z.boolean().default(false),
   })
