@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   AccountField,
   AmountRow,
@@ -9,8 +9,10 @@ import {
 } from './entry/typeForms/fields';
 import type { AccountRole } from './entry/types/accountRole';
 import type { HeaderFields } from './entry/types/adapter';
+import { exchangeAdapter } from './entry/types/exchange';
 import { transferAdapter } from './entry/types/transfer';
 import {
+  type FieldsProps,
   MONEY_ROLES,
   asTransfer,
   firstMoneyAccount,
@@ -19,6 +21,7 @@ import {
   type QuickEntrySpec,
 } from './quickEntryKit';
 import Combobox from '@/components/Combobox';
+import { personCurrenciesAction } from '@/features/debts/actions/personCurrencies';
 
 // --- Debt (money owed) -----------------------------------------------------
 // Not a registry adapter: a debt is mechanically a two-posting transfer, so it
@@ -180,6 +183,11 @@ export const debtSpec: QuickEntrySpec<DebtFields> = {
 //
 // Unlike creating a debt, settling one always moves cash, so this picker stays
 // on the money accounts.
+//
+// A debt lives in one currency, but the repayment may move another (an AUD debt
+// paid back in USDT). Then `amount`/`currency` is how much of the debt it
+// clears and `paidAmount`/`paidCurrency` is what actually moved; there is no
+// rate field — the two totals are what the people agreed that day.
 type SettleDirection = 'they-paid-you' | 'you-paid-them';
 
 type SettleFields = HeaderFields & {
@@ -187,8 +195,12 @@ type SettleFields = HeaderFields & {
   person: string;
   amount: string;
   currency: string;
+  paidAmount: string;
+  paidCurrency: string;
   cashAccount: string;
 };
+
+const paidInAnotherCurrency = (f: SettleFields) => f.paidAmount.trim() !== '';
 
 const settleAccounts = (
   person: string,
@@ -211,6 +223,8 @@ export const settleSpec: QuickEntrySpec<SettleFields> = {
     person: '',
     amount: '',
     currency: ctx.defaultCurrency,
+    paidAmount: '',
+    paidCurrency: '',
     cashAccount: firstMoneyAccount(ctx.accounts),
   }),
   validate: (f) => {
@@ -220,6 +234,13 @@ export const settleSpec: QuickEntrySpec<SettleFields> = {
     if (!f.cashAccount.trim()) return 'Pick an account.';
     const [to, from] = settleAccounts(person, f);
     if (from === to) return 'The cash account must differ from the person.';
+    if (paidInAnotherCurrency(f)) {
+      if (!isPositive(f.paidAmount)) return 'Enter the amount actually paid.';
+      const paidCurrency = f.paidCurrency.trim();
+      if (!paidCurrency) return 'Pick the currency actually paid.';
+      if (paidCurrency === f.currency.trim())
+        return 'The paid amount is in the debt’s currency; leave it blank.';
+    }
     return null;
   },
   resolvePayee: (f) =>
@@ -231,49 +252,104 @@ export const settleSpec: QuickEntrySpec<SettleFields> = {
     // Swap of debtAccounts: `to` gets +amount, `from` gets −amount.
     // They paid you back: your cash rises, their receivable falls toward zero.
     // You paid them back: your payable rises toward zero, your cash falls.
-    return transferAdapter.compile(
-      asTransfer(f, settleAccounts(person, f)),
+    const [to, from] = settleAccounts(person, f);
+    if (!paidInAnotherCurrency(f)) {
+      return transferAdapter.compile(asTransfer(f, [to, from]), ctx);
+    }
+    // Across currencies it is an exchange: the person's side moves in the
+    // debt's currency, the cash side in the one that moved, and `@@` ties the
+    // two totals so ledger balances it — the debt clears in its own currency.
+    const debt = { amount: f.amount, currency: f.currency };
+    const paid = { amount: f.paidAmount, currency: f.paidCurrency.trim() };
+    const [got, gave] =
+      f.direction === 'they-paid-you' ? [paid, debt] : [debt, paid];
+    return exchangeAdapter.compile(
+      {
+        ...f,
+        gotInto: to,
+        gotAmount: got.amount,
+        gotCurrency: got.currency,
+        gaveFrom: from,
+        gaveAmount: gave.amount,
+        gaveCurrency: gave.currency,
+        extraItems: [],
+      },
       ctx
     );
   },
-  Fields: ({ fields, update, accounts, defaultCurrency }) => {
-    const theyPaid = fields.direction === 'they-paid-you';
-    return (
-      <>
-        <ChoiceToggle
-          value={fields.direction}
-          onChange={(direction) => update({ direction })}
-          options={[
-            { value: 'they-paid-you', label: 'They paid you back' },
-            { value: 'you-paid-them', label: 'You paid them back' },
-          ]}
-        />
+  Fields: (props) => <SettleForm {...props} />,
+};
 
-        <Field label="Name">
-          <Combobox
-            value={fields.person}
-            onChange={(person) => update({ person })}
-            options={knownPeople(accounts)}
-            placeholder="e.g. Alex"
-          />
-        </Field>
+// A component of its own, not an inline `Fields`, because it holds a ref.
+const SettleForm = ({
+  fields,
+  update,
+  accounts,
+  defaultCurrency,
+}: FieldsProps<SettleFields>) => {
+  const theyPaid = fields.direction === 'they-paid-you';
+  const latestPerson = useRef('');
+  // Picking someone who already owes, or is owed, defaults the debt's currency
+  // to the one ledger holds their balance in. Several currencies is ambiguous,
+  // so the pick stays the user's; a reply for a name since changed is dropped.
+  const choosePerson = (person: string) => {
+    update({ person });
+    const name = cleanPerson(person);
+    latestPerson.current = name;
+    if (!knownPeople(accounts).includes(name)) return;
+    void personCurrenciesAction(name).then((currencies) => {
+      if (latestPerson.current === name && currencies.length === 1) {
+        update({ currency: currencies[0] });
+      }
+    });
+  };
+  return (
+    <>
+      <ChoiceToggle
+        value={fields.direction}
+        onChange={(direction) => update({ direction })}
+        options={[
+          { value: 'they-paid-you', label: 'They paid you back' },
+          { value: 'you-paid-them', label: 'You paid them back' },
+        ]}
+      />
 
-        <AmountRow
-          label="Amount"
-          amount={fields.amount}
-          currency={fields.currency || defaultCurrency}
-          onAmount={(amount) => update({ amount })}
-          onCurrency={(currency) => update({ currency })}
+      <Field label="Name">
+        <Combobox
+          value={fields.person}
+          onChange={choosePerson}
+          options={knownPeople(accounts)}
+          placeholder="e.g. Alex"
         />
+      </Field>
 
-        <AccountField
-          label={theyPaid ? 'Received into' : 'Paid from'}
-          role={MONEY_ROLES}
-          accounts={accounts}
-          value={fields.cashAccount}
-          onChange={(cashAccount) => update({ cashAccount })}
-        />
-      </>
-    );
-  },
+      <AmountRow
+        label="Amount of the debt"
+        amount={fields.amount}
+        currency={fields.currency || defaultCurrency}
+        onAmount={(amount) => update({ amount })}
+        onCurrency={(currency) => update({ currency })}
+      />
+
+      <AmountRow
+        label={
+          theyPaid
+            ? 'Received in another currency (optional)'
+            : 'Paid in another currency (optional)'
+        }
+        amount={fields.paidAmount}
+        currency={fields.paidCurrency}
+        onAmount={(paidAmount) => update({ paidAmount })}
+        onCurrency={(paidCurrency) => update({ paidCurrency })}
+      />
+
+      <AccountField
+        label={theyPaid ? 'Received into' : 'Paid from'}
+        role={MONEY_ROLES}
+        accounts={accounts}
+        value={fields.cashAccount}
+        onChange={(cashAccount) => update({ cashAccount })}
+      />
+    </>
+  );
 };
