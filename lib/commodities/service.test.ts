@@ -272,4 +272,52 @@ describe('CommodityDefinitionService', () => {
     });
     expect(await register()).toBe('KIRT 0.9');
   });
+
+  it('raising BTC to 8 decimals exposes a transfer that only balanced at 2', async () => {
+    const mainPath = path.join(dir, 'main.ledger');
+    const transfer = (bingx: string) =>
+      [
+        '2024/02/21 transfer btc to bingx',
+        '    Assets:Crypto:Wallet1     -0.018187 BTC',
+        '    Assets:Crypto:Wallet1     -0.025888 BTC',
+        '    Expenses:Wage              0.00003744 BTC',
+        '    Expenses:Wage              0.00003744 BTC',
+        `    Assets:Crypto:Bingx        ${bingx} BTC`,
+        '',
+      ].join('\n');
+    await fs.writeFile(mainPath, transfer('0.04'), 'utf-8');
+    await push(USER);
+    const btc = {
+      symbol: 'BTC',
+      note: '',
+      aliases: [],
+      nomarket: true,
+      isDefault: false,
+    };
+    // At 2 decimals the 0.004 BTC gap is invisible and ledger accepts it.
+    expect(await service.create(USER, { ...btc, decimalPlaces: 2 })).toEqual({
+      ok: true,
+    });
+
+    const raised = await service.update(USER, 'BTC', {
+      ...btc,
+      decimalPlaces: 8,
+    });
+    expect(raised.ok).toBe(false);
+    expect(!raised.ok && raised.message).toMatch(/does not balance/);
+    const definitionsPath = path.join(dir, 'definitions.ledger');
+    expect(await fs.readFile(definitionsPath, 'utf-8')).toContain(
+      'format BTC 1,000.00\n'
+    );
+
+    // Once the owner books the real amount, the raise goes through.
+    await fs.writeFile(mainPath, transfer('0.04400012'), 'utf-8');
+    await push(USER);
+    expect(
+      await service.update(USER, 'BTC', { ...btc, decimalPlaces: 8 })
+    ).toEqual({ ok: true });
+    expect(await fs.readFile(definitionsPath, 'utf-8')).toContain(
+      'format BTC 1,000.00000000\n'
+    );
+  });
 });

@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import CommodityDialog, { type CommodityDialogMode } from './CommodityDialog';
+import DecimalsWarning from './DecimalsWarning';
 import { Button } from '@/components/ui/button';
 import { TableScroll } from '@/components/ui/table';
 import type { CommodityRow } from '@/lib/commodities';
+import { decimalsWarning } from '@/lib/commodities/usedDecimals';
 import { useRouter } from 'next/navigation';
 
 type UndefinedRow = { symbol: string; undefined: true };
@@ -12,9 +14,18 @@ type UndefinedRow = { symbol: string; undefined: true };
 type Props = {
   rows: CommodityRow[];
   observedSymbols: string[];
+  /** Most decimals each commodity's postings use, from ledger. */
+  usedDecimals: Record<string, number>;
+  /** Symbols the user mapped as crypto; a new one defaults to 8 decimals. */
+  cryptoSymbols: string[];
 };
 
-export default function CommoditiesView({ rows, observedSymbols }: Props) {
+export default function CommoditiesView({
+  rows,
+  observedSymbols,
+  usedDecimals,
+  cryptoSymbols,
+}: Props) {
   const router = useRouter();
   const [dialogMode, setDialogMode] = useState<CommodityDialogMode | null>(
     null
@@ -48,56 +59,69 @@ export default function CommoditiesView({ rows, observedSymbols }: Props) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr
-                key={`${row.file}:${row.symbol}`}
-                className="border-b last:border-0"
-              >
-                <td className="py-2 pr-4 font-mono font-medium">
-                  {row.symbol}
-                </td>
-                <td className="py-2 pr-4">{row.note}</td>
-                <td className="py-2 pr-4">{row.aliases.join(', ')}</td>
-                <td className="py-2 pr-4">
-                  {row.decimalPlaces == null ? '—' : row.decimalPlaces}
-                </td>
-                <td className="py-2 pr-4">
-                  <div className="flex gap-1">
-                    {row.nomarket && (
-                      <span className="rounded bg-muted px-1.5 py-0.5 text-xs">
-                        nomarket
-                      </span>
-                    )}
-                    {row.isDefault && (
-                      <span className="rounded bg-muted px-1.5 py-0.5 text-xs">
-                        default
-                      </span>
-                    )}
-                  </div>
-                </td>
-                <td className="py-2">
-                  {row.editable ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        setDialogMode(
-                          row.opaque
-                            ? { kind: 'edit-raw', row }
-                            : { kind: 'edit', row }
-                        )
-                      }
-                    >
-                      {row.opaque ? 'Edit raw' : 'Edit'}
-                    </Button>
-                  ) : (
-                    <span className="text-muted-foreground text-xs">
-                      defined in {row.file}
-                    </span>
+            {rows.map((row) => {
+              const warning = decimalsWarning(
+                row.symbol,
+                row.decimalPlaces,
+                usedDecimals[row.symbol]
+              );
+              return (
+                <Fragment key={`${row.file}:${row.symbol}`}>
+                  <tr className={warning ? '' : 'border-b last:border-0'}>
+                    <td className="py-2 pr-4 font-mono font-medium">
+                      {row.symbol}
+                    </td>
+                    <td className="py-2 pr-4">{row.note}</td>
+                    <td className="py-2 pr-4">{row.aliases.join(', ')}</td>
+                    <td className="py-2 pr-4">
+                      {row.decimalPlaces == null ? '—' : row.decimalPlaces}
+                    </td>
+                    <td className="py-2 pr-4">
+                      <div className="flex gap-1">
+                        {row.nomarket && (
+                          <span className="rounded bg-muted px-1.5 py-0.5 text-xs">
+                            nomarket
+                          </span>
+                        )}
+                        {row.isDefault && (
+                          <span className="rounded bg-muted px-1.5 py-0.5 text-xs">
+                            default
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-2">
+                      {row.editable ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            setDialogMode(
+                              row.opaque
+                                ? { kind: 'edit-raw', row }
+                                : { kind: 'edit', row }
+                            )
+                          }
+                        >
+                          {row.opaque ? 'Edit raw' : 'Edit'}
+                        </Button>
+                      ) : (
+                        <span className="text-muted-foreground text-xs">
+                          defined in {row.file}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                  {warning && (
+                    <DecimalsWarning
+                      row={row}
+                      warning={warning}
+                      onRaised={() => router.refresh()}
+                    />
                   )}
-                </td>
-              </tr>
-            ))}
+                </Fragment>
+              );
+            })}
             {undefinedRows.map((row) => (
               <tr
                 key={`undefined:${row.symbol}`}
@@ -133,6 +157,7 @@ export default function CommoditiesView({ rows, observedSymbols }: Props) {
             if (!next) closeDialog();
           }}
           mode={dialogMode}
+          cryptoSymbols={cryptoSymbols}
           onSaved={onSaved}
         />
       )}

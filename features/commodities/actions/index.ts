@@ -9,3 +9,5 @@ export {
   type CommodityDefinitionInput,
   type UpdateCommodityInput,
 } from './schema';
+export { listUsedDecimalsAction } from './listUsedDecimals';
+export { listDeclaredDecimalsAction } from './listDeclaredDecimals';
