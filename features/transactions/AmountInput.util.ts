@@ -33,6 +33,24 @@ export const isUnreadableAmount = (input: string): boolean =>
   (input.match(/\./g) ?? []).length > 1 ||
   hasUnreadableCharacter(input);
 
+// Whether the field should keep `typed` as text rather than clean it. Pasted
+// text, a keystroke that inserts a comma, and an edit to a value already kept
+// as text are judged strictly, so a phone's decimal comma (`290,50`) is never
+// cleaned into `29050`. Other keystrokes edit the grouped display, so `1,000`
+// backspaced to `1,00` still cleans to `100`.
+export const keepsTypedText = (
+  previous: string,
+  typed: string,
+  insertedText: string | null,
+  pasted: boolean
+): boolean => {
+  const strict =
+    pasted ||
+    (insertedText ?? '').includes(',') ||
+    isUnreadableAmount(previous);
+  return strict ? isUnreadableAmount(typed) : hasUnreadableCharacter(typed);
+};
+
 // Renders a raw number string with comma thousands separators for display in
 // the input. Preserves a trailing dot and the exact decimals the user typed so
 // editing stays lossless; tolerates already-grouped input defensively. The
