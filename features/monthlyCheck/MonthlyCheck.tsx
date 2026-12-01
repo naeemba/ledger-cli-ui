@@ -34,7 +34,8 @@ const MonthlyCheck = async () => {
           </Help>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          Type what each place shows; leave a row empty to skip it.
+          Type what each place shows today; leave a row empty to skip it. Books
+          counts everything entered so far, including future-dated entries.
         </p>
       </div>
       <MonthlyCheckView

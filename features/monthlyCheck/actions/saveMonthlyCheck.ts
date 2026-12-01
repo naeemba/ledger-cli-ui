@@ -7,7 +7,7 @@ import {
 import { addTransactionAudited } from '@/features/transactions/actions/addTransactionAudited';
 import { requireUser } from '@/lib/auth/require-user';
 import { rateLimit, WRITE, RATE_LIMIT_MESSAGE } from '@/lib/rate-limit';
-import { userSettingService } from '@/lib/settings/instances';
+import { userSettingService } from '@/lib/settings';
 import { revalidatePath } from 'next/cache';
 
 /** Appends the check's transaction and remembers where the difference went. */

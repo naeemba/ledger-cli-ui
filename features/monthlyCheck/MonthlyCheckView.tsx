@@ -9,9 +9,8 @@ import type {
 } from './monthlyCheck';
 import Combobox from '@/components/Combobox';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { TableScroll } from '@/components/ui/table';
+import AmountInput from '@/features/transactions/AmountInput';
 import DecimalsHint from '@/features/transactions/DecimalsHint';
 import {
   AccountField,
@@ -51,7 +50,6 @@ const MonthlyCheckView = ({
     commodity: '',
   });
   const [feeAccount, setFeeAccount] = useState(rememberedFeeAccount);
-  const [date, setDate] = useState(() => toISODate(new Date()));
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -78,8 +76,11 @@ const MonthlyCheckView = ({
   // Any edit makes ledger's last answer stale.
   const edited = () => setOutcome(null);
 
+  // Always today: ledger assigns a balance against every posting before it in
+  // file order, and the save appends, so a past date would still be checked
+  // against later-dated entries and book them as a gain.
   const input = () => ({
-    date,
+    date: toISODate(new Date()),
     feeAccount,
     places: places.map((place): CheckedPlace => ({
       ...place,
@@ -169,15 +170,14 @@ const MonthlyCheckView = ({
                     <span className="sm:hidden"> {place.commodity}</span>
                   </td>
                   <td>
-                    <Input
+                    <AmountInput
                       aria-label={`What the app shows for ${place.account} in ${place.commodity}`}
-                      inputMode="decimal"
                       className="w-24 sm:w-36"
                       value={amount}
-                      onChange={(event) => {
+                      onChange={(raw) => {
                         setAmounts((current) => ({
                           ...current,
-                          [key]: event.target.value,
+                          [key]: raw,
                         }));
                         edited();
                       }}
@@ -201,6 +201,7 @@ const MonthlyCheckView = ({
                     <Button
                       variant="ghost"
                       size="sm"
+                      aria-label={`Hide ${place.account} in ${place.commodity}`}
                       onClick={() => {
                         setHidden((current) => [...current, key]);
                         edited();
@@ -259,31 +260,17 @@ const MonthlyCheckView = ({
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="space-y-1">
-          <Label htmlFor="monthly-check-date">Date</Label>
-          <Input
-            id="monthly-check-date"
-            type="date"
-            value={date}
-            onChange={(event) => {
-              setDate(event.target.value);
-              edited();
-            }}
-          />
-        </div>
-        <div className="min-w-64 flex-1">
-          <AccountField
-            label="Book the difference to"
-            role="expense"
-            accounts={accounts}
-            value={feeAccount}
-            onChange={(account) => {
-              setFeeAccount(account);
-              edited();
-            }}
-          />
-        </div>
+      <div className="min-w-64">
+        <AccountField
+          label="Book the difference to"
+          role="expense"
+          accounts={accounts}
+          value={feeAccount}
+          onChange={(account) => {
+            setFeeAccount(account);
+            edited();
+          }}
+        />
       </div>
 
       {preview && (

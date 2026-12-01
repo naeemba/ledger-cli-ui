@@ -27,17 +27,11 @@ export const redactLedgerPaths = (line: string): string =>
  * `emacs` print the journal path, and every parse error quotes it, so both
  * stdout and stderr need it.
  *
- * The directory arrives relative (`data/journals/<userId>` with the default
- * `DATA_DIR`) while ledger always prints it absolute, so both spellings are
- * swapped; `path.resolve` matches because ledger inherits this process's cwd.
+ * `getJournalDir` already returns the directory absolute, as ledger prints it;
+ * `path.resolve` is a cheap guard should a caller ever pass a relative one.
  */
 export const maskJournalDirectory = (text: string, dir: string): string =>
-  // Absolute first — it contains the relative form, so swapping that one first
-  // would leave the deploy directory behind as `/srv/app/<journal>/main.ledger`.
-  [path.resolve(dir), dir].reduce(
-    (masked, directory) => masked.split(directory).join('<journal>'),
-    text
-  );
+  text.split(path.resolve(dir)).join('<journal>');
 
 /**
  * Turn ledger's multi-line stderr into one safe, *useful* message.
