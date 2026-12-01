@@ -34,6 +34,14 @@ const REHEARSAL = `2026/01/01 Opening
 2026/03/02 Lent
     Assets:Receivable:Ali            USDT 10
     Assets:Crypto:Wallet2
+
+2026/03/03 Fund Nobitex
+    Assets:Crypto:Nobitex            USDT 20
+    Equity:Opening
+
+2026/03/04 Move all of it to Earn
+    Assets:Crypto:Nobitex:Earn       USDT 20
+    Assets:Crypto:Nobitex
 `;
 
 const place = (
@@ -84,6 +92,11 @@ describe('monthly check against the real ledger', () => {
       { account: 'Assets:Bank', quantity: '100', commodity: 'USD' },
       { account: 'Assets:Bank:Savings', quantity: '50', commodity: 'USD' },
       { account: 'Assets:Crypto:LBank', quantity: '4305', commodity: 'USDT' },
+      {
+        account: 'Assets:Crypto:Nobitex:Earn',
+        quantity: '20',
+        commodity: 'USDT',
+      },
       { account: 'Assets:Crypto:Wallet2', quantity: '-10', commodity: 'USDT' },
     ]);
   });

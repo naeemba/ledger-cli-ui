@@ -32,6 +32,8 @@ const amountPartsFormat = (expression: string) =>
  * sub-accounts (`display_total`): a balance assignment sets the own balance,
  * so listing the total would make `Assets:Bank` show its savings sub-account's
  * money too, and typing that number back would book it as a gain.
+ * `--display amount` drops a parent whose own balance is zero: `--flat` keeps
+ * it for its sub-accounts' money, and its empty row would have no commodity.
  */
 export const BOOK_BALANCES_ARGS = [
   'balance',
@@ -43,6 +45,8 @@ export const BOOK_BALANCES_ARGS = [
   '--no-total',
   '--group-by',
   'commodity',
+  '--display',
+  'amount',
   '--format',
   amountPartsFormat('amount'),
 ];
