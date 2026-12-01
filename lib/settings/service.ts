@@ -33,4 +33,11 @@ export class UserSettingService {
       serializeDashboardWidgets(widgets)
     );
   }
+
+  async saveMonthlyCheckFeeAccount(
+    userId: string,
+    account: string
+  ): Promise<void> {
+    await this.repo.upsertMonthlyCheckFeeAccount(userId, account);
+  }
 }

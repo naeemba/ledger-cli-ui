@@ -20,6 +20,9 @@ export const userSetting = pgTable('userSetting', {
   // (e.g. "stats,-savedViews,trends"). Nullable: consumers fall back to
   // DEFAULT_WIDGETS when null.
   dashboardWidgets: text('dashboardWidgets'),
+  // Expenses account the monthly check books its differences to. Nullable:
+  // consumers fall back to DEFAULT_FEE_ACCOUNT when null.
+  monthlyCheckFeeAccount: text('monthlyCheckFeeAccount'),
   updatedAt: timestamp('updatedAt')
     .notNull()
     .default(sql`now()`),

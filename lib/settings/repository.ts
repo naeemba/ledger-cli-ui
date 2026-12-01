@@ -44,4 +44,17 @@ export class UserSettingRepository {
         set: { dashboardWidgets: value, updatedAt: sql`now()` },
       });
   }
+
+  async upsertMonthlyCheckFeeAccount(
+    userId: string,
+    value: string
+  ): Promise<void> {
+    await this.db
+      .insert(userSetting)
+      .values({ userId, monthlyCheckFeeAccount: value })
+      .onConflictDoUpdate({
+        target: userSetting.userId,
+        set: { monthlyCheckFeeAccount: value, updatedAt: sql`now()` },
+      });
+  }
 }
