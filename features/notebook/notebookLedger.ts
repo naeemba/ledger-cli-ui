@@ -17,7 +17,8 @@ import { unstable_rethrow } from 'next/navigation';
 
 // The ledger side of the Notebook page: every argument list it hands to ledger,
 // and the parsing of what comes back. Ledger does every sum and conversion
-// (CLAUDE.md); this file only builds queries and splits output.
+// (CLAUDE.md); this file builds queries, splits output, and picks the people
+// fallback when ledger cannot net in `base`.
 
 const THIS_MONTH = ['--period', 'this month'];
 
