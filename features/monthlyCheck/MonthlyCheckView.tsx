@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { previewMonthlyCheckAction, saveMonthlyCheckAction } from './actions';
 import type {
   CheckedPlace,
+  DifferenceTarget,
   LedgerAmount,
   MonthlyCheckPreview,
 } from './monthlyCheck';
@@ -22,6 +23,7 @@ type Props = {
   balances: LedgerAmount[];
   accounts: string[];
   feeAccount: string;
+  unexplainedAccount: string;
 };
 
 type Place = { account: string; commodity: string };
@@ -41,8 +43,10 @@ const MonthlyCheckView = ({
   balances,
   accounts,
   feeAccount: rememberedFeeAccount,
+  unexplainedAccount: rememberedUnexplainedAccount,
 }: Props) => {
   const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [targets, setTargets] = useState<Record<string, DifferenceTarget>>({});
   const [hidden, setHidden] = useState<string[]>([]);
   const [added, setAdded] = useState<Place[]>([]);
   const [newPlace, setNewPlace] = useState<Place>({
@@ -50,6 +54,9 @@ const MonthlyCheckView = ({
     commodity: '',
   });
   const [feeAccount, setFeeAccount] = useState(rememberedFeeAccount);
+  const [unexplainedAccount, setUnexplainedAccount] = useState(
+    rememberedUnexplainedAccount
+  );
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -82,9 +89,11 @@ const MonthlyCheckView = ({
   const input = () => ({
     date: toISODate(new Date()),
     feeAccount,
+    unexplainedAccount,
     places: places.map((place): CheckedPlace => ({
       ...place,
       amount: amounts[keyOf(place)] ?? '',
+      target: targets[keyOf(place)] ?? 'fee',
     })),
   });
 
@@ -106,6 +115,7 @@ const MonthlyCheckView = ({
         return;
       }
       setAmounts({});
+      setTargets({});
       setAdded([]);
       setOutcome({ kind: 'saved' });
     });
@@ -187,6 +197,22 @@ const MonthlyCheckView = ({
                       currency={place.commodity}
                       className="block"
                     />
+                    <select
+                      aria-label={`Where the difference for ${place.account} in ${place.commodity} goes`}
+                      value={targets[key] ?? 'fee'}
+                      onChange={(event) => {
+                        const target = event.target.value as DifferenceTarget;
+                        setTargets((current) => ({
+                          ...current,
+                          [key]: target,
+                        }));
+                        edited();
+                      }}
+                      className="border-input bg-background mt-1 block w-24 rounded-md border px-1 py-1 text-xs sm:w-36"
+                    >
+                      <option value="fee">Fee</option>
+                      <option value="unexplained">Unexplained</option>
+                    </select>
                     {/* A phone folds the difference column in here. */}
                     {differenceText && (
                       <span className="mt-1 block text-xs text-muted-foreground tabular-nums sm:hidden">
@@ -260,30 +286,51 @@ const MonthlyCheckView = ({
         </Button>
       </div>
 
-      <div className="min-w-64">
-        <AccountField
-          label="Book the difference to"
-          role="expense"
-          accounts={accounts}
-          value={feeAccount}
-          onChange={(account) => {
-            setFeeAccount(account);
-            edited();
-          }}
-        />
+      <div className="flex flex-wrap gap-2">
+        <div className="min-w-64">
+          <AccountField
+            label="Book fees to"
+            role="expense"
+            accounts={accounts}
+            value={feeAccount}
+            onChange={(account) => {
+              setFeeAccount(account);
+              edited();
+            }}
+          />
+        </div>
+        <div className="min-w-64">
+          <AccountField
+            label="Book unexplained differences to"
+            role="expense"
+            accounts={accounts}
+            value={unexplainedAccount}
+            onChange={(account) => {
+              setUnexplainedAccount(account);
+              edited();
+            }}
+          />
+        </div>
       </div>
 
       {preview && (
         <div className="flex flex-col gap-2 rounded-lg border p-4 text-sm">
-          {preview.fees.length === 0 ? (
+          {preview.booked.length === 0 ? (
             <p>Nothing is missing: every place you typed matches the books.</p>
           ) : (
-            <p>
-              Goes to {feeAccount}:{' '}
-              <span className="font-medium tabular-nums">
-                {preview.fees.map(formatLedgerAmount).join(' + ')}
-              </span>
-            </p>
+            [...new Set(preview.booked.map((amount) => amount.account))].map(
+              (account) => (
+                <p key={account}>
+                  Goes to {account}:{' '}
+                  <span className="font-medium tabular-nums">
+                    {preview.booked
+                      .filter((amount) => amount.account === account)
+                      .map(formatLedgerAmount)
+                      .join(' + ')}
+                  </span>
+                </p>
+              )
+            )
           )}
           {preview.gains.map((gain) => (
             <p

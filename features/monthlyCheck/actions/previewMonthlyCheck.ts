@@ -1,7 +1,7 @@
 'use server';
 
 import {
-  buildMonthlyCheckDraft,
+  buildMonthlyCheckDrafts,
   type MonthlyCheckInput,
   type MonthlyCheckPreview,
 } from '../monthlyCheck';
@@ -21,7 +21,7 @@ export async function previewMonthlyCheckAction(
   if (!rateLimit(READ, user.id).allowed) {
     return { ok: false, message: RATE_LIMIT_MESSAGE };
   }
-  const built = buildMonthlyCheckDraft(input);
+  const built = buildMonthlyCheckDrafts(input);
   if (!built.ok) return built;
   // Pulls the canonical journal into the local copy ledger reads.
   await journalRepository.getFingerprint(user.id);
@@ -29,7 +29,11 @@ export async function previewMonthlyCheckAction(
   try {
     return {
       ok: true,
-      ...(await previewMonthlyCheck(mainPath, built.draft, built.feeAccount)),
+      ...(await previewMonthlyCheck(
+        mainPath,
+        built.drafts,
+        built.targetAccounts
+      )),
     };
   } catch (error) {
     const { stderr } = error as { stderr?: string };

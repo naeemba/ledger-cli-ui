@@ -14,7 +14,7 @@ import { withLedgerJournal } from '@/utils/withLedgerJournal';
 /**
  * What ledger makes of the check's transaction against the journal, without
  * touching the journal: a throwaway file includes the main journal and then
- * holds the transaction, which is where a save appends it. Its balance
+ * holds the transactions, which is where a save appends them. Their balance
  * assignments therefore see every posting the saved transaction would.
  *
  * The journal must be read through an `include`, not a second `--file`: ledger
@@ -23,13 +23,15 @@ import { withLedgerJournal } from '@/utils/withLedgerJournal';
  */
 export const previewMonthlyCheck = async (
   mainPath: string,
-  draft: TransactionDraft,
-  feeAccount: string
+  drafts: TransactionDraft[],
+  targetAccounts: string[]
 ): Promise<MonthlyCheckPreview> => {
-  const candidate = formatTransaction({ ...draft, note: `:${PREVIEW_TAG}:` });
+  const candidates = drafts
+    .map((draft) => formatTransaction({ ...draft, note: `:${PREVIEW_TAG}:` }))
+    .join('\n\n');
   const stdout = await withLedgerJournal(
-    `include ${mainPath}\n\n${candidate}\n`,
+    `include ${mainPath}\n\n${candidates}\n`,
     (run) => run(PREVIEW_ARGS)
   );
-  return summarizePreview(stdout, feeAccount);
+  return summarizePreview(stdout, targetAccounts);
 };
