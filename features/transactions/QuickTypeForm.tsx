@@ -5,6 +5,7 @@ import type { TransactionActionState } from './actions';
 import type { DraftState } from './entry/draftReducer';
 import { Field } from './entry/typeForms/fields';
 import type { HeaderFields } from './entry/types/adapter';
+import { resolvedPayee } from './quickEntryKit';
 import type { QuickEntrySpec } from './quickEntrySpecs';
 import { saveErrorMessage } from './saveNewTransaction';
 import { Button } from '@/components/ui/button';
@@ -66,8 +67,7 @@ export function QuickTypeForm({
     setFields((previous) => ({ ...previous, ...patch }));
 
   const compile = (): DraftState => {
-    const payee =
-      fields.payee.trim() || spec.resolvePayee?.(fields) || spec.label;
+    const payee = resolvedPayee(spec, fields);
     return spec.compile({ ...fields, payee }, { defaultCurrency });
   };
 

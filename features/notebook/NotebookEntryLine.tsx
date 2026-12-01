@@ -4,13 +4,14 @@ import { useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AmountInput from '@/features/transactions/AmountInput';
+import DecimalsHint from '@/features/transactions/DecimalsHint';
 import {
   AccountField,
   CurrencyCombobox,
   Field,
 } from '@/features/transactions/entry/typeForms/fields';
 import type { ExpenseFields } from '@/features/transactions/entry/types/expense';
-import { leafOf } from '@/features/transactions/quickEntryKit';
+import { leafOf, resolvedPayee } from '@/features/transactions/quickEntryKit';
 import { expenseSpec } from '@/features/transactions/quickEntrySpecs';
 import {
   saveErrorMessage,
@@ -54,8 +55,7 @@ export default function NotebookEntryLine({
     const invalid = expenseSpec.validate(fields);
     if (invalid) return setError(invalid);
     setError(undefined);
-    const payee =
-      fields.payee.trim() || expenseSpec.resolvePayee?.(fields) || '';
+    const payee = resolvedPayee(expenseSpec, fields);
     startTransition(async () => {
       const result = await saveNewTransaction(
         expenseSpec.compile({ ...fields, payee }, { defaultCurrency: base }),
@@ -91,6 +91,7 @@ export default function NotebookEntryLine({
           className="h-11 w-24"
         />
       </div>
+      <DecimalsHint amount={fields.amount} currency={fields.currency} />
 
       <div className="flex flex-col gap-1.5">
         <AccountField

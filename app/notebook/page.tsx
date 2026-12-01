@@ -1,6 +1,4 @@
-import Notebook from '@/features/notebook/Notebook';
-
-export const dynamic = 'force-dynamic';
+import { Notebook } from '@/features/notebook';
 
 export default function NotebookPage() {
   return <Notebook />;

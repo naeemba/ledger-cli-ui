@@ -17,6 +17,9 @@ export const isSharedPagePath = (pathname: string): boolean =>
 export const isPublicPath = (pathname: string): boolean =>
   PUBLIC_PATHS.has(pathname) || isSharedPagePath(pathname);
 
+/** Where a signed-in user lands: after sign-in, unlock, setup, and from `/`. */
+export const HOME_PATH = '/notebook';
+
 // The subset of public paths that should *also* bounce a signed-in visitor to
 // their notebook. This is deliberately narrower than PUBLIC_PATHS: the
 // marketing landing has no use for an authenticated user, so the proxy sends
@@ -28,9 +31,6 @@ export const isPublicPath = (pathname: string): boolean =>
 // the just-deleted user home instead of the goodbye page —
 // nullifying that fix. The goodbye page must stay reachable even with a stale
 // cookie present, so it is public-for-everyone but never redirected.
-/** Where a signed-in user lands: after sign-in, unlock, setup, and from `/`. */
-export const HOME_PATH = '/notebook';
-
 export const BOUNCE_SIGNED_IN_PATHS = new Set(['/']);
 
 export const bouncesSignedInToHome = (pathname: string): boolean =>

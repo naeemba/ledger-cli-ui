@@ -1,19 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
   FEES_QUERY,
+  HOUSEHOLD,
   SPENT_QUERY,
+  chipsFrom,
   expenseHistoryArgs,
   lastPaidFrom,
+  lastTotalLines,
   monthEntriesArgs,
   monthTotalArgs,
+  monthViews,
+  parseCategoryRows,
   peopleNetArgs,
+  peopleTotalArgs,
   recentCategories,
   spentByCategoryArgs,
   totalLines,
 } from './notebookLedger';
 import { parseNet } from '@/features/debts/parse';
-import { splitRegisterRows } from '@/features/transactions/row/registerRows';
-import { parseBalanceRows } from '@/lib/balance/parse';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 
 // Three currencies bridged to USD through price directives; one entry last
@@ -45,6 +49,23 @@ P 2026/11/01 IRR 0.00002 USD
 2026/12/02 borrowed
     Assets:Bank
     Liabilities:Payable:Sara   EUR -20
+`;
+
+// A category and a debt in GBP, which has no price to USD.
+const UNPRICED_JOURNAL = `P 2026/11/01 EUR 1.10 USD
+
+2026/12/01 coffee
+    Expenses:Food:Coffee   EUR 3.50
+    Expenses:Food:Coffee   GBP 2
+    Assets:Cash
+
+2026/12/02 lent
+    Assets:Receivable:Ali   USD 50
+    Assets:Bank
+
+2026/12/02 borrowed
+    Assets:Bank
+    Liabilities:Payable:Sara   GBP -20
 `;
 
 // Pin "this month" to December 2026 whatever day the suite runs.
@@ -99,21 +120,40 @@ describe('notebook ledger queries', () => {
 
   it('breaks spending down by category without the fees', () =>
     withLedgerJournal(JOURNAL, async (run) => {
-      const rows = parseBalanceRows(
+      const rows = parseCategoryRows(
         await run([...NOW, ...spentByCategoryArgs('USD')])
       );
       expect(rows).toEqual([
-        { account: 'Expenses:Food', amount: 'USD 3.85' },
-        { account: 'Expenses:Food:Groceries', amount: 'USD 17.00' },
-        { account: 'Expenses:Household', amount: 'USD 2.00' },
+        { account: 'Expenses:Food', lines: ['USD 3.85'] },
+        { account: 'Expenses:Food:Groceries', lines: ['USD 17.00'] },
+        { account: 'Expenses:Household', lines: ['USD 2.00'] },
       ]);
+    }));
+
+  it('keeps every commodity of a category amount ledger cannot convert', () =>
+    withLedgerJournal(UNPRICED_JOURNAL, async (run) => {
+      const rows = parseCategoryRows(
+        await run([...NOW, ...spentByCategoryArgs('USD')])
+      );
+      expect(rows).toEqual([
+        { account: 'Expenses:Food:Coffee', lines: ['GBP 2', 'USD 4'] },
+      ]);
+    }));
+
+  it('shows the people total per commodity when the net has no price to base', () =>
+    withLedgerJournal(UNPRICED_JOURNAL, async (run) => {
+      // The single-amount net cannot read USD + GBP; the fallback can.
+      await expect(run([...NOW, ...peopleNetArgs('USD')])).rejects.toThrow();
+      expect(
+        lastTotalLines(await run([...NOW, ...peopleTotalArgs('USD')]))
+      ).toEqual(['GBP -20', 'USD 50']);
     }));
 
   it("lists this month's expenses newest first, the last written on top within a day", () =>
     withLedgerJournal(JOURNAL, async (run) => {
-      const rows = splitRegisterRows(await run([...NOW, ...monthEntriesArgs()]))
-        .map(({ cols }) => `${cols[1]} ${cols[2]}`)
-        .reverse();
+      const rows = monthViews(await run([...NOW, ...monthEntriesArgs()])).map(
+        ({ payee, account }) => `${payee} ${account}`
+      );
       expect(rows).toEqual([
         'groceries Expenses:Household',
         'groceries Expenses:Food:Groceries',
@@ -138,6 +178,29 @@ describe('notebook ledger queries', () => {
   it('never defaults to a debt account someone else paid from', () => {
     const history = ['Assets:Bank', 'Liabilities:Payable:Sara'].join('\n');
     expect(lastPaidFrom(history)).toBe('Assets:Bank');
+  });
+
+  describe('chips', () => {
+    const eight = Array.from({ length: 8 }, (_, index) => `Expenses:C${index}`);
+    // History is oldest first, so the newest category is the last line.
+    const history = (categories: string[]) =>
+      [...categories].reverse().join('\n');
+
+    it('swaps Household in for the eighth chip when the journal has it', () => {
+      expect(chipsFrom(history(eight), [...eight, HOUSEHOLD])).toEqual([
+        ...eight.slice(0, 7),
+        HOUSEHOLD,
+      ]);
+    });
+
+    it('leaves the chips alone when Household is already recent', () => {
+      const recent = [...eight.slice(0, 7), HOUSEHOLD];
+      expect(chipsFrom(history(recent), recent)).toEqual(recent);
+    });
+
+    it('leaves the chips alone when there is no Household account', () => {
+      expect(chipsFrom(history(eight), eight)).toEqual(eight);
+    });
   });
 
   it('reads no last account from a journal with no expenses', () => {

@@ -36,6 +36,13 @@ export type QuickEntrySpec<F extends HeaderFields> = {
   Fields: (props: FieldsProps<F>) => React.JSX.Element;
 };
 
+/** The payee a quick entry saves: the typed one, else the spec's fallback,
+ * else its label (the journal requires one). */
+export const resolvedPayee = <F extends HeaderFields>(
+  spec: QuickEntrySpec<F>,
+  fields: F
+): string => fields.payee.trim() || spec.resolvePayee?.(fields) || spec.label;
+
 export const todayLocal = () => new Date().toLocaleDateString('en-CA');
 export const leafOf = (account: string) =>
   account.split(':').pop()?.trim() ?? '';

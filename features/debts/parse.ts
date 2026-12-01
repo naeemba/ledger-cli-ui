@@ -32,6 +32,10 @@ export type PersonDebt = DebtAmount & {
 // A prefix register arg then nets all of that person's sub-accounts together.
 const PERSON_ACCOUNT = /^(?:Assets:Receivable|Liabilities:Payable):([^:]+)/;
 
+/** Whether `account` is one of a person's debt accounts. */
+export const isPersonAccount = (account: string): boolean =>
+  PERSON_ACCOUNT.test(account);
+
 // Ledger treats a register account argument as an UNANCHORED regex, so a bare
 // `Root:Bob` also matches `Root:Bobby`, and metacharacters in a name are live
 // (`A.C` matches `AXC`). Two things guard against that leak:
