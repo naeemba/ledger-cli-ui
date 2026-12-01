@@ -2,6 +2,12 @@ import { eq, sql } from 'drizzle-orm';
 import { userSetting, type UserSetting } from '@/db/schema/userSetting';
 import type { DbInstance } from '@/lib/db/connection';
 
+/** The accounts the monthly check books differences to, remembered per user. */
+export type MonthlyCheckAccounts = {
+  feeAccount: string;
+  unexplainedAccount: string;
+};
+
 export class UserSettingRepository {
   constructor(private readonly db: DbInstance) {}
 
@@ -47,7 +53,7 @@ export class UserSettingRepository {
 
   async upsertMonthlyCheckAccounts(
     userId: string,
-    accounts: { feeAccount: string; unexplainedAccount: string }
+    accounts: MonthlyCheckAccounts
   ): Promise<void> {
     const value = {
       monthlyCheckFeeAccount: accounts.feeAccount,
