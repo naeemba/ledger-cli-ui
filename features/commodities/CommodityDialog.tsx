@@ -7,6 +7,7 @@ import {
   updateCommodityAction,
 } from './actions';
 import { forgetDeclaredDecimals } from './declaredDecimals';
+import { defaultDecimalPlaces } from './defaultDecimals';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -19,12 +20,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { CommodityRow } from '@/lib/commodities';
 import { MAX_DECIMAL_PLACES } from '@/lib/commodities/blocks';
-
-/** Crypto symbols that get 8 decimals by default even when the user has not
- * mapped them as crypto: their network fees are fractions of a cent, and a
- * 2-decimal format would show those as 0 and let a transaction off by that
- * much pass as balanced. */
-const KNOWN_CRYPTO_SYMBOLS = ['BTC', 'ETH', 'USDT', 'DAI', 'TRX'];
 
 type Mode =
   | { kind: 'create'; symbol: string }
@@ -52,14 +47,11 @@ export default function CommodityDialog({
 
   const [note, setNote] = useState(editingRow?.note ?? '');
   const [aliases, setAliases] = useState(editingRow?.aliases.join(', ') ?? '');
-  const isCrypto =
-    KNOWN_CRYPTO_SYMBOLS.includes(symbol) || cryptoSymbols.includes(symbol);
   const [decimalPlaces, setDecimalPlaces] = useState(
-    editingRow
-      ? (editingRow.decimalPlaces?.toString() ?? '')
-      : isCrypto
-        ? String(MAX_DECIMAL_PLACES)
-        : ''
+    (editingRow
+      ? editingRow.decimalPlaces
+      : defaultDecimalPlaces(symbol, cryptoSymbols)
+    )?.toString() ?? ''
   );
   const [nomarket, setNomarket] = useState(editingRow?.nomarket ?? false);
   const [isDefault, setIsDefault] = useState(editingRow?.isDefault ?? false);
