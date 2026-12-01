@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest';
+import {
+  FEES_QUERY,
+  SPENT_QUERY,
+  expenseCategoriesArgs,
+  lastPaidFrom,
+  monthEntriesArgs,
+  monthTotalArgs,
+  paidFromHistoryArgs,
+  peopleNetArgs,
+  recentCategories,
+  spentByCategoryArgs,
+  totalLines,
+} from './notebookLedger';
+import { parseNet } from '@/features/debts/parse';
+import { splitRegisterRows } from '@/features/transactions/row/registerRows';
+import { parseBalanceRows } from '@/lib/balance/parse';
+import { withLedgerJournal } from '@/lib/test-utils/ledger';
+
+// Three currencies bridged to USD through price directives; one entry last
+// month that "this month" must leave out.
+const JOURNAL = `P 2026/11/01 EUR 1.10 USD
+P 2026/11/01 IRR 0.00002 USD
+
+2026/11/20 last month
+    Expenses:Food   EUR 5
+    Assets:Cash
+
+2026/12/01 coffee
+    Expenses:Food   EUR 3.50
+    Assets:Cash
+
+2026/12/01 wire fee
+    Expenses:Fees   USD 1.20
+    Assets:Bank
+
+2026/12/02 groceries
+    Expenses:Food:Groceries   IRR 850000
+    Expenses:Household        IRR 100000
+    Liabilities:Card
+
+2026/12/02 lent
+    Assets:Receivable:Ali   USD 50
+    Assets:Bank
+
+2026/12/02 borrowed
+    Assets:Bank
+    Liabilities:Payable:Sara   EUR -20
+`;
+
+// Pin "this month" to December 2026 whatever day the suite runs.
+const NOW = ['--now', '2026/12/15'];
+
+// The last line of plain `ledger bal`: its grand total when it prints one,
+// else its only account's total.
+const plainBalanceTotal = (stdout: string) =>
+  stdout
+    .trim()
+    .split('\n')
+    .pop()
+    ?.trim()
+    .split(/\s{2,}/)[0];
+
+describe('notebook ledger queries', () => {
+  it('match plain ledger bal -X USD -p "this month" for the three numbers', () =>
+    withLedgerJournal(JOURNAL, async (run) => {
+      const plain = (query: string[], period = true) =>
+        run([
+          ...NOW,
+          'bal',
+          '-X',
+          'USD',
+          ...(period ? ['-p', 'this month'] : []),
+          ...query,
+        ]).then(plainBalanceTotal);
+
+      const spent = totalLines(
+        await run([...NOW, ...monthTotalArgs(SPENT_QUERY, 'USD')])
+      );
+      // EUR 3.50 → 3.85, IRR 950000 → 19.00; the fee and November stay out.
+      expect(spent).toEqual(['USD 22.85']);
+      expect(spent[0]).toBe(await plain(SPENT_QUERY));
+
+      const fees = totalLines(
+        await run([...NOW, ...monthTotalArgs(FEES_QUERY, 'USD')])
+      );
+      expect(fees).toEqual(['USD 1.20']);
+      expect(fees[0]).toBe(await plain(FEES_QUERY));
+
+      const people = parseNet(await run([...NOW, ...peopleNetArgs('USD')]));
+      // Ali owes USD 50, Sara is owed EUR 20 → USD 22: net USD 28 owed to you.
+      expect(people).toMatchObject({
+        amount: 'USD 28.00',
+        direction: 'owes-you',
+      });
+      expect(
+        await plain(['^Assets:Receivable:', '^Liabilities:Payable:'], false)
+      ).toBe('USD 28.00');
+    }));
+
+  it('breaks spending down by category without the fees', () =>
+    withLedgerJournal(JOURNAL, async (run) => {
+      const rows = parseBalanceRows(
+        await run([...NOW, ...spentByCategoryArgs('USD')])
+      );
+      expect(rows).toEqual([
+        { account: 'Expenses:Food', amount: 'USD 3.85' },
+        { account: 'Expenses:Food:Groceries', amount: 'USD 17.00' },
+        { account: 'Expenses:Household', amount: 'USD 2.00' },
+      ]);
+    }));
+
+  it("lists this month's expenses newest first, the last written on top within a day", () =>
+    withLedgerJournal(JOURNAL, async (run) => {
+      const rows = splitRegisterRows(await run([...NOW, ...monthEntriesArgs()]))
+        .map(({ cols }) => `${cols[1]} ${cols[2]}`)
+        .reverse();
+      expect(rows).toEqual([
+        'groceries Expenses:Household',
+        'groceries Expenses:Food:Groceries',
+        'wire fee Expenses:Fees',
+        'coffee Expenses:Food',
+      ]);
+    }));
+
+  it('reads the recent categories and the last account paid from', () =>
+    withLedgerJournal(JOURNAL, async (run) => {
+      const categories = await run(expenseCategoriesArgs());
+      expect(recentCategories(categories, 3)).toEqual([
+        'Expenses:Household',
+        'Expenses:Food:Groceries',
+        'Expenses:Fees',
+      ]);
+      expect(lastPaidFrom(await run(paidFromHistoryArgs()))).toBe(
+        'Liabilities:Card'
+      );
+    }));
+
+  it('reads no last account from a journal with no expenses', () => {
+    expect(lastPaidFrom('')).toBe('');
+    expect(recentCategories('', 8)).toEqual([]);
+  });
+});
