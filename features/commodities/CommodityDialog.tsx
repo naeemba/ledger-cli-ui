@@ -6,6 +6,8 @@ import {
   deleteCommodityAction,
   updateCommodityAction,
 } from './actions';
+import { forgetDeclaredDecimals } from './declaredDecimals';
+import { defaultDecimalPlaces } from './defaultDecimals';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -17,6 +19,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { CommodityRow } from '@/lib/commodities';
+import { MAX_DECIMAL_PLACES } from '@/lib/commodities/blocks';
 
 type Mode =
   | { kind: 'create'; symbol: string }
@@ -27,6 +30,8 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mode: Mode;
+  /** Symbols mapped as crypto; creating one defaults to 8 decimals. */
+  cryptoSymbols: string[];
   onSaved: () => void;
 };
 
@@ -34,6 +39,7 @@ export default function CommodityDialog({
   open,
   onOpenChange,
   mode,
+  cryptoSymbols,
   onSaved,
 }: Props) {
   const editingRow = mode.kind !== 'create' ? mode.row : null;
@@ -42,7 +48,10 @@ export default function CommodityDialog({
   const [note, setNote] = useState(editingRow?.note ?? '');
   const [aliases, setAliases] = useState(editingRow?.aliases.join(', ') ?? '');
   const [decimalPlaces, setDecimalPlaces] = useState(
-    editingRow?.decimalPlaces != null ? String(editingRow.decimalPlaces) : ''
+    (editingRow
+      ? editingRow.decimalPlaces
+      : defaultDecimalPlaces(symbol, cryptoSymbols)
+    )?.toString() ?? ''
   );
   const [nomarket, setNomarket] = useState(editingRow?.nomarket ?? false);
   const [isDefault, setIsDefault] = useState(editingRow?.isDefault ?? false);
@@ -88,6 +97,7 @@ export default function CommodityDialog({
         return;
       }
       setError(null);
+      forgetDeclaredDecimals();
       onSaved();
     });
 
@@ -99,6 +109,7 @@ export default function CommodityDialog({
         return;
       }
       setError(null);
+      forgetDeclaredDecimals();
       onSaved();
     });
 
@@ -154,7 +165,7 @@ export default function CommodityDialog({
                   id="commodity-decimals"
                   type="number"
                   min={0}
-                  max={8}
+                  max={MAX_DECIMAL_PLACES}
                   value={decimalPlaces}
                   onChange={(event) => setDecimalPlaces(event.target.value)}
                 />

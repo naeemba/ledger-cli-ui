@@ -2,12 +2,11 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import AmountInput from '../../AmountInput';
 import { headerOf } from '../types/adapter';
 import { expenseAdapter, type ExpenseFields } from '../types/expense';
 import { ExtraItemsField } from './ExtraItemsField';
 import { HeaderFieldsEditor } from './HeaderFields';
-import { Field, SectionLabel, AccountField, CurrencyCombobox } from './fields';
+import { AmountRow, SectionLabel, AccountField } from './fields';
 import type { TypeFormProps } from './props';
 
 export function ExpenseForm({
@@ -42,21 +41,14 @@ export function ExpenseForm({
       <section className="flex flex-col gap-5 md:border-l md:border-border md:pl-8">
         <SectionLabel>Expense</SectionLabel>
 
-        <Field label="Amount">
-          <div className="flex gap-2">
-            <AmountInput
-              value={fields.amount}
-              onChange={(amount) => update({ ...fields, amount })}
-              placeholder="Amount"
-              className="flex-1 text-right tabular-nums"
-            />
-            <CurrencyCombobox
-              value={fields.currency}
-              onChange={(currency) => update({ ...fields, currency })}
-              className="w-24"
-            />
-          </div>
-        </Field>
+        <AmountRow
+          label="Amount"
+          placeholder="Amount"
+          amount={fields.amount}
+          currency={fields.currency}
+          onAmount={(amount) => update({ ...fields, amount })}
+          onCurrency={(currency) => update({ ...fields, currency })}
+        />
 
         <AccountField
           label="Paid from"

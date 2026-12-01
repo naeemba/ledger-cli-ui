@@ -10,6 +10,7 @@ import {
   teardownTestDb,
   type TestDbContext,
 } from '@/lib/test-utils/db';
+import { withLedgerJournal } from '@/lib/test-utils/ledger';
 import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
 
 const USER = 'test-user';
@@ -271,5 +272,100 @@ describe('CommodityDefinitionService', () => {
       isDefault: false,
     });
     expect(await register()).toBe('KIRT 0.9');
+  });
+
+  it('raising BTC to 8 decimals exposes a transfer that only balanced at 2', async () => {
+    const mainPath = path.join(dir, 'main.ledger');
+    const transfer = (bingx: string) =>
+      [
+        '2024/02/21 transfer btc to bingx',
+        '    Assets:Crypto:Wallet1     -0.018187 BTC',
+        '    Assets:Crypto:Wallet1     -0.025888 BTC',
+        '    Expenses:Wage              0.00003744 BTC',
+        '    Expenses:Wage              0.00003744 BTC',
+        `    Assets:Crypto:Bingx        ${bingx} BTC`,
+        '',
+      ].join('\n');
+    await fs.writeFile(mainPath, transfer('0.04'), 'utf-8');
+    await push(USER);
+    const btc = {
+      symbol: 'BTC',
+      note: '',
+      aliases: [],
+      nomarket: true,
+      isDefault: false,
+    };
+    // At 2 decimals the 0.004 BTC gap is invisible and ledger accepts it.
+    expect(await service.create(USER, { ...btc, decimalPlaces: 2 })).toEqual({
+      ok: true,
+    });
+
+    const raised = await service.update(USER, 'BTC', {
+      ...btc,
+      decimalPlaces: 8,
+    });
+    expect(raised.ok).toBe(false);
+    expect(!raised.ok && raised.message).toMatch(/does not balance/);
+    const definitionsPath = path.join(dir, 'definitions.ledger');
+    expect(await fs.readFile(definitionsPath, 'utf-8')).toContain(
+      'format BTC 1,000.00\n'
+    );
+
+    // Once the owner books the real amount, the raise goes through.
+    await fs.writeFile(mainPath, transfer('0.04400012'), 'utf-8');
+    await push(USER);
+    expect(
+      await service.update(USER, 'BTC', { ...btc, decimalPlaces: 8 })
+    ).toEqual({ ok: true });
+    expect(await fs.readFile(definitionsPath, 'utf-8')).toContain(
+      'format BTC 1,000.00000000\n'
+    );
+  });
+
+  it('raising keeps the symbol where the format line put it', async () => {
+    const btc = {
+      symbol: 'BTC',
+      note: '',
+      aliases: [],
+      decimalPlaces: 2,
+      nomarket: true,
+      isDefault: false,
+    };
+    const definitionsPath = path.join(dir, 'definitions.ledger');
+    const posting = [
+      '2024/02/21 fee',
+      '    Expenses:Fees    0.00003744 BTC',
+      '    Assets:Crypto:Wallet1',
+      '',
+    ].join('\n');
+    const display = (definitions: string) =>
+      withLedgerJournal(`${definitions}\n${posting}`, (run) =>
+        run(['register', 'Expenses:Fees', '--format', '%(display_amount)\n'])
+      );
+    const raiseFrom = async (format: string) => {
+      await service.create(USER, btc);
+      expect(
+        await service.update(USER, 'BTC', {
+          raw: `commodity BTC\n\tformat ${format}\n\tnomarket`,
+        })
+      ).toEqual({ ok: true });
+      expect(
+        await service.update(USER, 'BTC', { ...btc, decimalPlaces: 8 })
+      ).toEqual({ ok: true });
+      const definitions = await fs.readFile(definitionsPath, 'utf-8');
+      await service.remove(USER, 'BTC');
+      return definitions;
+    };
+
+    // The owner's line: the trailing ₿ survives the raise and ledger still
+    // parses it. Ledger renders this line with its leading symbol.
+    const owners = await raiseFrom('BTC 1,000.00 ₿');
+    expect(owners).toContain('\tformat BTC 1,000.00000000 ₿\n');
+    expect(await display(owners)).toBe('BTC 0.00003744\n');
+
+    // A suffix format stays a suffix: ledger keeps printing BTC after the number.
+    const suffix = await raiseFrom('1,000.00 BTC');
+    expect(suffix).toContain('\tformat 1,000.00000000 BTC\n');
+    expect(await display(suffix)).toBe('0.00003744 BTC\n');
   });
 });

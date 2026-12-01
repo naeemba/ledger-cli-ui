@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { forgetDeclaredDecimals } from '@/features/commodities/declaredDecimals';
 import { useRouter } from 'next/navigation';
 
 type Phase = 'idle' | 'uploading' | 'done' | 'error';
@@ -71,6 +72,8 @@ export default function ImportPage() {
         setDetail(null);
         toast.success('Journal imported', { description });
       }
+      // The new journal may declare different decimals for its commodities.
+      forgetDeclaredDecimals();
       router.refresh();
     } catch (err) {
       setPhase('error');

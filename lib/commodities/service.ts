@@ -147,7 +147,12 @@ export class CommodityDefinitionService {
       splices.push({
         startLine: target.startLine,
         endLine: target.endLine,
-        text: serializeCommodityBlock(next),
+        // Same symbol: keep the format line as written, only its number moves.
+        text: serializeCommodityBlock(
+          next.symbol === target.symbol
+            ? { ...next, format: target.format }
+            : next
+        ),
       });
       return { splices };
     });

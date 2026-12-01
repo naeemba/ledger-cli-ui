@@ -17,12 +17,14 @@ type Props = {
   mappingRows: MappingRow[];
   commodityRows: CommodityRow[];
   observedSymbols: string[];
+  usedDecimals: Record<string, number>;
 };
 
 export const CurrenciesTabs = ({
   mappingRows,
   commodityRows,
   observedSymbols,
+  usedDecimals,
 }: Props) => {
   const [active, setActive] = useState('mapping');
   return (
@@ -37,6 +39,10 @@ export const CurrenciesTabs = ({
         <CommoditiesView
           rows={commodityRows}
           observedSymbols={observedSymbols}
+          usedDecimals={usedDecimals}
+          cryptoSymbols={mappingRows
+            .filter((row) => row.kind === 'crypto')
+            .map((row) => row.symbol)}
         />
       )}
     </PageContainer>
