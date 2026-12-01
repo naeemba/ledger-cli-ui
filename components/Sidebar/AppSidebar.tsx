@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { HOME_PATH } from '@/components/AppShell/publicPaths';
 import { getNavSections } from '@/components/nav/config';
 import { useActiveMenu } from '@/components/nav/useActiveMenu';
 import {
@@ -40,7 +41,7 @@ const AppSidebar = () => {
     <Sidebar collapsible="icon">
       <SidebarHeader>
         <Link
-          href="/dashboard"
+          href={HOME_PATH}
           className="flex items-center gap-2.5 px-2 py-1"
           aria-label={`${APP_NAME} home`}
         >

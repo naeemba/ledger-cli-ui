@@ -12,12 +12,13 @@ import {
   type Method,
 } from './authState';
 import { resolveCallbackUrl } from './callbackUrl';
+import { HOME_PATH } from '@/components/AppShell/publicPaths';
 import { signInWithPasskey } from '@/features/crypto/lib/passkeyFlow';
 import { authClient } from '@/lib/auth-client';
 import { useWebAuthnSupported } from '@naeemba/next-starter/client';
 import Link from 'next/link';
 
-const CALLBACK_URL = '/dashboard';
+const CALLBACK_URL = HOME_PATH;
 const ERROR_CALLBACK_URL = '/sign-in/error';
 const googleEnabled = process.env.NEXT_PUBLIC_ENABLE_GOOGLE === '1';
 

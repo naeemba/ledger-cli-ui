@@ -12,6 +12,7 @@ import {
   Gauge,
   GitCompareArrows,
   ListChecks,
+  NotebookPen,
   PiggyBank,
   Wallet,
   PlusCircle,
@@ -22,6 +23,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { HOME_PATH } from '@/components/AppShell/publicPaths';
 import { endOfMonth, startOfMonth, toISODate } from '@/utils/date';
 
 export type NavItem = {
@@ -51,13 +53,22 @@ export const getNavSections = (): NavSection[] => {
       title: 'Reports',
       items: [
         {
+          id: 'notebook',
+          title: 'Notebook',
+          href: HOME_PATH,
+          match: 'exact',
+          description: 'Write what you spent and see this month.',
+          icon: NotebookPen,
+          keywords: ['home', 'spend', 'expense', 'today'],
+        },
+        {
           id: 'dashboard',
           title: 'Dashboard',
           href: '/dashboard',
           match: 'exact',
           description: 'Snapshot of this month and year-to-date totals.',
           icon: Gauge,
-          keywords: ['home', 'overview', 'summary'],
+          keywords: ['overview', 'summary'],
         },
         {
           id: 'accounts',

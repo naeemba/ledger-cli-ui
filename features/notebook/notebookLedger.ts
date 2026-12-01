@@ -1,0 +1,211 @@
+import { NET_FORMAT } from '@/features/debts/getPersonDebts';
+import {
+  PAYABLE_ROOT,
+  RECEIVABLE_ROOT,
+  isPersonAccount,
+  parseNet,
+} from '@/features/debts/parse';
+import { classifyAccount } from '@/features/transactions/entry/types/accountRole';
+import {
+  FIELD_SEPARATOR,
+  RECORD_SEPARATOR,
+  registerFormat,
+  splitRegisterRows,
+} from '@/features/transactions/row/registerRows';
+import type { TransactionRowView } from '@/features/transactions/row/rowView';
+import { unstable_rethrow } from 'next/navigation';
+
+// The ledger side of the Notebook page: every argument list it hands to ledger,
+// and the parsing of what comes back. Ledger does every sum and conversion
+// (CLAUDE.md); this file builds queries, splits output, and picks the people
+// fallback when ledger cannot net in `base`.
+
+const THIS_MONTH = ['--period', 'this month'];
+
+// Spending is every expense except the cost of moving money, which gets its
+// own number.
+export const SPENT_QUERY = ['^Expenses', 'and', 'not', '^Expenses:Fees'];
+export const FEES_QUERY = ['^Expenses:Fees'];
+
+/** This month's total for `query`, converted to `base`, as `%T` lines. */
+export const monthTotalArgs = (query: string[], base: string): string[] => [
+  'balance',
+  ...THIS_MONTH,
+  '-X',
+  base,
+  '--collapse',
+  '--format',
+  '%T\n',
+  ...query,
+];
+
+/**
+ * This month's spending per category, one record each: `%t` is the category's
+ * own amount, so a parent and its child are not counted twice. An amount ledger
+ * cannot convert spans one line per commodity, hence the record separator.
+ */
+export const spentByCategoryArgs = (base: string): string[] => [
+  'balance',
+  ...THIS_MONTH,
+  '-X',
+  base,
+  '--flat',
+  '--no-total',
+  '--format',
+  `${RECORD_SEPARATOR}%A${FIELD_SEPARATOR}%t\n`,
+  ...SPENT_QUERY,
+];
+
+/** A category and its amount's lines, one per commodity ledger could not convert. */
+export type CategoryRow = { account: string; lines: string[] };
+
+export const parseCategoryRows = (stdout: string): CategoryRow[] =>
+  stdout.split(RECORD_SEPARATOR).flatMap((record) => {
+    const [account, amount = ''] = record.split(FIELD_SEPARATOR);
+    const lines = totalLines(amount);
+    return account.trim() && lines.length > 0
+      ? [{ account: account.trim(), lines }]
+      : [];
+  });
+
+/**
+ * Everyone's debts netted into one figure in `base`: a collapsed register over
+ * both debt roots whose last running total is the net (same shape the Debts
+ * page uses per person, so the two agree).
+ */
+export const peopleNetArgs = (base: string): string[] => [
+  'register',
+  '-X',
+  base,
+  '--collapse',
+  '--format',
+  NET_FORMAT,
+  `^${RECEIVABLE_ROOT}:`,
+  `^${PAYABLE_ROOT}:`,
+];
+
+/**
+ * The same net as `peopleNetArgs` as `%T` lines, for when ledger cannot read
+ * it as one amount (debts in a commodity with no price to `base`): one
+ * record per row, the last holding the final total.
+ */
+export const peopleTotalArgs = (base: string): string[] => [
+  'register',
+  '-X',
+  base,
+  '--collapse',
+  '--format',
+  `${RECORD_SEPARATOR}%T\n`,
+  `^${RECEIVABLE_ROOT}:`,
+  `^${PAYABLE_ROOT}:`,
+];
+
+/** The last record's total lines, or none when there is no record. */
+export const lastTotalLines = (stdout: string): string[] =>
+  totalLines(stdout.split(RECORD_SEPARATOR).pop() ?? '');
+
+/**
+ * Everyone's debts netted in `base`: one amount with its direction, or, when
+ * ledger cannot read the net as one amount (a debt commodity with no price to
+ * `base`), its `%T` lines with no direction.
+ */
+export const loadPeople = async (
+  base: string,
+  run: (args: string[]) => Promise<string>
+) => {
+  try {
+    return { net: parseNet(await run(peopleNetArgs(base))), lines: [] };
+  } catch (error) {
+    unstable_rethrow(error);
+    return {
+      net: null,
+      lines: lastTotalLines(await run(peopleTotalArgs(base))),
+    };
+  }
+};
+
+// Ascending, so within one day the entry written last stays last; callers
+// read it backwards for newest first.
+const MONTH_FORMAT = registerFormat(['%D', '%P', '%A', '%t']);
+export const monthEntriesArgs = (): string[] => [
+  'register',
+  '--format',
+  MONTH_FORMAT,
+  '--sort',
+  'date',
+  ...THIS_MONTH,
+  '^Expenses',
+];
+
+// Enough recent transactions to find 8 distinct categories and the last
+// account paid from, without reading the whole journal's history on every
+// load. `--tail` counts transactions, not postings, so this reads every
+// expense posting of the last 200 transactions.
+const HISTORY_TRANSACTIONS = '200';
+
+/**
+ * The newest expense transactions' postings oldest first, or with `related` the postings
+ * beside them (the accounts they were paid from): the recent categories and
+ * the last account paid from both come from reading it backwards.
+ */
+export const expenseHistoryArgs = (related = false): string[] => [
+  'register',
+  ...(related ? ['--related'] : []),
+  '--format',
+  '%A\n',
+  '--sort',
+  'date',
+  '--tail',
+  HISTORY_TRANSACTIONS,
+  '^Expenses',
+];
+
+/** A `%T` total as its non-empty lines (one per commodity ledger could not convert). */
+export const totalLines = (stdout: string): string[] =>
+  stdout
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+const newestFirst = (stdout: string): string[] => totalLines(stdout).reverse();
+
+/** The newest `limit` distinct categories, newest first. */
+export const recentCategories = (stdout: string, limit: number): string[] =>
+  [...new Set(newestFirst(stdout))].slice(0, limit);
+
+const CHIP_COUNT = 8;
+export const HOUSEHOLD = 'Expenses:Household';
+
+/**
+ * The chips: the newest categories used, with Expenses:Household offered among
+ * them whenever the journal has it, so "spent on us" is always one tap.
+ */
+export const chipsFrom = (history: string, accounts: string[]): string[] => {
+  const recent = recentCategories(history, CHIP_COUNT);
+  if (!accounts.includes(HOUSEHOLD) || recent.includes(HOUSEHOLD))
+    return recent;
+  return [...recent.slice(0, CHIP_COUNT - 1), HOUSEHOLD];
+};
+
+/** This month's entries (`monthEntriesArgs` output) newest first. */
+export const monthViews = (stdout: string): TransactionRowView[] =>
+  splitRegisterRows(stdout)
+    .map(({ cols, uid }) => ({
+      date: cols[0],
+      payee: cols[1],
+      account: cols[2],
+      amount: cols[3],
+      uid,
+    }))
+    .reverse();
+
+/** The money account the newest expense was paid from, or '' if none. */
+export const lastPaidFrom = (stdout: string): string =>
+  newestFirst(stdout).find((account) => {
+    const role = classifyAccount(account);
+    // A person's debt account sits beside an expense someone else paid for
+    // you; it is not an account you pay from, so it never becomes the default.
+    return (
+      (role === 'asset' || role === 'liability') && !isPersonAccount(account)
+    );
+  }) ?? '';

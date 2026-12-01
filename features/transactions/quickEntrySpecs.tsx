@@ -30,7 +30,7 @@ export {
   type QuickEntryContext,
 } from './quickEntryKit';
 
-const expenseSpec: QuickEntrySpec<ExpenseFields> = {
+export const expenseSpec: QuickEntrySpec<ExpenseFields> = {
   kind: 'expense',
   label: 'Expense',
   icon: '🛒',

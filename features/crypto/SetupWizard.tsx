@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { type FormEvent, useState, useRef, useEffect } from 'react';
+import { HOME_PATH } from '@/components/AppShell/publicPaths';
 import '@/features/auth/auth.css';
 import { PasskeyStep } from '@/features/crypto/PasskeyStep';
 import { finalizeEncryption } from '@/features/crypto/actions/finalizeEncryption';
@@ -78,7 +79,7 @@ function SetupBrandPanel() {
       {/* wordmark */}
       <Link
         href="/"
-        // Pre-unlock users get bounced /→/dashboard→/crypto/setup, so
+        // Pre-unlock users get bounced /→/notebook→/crypto/setup, so
         // prefetching this wordmark replays that redirect chain on a loop in
         // production. Home is one click away; skip the prefetch. (see UnlockScreen)
         prefetch={false}
@@ -758,7 +759,7 @@ export function SetupWizard() {
         return;
       }
       // Hard navigate so the session gate sees `ready`.
-      window.location.assign('/dashboard');
+      window.location.assign(HOME_PATH);
     } catch (err) {
       setFatalRetryStep('passkey');
       setFatalError(

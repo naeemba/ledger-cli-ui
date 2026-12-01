@@ -36,6 +36,12 @@ function notifySaved(
   });
 }
 
+/** The one line a failed save shows: the form error, else the first field's. */
+export const saveErrorMessage = (result: TransactionActionState): string =>
+  result.formError ??
+  Object.values(result.fieldErrors ?? {})[0] ??
+  'Could not save.';
+
 /**
  * Save a draft as a new transaction, then refresh and offer Undo. Shared by
  * quick entry and Duplicate so both create entries the same way.

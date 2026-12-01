@@ -1,6 +1,7 @@
 import { isAuthPath } from '@/components/AppShell/authPaths';
 import {
-  bouncesSignedInToDashboard,
+  HOME_PATH,
+  bouncesSignedInToHome,
   isPublicPath,
   isSharedPagePath,
 } from '@/components/AppShell/publicPaths';
@@ -57,21 +58,18 @@ export function proxy(req: NextRequest) {
   }
 
   // Public paths are reachable without a session. A subset (the marketing
-  // landing at `/`) also bounces signed-in visitors to their dashboard via a
+  // landing at `/`) also bounces signed-in visitors to their notebook via a
   // cheap cookie check (no DB), since logged-in users have no use for it.
   //
   // `/account/deleted` is public but NOT a bounce path: the deletion flow can
   // leave a stale session cookie behind when signOut() fails, and bouncing on a
   // presence-only cookie check would strand the just-deleted user on
-  // `/dashboard` instead of the goodbye page (defeating commit 9352138). It
+  // the home page instead of the goodbye page (defeating commit 9352138). It
   // must stay reachable even with a stale cookie present.
   if (isPublicPath(req.nextUrl.pathname)) {
-    if (
-      bouncesSignedInToDashboard(req.nextUrl.pathname) &&
-      getSessionCookie(req)
-    ) {
+    if (bouncesSignedInToHome(req.nextUrl.pathname) && getSessionCookie(req)) {
       const target = req.nextUrl.clone();
-      target.pathname = '/dashboard';
+      target.pathname = HOME_PATH;
       target.search = '';
       return redirectWithSecurityHeaders(target);
     }
