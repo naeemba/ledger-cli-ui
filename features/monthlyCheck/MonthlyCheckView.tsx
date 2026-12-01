@@ -132,7 +132,7 @@ const MonthlyCheckView = ({
           <thead>
             <tr className="text-left text-muted-foreground">
               <th className="py-1">Place</th>
-              <th>Commodity</th>
+              <th className="hidden sm:table-cell">Commodity</th>
               <th className="text-right">Books</th>
               <th className="pl-4">App shows</th>
               <th className="text-right">Difference</th>
@@ -147,16 +147,29 @@ const MonthlyCheckView = ({
               const amount = amounts[key] ?? '';
               return (
                 <tr key={key} className="border-t align-top">
-                  <td className="py-2 break-all">{place.account}</td>
-                  <td className="py-2">{place.commodity}</td>
+                  <td className="py-2">
+                    {/* Wrap only at the colons: a phone keeps the input in view. */}
+                    {place.account
+                      .split(':')
+                      .flatMap((segment, index) =>
+                        index === 0
+                          ? [segment]
+                          : [':', <wbr key={index} />, segment]
+                      )}
+                  </td>
+                  <td className="hidden py-2 sm:table-cell">
+                    {place.commodity}
+                  </td>
                   <td className="py-2 text-right tabular-nums">
                     {books ? books.quantity : '0'}
+                    {/* A phone folds the commodity column in here. */}
+                    <span className="sm:hidden"> {place.commodity}</span>
                   </td>
                   <td className="py-1 pl-4">
                     <Input
                       aria-label={`What the app shows for ${place.account} in ${place.commodity}`}
                       inputMode="decimal"
-                      className="w-36"
+                      className="w-24 sm:w-36"
                       value={amount}
                       onChange={(event) => {
                         setAmounts((current) => ({
