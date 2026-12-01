@@ -4,8 +4,9 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   BOOK_BALANCES_ARGS,
-  buildMonthlyCheckDraft,
+  buildMonthlyCheckDrafts,
   DEFAULT_FEE_ACCOUNT,
+  DEFAULT_UNEXPLAINED_ACCOUNT,
   parseLedgerAmounts,
   type CheckedPlace,
 } from './monthlyCheck';
@@ -50,14 +51,19 @@ const place = (
   amount: string
 ): CheckedPlace => ({ account, commodity, amount });
 
-const draftOf = (places: CheckedPlace[]) => {
-  const built = buildMonthlyCheckDraft({
+const build = (places: CheckedPlace[]) => {
+  const built = buildMonthlyCheckDrafts({
     date: '2026-12-31',
     feeAccount: DEFAULT_FEE_ACCOUNT,
     places,
   });
   if (!built.ok) throw new Error(built.message);
-  return built.draft;
+  return built;
+};
+
+const previewOf = (mainPath: string, places: CheckedPlace[]) => {
+  const { drafts, targetAccounts } = build(places);
+  return previewMonthlyCheck(mainPath, drafts, targetAccounts);
 };
 
 const REHEARSAL_PLACES = [
@@ -102,7 +108,9 @@ describe('monthly check against the real ledger', () => {
   });
 
   it('writes one transaction of balance assignments, skipping empty rows', () => {
-    expect(formatTransaction(draftOf(REHEARSAL_PLACES))).toBe(
+    const { drafts } = build(REHEARSAL_PLACES);
+    expect(drafts).toHaveLength(1);
+    expect(formatTransaction(drafts[0])).toBe(
       [
         '2026-12-31 Monthly check',
         '    Assets:Crypto:Wallet1                       = BTC 0.0499',
@@ -115,12 +123,8 @@ describe('monthly check against the real ledger', () => {
   });
 
   it('has ledger work out the fee in every commodity at once', async () => {
-    const preview = await previewMonthlyCheck(
-      mainPath,
-      draftOf(REHEARSAL_PLACES),
-      DEFAULT_FEE_ACCOUNT
-    );
-    expect(preview.fees).toEqual([
+    const preview = await previewOf(mainPath, REHEARSAL_PLACES);
+    expect(preview.booked).toEqual([
       { account: DEFAULT_FEE_ACCOUNT, quantity: '0.0001', commodity: 'BTC' },
       { account: DEFAULT_FEE_ACCOUNT, quantity: '15', commodity: 'USDT' },
     ]);
@@ -134,12 +138,10 @@ describe('monthly check against the real ledger', () => {
   });
 
   it('names the place holding more than the books when a fee comes out negative', async () => {
-    const preview = await previewMonthlyCheck(
-      mainPath,
-      draftOf([place('Assets:Crypto:LBank', 'USDT', '4425')]),
-      DEFAULT_FEE_ACCOUNT
-    );
-    expect(preview.fees).toEqual([
+    const preview = await previewOf(mainPath, [
+      place('Assets:Crypto:LBank', 'USDT', '4425'),
+    ]);
+    expect(preview.booked).toEqual([
       { account: DEFAULT_FEE_ACCOUNT, quantity: '-120', commodity: 'USDT' },
     ]);
     expect(preview.gains).toEqual([
@@ -148,19 +150,75 @@ describe('monthly check against the real ledger', () => {
   });
 
   it('books nothing when a parent and its sub-account match the books', async () => {
-    const preview = await previewMonthlyCheck(
-      mainPath,
-      draftOf([
-        place('Assets:Bank', 'USD', '100'),
-        place('Assets:Bank:Savings', 'USD', '50'),
-      ]),
-      DEFAULT_FEE_ACCOUNT
+    const preview = await previewOf(mainPath, [
+      place('Assets:Bank', 'USD', '100'),
+      place('Assets:Bank:Savings', 'USD', '50'),
+    ]);
+    expect(preview).toEqual({ differences: [], booked: [], gains: [] });
+  });
+
+  // ledger takes one blank posting per transaction, so the fee and the
+  // unexplained gap each get a transaction of their own.
+  const SPLIT_PLACES: CheckedPlace[] = [
+    { ...place('Assets:Crypto:LBank', 'USDT', '4290'), target: 'fee' },
+    { ...place('Assets:Bank', 'USD', '96'), target: 'unexplained' },
+  ];
+
+  it('books a row marked unexplained apart from the fees', async () => {
+    const { drafts } = build(SPLIT_PLACES);
+    const saved = `${REHEARSAL}\n${drafts.map(formatTransaction).join('\n\n')}\n`;
+    const [fees, unexplained] = await withLedgerJournal(saved, (run) =>
+      Promise.all([
+        run(['balance', '^Expenses:Fees', '--flat', '--no-total']),
+        run(['balance', DEFAULT_UNEXPLAINED_ACCOUNT, '--flat', '--no-total']),
+      ])
     );
-    expect(preview).toEqual({ differences: [], fees: [], gains: [] });
+    expect(fees.trim()).toBe('USDT 15  Expenses:Fees:MovingMoney');
+    expect(unexplained.trim()).toBe('USD 4  Expenses:Unreconciled');
+  });
+
+  it('previews what goes to each account', async () => {
+    const preview = await previewOf(mainPath, SPLIT_PLACES);
+    expect(preview.booked).toEqual([
+      { account: DEFAULT_FEE_ACCOUNT, quantity: '15', commodity: 'USDT' },
+      { account: DEFAULT_UNEXPLAINED_ACCOUNT, quantity: '4', commodity: 'USD' },
+    ]);
+  });
+
+  // Bank and Cash differ by +5 and -5 USD: as fees they cancel out, and ledger
+  // prints no fee posting for them. Savings grew by 4 USD, so its unexplained
+  // posting is negative. That must warn about Savings alone, never about Bank.
+  it('warns on a row only from its own transaction', async () => {
+    const cancellingPath = path.join(directory, 'cancelling.ledger');
+    await fs.writeFile(
+      cancellingPath,
+      [
+        '2026/01/01 Opening',
+        '    Assets:Bank                      USD 100',
+        '    Assets:Cash                      USD 10',
+        '    Assets:Savings                   USD 50',
+        '    Equity:Opening',
+        '',
+      ].join('\n')
+    );
+    const feeRows = [
+      place('Assets:Bank', 'USD', '105'),
+      place('Assets:Cash', 'USD', '5'),
+    ];
+    const alone = await previewOf(cancellingPath, feeRows);
+    const withUnexplained = await previewOf(cancellingPath, [
+      ...feeRows,
+      { ...place('Assets:Savings', 'USD', '54'), target: 'unexplained' },
+    ]);
+    expect(alone.gains).toEqual([]);
+    expect(withUnexplained.gains).toEqual([
+      ...alone.gains,
+      'Savings has 4 USD more than your books. Probably an income or conversion you have not entered yet.',
+    ]);
   });
 });
 
-describe('buildMonthlyCheckDraft', () => {
+describe('buildMonthlyCheckDrafts', () => {
   const input = (overrides: object) => ({
     date: '2026-12-31',
     feeAccount: DEFAULT_FEE_ACCOUNT,
@@ -170,7 +228,7 @@ describe('buildMonthlyCheckDraft', () => {
 
   it('refuses a check with every row empty', () => {
     expect(
-      buildMonthlyCheckDraft(
+      buildMonthlyCheckDrafts(
         input({ places: [place('Assets:Bank', 'USD', '')] })
       )
     ).toEqual({
@@ -181,12 +239,39 @@ describe('buildMonthlyCheckDraft', () => {
 
   it('refuses a difference account outside Expenses', () => {
     expect(
-      buildMonthlyCheckDraft(input({ feeAccount: 'Equity:Adjustments' }))
-    ).toMatchObject({ ok: false });
+      buildMonthlyCheckDrafts(input({ feeAccount: 'Equity:Adjustments' }))
+    ).toEqual({
+      ok: false,
+      message: 'The fee account must be an Expenses account.',
+    });
+    expect(
+      buildMonthlyCheckDrafts(
+        input({ unexplainedAccount: 'Equity:Adjustments' })
+      )
+    ).toEqual({
+      ok: false,
+      message: 'The unexplained account must be an Expenses account.',
+    });
+  });
+
+  it('writes one transaction when both targets are the same account', () => {
+    const built = buildMonthlyCheckDrafts(
+      input({
+        unexplainedAccount: DEFAULT_FEE_ACCOUNT,
+        places: [
+          place('Assets:Bank', 'USD', '10'),
+          { ...place('Assets:Cash', 'USD', '5'), target: 'unexplained' },
+        ],
+      })
+    );
+    expect(built).toMatchObject({
+      ok: true,
+      drafts: [{ postings: [{}, {}, { account: DEFAULT_FEE_ACCOUNT }] }],
+    });
   });
 
   it('refuses a body that is not a check', () => {
-    expect(buildMonthlyCheckDraft({ ...input({}), places: null })).toEqual({
+    expect(buildMonthlyCheckDrafts({ ...input({}), places: null })).toEqual({
       ok: false,
       message: 'The check could not be read.',
     });
@@ -194,7 +279,7 @@ describe('buildMonthlyCheckDraft', () => {
 
   it('names the row a bad amount came from', () => {
     expect(
-      buildMonthlyCheckDraft(
+      buildMonthlyCheckDrafts(
         input({ places: [place('Assets:Bank', 'USD', '1,000')] })
       )
     ).toEqual({
@@ -205,7 +290,7 @@ describe('buildMonthlyCheckDraft', () => {
 
   it('names the row of a comma-decimal amount the field kept as typed', () => {
     expect(
-      buildMonthlyCheckDraft(
+      buildMonthlyCheckDrafts(
         input({ places: [place('Assets:Bank', 'EUR', '4.290,50')] })
       )
     ).toEqual({

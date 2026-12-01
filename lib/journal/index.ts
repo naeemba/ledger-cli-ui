@@ -11,6 +11,7 @@ export { JournalService } from './service';
 export type { JournalLayout } from './repository';
 export type {
   AddTransactionResult,
+  AddTransactionsResult,
   BackfillResult,
   BackfillFileResult,
   WriteEditInput,

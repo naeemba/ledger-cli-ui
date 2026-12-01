@@ -2,6 +2,7 @@ import MonthlyCheckView from './MonthlyCheckView';
 import {
   BOOK_BALANCES_ARGS,
   DEFAULT_FEE_ACCOUNT,
+  DEFAULT_UNEXPLAINED_ACCOUNT,
   parseLedgerAmounts,
 } from './monthlyCheck';
 import Help from '@/components/Help';
@@ -29,8 +30,9 @@ const MonthlyCheck = async () => {
           <Help label="About the monthly check">
             Copy the balance each wallet, exchange or bank app shows. Moves
             between your own places don&apos;t need recording: whatever is
-            missing is what moving money cost you, and ledger books it to one
-            expense in a single transaction.
+            missing is what moving money cost you, and ledger books it to the
+            fee account. Mark a row unexplained when its gap is not a fee (a
+            coffee you forgot to log), and it goes to its own account instead.
           </Help>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -42,6 +44,9 @@ const MonthlyCheck = async () => {
         balances={parseLedgerAmounts(balancesStdout)}
         accounts={accounts}
         feeAccount={setting?.monthlyCheckFeeAccount ?? DEFAULT_FEE_ACCOUNT}
+        unexplainedAccount={
+          setting?.monthlyCheckUnexplainedAccount ?? DEFAULT_UNEXPLAINED_ACCOUNT
+        }
       />
     </PageContainer>
   );

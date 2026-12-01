@@ -1,4 +1,4 @@
-import type { UserSettingRepository } from './repository';
+import type { MonthlyCheckAccounts, UserSettingRepository } from './repository';
 import type { UserSetting } from '@/db/schema/userSetting';
 import {
   serializeDashboardWidgets,
@@ -34,10 +34,10 @@ export class UserSettingService {
     );
   }
 
-  async saveMonthlyCheckFeeAccount(
+  async saveMonthlyCheckAccounts(
     userId: string,
-    account: string
+    accounts: MonthlyCheckAccounts
   ): Promise<void> {
-    await this.repo.upsertMonthlyCheckFeeAccount(userId, account);
+    await this.repo.upsertMonthlyCheckAccounts(userId, accounts);
   }
 }

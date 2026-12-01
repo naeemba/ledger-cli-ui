@@ -1,12 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveMonthlyCheckAction } from './saveMonthlyCheck';
 
-const { addTransactionAudited, saveMonthlyCheckFeeAccount } = vi.hoisted(
-  () => ({
-    addTransactionAudited: vi.fn(),
-    saveMonthlyCheckFeeAccount: vi.fn(),
-  })
-);
+const { addTransactionsAudited, saveMonthlyCheckAccounts } = vi.hoisted(() => ({
+  addTransactionsAudited: vi.fn(),
+  saveMonthlyCheckAccounts: vi.fn(),
+}));
 
 vi.mock('@/lib/auth/require-user', () => ({
   requireUser: async () => ({ id: 'alice' }),
@@ -19,11 +17,11 @@ vi.mock('@/lib/rate-limit', () => ({
 }));
 
 vi.mock('@/features/transactions/actions/addTransactionAudited', () => ({
-  addTransactionAudited,
+  addTransactionsAudited,
 }));
 
 vi.mock('@/lib/settings', () => ({
-  userSettingService: { saveMonthlyCheckFeeAccount },
+  userSettingService: { saveMonthlyCheckAccounts },
 }));
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -36,12 +34,12 @@ const input = {
 
 describe('saveMonthlyCheckAction', () => {
   beforeEach(() => {
-    addTransactionAudited.mockReset();
-    saveMonthlyCheckFeeAccount.mockReset();
+    addTransactionsAudited.mockReset();
+    saveMonthlyCheckAccounts.mockReset();
   });
 
-  it('shows why a rejected save failed and keeps the old fee account', async () => {
-    addTransactionAudited.mockResolvedValue({
+  it('shows why a rejected save failed and keeps the old accounts', async () => {
+    addTransactionsAudited.mockResolvedValue({
       ok: false,
       reason: 'quota',
       formError: 'This transaction would exceed your 5 MB journal limit.',
@@ -51,15 +49,20 @@ describe('saveMonthlyCheckAction', () => {
       ok: false,
       message: 'This transaction would exceed your 5 MB journal limit.',
     });
-    expect(saveMonthlyCheckFeeAccount).not.toHaveBeenCalled();
+    expect(saveMonthlyCheckAccounts).not.toHaveBeenCalled();
   });
 
-  it('remembers the trimmed fee account once the save succeeds', async () => {
-    addTransactionAudited.mockResolvedValue({ ok: true });
-    expect(await saveMonthlyCheckAction(input)).toEqual({ ok: true });
-    expect(saveMonthlyCheckFeeAccount).toHaveBeenCalledWith(
-      'alice',
-      'Expenses:Fees:Bank'
-    );
+  it('remembers the trimmed accounts once the save succeeds', async () => {
+    addTransactionsAudited.mockResolvedValue({ ok: true });
+    expect(
+      await saveMonthlyCheckAction({
+        ...input,
+        unexplainedAccount: ' Expenses:Unknown ',
+      })
+    ).toEqual({ ok: true });
+    expect(saveMonthlyCheckAccounts).toHaveBeenCalledWith('alice', {
+      feeAccount: 'Expenses:Fees:Bank',
+      unexplainedAccount: 'Expenses:Unknown',
+    });
   });
 });

@@ -7,16 +7,21 @@ import {
 
 /**
  * The monthly check: the owner types the balance each of their places (wallets,
- * exchanges, bank accounts) shows, and one transaction of balance assignments
- * books whatever went missing to a single expense posting. ledger works out
- * every difference; this module only builds the transaction and parses what
- * ledger prints.
+ * exchanges, bank accounts) shows, and balance assignments book whatever went
+ * missing to an expense posting: the fee account, or the unexplained account
+ * for a row the owner marks as not a fee. ledger works out every difference;
+ * this module only builds the transactions and parses what ledger prints.
  */
 
 export const DEFAULT_FEE_ACCOUNT = 'Expenses:Fees:MovingMoney';
+export const DEFAULT_UNEXPLAINED_ACCOUNT = 'Expenses:Unreconciled';
 const MONTHLY_CHECK_PAYEE = 'Monthly check';
 
-/** Marks the candidate transaction in a preview run, so `reg` prints only it. */
+/**
+ * Marks each candidate transaction in a preview run, so `reg` prints only
+ * them. Its value is the draft's index, printed on every posting, so each
+ * posting can be traced back to the transaction that holds it.
+ */
 export const PREVIEW_TAG = 'LedgeriaMonthlyCheckPreview';
 
 const amountPartsFormat = (expression: string) =>
@@ -51,13 +56,13 @@ export const BOOK_BALANCES_ARGS = [
   amountPartsFormat('amount'),
 ];
 
-/** Every posting ledger computed for the candidate transaction. */
+/** Every posting ledger computed for the candidates, led by its draft's index. */
 export const PREVIEW_ARGS = [
   'register',
   '--limit',
   `has_tag("${PREVIEW_TAG}")`,
   '--format',
-  amountPartsFormat('display_amount'),
+  `%(tag("${PREVIEW_TAG}"))|${amountPartsFormat('display_amount')}`,
 ];
 
 /** One amount as ledger printed it: its account, quantity and commodity. */
@@ -85,83 +90,124 @@ export const parseLedgerAmounts = (stdout: string): LedgerAmount[] =>
     ];
   });
 
+/**
+ * Where a row's difference goes: `fee` is what moving money cost, booked to
+ * the fee account; `unexplained` is anything else (a coffee never logged, a
+ * missing entry), kept out of the fees report on its own account.
+ */
+const targetSchema = z.enum(['fee', 'unexplained']);
+
+/** A row nobody marked: a gap is a fee unless the owner says otherwise. */
+export const DEFAULT_TARGET = 'fee' satisfies z.infer<typeof targetSchema>;
+
 /** A place's balance as the owner read it off its app; empty means unchecked. */
 const checkedPlaceSchema = z.object({
   account: z.string(),
   commodity: z.string(),
   amount: z.string(),
+  target: targetSchema.default(DEFAULT_TARGET),
 });
 
 /** What the page sends; parsed here since a server action takes any body. */
 const monthlyCheckInputSchema = z.object({
   date: z.string(),
   feeAccount: z.string(),
+  unexplainedAccount: z.string().default(DEFAULT_UNEXPLAINED_ACCOUNT),
   places: z.array(checkedPlaceSchema),
 });
 
-export type CheckedPlace = z.infer<typeof checkedPlaceSchema>;
-export type MonthlyCheckInput = z.infer<typeof monthlyCheckInputSchema>;
+export type DifferenceTarget = z.infer<typeof targetSchema>;
+export type CheckedPlace = z.input<typeof checkedPlaceSchema>;
+export type MonthlyCheckInput = z.input<typeof monthlyCheckInputSchema>;
 
 /**
- * The one transaction the check writes: a balance assignment (`= CUR amt`,
- * blank amount) per place the owner typed, and one blank posting that takes
- * the difference in every commodity at once. Places left empty write nothing.
+ * The transactions the check writes: a balance assignment (`= CUR amt`, blank
+ * amount) per place the owner typed, and one blank posting that takes the
+ * difference in every commodity at once. ledger allows one blank posting per
+ * transaction, so each account a difference goes to gets its own transaction,
+ * holding the places marked for it. Places left empty write nothing.
  */
-export const buildMonthlyCheckDraft = (
+export const buildMonthlyCheckDrafts = (
   body: unknown
 ):
-  | { ok: true; draft: TransactionDraft; feeAccount: string }
+  | {
+      ok: true;
+      drafts: TransactionDraft[];
+      feeAccount: string;
+      unexplainedAccount: string;
+      targetAccounts: string[];
+    }
   | { ok: false; message: string } => {
   const parsedInput = monthlyCheckInputSchema.safeParse(body);
   if (!parsedInput.success) {
     return { ok: false, message: 'The check could not be read.' };
   }
   const input = parsedInput.data;
-  const feeAccount = input.feeAccount.trim();
-  if (classifyAccount(feeAccount) !== 'expense') {
-    return {
-      ok: false,
-      message: 'The difference must go to an Expenses account.',
-    };
+  const accountFor: Record<DifferenceTarget, string> = {
+    fee: input.feeAccount.trim(),
+    unexplained: input.unexplainedAccount.trim(),
+  };
+  // Both are checked even when no row uses one: a save remembers both.
+  for (const [target, account] of Object.entries(accountFor)) {
+    if (classifyAccount(account) !== 'expense') {
+      return {
+        ok: false,
+        message: `The ${target} account must be an Expenses account.`,
+      };
+    }
   }
   const checked = input.places.filter((place) => place.amount.trim() !== '');
   if (checked.length === 0) {
     return { ok: false, message: 'Type the balance of at least one place.' };
   }
-  const parsed = transactionDraftSchema.safeParse({
-    date: input.date,
-    payee: MONTHLY_CHECK_PAYEE,
-    status: 'none',
-    postings: [
-      ...checked.map((place) => ({
-        account: place.account,
-        amount: '',
-        currency: '',
-        assertion: { amount: place.amount, currency: place.commodity },
-      })),
-      { account: feeAccount, amount: '', currency: '' },
-    ],
-  });
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    const row = issue.path[0] === 'postings' ? Number(issue.path[1]) : NaN;
-    const place = checked[row];
-    return {
-      ok: false,
-      message: place
-        ? `${place.account} (${place.commodity}): ${issue.message}`
-        : issue.message,
-    };
+  const placesByAccount = Map.groupBy(
+    checked,
+    (place) => accountFor[place.target]
+  );
+  const drafts: TransactionDraft[] = [];
+  for (const [targetAccount, places] of placesByAccount) {
+    const parsed = transactionDraftSchema.safeParse({
+      date: input.date,
+      payee: MONTHLY_CHECK_PAYEE,
+      status: 'none',
+      postings: [
+        ...places.map((place) => ({
+          account: place.account,
+          amount: '',
+          currency: '',
+          assertion: { amount: place.amount, currency: place.commodity },
+        })),
+        { account: targetAccount, amount: '', currency: '' },
+      ],
+    });
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const row = issue.path[0] === 'postings' ? Number(issue.path[1]) : NaN;
+      const place = places[row];
+      return {
+        ok: false,
+        message: place
+          ? `${place.account} (${place.commodity}): ${issue.message}`
+          : issue.message,
+      };
+    }
+    drafts.push(parsed.data);
   }
-  return { ok: true, draft: parsed.data, feeAccount };
+  return {
+    ok: true,
+    drafts,
+    feeAccount: accountFor.fee,
+    unexplainedAccount: accountFor.unexplained,
+    targetAccounts: [...placesByAccount.keys()],
+  };
 };
 
 export type MonthlyCheckPreview = {
   /** What ledger moved in each place: its assigned amount, by commodity. */
   differences: LedgerAmount[];
-  /** What ledger put on the expense posting, by commodity. */
-  fees: LedgerAmount[];
-  /** One line per place holding more than the books, when a fee is negative. */
+  /** What ledger put on each target account's posting, by commodity. */
+  booked: LedgerAmount[];
+  /** One line per place holding more than the books, when a target is negative. */
   gains: string[];
 };
 
@@ -170,33 +216,66 @@ const leafName = (account: string) => account.split(':').at(-1) ?? account;
 const isNegative = (quantity: string) => quantity.startsWith('-');
 
 /**
- * Splits ledger's postings for the candidate into the per-place differences
- * and the fee. A fee below zero means more money than the books expected; the
- * places that grew in that commodity are named, since the likely cause is an
- * income or conversion not entered yet.
+ * One candidate transaction's postings, split into the per-place differences
+ * and what its target account takes. A target below zero means more money
+ * than the books expected; the places that grew in that commodity are named,
+ * since the likely cause is an income or conversion not entered yet.
+ */
+const summarizeTransaction = (
+  postings: LedgerAmount[],
+  targetAccounts: string[]
+): MonthlyCheckPreview => {
+  const isTarget = (posting: LedgerAmount) =>
+    targetAccounts.includes(posting.account);
+  const booked = postings.filter(isTarget);
+  const differences = postings.filter((posting) => !isTarget(posting));
+  const gainCommodities = new Set(
+    booked
+      .filter((amount) => isNegative(amount.quantity))
+      .map((amount) => amount.commodity)
+  );
+  const gains = differences
+    .filter(
+      (difference) =>
+        gainCommodities.has(difference.commodity) &&
+        !isNegative(difference.quantity)
+    )
+    .map(
+      (difference) =>
+        `${leafName(difference.account)} has ${difference.quantity} ${difference.commodity} more than your books. Probably an income or conversion you have not entered yet.`
+    );
+  return { differences, booked, gains };
+};
+
+/**
+ * Summarizes each candidate transaction on its own, grouped by the draft index
+ * every line starts with: a row marked for one account never warns because of
+ * what another account took. Grouping on the target posting would not do, since
+ * a transaction whose differences cancel out prints none.
  */
 export const summarizePreview = (
   stdout: string,
-  feeAccount: string
+  targetAccounts: string[]
 ): MonthlyCheckPreview => {
-  const postings = parseLedgerAmounts(stdout);
-  const fees = postings.filter((posting) => posting.account === feeAccount);
-  const differences = postings.filter(
-    (posting) => posting.account !== feeAccount
+  const postingsByDraft = Map.groupBy(
+    stdout.split('\n').flatMap((line) => {
+      const indexEnd = line.indexOf('|');
+      return parseLedgerAmounts(line.slice(indexEnd + 1)).map((posting) => ({
+        draft: line.slice(0, indexEnd),
+        posting,
+      }));
+    }),
+    (line) => line.draft
   );
-  const gains = fees
-    .filter((fee) => isNegative(fee.quantity))
-    .flatMap((fee) =>
-      differences
-        .filter(
-          (difference) =>
-            difference.commodity === fee.commodity &&
-            !isNegative(difference.quantity)
-        )
-        .map(
-          (difference) =>
-            `${leafName(difference.account)} has ${difference.quantity} ${difference.commodity} more than your books. Probably an income or conversion you have not entered yet.`
-        )
-    );
-  return { differences, fees, gains };
+  const summaries = [...postingsByDraft.values()].map((lines) =>
+    summarizeTransaction(
+      lines.map((line) => line.posting),
+      targetAccounts
+    )
+  );
+  return {
+    differences: summaries.flatMap((summary) => summary.differences),
+    booked: summaries.flatMap((summary) => summary.booked),
+    gains: summaries.flatMap((summary) => summary.gains),
+  };
 };

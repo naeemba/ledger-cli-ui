@@ -4,13 +4,16 @@ import { journalService } from '@/lib/journal';
 import { getJournalDirSize } from '@/lib/journal/quota';
 
 /**
- * Appends a transaction and records the `tx.add` audit entry with the journal
+ * Appends transactions and records the `tx.add` audit entry with the journal
  * size around it. Every action that adds a transaction goes through here, so
  * they are all audited the same way.
  */
-export const addTransactionAudited = async (userId: string, draft: unknown) => {
+const audited = async <Result extends { ok: boolean; reason?: string }>(
+  userId: string,
+  write: () => Promise<Result>
+): Promise<Result> => {
   const bytesBefore = await getJournalDirSize(userId);
-  const result = await journalService.addTransaction(userId, draft);
+  const result = await write();
   const bytesAfter = await getJournalDirSize(userId);
   await auditService.record(userId, {
     action: 'tx.add',
@@ -22,3 +25,10 @@ export const addTransactionAudited = async (userId: string, draft: unknown) => {
   });
   return result;
 };
+
+export const addTransactionAudited = (userId: string, draft: unknown) =>
+  audited(userId, () => journalService.addTransaction(userId, draft));
+
+/** Several transactions that land together or not at all, audited as one. */
+export const addTransactionsAudited = (userId: string, drafts: unknown[]) =>
+  audited(userId, () => journalService.addTransactions(userId, drafts));

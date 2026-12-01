@@ -3,6 +3,12 @@ import path from 'path';
 import AdmZip from 'adm-zip';
 import 'server-only';
 import {
+  appendBlock,
+  appendTransactions,
+  type AddTransactionResult,
+  type AddTransactionsResult,
+} from './appendTransactions';
+import {
   DEFAULT_MAIN,
   GENERATED_PRICE_DB_NAME,
   PRICE_DB_NAME,
@@ -42,17 +48,13 @@ import {
 } from '@/lib/transactions/schema';
 import { revalidatePath } from 'next/cache';
 
+export type {
+  AddTransactionResult,
+  AddTransactionsResult,
+} from './appendTransactions';
+
 const HEADER_START_REGEX = /^\d{4}[-/]\d{2}[-/]\d{2}/;
 const PATH_TRAVERSAL = /(^|[/\\])\.\.([/\\]|$)/;
-
-export type AddTransactionResult =
-  | { ok: true; uid: string }
-  | {
-      ok: false;
-      reason: 'invalid' | 'quota' | 'write-failed' | 'parse-failed' | 'stale';
-      fieldErrors: Record<string, string>;
-      formError?: string;
-    };
 
 export type WriteEditInput = {
   kind: 'edit';
@@ -164,67 +166,18 @@ export class JournalService {
     userId: string,
     rawDraft: unknown
   ): Promise<AddTransactionResult> {
-    const parsed = transactionDraftSchema.safeParse(rawDraft);
-    if (!parsed.success) {
-      const fieldErrors: Record<string, string> = {};
-      for (const issue of parsed.error.issues) {
-        const key = issue.path.join('.') || 'form';
-        if (!fieldErrors[key]) fieldErrors[key] = issue.message;
-      }
-      return { ok: false, reason: 'invalid', fieldErrors };
-    }
+    const result = await this.addTransactions(userId, [rawDraft]);
+    return result.ok ? { ok: true, uid: result.uids[0] } : result;
+  }
 
-    return withUserLock(userId, async () => {
-      const uid = generateUid();
-      const draft: TransactionDraft = { ...parsed.data, uid };
-      await pull(userId);
-      const { mainPath } = await this.repo.ensureLayout(userId);
-      // Snapshot the file so we can roll back if ledger rejects the result.
-      const snapshot = await this.repo.readFile(mainPath);
-      // Leading "\n\n" guards against imported files that lack a trailing newline.
-      const block = `\n\n${formatTransaction(draft)}\n`;
-      const projected =
-        (await getJournalDirSize(userId)) + Buffer.byteLength(block);
-      if (projected > journalQuotaBytes()) {
-        return {
-          ok: false,
-          reason: 'quota',
-          fieldErrors: {},
-          formError: `This transaction would exceed your ${journalQuotaMb()} MB journal limit.`,
-        };
-      }
-      try {
-        await this.repo.appendFile(mainPath, block);
-      } catch (e) {
-        return {
-          ok: false,
-          reason: 'write-failed',
-          fieldErrors: {},
-          formError: e instanceof Error ? e.message : 'Failed to write journal',
-        };
-      }
-      const verify = await verifyJournalParseable(mainPath);
-      if (!verify.ok) {
-        // Roll back so the journal stays parseable.
-        await this.repo.writeFileAtomic(mainPath, snapshot);
-        return {
-          ok: false,
-          reason: 'parse-failed',
-          fieldErrors: {},
-          formError: `Ledger rejected the new transaction: ${verify.message}`,
-        };
-      }
-      try {
-        await push(userId);
-      } catch (e) {
-        // Local is ahead of canonical — roll back so we never diverge.
-        await this.repo.writeFileAtomic(mainPath, snapshot);
-        const formError = storageFailureMessage(e);
-        return { ok: false, reason: 'stale', fieldErrors: {}, formError };
-      }
-      invalidateCache(userId);
-      return { ok: true, uid };
-    });
+  /** Appends every draft or none of them; see appendTransactions. */
+  async addTransactions(
+    userId: string,
+    rawDrafts: unknown[]
+  ): Promise<AddTransactionsResult> {
+    const result = await appendTransactions(this.repo, userId, rawDrafts);
+    if (result.ok) invalidateCache(userId);
+    return result;
   }
 
   async editTransaction(
@@ -255,61 +208,22 @@ export class JournalService {
     return result;
   }
 
-  // Shared write body for periodic (`~`) directives: quota check, append,
-  // ledger-verify, push, rollback on failure. Used by both addRecurring
-  // (bills, tracks :handled:) and addBudget (budget lines, no :handled:).
+  // Periodic (`~`) directives, for addRecurring (bills, tracks :handled:)
+  // and addBudget (budget lines, no :handled:).
   private async appendPeriodicDirective(
     userId: string,
     draft: RecurringDraft,
     uid: string
   ): Promise<AddTransactionResult> {
-    return withUserLock(userId, async () => {
-      await pull(userId);
-      const { mainPath } = await this.repo.ensureLayout(userId);
-      const snapshot = await this.repo.readFile(mainPath);
-      const block = `\n\n${formatRecurring(draft)}\n`;
-      const projected =
-        (await getJournalDirSize(userId)) + Buffer.byteLength(block);
-      if (projected > journalQuotaBytes()) {
-        return {
-          ok: false,
-          reason: 'quota',
-          fieldErrors: {},
-          formError: `This entry would exceed your ${journalQuotaMb()} MB journal limit.`,
-        };
-      }
-      try {
-        await this.repo.appendFile(mainPath, block);
-      } catch (e) {
-        return {
-          ok: false,
-          reason: 'write-failed',
-          fieldErrors: {},
-          formError: e instanceof Error ? e.message : 'Failed to write journal',
-        };
-      }
-      // Ledger is the authority on the period expression — a bad one fails
-      // `ledger stats` here and the write rolls back.
-      const verify = await verifyJournalParseable(mainPath);
-      if (!verify.ok) {
-        await this.repo.writeFileAtomic(mainPath, snapshot);
-        return {
-          ok: false,
-          reason: 'parse-failed',
-          fieldErrors: {},
-          formError: `Ledger rejected the recurring entry: ${verify.message}`,
-        };
-      }
-      try {
-        await push(userId);
-      } catch (e) {
-        await this.repo.writeFileAtomic(mainPath, snapshot);
-        const formError = storageFailureMessage(e);
-        return { ok: false, reason: 'stale', fieldErrors: {}, formError };
-      }
-      invalidateCache(userId);
-      return { ok: true, uid };
-    });
+    const result = await appendBlock(
+      this.repo,
+      userId,
+      `\n\n${formatRecurring(draft)}\n`,
+      { quota: 'This entry', rejected: 'the recurring entry' }
+    );
+    if (!result.ok) return result;
+    invalidateCache(userId);
+    return { ok: true, uid };
   }
 
   async addRecurring(

@@ -85,6 +85,59 @@ describe('JournalService.addTransaction', () => {
   });
 });
 
+describe('JournalService.addTransactions', () => {
+  let ctx: TestDbContext;
+  let service: JournalService;
+  const userId = 'test-user';
+  const mainLedger = () => path.join(getJournalDir(userId), 'main.ledger');
+  const coffee = {
+    date: '2024-03-01',
+    payee: 'Coffee',
+    postings: [
+      { account: 'Expenses:Food', amount: '3', currency: 'USD' },
+      { account: 'Assets:Cash', amount: '-3', currency: 'USD' },
+    ],
+  };
+
+  beforeEach(async () => {
+    resetObjectStore();
+    ctx = await setupTestDb('journal-add-many-');
+    await insertTestUser(ctx);
+    service = new JournalService(new JournalRepository(ctx.db));
+    await fs.mkdir(getJournalDir(userId), { recursive: true });
+  });
+
+  afterEach(async () => {
+    await teardownTestDb(ctx);
+    resetObjectStore();
+  });
+
+  it('appends every draft with its own uid', async () => {
+    const result = await service.addTransactions(userId, [
+      coffee,
+      { ...coffee, payee: 'Tea' },
+    ]);
+    expect(result.ok && new Set(result.uids).size).toBe(2);
+    const text = await fs.readFile(mainLedger(), 'utf-8');
+    expect(text).toContain('Coffee');
+    expect(text).toContain('Tea');
+  });
+
+  it('writes none of them when ledger rejects one', async () => {
+    const result = await service.addTransactions(userId, [
+      coffee,
+      {
+        ...coffee,
+        payee: 'Tea',
+        // Unbalanced: ledger refuses it.
+        postings: [coffee.postings[0], { ...coffee.postings[1], amount: '-2' }],
+      },
+    ]);
+    expect(result).toMatchObject({ ok: false, reason: 'parse-failed' });
+    expect(await fs.readFile(mainLedger(), 'utf-8')).not.toContain('Coffee');
+  });
+});
+
 describe('JournalService.editTransaction', () => {
   let ctx: TestDbContext;
   let service: JournalService;
