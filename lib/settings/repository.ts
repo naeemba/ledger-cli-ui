@@ -45,16 +45,20 @@ export class UserSettingRepository {
       });
   }
 
-  async upsertMonthlyCheckFeeAccount(
+  async upsertMonthlyCheckAccounts(
     userId: string,
-    value: string
+    accounts: { feeAccount: string; unexplainedAccount: string }
   ): Promise<void> {
+    const value = {
+      monthlyCheckFeeAccount: accounts.feeAccount,
+      monthlyCheckUnexplainedAccount: accounts.unexplainedAccount,
+    };
     await this.db
       .insert(userSetting)
-      .values({ userId, monthlyCheckFeeAccount: value })
+      .values({ userId, ...value })
       .onConflictDoUpdate({
         target: userSetting.userId,
-        set: { monthlyCheckFeeAccount: value, updatedAt: sql`now()` },
+        set: { ...value, updatedAt: sql`now()` },
       });
   }
 }

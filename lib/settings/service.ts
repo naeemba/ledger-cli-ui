@@ -34,10 +34,10 @@ export class UserSettingService {
     );
   }
 
-  async saveMonthlyCheckFeeAccount(
+  async saveMonthlyCheckAccounts(
     userId: string,
-    account: string
+    accounts: { feeAccount: string; unexplainedAccount: string }
   ): Promise<void> {
-    await this.repo.upsertMonthlyCheckFeeAccount(userId, account);
+    await this.repo.upsertMonthlyCheckAccounts(userId, accounts);
   }
 }

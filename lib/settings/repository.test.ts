@@ -58,11 +58,15 @@ describe('UserSettingRepository', () => {
     expect(row?.baseCurrency).toBe('EUR');
   });
 
-  it('upsertMonthlyCheckFeeAccount keeps the other settings', async () => {
+  it('upsertMonthlyCheckAccounts keeps the other settings', async () => {
     await repo.upsertBaseCurrency('alice', 'EUR');
-    await repo.upsertMonthlyCheckFeeAccount('alice', 'Expenses:Fees:Bank');
+    await repo.upsertMonthlyCheckAccounts('alice', {
+      feeAccount: 'Expenses:Fees:Bank',
+      unexplainedAccount: 'Expenses:Unknown',
+    });
     const row = await repo.get('alice');
     expect(row?.monthlyCheckFeeAccount).toBe('Expenses:Fees:Bank');
+    expect(row?.monthlyCheckUnexplainedAccount).toBe('Expenses:Unknown');
     expect(row?.baseCurrency).toBe('EUR');
   });
 });

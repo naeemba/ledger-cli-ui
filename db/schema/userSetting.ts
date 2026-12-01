@@ -23,6 +23,10 @@ export const userSetting = pgTable('userSetting', {
   // Expenses account the monthly check books its differences to. Nullable:
   // consumers fall back to DEFAULT_FEE_ACCOUNT when null.
   monthlyCheckFeeAccount: text('monthlyCheckFeeAccount'),
+  // Expenses account for the differences the owner marks unexplained (a
+  // forgotten coffee, a missing entry) rather than a fee. Nullable: consumers
+  // fall back to DEFAULT_UNEXPLAINED_ACCOUNT when null.
+  monthlyCheckUnexplainedAccount: text('monthlyCheckUnexplainedAccount'),
   updatedAt: timestamp('updatedAt')
     .notNull()
     .default(sql`now()`),
