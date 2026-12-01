@@ -209,7 +209,7 @@ const MonthlyCheckView = ({
                         }));
                         edited();
                       }}
-                      className="border-input bg-background mt-1 block w-24 rounded-md border px-1 py-1 text-xs sm:w-36"
+                      className="border-input bg-background mt-1 block w-auto min-w-24 rounded-md border px-1 py-1 text-xs sm:w-36"
                     >
                       <option value="fee">Fee</option>
                       <option value="unexplained">Unexplained</option>
