@@ -6,6 +6,7 @@ import {
   rowAmountKey,
   withRowAmounts,
 } from './ledgerRowAmounts';
+import { parseJournal } from '@/lib/journal/loader';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 import type { TransactionRow } from '@/lib/transactions/model';
 import formatAmount from '@/utils/formatAmount';
@@ -65,6 +66,28 @@ describe('ROW_AMOUNTS_ARGS against ledger', () => {
 
     expect(rendered(amounts.get(8)!)).toContain('BTC 0.00003744');
     expect(rendered(amounts.get(12)!)).toContain('Toman 8,000,000');
+  });
+});
+
+describe('ledger keys join the parsed rows', () => {
+  it('matches rows in a file included through a non-canonical path', async () => {
+    const amounts = await withLedgerJournal(
+      'include ./sub/x.ledger\ninclude sub/../sub/y.ledger\n',
+      async (run, journal) =>
+        withRowAmounts(
+          (await parseJournal(journal)).transactions.map((transaction) =>
+            transaction.toRow()
+          ),
+          parseRowAmounts(await run(ROW_AMOUNTS_ARGS))
+        ).map((row) => row.amount),
+      {
+        'sub/x.ledger':
+          '2026-11-02 Coffee\n    Expenses:Food  USD 3\n    Assets:Cash\n',
+        'sub/y.ledger':
+          '2026-11-03 Tea\n    Expenses:Food  USD 2\n    Assets:Cash\n',
+      }
+    );
+    expect(amounts).toEqual(['USD 3', 'USD 2']);
   });
 });
 

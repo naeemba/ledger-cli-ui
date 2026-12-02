@@ -1,3 +1,4 @@
+import path from 'path';
 import 'server-only';
 import { FIELD_SEPARATOR, RECORD_SEPARATOR } from './row/registerRows';
 import { safeErrorFields } from '@/lib/debt-share/safeError';
@@ -35,7 +36,12 @@ export const ROW_AMOUNTS_ARGS = [
 export const rowAmountKey = (file: string, startLine: number): string =>
   `${file}:${startLine}`;
 
-/** Splits {@link ROW_AMOUNTS_ARGS}' output into key → '\n'-joined amounts. */
+/**
+ * Splits {@link ROW_AMOUNTS_ARGS}' output into key → '\n'-joined amounts.
+ * ledger keeps an include path as the journal spelled it (`/d/./2025.ledger`),
+ * while the parser's `row.file` went through `path.resolve`, so the file half
+ * is normalised the same way or the join misses.
+ */
 export const parseRowAmounts = (stdout: string): Map<string, string> =>
   new Map(
     stdout
@@ -43,11 +49,18 @@ export const parseRowAmounts = (stdout: string): Map<string, string> =>
       .filter((chunk) => chunk.includes(FIELD_SEPARATOR))
       .map((chunk) => {
         const [key, amounts] = chunk.split(FIELD_SEPARATOR);
+        const separator = key.lastIndexOf(':');
         const lines = amounts
           .split('\n')
           .map((line) => line.trim())
           .filter(Boolean);
-        return [key, lines.join('\n')];
+        return [
+          rowAmountKey(
+            path.resolve(key.slice(0, separator)),
+            Number(key.slice(separator + 1))
+          ),
+          lines.join('\n'),
+        ];
       })
   );
 
