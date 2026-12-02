@@ -110,8 +110,10 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
       if (current.decimalPlaces !== null) current.opaque = true;
       else {
         const decimals = sampleDecimalPlaces(argument);
-        if (decimals === null) current.opaque = true;
-        else {
+        // Past the cap the writer refuses, so leave the block as written.
+        if (decimals === null || decimals > MAX_DECIMAL_PLACES) {
+          current.opaque = true;
+        } else {
           current.decimalPlaces = decimals;
           current.format = argument;
           if (formatLines === 1) current.formatLine = index;
@@ -123,8 +125,18 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
   return blocks;
 };
 
-const formatSample = (decimalPlaces: number): string =>
-  decimalPlaces > 0 ? `1,000.${'0'.repeat(decimalPlaces)}` : '1,000';
+const formatSample = (decimalPlaces: number): string => {
+  if (
+    !Number.isInteger(decimalPlaces) ||
+    decimalPlaces < 0 ||
+    decimalPlaces > MAX_DECIMAL_PLACES
+  ) {
+    throw new RangeError(
+      `decimalPlaces must be an integer from 0 to ${MAX_DECIMAL_PLACES}, got ${decimalPlaces}`
+    );
+  }
+  return decimalPlaces > 0 ? `1,000.${'0'.repeat(decimalPlaces)}` : '1,000';
+};
 
 /**
  * `text` with its format sample's number set to `decimalPlaces` decimals and

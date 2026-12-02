@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   parseCommodityBlocks,
   serializeCommodityBlock,
+  withDecimalPlaces,
   type CommodityDefinition,
 } from './blocks';
 
@@ -154,5 +155,20 @@ describe('serializeCommodityBlock', () => {
       const two = `commodity BTC\n\tformat ${second}\n\tformat BTC 1,000.00`;
       expect(parseCommodityBlocks(two)[0].formatLine).toBeNull();
     }
+  });
+});
+
+describe('withDecimalPlaces', () => {
+  it('refuses decimals outside 0 to MAX_DECIMAL_PLACES', () => {
+    // A hand-written block past the cap parses opaque, so no writer reaches it.
+    const [wide] = parseCommodityBlocks('commodity X\n\tformat X 1.0000000000');
+    expect(wide.opaque).toBe(true);
+
+    expect(() => withDecimalPlaces('\tformat BTC 1,000.00 ₿', 9)).toThrow(
+      RangeError
+    );
+    expect(() => withDecimalPlaces('\tformat BTC 1,000.00 ₿', -1)).toThrow(
+      RangeError
+    );
   });
 });
