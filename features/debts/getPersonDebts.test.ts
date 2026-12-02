@@ -258,6 +258,11 @@ const PRICED_LATE = [
   '    Expenses:Food                USD 10.00',
   '    Liabilities:Payable:Gita',
   '',
+  // Hana's debt is all GBP: `-X` passes it through instead of throwing.
+  '2026/10/29 Hana covered a cab',
+  '    Expenses:Travel              GBP 15.00',
+  '    Liabilities:Payable:Hana',
+  '',
   'P 2026/11/01 Kirt 0.0000102 USD',
   '',
 ].join('\n');
@@ -321,6 +326,18 @@ describe('getPersonDebts with a commodity priced late or never (ledger 3.4.1)', 
             quantity: -10,
             commodity: 'USD',
             amount: 'USD 10.00',
+            direction: 'you-owe',
+          },
+        ],
+      },
+      {
+        person: 'Hana',
+        unconverted: true,
+        balances: [
+          {
+            quantity: -15,
+            commodity: 'GBP',
+            amount: 'GBP 15.00',
             direction: 'you-owe',
           },
         ],
