@@ -1,5 +1,6 @@
-import { NativeBalances, UnconvertedNet } from './NativeBalances';
+import { NativeBalances } from './NativeBalances';
 import { SeveralCurrenciesNote } from './SeveralCurrenciesNote';
+import { UnconvertedNet } from './UnconvertedNet';
 import { getPersonDebts } from './getPersonDebts';
 import { directionClass, directionLabel } from './parse';
 import { personDebtsPath } from './personDebtsPath';
