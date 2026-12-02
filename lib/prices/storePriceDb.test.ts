@@ -10,6 +10,7 @@ import {
 } from './repository';
 import { PriceService } from './service';
 import { storePriceDb } from './storePriceDb';
+import { CommodityDefinitionService } from '@/lib/commodities/service';
 import { isCiphertext } from '@/lib/crypto/fileCrypto';
 import {
   __resetSessionKeysForTest,
@@ -159,5 +160,42 @@ describe('the generated price database survives a journal sync', () => {
     const result = await service.addManualPrices('alice', AUD_PRICE);
     expect(result).toEqual({ ok: true });
     expect(await priceFileExists('alice')).toBe(true);
+  });
+
+  it('keeps a decimals raise in price-db.ledger across a rebuild and a sync', async () => {
+    // price-db.ledger is the owner's file: the rebuild writes only
+    // generated-prices.ledger, and the pull keeps what storage has.
+    const dir = getJournalDir('alice');
+    await fs.writeFile(
+      path.join(dir, 'main.ledger'),
+      'include price-db.ledger\n\n' +
+        '2026/10/04 fee\n  Expenses:Fees  0.00003744 BTC\n  Assets:Wallet\n'
+    );
+    await fs.writeFile(
+      path.join(dir, 'price-db.ledger'),
+      'commodity BTC\n\tformat BTC 1,000.00 ₿\n\tnomarket\n\n' +
+        'P 2026/10/01 BTC 60,000 USD\n'
+    );
+    await push('alice');
+    const raised = await new CommodityDefinitionService(
+      journalRepo
+    ).raiseDecimals('alice', 'price-db.ledger', 'BTC', 8);
+    expect(raised).toEqual({ ok: true });
+
+    expect(await service.addManualPrices('alice', AUD_PRICE)).toEqual({
+      ok: true,
+    });
+    await pull('alice');
+
+    expect(await priceFileExists('alice')).toBe(true);
+    expect(
+      await fs.readFile(path.join(dir, 'price-db.ledger'), 'utf-8')
+    ).toContain('\tformat BTC 1,000.00000000 ₿\n');
+    const stdout = await runLedgerForUser(
+      'alice',
+      ['register', 'Fees', '--format', '%(display_amount)\n'],
+      journalRepo
+    );
+    expect(stdout).toBe('BTC 0.00003744\n');
   });
 });
