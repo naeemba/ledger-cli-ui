@@ -17,9 +17,9 @@ type Props = {
  * The precision warning under a commodity row, with a one-click raise that
  * rewrites the row's `format` line in whichever file declares it. Offered
  * only when the block has exactly one format line to rewrite. Raising is
- * verified by ledger like any edit: a transaction that only balanced because of the low precision makes ledger
- * reject it, and its error — naming that transaction — is shown here for the
- * owner to fix by hand.
+ * verified by ledger like any edit: a transaction that only balanced because
+ * of the low precision makes ledger reject it, and its error — naming that
+ * transaction — is shown here for the owner to fix by hand.
  */
 export default function DecimalsWarning({ row, warning, onRaised }: Props) {
   const [error, setError] = useState<string | null>(null);
