@@ -1,7 +1,7 @@
 import { debtShareService } from '@/lib/debt-share';
 import type { PersonShareLink, ShareLink } from '@/lib/debt-share';
-import { safeErrorFields } from '@/lib/debt-share/safeError';
 import { createLogger } from '@/lib/log';
+import { safeErrorFields } from '@/lib/log/safeError';
 import { unstable_rethrow } from 'next/navigation';
 
 const log = createLogger('debt-share');

@@ -1,6 +1,6 @@
 /**
- * The only parts of an error that are safe to log for a debt share. An
- * execFile failure carries the ledger command line (with the person's name),
+ * The only parts of a ledger `execFile` failure that are safe to log. The
+ * error carries the ledger command line (which can hold a person's name),
  * stderr (quotes journal lines) and a message repeating both, so none of those
  * may reach the logs.
  */

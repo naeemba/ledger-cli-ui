@@ -3,8 +3,8 @@
 import { auditRequestMeta, auditService } from '@/lib/audit';
 import { requireUser } from '@/lib/auth/require-user';
 import { debtShareService } from '@/lib/debt-share';
-import { safeErrorFields } from '@/lib/debt-share/safeError';
 import { createLogger } from '@/lib/log';
+import { safeErrorFields } from '@/lib/log/safeError';
 import { RATE_LIMIT_MESSAGE, WRITE, rateLimit } from '@/lib/rate-limit';
 import { revalidatePath } from 'next/cache';
 

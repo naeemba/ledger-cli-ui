@@ -1,8 +1,8 @@
 import path from 'path';
 import 'server-only';
 import { FIELD_SEPARATOR, RECORD_SEPARATOR } from './row/registerRows';
-import { safeErrorFields } from '@/lib/debt-share/safeError';
 import { createLogger } from '@/lib/log';
+import { safeErrorFields } from '@/lib/log/safeError';
 import type { TransactionRow } from '@/lib/transactions/model';
 import runLedger from '@/utils/runLedger';
 import { unstable_rethrow } from 'next/navigation';
