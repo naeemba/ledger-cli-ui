@@ -30,7 +30,7 @@ ledger replacements verified against ledger 3.4.1 on synthetic journals)·
 ⏸️ deferred (needs a design decision or carries risk out of proportion to
 payoff — left for a deliberate follow-up).
 
-**Fixed (9):** #4 portfolio total · #5 payees · #6 dashboard month/year ·
+**Fixed (10):** #4 portfolio total · #5 payees · #6 dashboard month/year ·
 #7 cash-flow net · #8 portfolio CSV split · #9 fiat-USD pivot ·
 #11 reconcile sort · #12 cash-flow window/sign · #13 net-worth window ·
 #10 transaction magnitudes (2026-12-02).
@@ -41,9 +41,6 @@ payoff — left for a deliberate follow-up).
   *server-side* ledger check that becomes the authority for submit/save while
   the JS stays for instant per-keystroke feedback — a feature with its own
   UX/latency design, not a mechanical swap. Left intact pending that design.
-- **#10 transaction magnitudes — fixed 2026-12-02.** The list stays
-  JS-parsed for its rows, but each row's amounts now come from one ledger run
-  joined back on `(filename, xact.beg_line)` — see the #10 row below.
 
 The 4 "unavoidable selection" items below are intentionally left as-is per the
 audit's own verification.
