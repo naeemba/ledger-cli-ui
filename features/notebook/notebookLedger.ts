@@ -78,19 +78,11 @@ export const peopleNetArgs = (base: string): string[] =>
 
 /**
  * The same net as `peopleNetArgs` as `%T` lines, for when ledger cannot read
- * it as one amount (debts in a commodity with no price to `base`): one
- * record per row, the last holding the final total.
+ * it as one amount (debts in a commodity with no price to `base`). `--tail 1`
+ * leaves only the final total.
  */
 export const peopleTotalArgs = (base: string): string[] =>
-  netArgs(
-    base,
-    [`^${RECEIVABLE_ROOT}:`, `^${PAYABLE_ROOT}:`],
-    `${RECORD_SEPARATOR}%T\n`
-  );
-
-/** The last record's total lines, or none when there is no record. */
-export const lastTotalLines = (stdout: string): string[] =>
-  totalLines(stdout.split(RECORD_SEPARATOR).pop() ?? '');
+  netArgs(base, [`^${RECEIVABLE_ROOT}:`, `^${PAYABLE_ROOT}:`], '%T\n');
 
 /**
  * Everyone's debts netted in `base`: one amount with its direction, or, when
@@ -107,7 +99,7 @@ export const loadPeople = async (
     unstable_rethrow(error);
     return {
       net: null,
-      lines: lastTotalLines(await run(peopleTotalArgs(base))),
+      lines: totalLines(await run(peopleTotalArgs(base))),
     };
   }
 };
