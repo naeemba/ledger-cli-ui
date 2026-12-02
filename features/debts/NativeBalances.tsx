@@ -9,7 +9,7 @@ export const NativeBalances = ({ balances }: { balances: DebtAmount[] }) => (
     {balances.map((balance) => (
       <span
         key={balance.commodity}
-        className={directionClass(balance.direction)}
+        className={`whitespace-nowrap ${directionClass(balance.direction)}`}
       >
         {directionLabel(balance.direction)} {balance.amount}
       </span>
