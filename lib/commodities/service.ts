@@ -3,6 +3,7 @@ import path from 'path';
 import {
   parseCommodityBlocks,
   serializeCommodityBlock,
+  withDecimalPlaces,
   type CommodityBlock,
   type CommodityDefinition,
 } from './blocks';
@@ -23,11 +24,18 @@ export type CommodityRow = CommodityBlock & {
   editable: boolean;
 };
 
+/** A file in the journal directory whose commodity blocks are listed: a
+ * bare name (never a path), a journal extension, not the generated price DB. */
+const isListedFile = (name: string): boolean =>
+  path.basename(name) === name &&
+  VALID_EXTS.includes(path.extname(name)) &&
+  name !== GENERATED_PRICE_DB_NAME;
+
 export type CommodityWriteResult =
   { ok: true } | { ok: false; message: string };
 
 /**
- * A change to definitions.ledger expressed against the original line
+ * A change to a journal file expressed against the original line
  * numbers: replace lines `startLine..endLine` (inclusive) with `text`
  * (`null` deletes the span), or append `append` after the last line when
  * `startLine`/`endLine` are out of range (used for `create`).
@@ -70,15 +78,12 @@ const applySplices = (source: string, splices: Splice[]): string => {
 /**
  * CRUD over `commodity` directive blocks in the user's `definitions.ledger`.
  * Blocks found in other journal files (legacy `price-db.ledger`, hand-made
- * includes) are listed read-only. Every mutation is verified with ledger and
- * rolled back if the resulting file set does not parse.
+ * includes) are listed read-only, except that {@link raiseDecimals} may
+ * rewrite their `format` line in place. Every mutation is verified with ledger
+ * and rolled back if the resulting file set does not parse.
  */
 export class CommodityDefinitionService {
   constructor(private readonly repo: JournalRepository) {}
-
-  private definitionsPath(dir: string): string {
-    return path.join(dir, DEFINITIONS_NAME);
-  }
 
   async list(userId: string): Promise<CommodityRow[]> {
     await pull(userId).catch(() => {}); // locked journal → list what's local
@@ -86,8 +91,7 @@ export class CommodityDefinitionService {
     const rows: CommodityRow[] = [];
     const entries = await fs.readdir(layout.dir).catch(() => [] as string[]);
     for (const name of entries) {
-      if (!VALID_EXTS.includes(path.extname(name))) continue;
-      if (name === GENERATED_PRICE_DB_NAME) continue;
+      if (!isListedFile(name)) continue;
       const text = await this.repo
         .readFile(path.join(layout.dir, name))
         .catch(() => '');
@@ -158,6 +162,44 @@ export class CommodityDefinitionService {
     });
   }
 
+  /**
+   * Sets the decimals of `symbol`'s `format` line in `file`, wherever the
+   * block lives, and touches nothing else: not the line's symbol placement,
+   * not the block's other lines, not the file the block is in.
+   */
+  async raiseDecimals(
+    userId: string,
+    file: string,
+    symbol: string,
+    decimalPlaces: number
+  ): Promise<CommodityWriteResult> {
+    if (!isListedFile(file)) {
+      return { ok: false, message: `${file} is not editable` };
+    }
+    return this.mutate(
+      userId,
+      (blocks, current) => {
+        const target = blocks.find((block) => block.symbol === symbol);
+        if (!target) return { error: `${symbol} is not defined in ${file}` };
+        const index = target.formatLine;
+        if (index === null) {
+          return { error: `${symbol} needs exactly one format line to raise` };
+        }
+        const line = current.split('\n')[index];
+        return {
+          splices: [
+            {
+              startLine: index,
+              endLine: index,
+              text: withDecimalPlaces(line, decimalPlaces),
+            },
+          ],
+        };
+      },
+      file
+    );
+  }
+
   remove(userId: string, symbol: string): Promise<CommodityWriteResult> {
     return this.mutate(userId, (blocks, current) => {
       const target = blocks.find((block) => block.symbol === symbol);
@@ -201,7 +243,8 @@ export class CommodityDefinitionService {
   }
 
   /**
-   * Locked read-modify-write on definitions.ledger: parse current blocks,
+   * Locked read-modify-write on `file` (definitions.ledger unless named; any
+   * other file must already exist): parse current blocks,
    * let `change` produce a set of line-span splices against the untouched
    * source text, apply them bottom-up so earlier line numbers stay valid,
    * verify with ledger, roll back on rejection, push. Splicing (rather than
@@ -214,7 +257,8 @@ export class CommodityDefinitionService {
     change: (
       blocks: CommodityBlock[],
       current: string
-    ) => { splices: Splice[] } | { error: string }
+    ) => { splices: Splice[] } | { error: string },
+    file: string = DEFINITIONS_NAME
   ): Promise<CommodityWriteResult> {
     return withUserLock(userId, async (): Promise<CommodityWriteResult> => {
       try {
@@ -223,11 +267,16 @@ export class CommodityDefinitionService {
         return { ok: false, message: 'Journal is locked or unavailable.' };
       }
       const layout = await this.repo.ensureLayout(userId);
-      const definitionsPath = this.definitionsPath(layout.dir);
-      const original = await this.repo
-        .readFile(definitionsPath)
-        .catch(() => null);
-      const mainOriginal = await this.repo.readFile(layout.mainPath);
+      const isDefinitionsFile = file === DEFINITIONS_NAME;
+      const filePath = path.join(layout.dir, file);
+      const original = await this.repo.readFile(filePath).catch(() => null);
+      if (original === null && !isDefinitionsFile) {
+        return { ok: false, message: `${file} no longer exists` };
+      }
+      // Only the definitions path touches main (to include the file).
+      const mainOriginal = isDefinitionsFile
+        ? await this.repo.readFile(layout.mainPath)
+        : null;
 
       const current = original ?? '';
       const blocks = parseCommodityBlocks(current);
@@ -236,15 +285,22 @@ export class CommodityDefinitionService {
 
       const nextText = applySplices(current, outcome.splices);
 
-      await this.repo.writeFileAtomic(definitionsPath, nextText);
-      await ensureIncluded(this.repo, layout.mainPath, definitionsPath);
+      const restore = async () => {
+        if (original === null) await fs.rm(filePath, { force: true });
+        else await this.repo.writeFileAtomic(filePath, original);
+        if (mainOriginal !== null) {
+          await this.repo.writeFileAtomic(layout.mainPath, mainOriginal);
+        }
+      };
+      await this.repo.writeFileAtomic(filePath, nextText);
+      if (isDefinitionsFile) {
+        await ensureIncluded(this.repo, layout.mainPath, filePath);
+      }
 
       const priceDbPath = layout.priceDbPath ?? undefined;
       const verify = await verifyJournalParseable(layout.mainPath, priceDbPath);
       if (!verify.ok) {
-        if (original === null) await fs.rm(definitionsPath, { force: true });
-        else await this.repo.writeFileAtomic(definitionsPath, original);
-        await this.repo.writeFileAtomic(layout.mainPath, mainOriginal);
+        await restore();
         return {
           ok: false,
           message: `Ledger rejected the definition: ${verify.message}`,
@@ -253,9 +309,7 @@ export class CommodityDefinitionService {
       try {
         await push(userId);
       } catch (error) {
-        if (original === null) await fs.rm(definitionsPath, { force: true });
-        else await this.repo.writeFileAtomic(definitionsPath, original);
-        await this.repo.writeFileAtomic(layout.mainPath, mainOriginal);
+        await restore();
         return {
           ok: false,
           message: storageFailureMessage(error),

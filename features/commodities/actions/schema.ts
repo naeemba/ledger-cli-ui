@@ -11,12 +11,18 @@ export const symbolSchema = z
     'Symbol contains forbidden characters'
   );
 
+export const decimalPlacesSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(MAX_DECIMAL_PLACES);
+
 export const commodityDefinitionSchema = z
   .object({
     symbol: symbolSchema,
     note: z.string().trim().max(200, 'Note is too long').default(''),
     aliases: z.array(symbolSchema).max(10).default([]),
-    decimalPlaces: z.number().int().min(0).max(MAX_DECIMAL_PLACES).nullable(),
+    decimalPlaces: decimalPlacesSchema.nullable(),
     nomarket: z.boolean().default(false),
     isDefault: z.boolean().default(false),
   })
@@ -46,3 +52,11 @@ export const updateCommoditySchema = z.union([
 ]);
 
 export type UpdateCommodityInput = z.infer<typeof updateCommoditySchema>;
+
+export const raiseDecimalsSchema = z.object({
+  file: z.string().min(1).max(255),
+  // Only selects a block some file already declares, never written, so any
+  // symbol ledger accepts there goes; raiseDecimals refuses an unknown one.
+  symbol: z.string().trim().min(1).max(255),
+  decimalPlaces: decimalPlacesSchema,
+});

@@ -13,6 +13,9 @@ export const MAX_DECIMAL_PLACES = 8;
 export type CommodityBlock = CommodityDefinition & {
   /** The `format` argument as written (`BTC 1,000.00 ₿`), or null without one. */
   format: string | null;
+  /** Line index of the block's only `format` line; null when it has none,
+   * more than one, or an unusable one. */
+  formatLine: number | null;
   startLine: number;
   endLine: number;
   opaque: boolean;
@@ -45,6 +48,7 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
   const lines = text.split('\n');
   const blocks: CommodityBlock[] = [];
   let current: (CommodityBlock & { lines: string[] }) | null = null;
+  let formatLines = 0;
 
   const close = () => {
     if (!current) return;
@@ -68,12 +72,14 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
     if (current && trimmed && !/^\s/.test(line) && !commodityMatch) close();
     if (commodityMatch && !/^\s/.test(line)) {
       close();
+      formatLines = 0;
       current = {
         symbol: unquote(commodityMatch[1].trim()),
         note: '',
         aliases: [],
         decimalPlaces: null,
         format: null,
+        formatLine: null,
         nomarket: false,
         isDefault: false,
         startLine: index,
@@ -99,13 +105,18 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
     else if (keyword === 'nomarket' && argument === '') current.nomarket = true;
     else if (keyword === 'default' && argument === '') current.isDefault = true;
     else if (keyword === 'format') {
+      formatLines += 1;
+      current.formatLine = null;
       if (current.decimalPlaces !== null) current.opaque = true;
       else {
         const decimals = sampleDecimalPlaces(argument);
-        if (decimals === null) current.opaque = true;
-        else {
+        // Past the cap the writer refuses, so leave the block as written.
+        if (decimals === null || decimals > MAX_DECIMAL_PLACES) {
+          current.opaque = true;
+        } else {
           current.decimalPlaces = decimals;
           current.format = argument;
+          if (formatLines === 1) current.formatLine = index;
         }
       }
     } else current.opaque = true; // comment or unknown sub-directive
@@ -114,8 +125,28 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
   return blocks;
 };
 
-const formatSample = (decimalPlaces: number): string =>
-  decimalPlaces > 0 ? `1,000.${'0'.repeat(decimalPlaces)}` : '1,000';
+const formatSample = (decimalPlaces: number): string => {
+  if (
+    !Number.isInteger(decimalPlaces) ||
+    decimalPlaces < 0 ||
+    decimalPlaces > MAX_DECIMAL_PLACES
+  ) {
+    throw new RangeError(
+      `decimalPlaces must be an integer from 0 to ${MAX_DECIMAL_PLACES}, got ${decimalPlaces}`
+    );
+  }
+  return decimalPlaces > 0 ? `1,000.${'0'.repeat(decimalPlaces)}` : '1,000';
+};
+
+/**
+ * `text` with its format sample's number set to `decimalPlaces` decimals and
+ * every other character kept, so a whole `\tformat BTC 1,000.00 ₿` line keeps
+ * its indent, its symbol placement and any trailing text.
+ */
+export const withDecimalPlaces = (
+  text: string,
+  decimalPlaces: number
+): string => text.replace(GROUPED_NUMBER_TOKEN, formatSample(decimalPlaces));
 
 /**
  * Serializes a block. Given the `format` argument it was read with, the
@@ -135,7 +166,7 @@ export const serializeCommodityBlock = (
     // A quoted symbol goes after the sample (the form ledger accepts for
     // symbols containing separator characters); a plain one prefixes it.
     const argument = definition.format
-      ? definition.format.replace(GROUPED_NUMBER_TOKEN, sample)
+      ? withDecimalPlaces(definition.format, definition.decimalPlaces)
       : needsQuoting(definition.symbol)
         ? `${sample} ${renderSymbol(definition.symbol)}`
         : `${definition.symbol} ${sample}`;

@@ -15,7 +15,7 @@ const DEFINITIONS = `commodity BTC
 \tnomarket
 `;
 
-const render = async (definitions: string, editable = true) => {
+const render = async (definitions: string, file = 'definitions.ledger') => {
   const journal = `${definitions}
 2024/02/21 network fee
     Expenses:Fees              0.00003744 BTC
@@ -26,8 +26,8 @@ const render = async (definitions: string, editable = true) => {
   );
   const rows = parseCommodityBlocks(definitions).map((block) => ({
     ...block,
-    file: 'definitions.ledger',
-    editable,
+    file,
+    editable: file === 'definitions.ledger',
   }));
   return renderToStaticMarkup(
     <CommoditiesView
@@ -48,8 +48,16 @@ describe('CommoditiesView precision warning', () => {
     expect(html).toContain('>Raise to 8</button>');
   });
 
-  it('warns without a Raise button on a row it cannot rewrite', async () => {
-    const html = await render(DEFINITIONS, false);
+  it('offers the raise on a row declared outside definitions.ledger', async () => {
+    const html = await render(DEFINITIONS, 'price-db.ledger');
+    expect(html).toContain('defined in price-db.ledger');
+    expect(html).toContain('>Raise to 8</button>');
+  });
+
+  it('warns without the raise when the block has two format lines', async () => {
+    const html = await render(
+      DEFINITIONS.replace('\tnomarket', '\tformat BTC 1,000.00\n\tnomarket')
+    );
     expect(html).toContain('your journal uses up to 8');
     expect(html).not.toContain('Raise to');
   });

@@ -1,6 +1,7 @@
 export { listCommoditiesAction } from './listCommodities';
 export { createCommodityAction } from './createCommodity';
 export { updateCommodityAction } from './updateCommodity';
+export { raiseDecimalsAction } from './raiseDecimals';
 export { deleteCommodityAction } from './deleteCommodity';
 export {
   commodityDefinitionSchema,

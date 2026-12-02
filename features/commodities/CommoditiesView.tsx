@@ -51,10 +51,16 @@ export default function CommoditiesView({
           <thead>
             <tr className="border-b text-left">
               <th className="pb-2 pr-4 font-medium">Symbol</th>
-              <th className="pb-2 pr-4 font-medium">Note</th>
-              <th className="pb-2 pr-4 font-medium">Aliases</th>
+              <th className="hidden pb-2 pr-4 font-medium sm:table-cell">
+                Note
+              </th>
+              <th className="hidden pb-2 pr-4 font-medium sm:table-cell">
+                Aliases
+              </th>
               <th className="pb-2 pr-4 font-medium">Decimals</th>
-              <th className="pb-2 pr-4 font-medium">Flags</th>
+              <th className="hidden pb-2 pr-4 font-medium sm:table-cell">
+                Flags
+              </th>
               <th className="pb-2 font-medium">Action</th>
             </tr>
           </thead>
@@ -71,12 +77,16 @@ export default function CommoditiesView({
                     <td className="py-2 pr-4 font-mono font-medium">
                       {row.symbol}
                     </td>
-                    <td className="py-2 pr-4">{row.note}</td>
-                    <td className="py-2 pr-4">{row.aliases.join(', ')}</td>
+                    <td className="hidden py-2 pr-4 sm:table-cell">
+                      {row.note}
+                    </td>
+                    <td className="hidden py-2 pr-4 sm:table-cell">
+                      {row.aliases.join(', ')}
+                    </td>
                     <td className="py-2 pr-4">
                       {row.decimalPlaces == null ? '—' : row.decimalPlaces}
                     </td>
-                    <td className="py-2 pr-4">
+                    <td className="hidden py-2 pr-4 sm:table-cell">
                       <div className="flex gap-1">
                         {row.nomarket && (
                           <span className="rounded bg-muted px-1.5 py-0.5 text-xs">
@@ -130,9 +140,11 @@ export default function CommoditiesView({
                 <td className="py-2 pr-4 font-mono font-medium">
                   {row.symbol}
                 </td>
-                <td className="py-2 pr-4 text-muted-foreground" colSpan={4}>
+                <td className="hidden sm:table-cell" colSpan={2} />
+                <td className="py-2 pr-4 text-muted-foreground">
                   No definition
                 </td>
+                <td className="hidden sm:table-cell" />
                 <td className="py-2">
                   <Button
                     variant="outline"

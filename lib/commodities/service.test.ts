@@ -15,6 +15,19 @@ import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
 
 const USER = 'test-user';
 
+/** The Bingx transfer from the owner's journal: at 2 BTC decimals its
+ * 0.00400012 BTC gap is invisible and ledger accepts it. */
+const bingxTransfer = (bingx: string) =>
+  [
+    '2024/02/21 transfer btc to bingx',
+    '    Assets:Crypto:Wallet1     -0.018187 BTC',
+    '    Assets:Crypto:Wallet1     -0.025888 BTC',
+    '    Expenses:Wage              0.00003744 BTC',
+    '    Expenses:Wage              0.00003744 BTC',
+    `    Assets:Crypto:Bingx        ${bingx} BTC`,
+    '',
+  ].join('\n');
+
 describe('CommodityDefinitionService', () => {
   let ctx: TestDbContext;
   let service: CommodityDefinitionService;
@@ -276,17 +289,7 @@ describe('CommodityDefinitionService', () => {
 
   it('raising BTC to 8 decimals exposes a transfer that only balanced at 2', async () => {
     const mainPath = path.join(dir, 'main.ledger');
-    const transfer = (bingx: string) =>
-      [
-        '2024/02/21 transfer btc to bingx',
-        '    Assets:Crypto:Wallet1     -0.018187 BTC',
-        '    Assets:Crypto:Wallet1     -0.025888 BTC',
-        '    Expenses:Wage              0.00003744 BTC',
-        '    Expenses:Wage              0.00003744 BTC',
-        `    Assets:Crypto:Bingx        ${bingx} BTC`,
-        '',
-      ].join('\n');
-    await fs.writeFile(mainPath, transfer('0.04'), 'utf-8');
+    await fs.writeFile(mainPath, bingxTransfer('0.04'), 'utf-8');
     await push(USER);
     const btc = {
       symbol: 'BTC',
@@ -312,7 +315,7 @@ describe('CommodityDefinitionService', () => {
     );
 
     // Once the owner books the real amount, the raise goes through.
-    await fs.writeFile(mainPath, transfer('0.04400012'), 'utf-8');
+    await fs.writeFile(mainPath, bingxTransfer('0.04400012'), 'utf-8');
     await push(USER);
     expect(
       await service.update(USER, 'BTC', { ...btc, decimalPlaces: 8 })
@@ -367,5 +370,85 @@ describe('CommodityDefinitionService', () => {
     const suffix = await raiseFrom('1,000.00 BTC');
     expect(suffix).toContain('\tformat 1,000.00000000 BTC\n');
     expect(await display(suffix)).toBe('0.00003744 BTC\n');
+  });
+
+  it.each(['price-db.ledger', 'main.ledger'])(
+    'raises only the format line of BTC declared in %s, in that file',
+    async (file) => {
+      // The owner's price-db.ledger: commodity blocks on top, P lines after.
+      const block = 'commodity BTC\n\tformat BTC 1,000.00 ₿\n\tnomarket\n';
+      const write = async (bingx: string) => {
+        const transfer = bingxTransfer(bingx);
+        if (file === 'main.ledger') {
+          await fs.writeFile(path.join(dir, file), `${block}\n${transfer}`);
+        } else {
+          await fs.writeFile(path.join(dir, 'main.ledger'), transfer);
+          await fs.writeFile(
+            path.join(dir, file),
+            `${block}\nP 2024/02/20 BTC 50,000 USD\n`
+          );
+        }
+        await push(USER);
+      };
+      const read = () => fs.readFile(path.join(dir, file), 'utf-8');
+      const btcRow = async () =>
+        (await service.list(USER)).find((row) => row.symbol === 'BTC');
+
+      await write('0.04');
+      expect(await btcRow()).toMatchObject({ file, decimalPlaces: 2 });
+
+      // Ledger reads the raised line, so the Bingx gap now fails to balance
+      // and the file is put back as it was.
+      const before = await read();
+      const rejected = await service.raiseDecimals(USER, file, 'BTC', 8);
+      expect(!rejected.ok && rejected.message).toMatch(/does not balance/);
+      expect(await read()).toBe(before);
+
+      await write('0.04400012');
+      const corrected = await read();
+      expect(await service.raiseDecimals(USER, file, 'BTC', 8)).toEqual({
+        ok: true,
+      });
+      expect(await read()).toBe(
+        corrected.replace(
+          '\tformat BTC 1,000.00 ₿\n',
+          '\tformat BTC 1,000.00000000 ₿\n'
+        )
+      );
+      expect(await btcRow()).toMatchObject({ file, decimalPlaces: 8 });
+      await expect(
+        fs.access(path.join(dir, 'definitions.ledger'))
+      ).rejects.toThrow();
+    }
+  );
+
+  it('raises only files it lists', async () => {
+    for (const file of ['../main.ledger', 'generated-prices.ledger']) {
+      expect(await service.raiseDecimals(USER, file, 'BTC', 8)).toEqual({
+        ok: false,
+        message: `${file} is not editable`,
+      });
+    }
+  });
+
+  it('refuses to raise a block with two format lines, or a missing symbol', async () => {
+    const file = path.join(dir, 'price-db.ledger');
+    const text =
+      'commodity BTC\n\tformat BTC 1,000.00 ₿\n\tformat BTC 1,000.00 ₿\n';
+    await fs.writeFile(file, text);
+    await push(USER);
+    expect(
+      await service.raiseDecimals(USER, 'price-db.ledger', 'BTC', 8)
+    ).toEqual({
+      ok: false,
+      message: 'BTC needs exactly one format line to raise',
+    });
+    expect(
+      await service.raiseDecimals(USER, 'price-db.ledger', 'ETH', 8)
+    ).toEqual({
+      ok: false,
+      message: 'ETH is not defined in price-db.ledger',
+    });
+    expect(await fs.readFile(file, 'utf-8')).toBe(text);
   });
 });
