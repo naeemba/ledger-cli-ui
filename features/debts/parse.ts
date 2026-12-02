@@ -19,13 +19,18 @@ export type DebtAmount = {
   direction: 'owes-you' | 'you-owe';
 };
 
-export type PersonDebt = DebtAmount & {
+export type PersonDebt = {
   person: string;
   // The same balance per commodity as booked, before any base conversion. More
   // than one means a debt and its repayment were entered in different
   // currencies and never tied together.
   balances: DebtAmount[];
-};
+} & (
+  | DebtAmount
+  // Ledger could not net the balance into the base currency (a commodity with
+  // no price to it), so there is no net to show — only `balances`.
+  | { unconverted: true }
+);
 
 // Capture only the first account segment after the root, so nested sub-accounts
 // (e.g. Assets:Receivable:Bob:Car and :Bob:Rent) collapse into one person "Bob".
@@ -50,11 +55,11 @@ const escapeLedgerRegex = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\\\$&');
 
 /** Text color for a debt direction — money owed to you reads positive. */
-export const directionClass = (direction: PersonDebt['direction']): string =>
+export const directionClass = (direction: DebtAmount['direction']): string =>
   direction === 'owes-you' ? 'text-positive' : 'text-negative';
 
 /** Words for a debt direction, as every debts view and export prints it. */
-export const directionLabel = (direction: PersonDebt['direction']): string =>
+export const directionLabel = (direction: DebtAmount['direction']): string =>
   direction === 'owes-you' ? 'owes you' : 'you owe';
 
 /** Two anchored register patterns matching exactly one person's account tree. */

@@ -1,5 +1,6 @@
 import { NativeBalances } from './NativeBalances';
 import { SeveralCurrenciesNote } from './SeveralCurrenciesNote';
+import { UnconvertedNet } from './UnconvertedNet';
 import { netForPerson, personRegister } from './getPersonDebts';
 import { PAYABLE_ROOT, RECEIVABLE_ROOT, directionClass } from './parse';
 import Help from '@/components/Help';
@@ -44,6 +45,8 @@ const PersonDebts = async ({ person }: { person: string }) => {
     return <LedgerErrorCard what="debts" />;
   }
 
+  const converted = net && !('unconverted' in net) ? net : null;
+
   return (
     <PageContainer>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -82,19 +85,25 @@ const PersonDebts = async ({ person }: { person: string }) => {
         </div>
         <div className="text-right">
           <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            {net === null
+            {converted === null
               ? 'Net'
-              : net.direction === 'you-owe'
+              : converted.direction === 'you-owe'
                 ? 'You owe'
                 : 'Owes you'}
           </div>
-          <div
-            className={`text-2xl font-semibold tracking-tight ${
-              net === null ? '' : directionClass(net.direction)
-            }`}
-          >
-            {net ? net.amount : 'Settled'}
-          </div>
+          {converted ? (
+            <div
+              className={`text-2xl font-semibold tracking-tight ${directionClass(converted.direction)}`}
+            >
+              {converted.amount}
+            </div>
+          ) : net ? (
+            <div className="text-sm">
+              <UnconvertedNet base={base} />
+            </div>
+          ) : (
+            <div className="text-2xl font-semibold tracking-tight">Settled</div>
+          )}
           {net && (
             <div className="mt-1 text-sm">
               <NativeBalances balances={net.balances} />

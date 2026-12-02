@@ -15,7 +15,7 @@ export async function GET(): Promise<Response> {
   try {
     const base = await getBaseCurrency();
     const debts = await getPersonDebts(base, { withBalances: false });
-    return csvDownload(debtsRowsToCsv(debts, base), 'debts');
+    return csvDownload(debtsRowsToCsv(debts), 'debts');
   } catch (e) {
     log.error({ err: e }, 'debts export failed');
     return NextResponse.json(

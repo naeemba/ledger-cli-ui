@@ -157,6 +157,16 @@ query. Verified by attempting (and failing) the candidate replacements.
   ignored — exit 0, revaluation rows still there. Same journal on
   3.4.1-20251025: `register --format F --no-revalued -X $` prints 2 revaluation
   rows, `register --format F -X $ --no-revalued` prints 0.
+- A `register -X <ccy>` values each row's running total at **that row's
+  date**, so a commodity posted before its first price stays unconverted on
+  the rows in between, and `%(quantity(scrub(display_total)))` throws `Cannot
+  convert a balance with multiple commodities to an amount` on the first such
+  row, failing the whole run even though the final total converts. Format only
+  the last row: `register -X <ccy> --collapse --sort date --tail 1` ends on the
+  revaluation at the latest price and equals `balance -X <ccy>`. Verified on
+  3.4.1-20251025: Kirt 6758 posted 2026/10/20, `$ -1875` on 10/25, the only
+  Kirt price dated 11/01 — the full register throws, `--tail 1` and `balance
+  -X` both give `-1874.93`. A commodity with no price at all still throws.
 
 ---
 

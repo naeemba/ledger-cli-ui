@@ -1,6 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { NET_FORMAT, personBalances, personRegister } from './getPersonDebts';
-import { parseNet, personAccountPatterns, RECEIVABLE_ROOT } from './parse';
+import {
+  getPersonDebts,
+  netArgs,
+  personBalances,
+  personRegister,
+} from './getPersonDebts';
+import {
+  parseNet,
+  personAccountPatterns,
+  personPatterns,
+  RECEIVABLE_ROOT,
+} from './parse';
 import {
   RECORD_SEPARATOR,
   FIELD_SEPARATOR,
@@ -115,21 +125,9 @@ describe('ledger 3.4.1: the list total and the header net agree', () => {
         ])
       );
       const net = parseNet(
-        // runLedger pushes `--sort -date` in front of every caller that does
-        // not opt out, and netForPerson does not — under a revalued register
-        // the two orders walk different running totals to the same end, so
-        // reproducing production's order is the point of this assertion.
-        await ledger([
-          'register',
-          '--sort',
-          '-date',
-          '-X',
-          '$',
-          '--collapse',
-          '--format',
-          NET_FORMAT,
-          ...patterns,
-        ])
+        await ledger(
+          netArgs('$', personAccountPatterns(RECEIVABLE_ROOT, 'Bob'))
+        )
       );
 
       expect(net?.amount).toBe('$ 38.00');
@@ -233,6 +231,152 @@ describe('personBalances (ledger 3.4.1)', () => {
         amount: 'AUD 250.00',
         direction: 'you-owe',
       },
+    ]);
+  });
+});
+
+// Fred's Kirt was lent before Kirt had any price, so a register row dated then
+// cannot value it; Gita's GBP has no price at all, beside her USD.
+const PRICED_LATE = [
+  '2026/10/20 Lent Fred Kirt',
+  '    Assets:Receivable:Fred       Kirt 6758',
+  '    Assets:Cash',
+  '',
+  '2026/10/25 Fred lent me',
+  '    Assets:Receivable:Fred       USD -1875.00',
+  '    Assets:Bank',
+  '',
+  '2026/10/26 Lunch for Alice',
+  '    Assets:Receivable:Alice      USD 30.00',
+  '    Assets:Bank',
+  '',
+  '2026/10/27 Gita covered a ticket',
+  '    Expenses:Travel              GBP 20.00',
+  '    Liabilities:Payable:Gita',
+  '',
+  '2026/10/28 Gita covered lunch',
+  '    Expenses:Food                USD 10.00',
+  '    Liabilities:Payable:Gita',
+  '',
+  // Hana's debt is all GBP: `-X` passes it through instead of throwing.
+  '2026/10/29 Hana covered a cab',
+  '    Expenses:Travel              GBP 15.00',
+  '    Liabilities:Payable:Hana',
+  '',
+  'P 2026/11/01 Kirt 0.0000102 USD',
+  '',
+].join('\n');
+
+describe('getPersonDebts with a commodity priced late or never (ledger 3.4.1)', () => {
+  beforeEach(() => {
+    runLedger.mockReset();
+    // runLedger's own default: `--sort -date` unless the caller opts out.
+    runLedger.mockImplementation(
+      (args: string[], options?: { sortByDate?: boolean }) =>
+        withLedgerJournal(PRICED_LATE, (ledger) =>
+          ledger([
+            ...((options?.sortByDate ?? true) ? ['--sort', '-date'] : []),
+            ...args,
+          ])
+        )
+    );
+  });
+
+  it('nets a person at the latest price, as `balance -X` does', async () => {
+    const debts = await getPersonDebts('USD');
+    const fred = debts.find((debt) => debt.person === 'Fred');
+    const balance = await withLedgerJournal(PRICED_LATE, (ledger) =>
+      ledger([
+        'balance',
+        '-X',
+        'USD',
+        '--format',
+        '%(abs(scrub(display_total)))',
+        '--',
+        ...personPatterns('Fred'),
+      ])
+    );
+
+    expect(fred).toMatchObject({
+      amount: 'USD 1874.93',
+      direction: 'you-owe',
+    });
+    expect(fred && 'amount' in fred && fred.amount).toBe(balance.trim());
+    expect(fred?.balances.map((amount) => amount.amount)).toEqual([
+      'Kirt 6758',
+      'USD 1875.00',
+    ]);
+  });
+
+  it('keeps everyone else when one person cannot be converted', async () => {
+    expect(await getPersonDebts('USD')).toEqual([
+      expect.objectContaining({ person: 'Alice', amount: 'USD 30.00' }),
+      expect.objectContaining({ person: 'Fred', amount: 'USD 1874.93' }),
+      {
+        person: 'Gita',
+        unconverted: true,
+        balances: [
+          {
+            quantity: -20,
+            commodity: 'GBP',
+            amount: 'GBP 20.00',
+            direction: 'you-owe',
+          },
+          {
+            quantity: -10,
+            commodity: 'USD',
+            amount: 'USD 10.00',
+            direction: 'you-owe',
+          },
+        ],
+      },
+      {
+        person: 'Hana',
+        unconverted: true,
+        balances: [
+          {
+            quantity: -15,
+            commodity: 'GBP',
+            amount: 'GBP 15.00',
+            direction: 'you-owe',
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('reads the balances of an unconverted person even when told not to', async () => {
+    const debts = await getPersonDebts('USD', { withBalances: false });
+    expect(debts.find((debt) => debt.person === 'Alice')?.balances).toEqual([]);
+    expect(debts.find((debt) => debt.person === 'Gita')?.balances).toHaveLength(
+      2
+    );
+  });
+});
+
+// ledger's own idiom: amounts booked in `$` under the default base `USD`.
+const DOLLAR_SIGN = [
+  '2026/10/26 Alex covered lunch',
+  '    Expenses:Food                $ 30.00',
+  '    Liabilities:Payable:Alex',
+  '',
+].join('\n');
+
+describe('getPersonDebts with `$` under a USD base (ledger 3.4.1)', () => {
+  beforeEach(() => {
+    runLedger.mockReset();
+    runLedger.mockImplementation((args: string[]) =>
+      withLedgerJournal(DOLLAR_SIGN, (ledger) => ledger(args))
+    );
+  });
+
+  it('reads a `$` net as already in USD', async () => {
+    expect(await getPersonDebts('USD')).toEqual([
+      expect.objectContaining({
+        person: 'Alex',
+        amount: '$ 30.00',
+        direction: 'you-owe',
+      }),
     ]);
   });
 });

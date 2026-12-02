@@ -1,12 +1,8 @@
-const SYMBOL_TO_CODE: Record<string, string> = {
-  '$': 'USD',
-  '€': 'EUR',
-  '£': 'GBP',
-  '¥': 'JPY',
-  '₹': 'INR',
-  '₽': 'RUB',
-  '₩': 'KRW',
-};
+import {
+  commodityCode,
+  commodityCollator,
+  isBaseCommodity,
+} from './isBaseCommodity';
 
 const NUMBER_RE = /^-?[\d,]+(?:\.\d+)?$/;
 
@@ -25,7 +21,6 @@ const NUMBER_RE = /^-?[\d,]+(?:\.\d+)?$/;
  * separated tokens are treated as the account name and ignored.
  */
 export const parseUnconverted = (stdout: string, base: string): string[] => {
-  const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
   const found = new Set<string>();
 
   for (const rawLine of stdout.split('\n')) {
@@ -33,14 +28,12 @@ export const parseUnconverted = (stdout: string, base: string): string[] => {
     if (!line) continue;
 
     const commodity = extractCommodity(line);
-    // Match the base case-insensitively: a case-variant of the base (e.g. `Kirt`
-    // when the base is `KIRT`) is the same currency, not an unconverted holding.
-    if (commodity && collator.compare(commodity, base) !== 0) {
+    if (commodity && !isBaseCommodity(commodity, base)) {
       found.add(commodity);
     }
   }
 
-  return Array.from(found).sort(collator.compare);
+  return Array.from(found).sort(commodityCollator.compare);
 };
 
 /**
@@ -54,7 +47,7 @@ const extractCommodity = (line: string): string | null => {
 
   // Shape 1: leading currency symbol -- `$1,234.50 ...`
   const symbol = /^(\p{Sc})(-?[\d,]+(?:\.\d+)?)/u.exec(line);
-  if (symbol) return SYMBOL_TO_CODE[symbol[1]] ?? symbol[1];
+  if (symbol) return commodityCode(symbol[1]);
 
   // Shape 2: leading number then commodity code -- `10 Kirt ...`
   const numberFirst = /^(-?[\d,]+(?:\.\d+)?)\s+([A-Za-z][\w-]*)/.exec(line);
