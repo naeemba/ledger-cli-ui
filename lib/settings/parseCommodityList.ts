@@ -1,10 +1,11 @@
+import { commodityCollator } from './isBaseCommodity';
+
 /**
  * Parses the stdout of `ledger commodities` into a deduplicated, sorted list
  * with `base` pinned to the front. Strips one optional pair of surrounding
  * double quotes (ledger emits "My Coin" for whitespace-containing names).
  */
 export const parseCommodityList = (stdout: string, base: string): string[] => {
-  const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
   const seen = new Set<string>();
   const out: string[] = [];
 
@@ -24,7 +25,7 @@ export const parseCommodityList = (stdout: string, base: string): string[] => {
   // `Kirt` when the base is `KIRT`) is not offered as a second, distinct
   // currency alongside the pinned base.
   const rest = out
-    .filter((c) => collator.compare(c, base) !== 0)
-    .sort(collator.compare);
+    .filter((c) => commodityCollator.compare(c, base) !== 0)
+    .sort(commodityCollator.compare);
   return [base, ...rest];
 };
