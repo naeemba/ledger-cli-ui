@@ -13,6 +13,8 @@ export const MAX_DECIMAL_PLACES = 8;
 export type CommodityBlock = CommodityDefinition & {
   /** The `format` argument as written (`BTC 1,000.00 ₿`), or null without one. */
   format: string | null;
+  /** Line index of that `format` line; null without exactly one usable one. */
+  formatLine: number | null;
   startLine: number;
   endLine: number;
   opaque: boolean;
@@ -74,6 +76,7 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
         aliases: [],
         decimalPlaces: null,
         format: null,
+        formatLine: null,
         nomarket: false,
         isDefault: false,
         startLine: index,
@@ -99,13 +102,16 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
     else if (keyword === 'nomarket' && argument === '') current.nomarket = true;
     else if (keyword === 'default' && argument === '') current.isDefault = true;
     else if (keyword === 'format') {
-      if (current.decimalPlaces !== null) current.opaque = true;
-      else {
+      if (current.decimalPlaces !== null) {
+        current.opaque = true;
+        current.formatLine = null;
+      } else {
         const decimals = sampleDecimalPlaces(argument);
         if (decimals === null) current.opaque = true;
         else {
           current.decimalPlaces = decimals;
           current.format = argument;
+          current.formatLine = index;
         }
       }
     } else current.opaque = true; // comment or unknown sub-directive
@@ -116,6 +122,16 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
 
 const formatSample = (decimalPlaces: number): string =>
   decimalPlaces > 0 ? `1,000.${'0'.repeat(decimalPlaces)}` : '1,000';
+
+/**
+ * `text` with its format sample's number set to `decimalPlaces` decimals and
+ * every other character kept, so a whole `\tformat BTC 1,000.00 ₿` line keeps
+ * its indent, its symbol placement and any trailing text.
+ */
+export const withDecimalPlaces = (
+  text: string,
+  decimalPlaces: number
+): string => text.replace(GROUPED_NUMBER_TOKEN, formatSample(decimalPlaces));
 
 /**
  * Serializes a block. Given the `format` argument it was read with, the
@@ -135,7 +151,7 @@ export const serializeCommodityBlock = (
     // A quoted symbol goes after the sample (the form ledger accepts for
     // symbols containing separator characters); a plain one prefixes it.
     const argument = definition.format
-      ? definition.format.replace(GROUPED_NUMBER_TOKEN, sample)
+      ? withDecimalPlaces(definition.format, definition.decimalPlaces)
       : needsQuoting(definition.symbol)
         ? `${sample} ${renderSymbol(definition.symbol)}`
         : `${definition.symbol} ${sample}`;
