@@ -353,3 +353,30 @@ describe('getPersonDebts with a commodity priced late or never (ledger 3.4.1)', 
     );
   });
 });
+
+// ledger's own idiom: amounts booked in `$` under the default base `USD`.
+const DOLLAR_SIGN = [
+  '2026/10/26 Alex covered lunch',
+  '    Expenses:Food                $ 30.00',
+  '    Liabilities:Payable:Alex',
+  '',
+].join('\n');
+
+describe('getPersonDebts with `$` under a USD base (ledger 3.4.1)', () => {
+  beforeEach(() => {
+    runLedger.mockReset();
+    runLedger.mockImplementation((args: string[]) =>
+      withLedgerJournal(DOLLAR_SIGN, (ledger) => ledger(args))
+    );
+  });
+
+  it('reads a `$` net as already in USD', async () => {
+    expect(await getPersonDebts('USD')).toEqual([
+      expect.objectContaining({
+        person: 'Alex',
+        amount: '$ 30.00',
+        direction: 'you-owe',
+      }),
+    ]);
+  });
+});

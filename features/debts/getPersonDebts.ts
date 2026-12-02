@@ -14,6 +14,7 @@ import { isSafeLedgerArg } from '@/features/transactions/entry/typeForms/fixBala
 import { registerViews } from '@/features/transactions/row/registerViews';
 import type { TransactionRowView } from '@/features/transactions/row/rowView';
 import { parseBalanceRows } from '@/lib/balance/parse';
+import { isBaseCommodity } from '@/lib/settings/isBaseCommodity';
 import runLedger from '@/utils/runLedger';
 
 // quantity keeps the sign (direction); the third column is the absolute
@@ -52,11 +53,6 @@ export const netArgs = (
 
 // ledger's error when a total holds a commodity with no price to `base`.
 const UNCONVERTIBLE = 'Cannot convert a balance with multiple commodities';
-
-// A label check, not math: a case-variant of the base (`Kirt` for `KIRT`) is
-// the same currency.
-const isBase = (commodity: string, base: string): boolean =>
-  commodity.localeCompare(base, undefined, { sensitivity: 'base' }) === 0;
 
 /**
  * Every transaction touching a person's two accounts, newest first, converted
@@ -102,7 +98,7 @@ export const netForPerson = async (
         const parsed = parseNet(stdout);
         // A balance wholly in one unpriced commodity passes `-X` through
         // unchanged instead of throwing; it is no more a net in `base`.
-        return parsed && !isBase(parsed.commodity, base)
+        return parsed && !isBaseCommodity(parsed.commodity, base)
           ? ('unconverted' as const)
           : parsed;
       },
