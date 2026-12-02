@@ -146,4 +146,13 @@ describe('serializeCommodityBlock', () => {
     expect(block).toMatchObject(base);
     expect(block.opaque).toBe(false);
   });
+
+  it('points formatLine at a lone format line, and clears it for two', () => {
+    const one = 'commodity BTC\n\tformat BTC 1,000.00\n\tnomarket';
+    expect(parseCommodityBlocks(one)[0].formatLine).toBe(1);
+    for (const second of ['BTC 1,000.00', 'BTC 1000.00']) {
+      const two = `commodity BTC\n\tformat ${second}\n\tformat BTC 1,000.00`;
+      expect(parseCommodityBlocks(two)[0].formatLine).toBeNull();
+    }
+  });
 });

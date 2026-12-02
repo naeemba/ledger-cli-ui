@@ -267,14 +267,14 @@ export class CommodityDefinitionService {
         return { ok: false, message: 'Journal is locked or unavailable.' };
       }
       const layout = await this.repo.ensureLayout(userId);
-      const definitions = file === DEFINITIONS_NAME;
+      const isDefinitionsFile = file === DEFINITIONS_NAME;
       const filePath = path.join(layout.dir, file);
       const original = await this.repo.readFile(filePath).catch(() => null);
-      if (original === null && !definitions) {
+      if (original === null && !isDefinitionsFile) {
         return { ok: false, message: `${file} no longer exists` };
       }
       // Only the definitions path touches main (to include the file).
-      const mainOriginal = definitions
+      const mainOriginal = isDefinitionsFile
         ? await this.repo.readFile(layout.mainPath)
         : null;
 
@@ -293,7 +293,7 @@ export class CommodityDefinitionService {
         }
       };
       await this.repo.writeFileAtomic(filePath, nextText);
-      if (definitions) {
+      if (isDefinitionsFile) {
         await ensureIncluded(this.repo, layout.mainPath, filePath);
       }
 

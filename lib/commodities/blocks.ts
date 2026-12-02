@@ -13,7 +13,8 @@ export const MAX_DECIMAL_PLACES = 8;
 export type CommodityBlock = CommodityDefinition & {
   /** The `format` argument as written (`BTC 1,000.00 ₿`), or null without one. */
   format: string | null;
-  /** Line index of that `format` line; null without exactly one usable one. */
+  /** Line index of the block's only `format` line; null when it has none,
+   * more than one, or an unusable one. */
   formatLine: number | null;
   startLine: number;
   endLine: number;
@@ -47,6 +48,7 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
   const lines = text.split('\n');
   const blocks: CommodityBlock[] = [];
   let current: (CommodityBlock & { lines: string[] }) | null = null;
+  let formatLines = 0;
 
   const close = () => {
     if (!current) return;
@@ -70,6 +72,7 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
     if (current && trimmed && !/^\s/.test(line) && !commodityMatch) close();
     if (commodityMatch && !/^\s/.test(line)) {
       close();
+      formatLines = 0;
       current = {
         symbol: unquote(commodityMatch[1].trim()),
         note: '',
@@ -102,16 +105,16 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
     else if (keyword === 'nomarket' && argument === '') current.nomarket = true;
     else if (keyword === 'default' && argument === '') current.isDefault = true;
     else if (keyword === 'format') {
-      if (current.decimalPlaces !== null) {
-        current.opaque = true;
-        current.formatLine = null;
-      } else {
+      formatLines += 1;
+      current.formatLine = null;
+      if (current.decimalPlaces !== null) current.opaque = true;
+      else {
         const decimals = sampleDecimalPlaces(argument);
         if (decimals === null) current.opaque = true;
         else {
           current.decimalPlaces = decimals;
           current.format = argument;
-          current.formatLine = index;
+          if (formatLines === 1) current.formatLine = index;
         }
       }
     } else current.opaque = true; // comment or unknown sub-directive

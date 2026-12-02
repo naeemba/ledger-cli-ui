@@ -430,4 +430,25 @@ describe('CommodityDefinitionService', () => {
       });
     }
   });
+
+  it('refuses to raise a block with two format lines, or a missing symbol', async () => {
+    const file = path.join(dir, 'price-db.ledger');
+    const text =
+      'commodity BTC\n\tformat BTC 1,000.00 ₿\n\tformat BTC 1,000.00 ₿\n';
+    await fs.writeFile(file, text);
+    await push(USER);
+    expect(
+      await service.raiseDecimals(USER, 'price-db.ledger', 'BTC', 8)
+    ).toEqual({
+      ok: false,
+      message: 'BTC needs exactly one format line to raise',
+    });
+    expect(
+      await service.raiseDecimals(USER, 'price-db.ledger', 'ETH', 8)
+    ).toEqual({
+      ok: false,
+      message: 'ETH is not defined in price-db.ledger',
+    });
+    expect(await fs.readFile(file, 'utf-8')).toBe(text);
+  });
 });

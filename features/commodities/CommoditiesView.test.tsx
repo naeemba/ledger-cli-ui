@@ -54,6 +54,14 @@ describe('CommoditiesView precision warning', () => {
     expect(html).toContain('>Raise to 8</button>');
   });
 
+  it('warns without the raise when the block has two format lines', async () => {
+    const html = await render(
+      DEFINITIONS.replace('\tnomarket', '\tformat BTC 1,000.00\n\tnomarket')
+    );
+    expect(html).toContain('your journal uses up to 8');
+    expect(html).not.toContain('Raise to');
+  });
+
   it('stays quiet once BTC shows 8 decimals', async () => {
     const html = await render(
       DEFINITIONS.replace('1,000.00', '1,000.00000000')

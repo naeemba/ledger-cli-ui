@@ -55,6 +55,8 @@ export type UpdateCommodityInput = z.infer<typeof updateCommoditySchema>;
 
 export const raiseDecimalsSchema = z.object({
   file: z.string().min(1).max(255),
-  symbol: symbolSchema,
+  // Only selects a block some file already declares, never written, so any
+  // symbol ledger accepts there goes; raiseDecimals refuses an unknown one.
+  symbol: z.string().trim().min(1).max(255),
   decimalPlaces: decimalPlacesSchema,
 });
