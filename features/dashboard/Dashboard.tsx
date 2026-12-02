@@ -21,6 +21,10 @@ import { getBudgetReport } from '@/features/budgets/report';
 import { getCashFlow } from '@/features/monthlyComparison/MonthlyComparison.utils';
 import { buildDueList } from '@/features/recurring/dueList';
 import AddTransactionButton from '@/features/transactions/AddTransactionButton';
+import {
+  loadRowAmounts,
+  withRowAmounts,
+} from '@/features/transactions/ledgerRowAmounts';
 import { loadJournalTransactions } from '@/features/transactions/loadJournalTransactions';
 import { pageTransactions } from '@/features/transactions/pageTransactions';
 import TransactionRow from '@/features/transactions/row/TransactionRow';
@@ -119,8 +123,12 @@ const Dashboard = async () => {
       '--format',
       '%A|%t\n',
     ]),
-    loadJournalTransactions(user.id).then((all) =>
-      pageTransactions(all, {}, 0, RECENT_LIMIT).rows.map(transactionRowToView)
+    Promise.all([loadJournalTransactions(user.id), loadRowAmounts()]).then(
+      ([all, amounts]) =>
+        withRowAmounts(
+          pageTransactions(all, {}, 0, RECENT_LIMIT).rows,
+          amounts
+        ).map(transactionRowToView)
     ),
     getJournalStats(),
     savedViewService.list(user.id),

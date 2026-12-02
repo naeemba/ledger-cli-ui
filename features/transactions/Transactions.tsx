@@ -3,6 +3,7 @@ import 'server-only';
 import Filters from './Filters';
 import TransactionList from './TransactionList';
 import { type TransactionFilters } from './applyTransactionFilters';
+import { loadRowAmounts, withRowAmounts } from './ledgerRowAmounts';
 import { loadJournalTransactions } from './loadJournalTransactions';
 import { PAGE_SIZE, pageTransactions } from './pageTransactions';
 import Help from '@/components/Help';
@@ -17,9 +18,10 @@ const Transactions = async ({
 }) => {
   const user = await requireUser();
   const params = await searchParams;
-  const [all, existingViewNames] = await Promise.all([
+  const [all, existingViewNames, amounts] = await Promise.all([
     loadJournalTransactions(user.id),
     savedViewService.listNames(user.id),
+    loadRowAmounts(),
   ]);
   const firstPage = pageTransactions(all, params, 0, PAGE_SIZE);
   const payees = [...new Set(all.map((t) => t.payee))].sort();
@@ -44,7 +46,7 @@ const Transactions = async ({
       />
       <TransactionList
         key={JSON.stringify(params)}
-        initialRows={firstPage.rows}
+        initialRows={withRowAmounts(firstPage.rows, amounts)}
         total={firstPage.total}
         initialNextOffset={firstPage.nextOffset}
         filters={params}
