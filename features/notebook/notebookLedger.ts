@@ -1,4 +1,4 @@
-import { NET_FORMAT } from '@/features/debts/getPersonDebts';
+import { netArgs } from '@/features/debts/getPersonDebts';
 import {
   PAYABLE_ROOT,
   RECEIVABLE_ROOT,
@@ -73,32 +73,20 @@ export const parseCategoryRows = (stdout: string): CategoryRow[] =>
  * both debt roots whose last running total is the net (same shape the Debts
  * page uses per person, so the two agree).
  */
-export const peopleNetArgs = (base: string): string[] => [
-  'register',
-  '-X',
-  base,
-  '--collapse',
-  '--format',
-  NET_FORMAT,
-  `^${RECEIVABLE_ROOT}:`,
-  `^${PAYABLE_ROOT}:`,
-];
+export const peopleNetArgs = (base: string): string[] =>
+  netArgs(base, [`^${RECEIVABLE_ROOT}:`, `^${PAYABLE_ROOT}:`]);
 
 /**
  * The same net as `peopleNetArgs` as `%T` lines, for when ledger cannot read
  * it as one amount (debts in a commodity with no price to `base`): one
  * record per row, the last holding the final total.
  */
-export const peopleTotalArgs = (base: string): string[] => [
-  'register',
-  '-X',
-  base,
-  '--collapse',
-  '--format',
-  `${RECORD_SEPARATOR}%T\n`,
-  `^${RECEIVABLE_ROOT}:`,
-  `^${PAYABLE_ROOT}:`,
-];
+export const peopleTotalArgs = (base: string): string[] =>
+  netArgs(
+    base,
+    [`^${RECEIVABLE_ROOT}:`, `^${PAYABLE_ROOT}:`],
+    `${RECORD_SEPARATOR}%T\n`
+  );
 
 /** The last record's total lines, or none when there is no record. */
 export const lastTotalLines = (stdout: string): string[] =>

@@ -18,8 +18,40 @@ import runLedger from '@/utils/runLedger';
 
 // quantity keeps the sign (direction); the third column is the absolute
 // magnitude so the view can show "owes you $30" rather than "$-30".
-export const NET_FORMAT =
+const NET_FORMAT =
   '%(quantity(scrub(display_total)))|%(commodity(scrub(display_total)))|%(abs(scrub(display_total)))\n';
+
+/**
+ * A collapsed register whose final running total nets `patterns` into one
+ * figure in `base` (ledger's math). Only the last row is formatted
+ * (`--sort date --tail 1`): an earlier row values its total at that row's
+ * date, when a commodity may have had no price yet, and `quantity()` throws
+ * on the multi-commodity total that leaves. The last row is ledger's
+ * revaluation at the latest price, the same net `balance -X` reports. Run it
+ * without runLedger's `-date` sort. `--` stops option parsing so a pattern
+ * can't smuggle a flag.
+ */
+export const netArgs = (
+  base: string,
+  patterns: string[],
+  format = NET_FORMAT
+): string[] => [
+  'register',
+  '-X',
+  base,
+  '--collapse',
+  '--sort',
+  'date',
+  '--tail',
+  '1',
+  '--format',
+  format,
+  '--',
+  ...patterns,
+];
+
+// ledger's error when a total holds a commodity with no price to `base`.
+const UNCONVERTIBLE = 'Cannot convert a balance with multiple commodities';
 
 /**
  * Every transaction touching a person's two accounts, newest first, converted
@@ -45,8 +77,11 @@ export const personBalances = async (person: string): Promise<DebtAmount[]> => {
 };
 
 /**
+ * A person's net in `base`, or `unconverted` when ledger cannot express it as
+ * one amount (a commodity with no price to `base`): their balances as booked
+ * then stand in for it, so one such person never fails the whole page.
  * `withBalances: false` skips the per-commodity run for a caller that never
- * reads `balances` (the CSV export), saving one ledger process per person.
+ * reads `balances` (the CSV export) unless the net is unconverted.
  */
 export const netForPerson = async (
   base: string,
@@ -54,23 +89,22 @@ export const netForPerson = async (
   { withBalances = true } = {}
 ): Promise<PersonDebt | null> => {
   if (!isSafeLedgerArg(person)) return null;
-  // A collapsed register's final running total nets the two accounts into one
-  // figure (ledger's math, base-converted). `--` stops option parsing so a
-  // person name can't smuggle a flag.
-  const [stdout, balances] = await Promise.all([
-    runLedger([
-      'register',
-      '-X',
-      base,
-      '--collapse',
-      '--format',
-      NET_FORMAT,
-      '--',
-      ...personPatterns(person),
-    ]),
+  const [net, balances] = await Promise.all([
+    runLedger(netArgs(base, personPatterns(person)), {
+      sortByDate: false,
+    }).then(parseNet, (error: unknown) => {
+      if (String(error).includes(UNCONVERTIBLE)) return 'unconverted' as const;
+      throw error;
+    }),
     withBalances ? personBalances(person) : [],
   ]);
-  const net = parseNet(stdout);
+  if (net === 'unconverted') {
+    return {
+      person,
+      unconverted: true,
+      balances: withBalances ? balances : await personBalances(person),
+    };
+  }
   return net && { ...net, person, balances };
 };
 

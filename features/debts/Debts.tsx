@@ -1,4 +1,4 @@
-import { NativeBalances } from './NativeBalances';
+import { NativeBalances, UnconvertedNet } from './NativeBalances';
 import { SeveralCurrenciesNote } from './SeveralCurrenciesNote';
 import { getPersonDebts } from './getPersonDebts';
 import { directionClass, directionLabel } from './parse';
@@ -83,11 +83,13 @@ const Debts = async () => {
                       >
                         {debt.person}
                       </Link>
-                      <span
-                        className={`ml-2 text-xs ${directionClass(debt.direction)}`}
-                      >
-                        {directionLabel(debt.direction)}
-                      </span>
+                      {!('unconverted' in debt) && (
+                        <span
+                          className={`ml-2 text-xs ${directionClass(debt.direction)}`}
+                        >
+                          {directionLabel(debt.direction)}
+                        </span>
+                      )}
                       {shared.has(debt.person) && (
                         <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
                           Shared
@@ -95,10 +97,16 @@ const Debts = async () => {
                       )}
                       <SeveralCurrenciesNote balances={debt.balances} />
                     </td>
-                    <td
-                      className={`whitespace-nowrap text-right tabular-nums ${directionClass(debt.direction)}`}
-                    >
-                      {debt.amount}
+                    <td className="text-right tabular-nums">
+                      {'unconverted' in debt ? (
+                        <UnconvertedNet base={base} />
+                      ) : (
+                        <span
+                          className={`whitespace-nowrap ${directionClass(debt.direction)}`}
+                        >
+                          {debt.amount}
+                        </span>
+                      )}
                       <div className="mt-1 text-xs">
                         <NativeBalances balances={debt.balances} />
                       </div>

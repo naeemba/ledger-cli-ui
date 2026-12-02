@@ -35,4 +35,34 @@ describe('debtsRowsToCsv', () => {
       'person,direction,net,currency\nAlex,owes you,30.00,USD\nCarol,you owe,100.00,USD\n'
     );
   });
+
+  it('writes a person ledger could not convert once per commodity, in its own', () => {
+    expect(
+      debtsRowsToCsv(
+        [
+          {
+            person: 'Gita',
+            unconverted: true,
+            balances: [
+              {
+                quantity: -20,
+                commodity: 'GBP',
+                amount: 'GBP 20.00',
+                direction: 'you-owe',
+              },
+              {
+                quantity: 6758,
+                commodity: 'Kirt',
+                amount: 'Kirt 6758',
+                direction: 'owes-you',
+              },
+            ],
+          },
+        ],
+        'USD'
+      )
+    ).toBe(
+      'person,direction,net,currency\nGita,you owe,GBP 20.00,GBP\nGita,owes you,Kirt 6758,Kirt\n'
+    );
+  });
 });
