@@ -1,7 +1,7 @@
-import { safeErrorFields } from './safeError';
 import { hasSessionDek } from '@/lib/crypto/sessionKeys';
 import { withUserLock } from '@/lib/journal/mutex';
 import { createLogger } from '@/lib/log';
+import { safeErrorFields } from '@/lib/log/safeError';
 import { after } from 'next/server';
 
 const log = createLogger('debt-share');

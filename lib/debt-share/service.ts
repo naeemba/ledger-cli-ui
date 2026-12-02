@@ -11,11 +11,11 @@ import {
   type SharedDebtPage,
 } from './payload';
 import type { DebtShareRepository } from './repository';
-import { safeErrorFields } from './safeError';
 import { deriveMetaKey, derivePageKey, newShareId, seal, unseal } from './seal';
 import type { DebtShare } from '@/db/schema';
 import { LockedError } from '@/lib/crypto/sessionKeys';
 import { createLogger } from '@/lib/log';
+import { safeErrorFields } from '@/lib/log/safeError';
 import { mapWithConcurrency } from '@/utils/mapWithConcurrency';
 
 const log = createLogger('debt-share');

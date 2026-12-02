@@ -55,6 +55,12 @@ export type TransactionRow = {
   note: string;
   fingerprint?: string;
   postings: Posting[];
+  /**
+   * Positive amounts, one '\n'-separated line per commodity, summed and
+   * rendered by ledger (see `features/transactions/ledgerRowAmounts.ts`).
+   * Absent until the server attaches them, or when ledger refused the journal.
+   */
+  amount?: string;
 };
 
 const trimAnnotation = (a: { amount: string; currency: string }) => ({
@@ -331,17 +337,6 @@ export class Transaction {
     // No clear two sides (single posting, or amounts that don't parse):
     // fall back to a plain leaf-name list.
     return side(this.postings.map((p) => p.account));
-  }
-
-  /** Sum of positive posting amounts per currency — the transaction magnitude. */
-  magnitudesByCurrency(): Array<[string, number]> {
-    const sums = new Map<string, number>();
-    for (const p of this.postings) {
-      const value = Number(p.amount);
-      if (!Number.isFinite(value) || value <= 0) continue;
-      sums.set(p.currency || '', (sums.get(p.currency || '') ?? 0) + value);
-    }
-    return [...sums.entries()];
   }
 
   toTemplate(): TemplateDraft {

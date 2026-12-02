@@ -30,21 +30,17 @@ ledger replacements verified against ledger 3.4.1 on synthetic journals)·
 ⏸️ deferred (needs a design decision or carries risk out of proportion to
 payoff — left for a deliberate follow-up).
 
-**Fixed (9):** #4 portfolio total · #5 payees · #6 dashboard month/year ·
+**Fixed (10):** #4 portfolio total · #5 payees · #6 dashboard month/year ·
 #7 cash-flow net · #8 portfolio CSV split · #9 fiat-USD pivot ·
-#11 reconcile sort · #12 cash-flow window/sign · #13 net-worth window.
+#11 reconcile sort · #12 cash-flow window/sign · #13 net-worth window ·
+#10 transaction magnitudes (2026-12-02).
 
-**Deferred (4), with reasons:**
+**Deferred (3), with reasons:**
 
 - **#1–#3 (the balancing trio, high).** The correct fix is a debounced
   *server-side* ledger check that becomes the authority for submit/save while
   the JS stays for instant per-keystroke feedback — a feature with its own
   UX/latency design, not a mechanical swap. Left intact pending that design.
-- **#10 transaction magnitudes.** The whole transactions list is JS-parsed
-  (`parseJournalFile`) — ledger is not in that path at all. A register
-  replacement means a new ledger run joined back on `(file, beg_line)`, with
-  real line-number-alignment risk (include files, `<Revalued>` rows) for a
-  purely cosmetic, display-only value. Not a safe unattended change.
 
 The 4 "unavoidable selection" items below are intentionally left as-is per the
 audit's own verification.
@@ -81,7 +77,7 @@ check the authority for submit/save.
 | 7 ✅ | `lib/monthly/csv.ts:22` `cashFlowRowsToCsv` + `features/monthlyComparison/MonthlyComparison.tsx:66` | `net = income − expenses` float subtraction over two separate ledger runs | A single register can emit per-month net, but it needs `--collapse` plus format-level negation — bare `--invert` emits per-account rows, and `--invert --collapse` double-counts on 3.4.1 | Cent-level float drift; a month whose amount fails to parse defaults to 0 silently; CSV and table code paths can diverge |
 | 8 ✅ | `lib/portfolio/csv.ts:16` `splitNative` | Regex re-decomposes a rendered amount string into (quantity, commodity) | `--format '%A\|%(quantity(scrub(display_total)))\|%(commodity(scrub(display_total)))\n'` (verified: emits `2335\|$`, `0.09\|BTC`, `5\|AAPL`) | The misparse reproduces on real production data — the price-db forces commodity-prefix rendering for BTC and KIRT |
 | 9 ✅ | `lib/prices/provider.ts:87` `fetchPricesUsd` | Fiat USD rate composed in JS via the tether pivot: `tetherUsd / perFiat` | Emit the raw quotes as two `P` directives (`P <date> USDT <tetherUsd> USD` and `P <date> USDT <perFiat> <FIAT>`) and let `-X USD` bridge (verified: identical valuation) | Low divergence risk in practice; but raw-quote storage changes the prices UI and manual-price-precedence data model — a design decision, not a drop-in |
-| 10 ⏸️ | `lib/transactions/model.ts:299` `magnitudesByCurrency` (rendered in `features/transactions/TransactionRowItem.tsx:38`) | Positive posting sums per currency, float addition + `toFixed(2)` | A register keyed on `xact.beg_line` reproduces the values (verified; the `tag("uid")` variant fails because `:uid:` is flag-tag syntax) | Display-only; skips elided-amount postings and `@@` costs, hardcodes 2 decimals |
+| 10 ✅ | `features/transactions/ledgerRowAmounts.ts` `ROW_AMOUNTS_ARGS` (was `lib/transactions/model.ts` `magnitudesByCurrency`) | Was: positive posting sums per currency, float addition + `toFixed(2)` | `reg --limit 'amount > 0' --collapse --group-by 'filename + ":" + to_string(xact.beg_line)' --format '%(scrub(display_amount))\n'`, joined to the parsed row on its file and start line (verified: `0.00003744 BTC`, `8,000,000 Toman`, multi-commodity rows one line each) | Was: every BTC fee shown as `0.00`, Toman at 2 decimals; elided postings and `@@` costs skipped |
 
 ### Low — order/perf only, values already come from ledger
 
@@ -136,6 +132,10 @@ query. Verified by attempting (and failing) the candidate replacements.
 
 ## Ledger 3.4.1 gotchas discovered (all verified)
 
+- `--collapse` builds a new posting per transaction that loses its origin:
+  `%(filename)` prints empty and `%(xact.beg_line)` prints `0` once more than
+  one posting is folded in. Put the key in `--group-by` instead; the group
+  title keeps it. A transaction has no `pathname`: use `filename`.
 - `reg -P -X <ccy>` segfaults on multi-commodity journals; adding
   `--collapse` avoids the crash.
 - `--sort '-amount'` under `-X` compares pre-conversion commodities; use

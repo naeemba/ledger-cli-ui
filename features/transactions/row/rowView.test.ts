@@ -15,6 +15,7 @@ const row: TransactionRow = {
     { account: 'Expenses:Coffee', amount: '5.00', currency: 'USD' },
     { account: 'Assets:Checking', amount: '-5.00', currency: 'USD' },
   ],
+  amount: '0.00003744 BTC',
 };
 
 describe('transactionRowToView', () => {
@@ -25,8 +26,13 @@ describe('transactionRowToView', () => {
     expect(view.status).toBe('cleared');
     expect(view.uid).toBe('u1');
     expect(view.accountsSummary).toBe('Checking → Coffee');
-    expect(view.amount).toContain('USD');
+    // Ledger's rendering, passed through untouched: no JS rounding or summing.
+    expect(view.amount).toBe('0.00003744 BTC');
     expect(view.templateDraft).toBeDefined();
     expect(view.templateDraft?.payee).toBe('Coffee Shop');
+  });
+
+  it('shows no amount when ledger gave none', () => {
+    expect(transactionRowToView({ ...row, amount: undefined }).amount).toBe('');
   });
 });

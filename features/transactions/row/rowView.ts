@@ -26,14 +26,6 @@ export type TransactionRowView = {
   templateDraft?: TemplateDraft;
 };
 
-// Multi-currency magnitude tokens, one per line, matching the register/amount
-// rendering used across surfaces.
-const amountLines = (tx: Transaction): string =>
-  tx
-    .magnitudesByCurrency()
-    .map(([currency, magnitude]) => `${currency} ${magnitude.toFixed(2)}`)
-    .join('\n');
-
 export const transactionRowToView = (
   row: TransactionRow
 ): TransactionRowView => {
@@ -44,7 +36,7 @@ export const transactionRowToView = (
     status: row.status,
     uid: row.uid,
     accountsSummary: tx.accountsSummary(),
-    amount: amountLines(tx),
+    amount: row.amount ?? '',
     templateDraft: tx.toTemplate(),
   };
 };
