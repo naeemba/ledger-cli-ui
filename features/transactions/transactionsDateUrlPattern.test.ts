@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { transactionsDateUrlPattern } from './Filters';
+import { transactionsDateUrlPattern } from './transactionsDateUrlPattern';
 
 describe('transactionsDateUrlPattern', () => {
   it('keeps the placeholders DateFilter replaces', () => {

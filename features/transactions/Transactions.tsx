@@ -37,7 +37,10 @@ const Transactions = async ({
           All edits and deletes from this list rewrite the source file in place.
         </Help>
       </header>
+      {/* Keyed like the list: the inputs seed their state from the URL once,
+          so a Back or a saved-view link would otherwise leave them stale. */}
       <Filters
+        key={JSON.stringify(params)}
         payees={payees}
         accounts={accounts}
         start={params.start}

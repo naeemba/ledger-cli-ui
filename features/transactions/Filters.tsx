@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { transactionsDateUrlPattern } from './transactionsDateUrlPattern';
 import Combobox from '@/components/Combobox';
 import DateFilter from '@/components/DateFilter';
 import ExportButton from '@/components/ExportButton';
@@ -17,16 +18,6 @@ type Props = {
   existingViewNames: string[];
 };
 
-// The placeholders are appended by hand: URLSearchParams would encode them as
-// %7Bfrom%7D, and DateFilter's replace of '{from}' would never match.
-export const transactionsDateUrlPattern = (search: string) => {
-  const u = new URLSearchParams(search);
-  u.delete('start');
-  u.delete('end');
-  const rest = u.toString();
-  return `/transactions?${rest ? rest + '&' : ''}start={from}&end={to}`;
-};
-
 const Filters = ({
   payees,
   accounts,
@@ -41,28 +32,22 @@ const Filters = ({
   const [payee, setPayee] = useState(params.get('payee') ?? '');
 
   const apply = (next: Partial<Record<'q' | 'account' | 'payee', string>>) => {
-    const u = new URLSearchParams(params.toString());
+    const query = new URLSearchParams(params.toString());
     for (const [k, v] of Object.entries(next)) {
-      if (v) u.set(k, v);
-      else u.delete(k);
+      if (v) query.set(k, v);
+      else query.delete(k);
     }
-    router.push('/transactions?' + u.toString());
+    router.push('/transactions?' + query.toString());
   };
 
-  const dateUrlPattern = transactionsDateUrlPattern(params.toString());
+  const search = params.toString();
+  const dateUrlPattern = transactionsDateUrlPattern(search);
 
   const hasFilters = q || account || payee || start || end;
 
   // The export endpoint reuses the same filter params, so the user downloads
   // whatever subset the table is currently showing.
-  const exportHref = (() => {
-    const u = new URLSearchParams(params.toString());
-    return (
-      '/api/transactions/export' + (u.toString() ? '?' + u.toString() : '')
-    );
-  })();
-
-  const search = params.toString();
+  const exportHref = '/api/transactions/export' + (search ? '?' + search : '');
   const currentPath = '/transactions' + (search ? '?' + search : '');
 
   return (
@@ -106,15 +91,7 @@ const Filters = ({
           />
         </div>
         {hasFilters && (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setQ('');
-              setAccount('');
-              setPayee('');
-              router.push('/transactions');
-            }}
-          >
+          <Button variant="ghost" onClick={() => router.push('/transactions')}>
             Clear
           </Button>
         )}
