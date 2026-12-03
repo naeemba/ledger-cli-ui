@@ -9,7 +9,7 @@ import {
 import { previewMonthlyCheck } from '../preview';
 import { requireUser } from '@/lib/auth/require-user';
 import { journalRepository } from '@/lib/journal';
-import { journalConfinementRefusal } from '@/lib/journal/loader';
+import { journalConfinementRefusal } from '@/lib/journal/confinement';
 import { sanitizeLedgerError } from '@/lib/journal/verify';
 import { rateLimit, READ, RATE_LIMIT_MESSAGE } from '@/lib/rate-limit';
 

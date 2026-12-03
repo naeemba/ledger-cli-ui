@@ -3,7 +3,7 @@ import { promisify } from 'util';
 import 'server-only';
 import { hermeticLedgerInvocation } from './hermeticLedger';
 import { journalRepository } from '@/lib/journal';
-import { assertJournalConfined } from '@/lib/journal/loader';
+import { assertJournalConfined } from '@/lib/journal/confinement';
 import type { JournalRepository } from '@/lib/journal/repository';
 
 const execFilePromise = promisify(execFile);
@@ -28,11 +28,9 @@ export const runLedgerForUser = async (
   { includePriceDb = true }: { includePriceDb?: boolean } = {}
 ): Promise<string> => {
   const { mainPath, priceDbPath } = await repo.ensureLayout(userId);
-  await assertJournalConfined(mainPath);
-  const { args: baseArgs, env } = hermeticLedgerInvocation(
-    mainPath,
-    includePriceDb ? priceDbPath : null
-  );
+  const priceDb = includePriceDb ? priceDbPath : null;
+  await assertJournalConfined(mainPath, priceDb);
+  const { args: baseArgs, env } = hermeticLedgerInvocation(mainPath, priceDb);
   const { stdout } = await execFilePromise('ledger', [...baseArgs, ...args], {
     env,
   });

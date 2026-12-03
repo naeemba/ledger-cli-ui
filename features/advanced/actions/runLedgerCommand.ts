@@ -4,7 +4,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { requireUser } from '@/lib/auth/require-user';
 import { journalRepository } from '@/lib/journal';
-import { journalConfinementRefusal } from '@/lib/journal/loader';
+import { journalConfinementRefusal } from '@/lib/journal/confinement';
 import { maskJournalDirectory } from '@/lib/journal/verify';
 import { parseLedgerCommand } from '@/lib/ledger/console-command';
 import { CONSOLE, RATE_LIMIT_MESSAGE, rateLimit } from '@/lib/rate-limit';
@@ -52,7 +52,7 @@ export const runLedgerCommandAction = async (
   await journalRepository.getFingerprint(user.id);
   const { dir, mainPath, priceDbPath } =
     await journalRepository.ensureLayoutCached(user.id);
-  const refusal = await journalConfinementRefusal(mainPath);
+  const refusal = await journalConfinementRefusal(mainPath, priceDbPath);
   if (refusal) return rejected(refusal);
 
   const { args, env } = hermeticLedgerInvocation(mainPath, priceDbPath);

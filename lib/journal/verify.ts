@@ -1,8 +1,8 @@
 import { execFile } from 'child_process';
 import path from 'path';
 import { promisify } from 'util';
+import { journalConfinementRefusal } from './confinement';
 import { isInsideDirectory } from './layout';
-import { journalConfinementRefusal } from './loader';
 import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
 
 const execFileP = promisify(execFile);
@@ -141,7 +141,7 @@ export const verifyJournalParseable = async (
   mainPath: string,
   priceDbPath?: string
 ): Promise<VerifyResult> => {
-  const refusal = await journalConfinementRefusal(mainPath);
+  const refusal = await journalConfinementRefusal(mainPath, priceDbPath);
   if (refusal) return { ok: false, message: refusal };
   try {
     const { args, env } = hermeticLedgerInvocation(mainPath, priceDbPath);

@@ -19,8 +19,11 @@ export const VALID_EXTS = ['.ledger', '.dat', '.journal', '.txt'];
 // is the source of truth in production; tests set process.env directly.
 // Absolute even under the relative default: a scratch journal in a temp dir
 // that `include`s the main file must not resolve it against the temp dir.
+export const getJournalsRoot = (): string =>
+  path.resolve(process.env.DATA_DIR ?? './data', 'journals');
+
 export const getJournalDir = (userId: string): string =>
-  path.resolve(process.env.DATA_DIR ?? './data', 'journals', userId);
+  path.join(getJournalsRoot(), userId);
 
 export const getJournalCacheTag = (userId: string): string =>
   `ledger:${userId}`;
@@ -46,7 +49,7 @@ export const isInsideDirectory = (file: string, directory: string): boolean => {
  * is bounded by its own folder.
  */
 export const journalDirectoryOf = (mainPath: string): string => {
-  const root = path.resolve(process.env.DATA_DIR ?? './data', 'journals');
+  const root = getJournalsRoot();
   const relative = path.relative(root, path.resolve(mainPath));
   const [userFolder, ...rest] = relative.split(path.sep);
   return rest.length > 0 && isInsideDirectory(mainPath, root)

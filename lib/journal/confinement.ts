@@ -1,0 +1,151 @@
+import { promises as fs } from 'fs';
+import os from 'os';
+import path from 'path';
+import { isInsideDirectory, journalDirectoryOf } from './layout';
+
+// A directive as ledger 3.4.1 reads it: at column 0, optionally led by `!` or
+// `@`, the word ending at whitespace or the line's end. `include` reads a
+// file; `python` runs the block below it and `import` loads a Python module,
+// both on the server, whenever ledger is built with Python.
+const DIRECTIVE_LINE_REGEX = /^[!@]?(include|python|import)(?:\s+(.*?))?\s*$/;
+
+// An option line at column 0 that ledger applies while parsing. `--import`
+// runs the named Python file, resolved against the journal's own folder.
+const IMPORT_OPTION_REGEX = /^--import\b/;
+
+/** A journal line refused before ledger may run it. */
+export class RefusedJournalDirectiveError extends Error {
+  name = 'RefusedJournalDirectiveError';
+}
+
+const realpathOrNull = (file: string): Promise<string | null> =>
+  fs.realpath(file).catch(() => null);
+
+const isRegularFile = (file: string): Promise<boolean> =>
+  fs.stat(file).then(
+    (stat) => stat.isFile(),
+    () => false
+  );
+
+// `<real folder>/<name>`: where the OS, and so ledger, finds `file`. ledger
+// joins an include onto its host file's path without normalizing it, so a
+// `..` after a symlinked folder climbs from where the link points, not from
+// where it sits. path.resolve would normalize it away and judge a different
+// file than the one ledger opens.
+const physicalPath = async (file: string): Promise<string | null> => {
+  const folder = await realpathOrNull(path.dirname(file));
+  return folder && `${folder}/${path.basename(file)}`;
+};
+
+// Every file ledger could read for `include <target>` from `hostFile` (itself
+// a physicalPath), or null for a `~name` target. ledger expands `~` to $HOME
+// and `~name` to that account's home, which this can't follow. ledger never
+// opens the named file directly: it lists the parent folder and matches every
+// file name against the target's last part in its own regex dialect
+// (`include a+.ledger` also reads `aa.ledger`), and for `sub/` the parent is
+// `sub` itself. Rather than mirror that, every regular file in that folder
+// counts, even when one is named exactly. A superset of what ledger reads, so
+// a pattern it matches differently can't slip a file past.
+const includeCandidates = async (
+  hostFile: string,
+  target: string
+): Promise<string[] | null> => {
+  if (/^~[^/]/.test(target)) return null;
+  const expanded = target.startsWith('~')
+    ? os.homedir() + target.slice(1)
+    : target;
+  const joined = path.isAbsolute(expanded)
+    ? expanded
+    : `${path.dirname(hostFile)}/${expanded}`;
+  const folder = await realpathOrNull(
+    joined.endsWith('/') ? joined : path.dirname(joined)
+  );
+  if (!folder) return [];
+  const files: string[] = [];
+  for (const name of await fs.readdir(folder).catch(() => [])) {
+    const file = `${folder}/${name}`;
+    if (await isRegularFile(file)) files.push(file);
+  }
+  return files;
+};
+
+/**
+ * Refuses a journal that reaches outside its user's journal directory, or runs
+ * code, before ledger reads it: the one guard for every ledger run, upload and
+ * save. Without it, `include ../<otherUserId>/main.ledger` pulls another
+ * user's transactions into a report, `include /etc/passwd` reads a server
+ * file that ledger's parse error then quotes back, and a `python` block runs
+ * on the server.
+ *
+ * Pass the `--price-db` the run hands ledger: ledger follows the same
+ * directives in it, and an uploaded zip can ship its own.
+ *
+ * Every file is judged by its realpath, so a symlink, an absolute path, `~`
+ * or a glob is judged by where it lands, not by how it is spelled. A target
+ * whose folder doesn't exist is left for ledger to report as not found. Throws
+ * {@link RefusedJournalDirectiveError} naming the refused line; nothing from
+ * the target file goes into the message.
+ */
+export const assertJournalConfined = async (
+  mainPath: string,
+  priceDbPath?: string | null
+): Promise<void> => {
+  const journalDirectory = await realpathOrNull(journalDirectoryOf(mainPath));
+  if (!journalDirectory) return;
+  const isInside = async (file: string) => {
+    const real = await realpathOrNull(file);
+    return !real || isInsideDirectory(real, journalDirectory);
+  };
+  const scanned = new Set<string>();
+
+  const scan = async (file: string): Promise<void> => {
+    if (scanned.has(file) || !(await isRegularFile(file))) return;
+    scanned.add(file);
+    const lines = (await fs.readFile(file, 'utf-8')).split('\n');
+    for (const [index, line] of lines.entries()) {
+      const match = line.match(DIRECTIVE_LINE_REGEX);
+      const importsPython = IMPORT_OPTION_REGEX.test(line);
+      if (!match && !importsPython) continue;
+      const refuse = (why: string) =>
+        new RefusedJournalDirectiveError(
+          `${path.relative(journalDirectory, file) || path.basename(file)}, line ${index + 1}: "${line.trim()}" ${why}, so the journal was refused.`
+        );
+      if (importsPython || !match || match[1] !== 'include') {
+        throw refuse('would run code on the server');
+      }
+      const candidates = await includeCandidates(file, match[2] ?? '');
+      if (!candidates) throw refuse("reads another account's home folder");
+      for (const candidate of candidates) {
+        if (!(await isInside(candidate))) {
+          throw refuse('includes a file outside your journal folder');
+        }
+        await scan(candidate);
+      }
+    }
+  };
+
+  for (const root of [mainPath, priceDbPath]) {
+    const file = root && (await physicalPath(root));
+    if (!file) continue;
+    if (!(await isInside(file))) {
+      throw new RefusedJournalDirectiveError(
+        `${path.basename(file)} lies outside your journal folder, so the journal was refused.`
+      );
+    }
+    await scan(file);
+  }
+};
+
+/** {@link assertJournalConfined}'s refusal as a message; null when it passes. */
+export const journalConfinementRefusal = async (
+  mainPath: string,
+  priceDbPath?: string | null
+): Promise<string | null> => {
+  try {
+    await assertJournalConfined(mainPath, priceDbPath);
+    return null;
+  } catch (error) {
+    if (error instanceof RefusedJournalDirectiveError) return error.message;
+    throw error;
+  }
+};

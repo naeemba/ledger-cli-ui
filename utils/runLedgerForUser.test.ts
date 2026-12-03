@@ -2,6 +2,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { runLedgerForUser } from './runLedgerForUser';
+import { RefusedJournalDirectiveError } from '@/lib/journal/confinement';
 import { getJournalDir } from '@/lib/journal/layout';
 import { JournalRepository } from '@/lib/journal/repository';
 import {
@@ -41,5 +42,19 @@ describe('runLedgerForUser', () => {
     const stdout = await runLedgerForUser('u1', ['stats'], repo);
     // stats output contains posting or transaction counts
     expect(stdout).toMatch(/postings|Transactions found/i);
+  });
+
+  it('refuses a journal that includes another user before ledger runs', async () => {
+    const otherDirectory = getJournalDir('other');
+    await fs.mkdir(otherDirectory, { recursive: true });
+    await fs.writeFile(path.join(otherDirectory, 'main.ledger'), '', 'utf-8');
+    await fs.writeFile(
+      path.join(getJournalDir('u1'), 'main.ledger'),
+      'include ../other/main.ledger\n',
+      'utf-8'
+    );
+    await expect(runLedgerForUser('u1', ['bal'], repo)).rejects.toBeInstanceOf(
+      RefusedJournalDirectiveError
+    );
   });
 });

@@ -2,7 +2,8 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resolveIncludes, RefusedJournalDirectiveError } from './loader';
+import { RefusedJournalDirectiveError } from './confinement';
+import { resolveIncludes } from './loader';
 import { verifyJournalParseable } from './verify';
 
 // verifyJournalParseable runs the guard and then the real ledger binary, so an
@@ -12,12 +13,12 @@ import { verifyJournalParseable } from './verify';
 const transaction = (payee: string) =>
   `2024/01/01 ${payee}\n    Expenses:Food    1 USD\n    Assets:Cash\n`;
 
-let tmp: string;
+let temporaryDirectory: string;
 let journal: string;
 let main: string;
 
 const write = async (relative: string, text: string) => {
-  const file = path.join(tmp, relative);
+  const file = path.join(temporaryDirectory, relative);
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(file, text);
   return file;
@@ -36,17 +37,17 @@ const expectRefused = async (line: string) => {
 };
 
 beforeEach(async () => {
-  tmp = await fs.realpath(
+  temporaryDirectory = await fs.realpath(
     await fs.mkdtemp(path.join(os.tmpdir(), 'confinement-'))
   );
-  journal = path.join(tmp, 'journal');
+  journal = path.join(temporaryDirectory, 'journal');
   main = path.join(journal, 'main.ledger');
   await write('other/main.ledger', transaction('Another user'));
 });
 
 afterEach(async () => {
   vi.unstubAllEnvs();
-  await fs.rm(tmp, { recursive: true, force: true });
+  await fs.rm(temporaryDirectory, { recursive: true, force: true });
 });
 
 describe('assertJournalConfined, before ledger runs', () => {
@@ -74,7 +75,7 @@ describe('assertJournalConfined, before ledger runs', () => {
   it('refuses a symlink that points outside', async () => {
     await fs.mkdir(journal, { recursive: true });
     await fs.symlink(
-      path.join(tmp, 'other/main.ledger'),
+      path.join(temporaryDirectory, 'other/main.ledger'),
       path.join(journal, 'link.ledger')
     );
     await write('journal/main.ledger', 'include link.ledger\n');
@@ -107,7 +108,7 @@ describe('assertJournalConfined, before ledger runs', () => {
   );
 
   it('judges `~` by the home folder it expands to', async () => {
-    vi.stubEnv('HOME', path.join(tmp, 'other'));
+    vi.stubEnv('HOME', path.join(temporaryDirectory, 'other'));
     await write('journal/main.ledger', 'include ~/main.ledger\n');
     await expectRefused('include ~/main.ledger');
   });
@@ -140,7 +141,7 @@ describe('assertJournalConfined, before ledger runs', () => {
   it.each(['python', '!python', '@python', 'python print(1)'])(
     'refuses a `%s` block before it can run',
     async (directive) => {
-      const marker = path.join(tmp, 'ran');
+      const marker = path.join(temporaryDirectory, 'ran');
       await write(
         'journal/main.ledger',
         `${directive}\n    open(${JSON.stringify(marker)}, "w").write("x")\n${transaction('Mine')}`
@@ -150,13 +151,55 @@ describe('assertJournalConfined, before ledger runs', () => {
     }
   );
 
-  it.each(['import os', '!import os', '@import os'])(
+  it.each(['import os', '!import os', '@import os', '--import evil.py'])(
     'refuses `%s`',
     async (directive) => {
       await write('journal/main.ledger', `${directive}\n`);
       await expectRefused(directive);
     }
   );
+
+  // ledger lists the named file's folder and reads every name its pattern
+  // matches, so naming a real file does not stop `a+` matching `aa`.
+  it('judges a named file by every sibling its pattern can match', async () => {
+    await write('journal/a+.ledger', '');
+    await write('journal/aa.ledger', 'include ../other/main.ledger\n');
+    await write('journal/main.ledger', 'include a+.ledger\n');
+    expect(await verifyJournalParseable(main)).toEqual({
+      ok: false,
+      message: expect.stringContaining(
+        'aa.ledger, line 1: "include ../other/main.ledger"'
+      ),
+    });
+  });
+
+  // For `sub/`, ledger's folder is `sub` itself, not the one holding it.
+  it('judges a trailing-slash include by the files inside that folder', async () => {
+    await write('journal/sub/a', 'include ../../other/main.ledger\n');
+    await write('journal/main.ledger', 'include sub/\n');
+    expect(await verifyJournalParseable(main)).toEqual({
+      ok: false,
+      message: expect.stringContaining(
+        'sub/a, line 1: "include ../../other/main.ledger"'
+      ),
+    });
+  });
+
+  it('refuses an include inside the price db ledger is handed', async () => {
+    await write('journal/main.ledger', transaction('Mine'));
+    const priceDb = await write(
+      'journal/generated-prices.ledger',
+      'include /etc/passwd\n'
+    );
+    const result = await verifyJournalParseable(main, priceDb);
+    expect(result).toEqual({
+      ok: false,
+      message: expect.stringContaining(
+        'generated-prices.ledger, line 1: "include /etc/passwd"'
+      ),
+    });
+    expect(result.ok ? '' : result.message).not.toMatch(/root:/);
+  });
 
   it('leaves a missing include for ledger to report', async () => {
     await write('journal/main.ledger', 'include nope/missing.ledger\n');
