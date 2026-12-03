@@ -49,8 +49,10 @@ const Section = ({
 
 const DateFilter = (props: Props) => {
   const { urlPattern, from: fromProp, to: toProp, saveViewSlot } = props;
-  const [from, setFrom] = useState(fromProp ?? toISODate(startOfMonth()));
-  const [to, setTo] = useState(toProp ?? toISODate(endOfMonth()));
+  // No range in the URL means no filter: show empty inputs, never a
+  // made-up "this month" the list is not filtered by.
+  const [from, setFrom] = useState(fromProp ?? '');
+  const [to, setTo] = useState(toProp ?? '');
 
   const router = useRouter();
 
@@ -176,4 +178,12 @@ const DateFilter = (props: Props) => {
   );
 };
 
-export default DateFilter;
+// The inputs hold their own state. Next keeps a page mounted when only its
+// [from]/[to] params change (/balance, /payees), and /transactions keeps its
+// filter bar mounted when only the query changes; either would leave them on
+// the old range. Keying on the range remounts it.
+const DateFilterForRange = (props: Props) => (
+  <DateFilter key={`${props.from ?? ''}|${props.to ?? ''}`} {...props} />
+);
+
+export default DateFilterForRange;

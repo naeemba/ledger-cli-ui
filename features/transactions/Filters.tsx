@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { transactionsDateUrlPattern } from './transactionsDateUrlPattern';
+import { useUrlSeededState } from './useUrlSeededState';
 import Combobox from '@/components/Combobox';
 import DateFilter from '@/components/DateFilter';
 import ExportButton from '@/components/ExportButton';
@@ -26,40 +27,38 @@ const Filters = ({
 }: Props) => {
   const router = useRouter();
   const params = useSearchParams();
-  const [q, setQ] = useState(params.get('q') ?? '');
-  const [account, setAccount] = useState(params.get('account') ?? '');
-  const [payee, setPayee] = useState(params.get('payee') ?? '');
-
-  const apply = (next: Partial<Record<'q' | 'account' | 'payee', string>>) => {
-    const u = new URLSearchParams(params.toString());
-    for (const [k, v] of Object.entries(next)) {
-      if (v) u.set(k, v);
-      else u.delete(k);
-    }
-    router.push('/transactions?' + u.toString());
+  const [q, setQ, markQPushed, resetQ] = useUrlSeededState(
+    params.get('q') ?? ''
+  );
+  const [account, setAccount, markAccountPushed, resetAccount] =
+    useUrlSeededState(params.get('account') ?? '');
+  const [payee, setPayee, markPayeePushed, resetPayee] = useUrlSeededState(
+    params.get('payee') ?? ''
+  );
+  const markPushed = {
+    q: markQPushed,
+    account: markAccountPushed,
+    payee: markPayeePushed,
   };
 
-  const dateUrlPattern = (() => {
-    const u = new URLSearchParams(params.toString());
-    u.delete('start');
-    u.delete('end');
-    u.set('start', '{from}');
-    u.set('end', '{to}');
-    return '/transactions?' + u.toString();
-  })();
+  const apply = (next: Partial<Record<'q' | 'account' | 'payee', string>>) => {
+    const query = new URLSearchParams(params.toString());
+    for (const [key, value] of Object.entries(next)) {
+      markPushed[key as keyof typeof markPushed](value);
+      if (value) query.set(key, value);
+      else query.delete(key);
+    }
+    router.push('/transactions?' + query.toString());
+  };
+
+  const search = params.toString();
+  const dateUrlPattern = transactionsDateUrlPattern(search);
 
   const hasFilters = q || account || payee || start || end;
 
   // The export endpoint reuses the same filter params, so the user downloads
   // whatever subset the table is currently showing.
-  const exportHref = (() => {
-    const u = new URLSearchParams(params.toString());
-    return (
-      '/api/transactions/export' + (u.toString() ? '?' + u.toString() : '')
-    );
-  })();
-
-  const search = params.toString();
+  const exportHref = '/api/transactions/export' + (search ? '?' + search : '');
   const currentPath = '/transactions' + (search ? '?' + search : '');
 
   return (
@@ -70,9 +69,9 @@ const Filters = ({
           <label className="text-xs text-muted-foreground">Account</label>
           <Combobox
             value={account}
-            onChange={(v) => {
-              setAccount(v);
-              apply({ account: v });
+            onChange={(selectedAccount) => {
+              setAccount(selectedAccount);
+              apply({ account: selectedAccount });
             }}
             options={accounts}
             placeholder="Any account"
@@ -82,9 +81,9 @@ const Filters = ({
           <label className="text-xs text-muted-foreground">Payee</label>
           <Combobox
             value={payee}
-            onChange={(v) => {
-              setPayee(v);
-              apply({ payee: v });
+            onChange={(selectedPayee) => {
+              setPayee(selectedPayee);
+              apply({ payee: selectedPayee });
             }}
             options={payees}
             placeholder="Any payee"
@@ -106,9 +105,11 @@ const Filters = ({
           <Button
             variant="ghost"
             onClick={() => {
-              setQ('');
-              setAccount('');
-              setPayee('');
+              // Reset by hand too: a Search typed but not yet applied has no
+              // URL change to follow, so it would survive the navigation.
+              resetQ();
+              resetAccount();
+              resetPayee();
               router.push('/transactions');
             }}
           >
