@@ -2,7 +2,11 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { maskJournalDirectory, verifyJournalParseable } from './verify';
+import {
+  maskJournalDirectory,
+  sanitizeLedgerError,
+  verifyJournalParseable,
+} from './verify';
 
 let tmp: string;
 
@@ -97,6 +101,35 @@ describe('verifyJournalParseable', () => {
     }
   });
 
+  it('names each unbalanced transaction by its date and payee, slashes intact', async () => {
+    const main = path.join(tmp, 'main.ledger');
+    const sub = path.join(tmp, 'sub.ledger');
+    await fs.writeFile(main, 'include ./sub.ledger\n');
+    await fs.writeFile(
+      sub,
+      [
+        '2026/04/01 Bingx transfer',
+        '    Assets:Bingx    100 USDT',
+        '    Assets:Wallet   -99 USDT',
+        '',
+        '2026/04/02 Second gap',
+        '    Assets:Bingx    1 USDT',
+        '    Assets:Wallet   -2 USDT',
+        '',
+      ].join('\n')
+    );
+    const result = await verifyJournalParseable(main);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.message).toBe(
+        'Error: Transaction does not balance (While balancing transaction from "<journal>", lines 1-3: ' +
+          '2026/04/01 Bingx transfer | Assets:Bingx 100 USDT | Assets:Wallet -99 USDT); ' +
+          'Error: Transaction does not balance (While balancing transaction from "<journal>", lines 5-7: ' +
+          '2026/04/02 Second gap | Assets:Bingx 1 USDT | Assets:Wallet -2 USDT)'
+      );
+    }
+  });
+
   it('returns parse failure when the file is missing', async () => {
     const result = await verifyJournalParseable(
       path.join(tmp, 'missing.ledger')
@@ -131,6 +164,20 @@ describe('maskJournalDirectory', () => {
         '> 2024/01/01 Opening',
         'Error: Transaction does not balance',
       ].join('\n')
+    );
+  });
+});
+
+describe('sanitizeLedgerError', () => {
+  it('masks an absolute path quoted in a source line but keeps its date', () => {
+    const stderr = [
+      'While parsing file "/srv/data/u1/main.ledger", line 1:',
+      '> include /srv/data/u1/other.ledger',
+      '> 2026/04/01 Bingx transfer',
+      'Error: Could not find specified file',
+    ].join('\n');
+    expect(sanitizeLedgerError(stderr)).toBe(
+      'Error: Could not find specified file (While parsing file "<journal>", line 1: include <journal> | 2026/04/01 Bingx transfer)'
     );
   });
 });

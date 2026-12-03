@@ -18,6 +18,17 @@ const MAX_LEN = 500;
 export const redactLedgerPaths = (line: string): string =>
   line.replace(PATH_REDACT, '<journal>');
 
+// ledger quotes the offending journal text on lines led by `>`. Those carry
+// dates (`2026/04/01`) and may carry slashed account names, which
+// PATH_REDACT would eat, so there only a slash that starts a word — an
+// absolute path, as in an `include` line — is redacted.
+const SOURCE_PATH_REDACT = /(^|[\s"'])\/[^:\s",]+/g;
+const isSourceLine = (line: string) => /^\s*>/.test(line);
+const redactDiagnosticLine = (line: string): string =>
+  isSourceLine(line)
+    ? line.replace(SOURCE_PATH_REDACT, '$1<journal>')
+    : redactLedgerPaths(line);
+
 /**
  * Hide the user's journal directory in raw ledger output.
  *
@@ -44,9 +55,13 @@ export const maskJournalDirectory = (text: string, dir: string): string =>
  * tells the user nothing, so we pair each `Error:` with its nearest location
  * line instead. Falls back to the first non-empty line when there is no
  * `Error:` marker.
+ *
+ * The quoted source lines between that location and the `Error:` are kept,
+ * flattened onto the one line: "lines 53-56" alone doesn't tell the owner
+ * which transaction to fix, `2026/04/01 Bingx transfer` does.
  */
 export const sanitizeLedgerError = (stderr: string): string => {
-  const lines = stderr.split('\n').map(redactLedgerPaths);
+  const lines = stderr.split('\n').map(redactDiagnosticLine);
   const nonEmpty = lines.filter((l) => l.trim());
   if (nonEmpty.length === 0) return 'unknown error';
 
@@ -56,9 +71,20 @@ export const sanitizeLedgerError = (stderr: string): string => {
   const diagnostics: string[] = [];
   lines.forEach((line, i) => {
     if (!isError(line)) return;
-    const context = lines.slice(0, i).reverse().find(isLocation);
+    const contextIndex = lines.findLastIndex((l, j) => j < i && isLocation(l));
+    if (contextIndex < 0) {
+      diagnostics.push(line.trim());
+      return;
+    }
+    const source = lines
+      .slice(contextIndex + 1, i)
+      .filter(isSourceLine)
+      .map((l) => l.replace(/^\s*>/, '').trim().replace(/\s+/g, ' '))
+      .filter(Boolean)
+      .join(' | ');
+    const context = lines[contextIndex].trim();
     diagnostics.push(
-      context ? `${line.trim()} (${context.trim()})` : line.trim()
+      `${line.trim()} (${source ? `${context} ${source}` : context})`
     );
   });
 
