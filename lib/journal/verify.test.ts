@@ -135,7 +135,7 @@ describe('verifyJournalParseable', () => {
     }
   });
 
-  it('does not echo a transaction from an included file outside the journal directory', async () => {
+  it('refuses an include outside the journal directory before ledger reads it', async () => {
     const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'verify-outside-'));
     try {
       const secret = path.join(outside, 'secret.txt');
@@ -148,9 +148,10 @@ describe('verifyJournalParseable', () => {
       const result = await verifyJournalParseable(main);
       expect(result.ok).toBe(false);
       if (!result.ok) {
-        expect(result.message).toBe(
-          'Error: Transaction does not balance (While balancing transaction from "<journal>", lines 1-3:)'
+        expect(result.message).toContain(
+          'includes a file outside your journal folder'
         );
+        expect(result.message).not.toMatch(/SECRET_PAYEE|hunter2/);
       }
     } finally {
       await fs.rm(outside, { recursive: true, force: true });
@@ -196,6 +197,20 @@ describe('maskJournalDirectory', () => {
 });
 
 describe('sanitizeLedgerError', () => {
+  // assertJournalConfined refuses such an include first; this is the line
+  // behind it.
+  it('does not quote a transaction from a file outside the journal directory', () => {
+    const stderr = [
+      'In file included from "/srv/data/u1/main.ledger", line 1:',
+      'While balancing transaction from "/etc/secret.txt", lines 1-3:',
+      '> 2026/01/01 SECRET_PAYEE hunter2',
+      'Error: Transaction does not balance',
+    ].join('\n');
+    expect(sanitizeLedgerError(stderr, '/srv/data/u1')).toBe(
+      'Error: Transaction does not balance (While balancing transaction from "<journal>", lines 1-3:)'
+    );
+  });
+
   it('quotes nothing outside a balancing block', () => {
     const stderr = [
       'While parsing file "/srv/data/u1/main.ledger", line 1:',
