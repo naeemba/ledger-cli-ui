@@ -25,8 +25,18 @@ export const pushed = (state: Seeded, value: string): Seeded => ({
   pushed: value,
 });
 
-// Returns the value, its setter, and `markPushed`, which the caller invokes
-// with the value it is about to navigate to for this field.
+// Clear: show what the URL filters by right now, dropping unapplied text and
+// any pending push (Clear preempts it, so it never lands, and a stale one
+// would stop a later Back to that value from reseeding the box). If Clear's
+// navigation lands, the box follows it to empty; if another filter's push
+// preempts Clear and keeps this value, the box keeps matching the list.
+export const reset = (urlValue: string): Seeded => ({
+  value: urlValue,
+  seen: urlValue,
+});
+
+// Returns the value, its setter, `markPushed`, which the caller invokes with
+// the value it is about to navigate to for this field, and `reset` for Clear.
 export const useUrlSeededState = (urlValue: string) => {
   const [state, setState] = useState<Seeded>({
     value: urlValue,
@@ -39,5 +49,6 @@ export const useUrlSeededState = (urlValue: string) => {
     setState((current) => typed(current, value, urlValue));
   const markPushed = (value: string) =>
     setState((current) => pushed(current, value));
-  return [next.value, setValue, markPushed] as const;
+  const resetToUrl = () => setState(reset(urlValue));
+  return [next.value, setValue, markPushed, resetToUrl] as const;
 };

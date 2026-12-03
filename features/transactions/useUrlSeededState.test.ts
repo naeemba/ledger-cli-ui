@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { followUrl, pushed, typed } from './useUrlSeededState';
+import { followUrl, pushed, reset, typed } from './useUrlSeededState';
 
 describe('followUrl', () => {
   it('reseeds a field whose URL value changed (Back to another payee)', () => {
@@ -32,9 +32,17 @@ describe('followUrl', () => {
     let q = { value: '', seen: '' };
     q = typed(q, 'coffee', '');
     q = pushed(q, 'coffee');
-    // Clear resets the text and drops the pending push before navigating.
-    q = pushed(typed(q, '', ''), '');
+    q = reset('');
     q = followUrl(q, '');
     expect(followUrl(q, 'coffee').value).toBe('coffee');
+  });
+
+  it('keeps matching the list when a push preempts Clear', () => {
+    let q = { value: 'coffee', seen: 'coffee' };
+    q = reset('coffee');
+    // Another filter navigates before /transactions lands, keeping q=coffee.
+    expect(followUrl(q, 'coffee').value).toBe('coffee');
+    // Had Clear landed instead, the box follows it to empty.
+    expect(followUrl(q, '').value).toBe('');
   });
 });
