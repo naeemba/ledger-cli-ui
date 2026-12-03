@@ -64,7 +64,10 @@ const physicalPath = async (file: string): Promise<string | null> => {
 // `sub` itself. Rather than mirror that, every regular file in that folder
 // counts, unless the last part is only ASCII letters, digits, `_`, `-` and
 // `.`, which both dialects read alike (ledger matches the whole name, ignoring
-// case), so the JS regex picks the very files ledger does. A
+// case), so the JS regex picks the very files ledger does. Only a sibling
+// whose own name is plain is skipped that way: boost's `^`/`$` also match at
+// a `\n`, `\r` or `\f` inside the name, so `x\naccounts.ledger` is read by
+// `include accounts.ledger` and must still be judged. A
 // superset of what ledger reads, so a pattern it matches differently can't
 // slip a file past, and a sibling it never opens (an importer script, a
 // README) is not judged.
@@ -84,13 +87,12 @@ const includeCandidates = async (
   );
   if (!folder) return [];
   const pattern = joined.endsWith('/') ? '' : path.basename(joined);
-  const literal = /^[\w.-]+$/.test(pattern)
-    ? new RegExp(`^${pattern}$`, 'is')
-    : null;
+  const plain = /^[\w.-]+$/;
+  const literal = plain.test(pattern) ? new RegExp(`^${pattern}$`, 'is') : null;
   const files: string[] = [];
   for (const name of await fs.readdir(folder).catch(() => [])) {
     const file = `${folder}/${name}`;
-    if (literal && !literal.test(name)) continue;
+    if (literal && plain.test(name) && !literal.test(name)) continue;
     if (await isRegularFile(file)) files.push(file);
   }
   return files;
