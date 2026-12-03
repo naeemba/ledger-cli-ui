@@ -9,9 +9,27 @@ import { isInsideDirectory, journalDirectoryOf } from './layout';
 // both on the server, whenever ledger is built with Python.
 const DIRECTIVE_LINE_REGEX = /^[!@]?(include|python|import)(?:\s+(.*?))?\s*$/;
 
-// An option line at column 0 that ledger applies while parsing. `--import`
-// runs the named Python file, resolved against the journal's own folder.
-const IMPORT_OPTION_REGEX = /^--import\b/;
+// ledger 3.4.1 applies any line starting with `-` as an option while parsing,
+// naming it from the third character on (`-xoutput` is `--output`). Some act on
+// the server: `--output <file>` writes a file, `--import <file>` runs Python.
+// Only options that just change how the journal is read are let through.
+const PARSING_OPTIONS = new Set([
+  'check_payees',
+  'day_break',
+  'decimal_comma',
+  'explicit',
+  'input_date_format',
+  'pedantic',
+  'permissive',
+  'strict',
+]);
+
+// The name ledger looks the option up by: cut at whitespace or `=`, `-` read as
+// `_`, a trailing `_` ignored.
+const isParsingOption = (line: string): boolean =>
+  PARSING_OPTIONS.has(
+    line.slice(2).split(/[\s=]/)[0].replace(/-/g, '_').replace(/_+$/, '')
+  );
 
 /** A journal line refused before ledger may run it. */
 export class RefusedJournalDirectiveError extends Error {
@@ -44,8 +62,12 @@ const physicalPath = async (file: string): Promise<string | null> => {
 // file name against the target's last part in its own regex dialect
 // (`include a+.ledger` also reads `aa.ledger`), and for `sub/` the parent is
 // `sub` itself. Rather than mirror that, every regular file in that folder
-// counts, even when one is named exactly. A superset of what ledger reads, so
-// a pattern it matches differently can't slip a file past.
+// counts, unless the last part is only ASCII letters, digits, `_`, `-` and
+// `.`, which both dialects read alike (ledger matches the whole name, ignoring
+// case), so the JS regex picks the very files ledger does. A
+// superset of what ledger reads, so a pattern it matches differently can't
+// slip a file past, and a sibling it never opens (an importer script, a
+// README) is not judged.
 const includeCandidates = async (
   hostFile: string,
   target: string
@@ -61,9 +83,14 @@ const includeCandidates = async (
     joined.endsWith('/') ? joined : path.dirname(joined)
   );
   if (!folder) return [];
+  const pattern = joined.endsWith('/') ? '' : path.basename(joined);
+  const literal = /^[\w.-]+$/.test(pattern)
+    ? new RegExp(`^${pattern}$`, 'is')
+    : null;
   const files: string[] = [];
   for (const name of await fs.readdir(folder).catch(() => [])) {
     const file = `${folder}/${name}`;
+    if (literal && !literal.test(name)) continue;
     if (await isRegularFile(file)) files.push(file);
   }
   return files;
@@ -104,13 +131,14 @@ export const assertJournalConfined = async (
     const lines = (await fs.readFile(file, 'utf-8')).split('\n');
     for (const [index, line] of lines.entries()) {
       const match = line.match(DIRECTIVE_LINE_REGEX);
-      const importsPython = IMPORT_OPTION_REGEX.test(line);
-      if (!match && !importsPython) continue;
+      const actingOption = line.startsWith('-') && !isParsingOption(line);
+      if (!match && !actingOption) continue;
       const refuse = (why: string) =>
         new RefusedJournalDirectiveError(
           `${path.relative(journalDirectory, file) || path.basename(file)}, line ${index + 1}: "${line.trim()}" ${why}, so the journal was refused.`
         );
-      if (importsPython || !match || match[1] !== 'include') {
+      if (actingOption) throw refuse('would act on the server');
+      if (!match || match[1] !== 'include') {
         throw refuse('would run code on the server');
       }
       const candidates = await includeCandidates(file, match[2] ?? '');

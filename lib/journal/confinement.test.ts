@@ -151,13 +151,47 @@ describe('assertJournalConfined, before ledger runs', () => {
     }
   );
 
-  it.each(['import os', '!import os', '@import os', '--import evil.py'])(
-    'refuses `%s`',
-    async (directive) => {
-      await write('journal/main.ledger', `${directive}\n`);
-      await expectRefused(directive);
-    }
-  );
+  it.each([
+    'import os',
+    '!import os',
+    '@import os',
+    '--import evil.py',
+    '--import_ evil.py',
+    '--output /tmp/x',
+    '-xoutput /tmp/x',
+    '--output=/tmp/x',
+  ])('refuses `%s`', async (directive) => {
+    await write('journal/main.ledger', `${directive}\n`);
+    await expectRefused(directive);
+  });
+
+  it('accepts an option that only changes how the journal is read', async () => {
+    await write(
+      'journal/main.ledger',
+      `--input-date-format %Y/%m/%d\n--strict\n${transaction('Mine')}`
+    );
+    expect(await verifyJournalParseable(main)).toEqual({ ok: true });
+  });
+
+  // ledger reads `^accounts.ledger$` from the folder, never `tool.py`.
+  it('ignores a sibling a plain include name cannot match', async () => {
+    await write('journal/accounts.ledger', transaction('Mine'));
+    await write('journal/tool.py', 'import os\n');
+    await write('journal/main.ledger', 'include accounts.ledger\n');
+    expect(await verifyJournalParseable(main)).toEqual({ ok: true });
+  });
+
+  // ledger ignores case when it matches, so `A.ledger` still reads `a.ledger`.
+  it('judges a plain include name by every case it matches', async () => {
+    await write('journal/a.ledger', 'include ../other/main.ledger\n');
+    await write('journal/main.ledger', 'include A.ledger\n');
+    expect(await verifyJournalParseable(main)).toEqual({
+      ok: false,
+      message: expect.stringContaining(
+        'a.ledger, line 1: "include ../other/main.ledger"'
+      ),
+    });
+  });
 
   // ledger lists the named file's folder and reads every name its pattern
   // matches, so naming a real file does not stop `a+` matching `aa`.
