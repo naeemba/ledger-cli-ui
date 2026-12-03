@@ -2,6 +2,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { requireUser } from '@/lib/auth/require-user';
 import { journalRepository } from '@/lib/journal';
+import { assertJournalConfined } from '@/lib/journal/confinement';
 import { getJournalCacheTag } from '@/lib/journal/layout';
 import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
 import { unstable_cache } from 'next/cache';
@@ -14,10 +15,15 @@ const LEDGER_CACHE_TTL_SECONDS = 60;
 const buildExecLedger = (
   tag: string,
   fingerprint: string,
-  env: NodeJS.ProcessEnv
+  env: NodeJS.ProcessEnv,
+  mainPath: string,
+  priceDbPath: string | null
 ) =>
   unstable_cache(
     async (allArgs: string[]): Promise<string> => {
+      // Inside the cache: a hit was produced by a run that passed the guard,
+      // and any change to the journal changes the fingerprint in the key.
+      await assertJournalConfined(mainPath, priceDbPath);
       const { stdout } = await execFilePromise('ledger', allArgs, { env });
       return stdout;
     },
@@ -55,7 +61,9 @@ const runLedger = async (
   const execLedger = buildExecLedger(
     getJournalCacheTag(user.id),
     fingerprint,
-    env
+    env,
+    mainPath,
+    priceDbPath
   );
   return execLedger([...baseArgs, ...args]);
 };

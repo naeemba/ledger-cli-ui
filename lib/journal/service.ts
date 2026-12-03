@@ -15,7 +15,7 @@ import {
   VALID_EXTS,
   getJournalDir,
 } from './layout';
-import { resolveIncludes } from './loader';
+import { resolveIncludes, resolveIncludesUnlessRefused } from './loader';
 import { withUserLock } from './mutex';
 import { parseJournalFile, type ParsedJournal } from './parser';
 import { getJournalDirSize, journalQuotaBytes, journalQuotaMb } from './quota';
@@ -567,7 +567,9 @@ export class JournalService {
   /** Stamps a UID line on every transaction block that doesn't have one yet. */
   async backfillUids(userId: string): Promise<BackfillResult> {
     const { mainPath } = await this.repo.getLayout(userId);
-    const files = await resolveIncludes(mainPath);
+    // A refused upload is stored like an unparseable one (its verify reports
+    // why), but stamping its includes would write into the files they reach.
+    const files = await resolveIncludesUnlessRefused(mainPath);
     let filesTouched = 0;
     let uidsAdded = 0;
     for (const file of files) {

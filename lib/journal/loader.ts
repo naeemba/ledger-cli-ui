@@ -1,11 +1,25 @@
 import { promises as fs } from 'fs';
 import path from 'path';
+import {
+  assertJournalConfined,
+  RefusedJournalDirectiveError,
+} from './confinement';
 import { parseJournalFile, type ParsedJournal } from './parser';
 import type { ParsedTransaction } from '@/lib/transactions/model';
 
 const INCLUDE_LINE_REGEX = /^\s*include\s+(\S.*?)\s*$/;
 
+/** {@link resolveIncludes}, or no files when the journal is refused. */
+export const resolveIncludesUnlessRefused = (
+  mainPath: string
+): Promise<string[]> =>
+  resolveIncludes(mainPath).catch((error) => {
+    if (error instanceof RefusedJournalDirectiveError) return [];
+    throw error;
+  });
+
 export const resolveIncludes = async (mainPath: string): Promise<string[]> => {
+  await assertJournalConfined(mainPath);
   const seen = new Set<string>();
   const order: string[] = [];
 

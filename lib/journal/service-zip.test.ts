@@ -115,6 +115,26 @@ describe('JournalService.replaceFromZip', () => {
         await fs.readFile(path.join(dir, 'sub', 'sub.ledger'), 'utf-8')
       ).toContain('2024-01-01 a');
     });
+
+    // The UID backfill writes into every file the journal includes, so an
+    // include of another user's journal would stamp UIDs into their file.
+    it("refuses an include of another user's journal without writing to it", async () => {
+      const otherMain = path.join(getJournalDir('other-user'), 'main.ledger');
+      const otherText = '2024-01-01 theirs\n    A  USD 1\n    B\n';
+      await fs.mkdir(path.dirname(otherMain), { recursive: true });
+      await fs.writeFile(otherMain, otherText);
+      const zip = buildZip([
+        { name: 'main.ledger', content: 'include ../other-user/main.ledger\n' },
+      ]);
+
+      const result = await service.replaceFromZip('test-user', zip);
+
+      expect(result.parseFailure).toMatch(
+        /main\.ledger, line 1: "include \.\.\/other-user\/main\.ledger" includes a file outside your journal folder/
+      );
+      expect(result.uidsAdded).toBe(0);
+      expect(await fs.readFile(otherMain, 'utf-8')).toBe(otherText);
+    });
   });
 
   describe('atomic canonical replace (orphan removal)', () => {
