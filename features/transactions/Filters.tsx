@@ -27,13 +27,23 @@ const Filters = ({
 }: Props) => {
   const router = useRouter();
   const params = useSearchParams();
-  const [q, setQ] = useUrlSeededState(params.get('q') ?? '');
-  const [account, setAccount] = useUrlSeededState(params.get('account') ?? '');
-  const [payee, setPayee] = useUrlSeededState(params.get('payee') ?? '');
+  const [q, setQ, markQPushed] = useUrlSeededState(params.get('q') ?? '');
+  const [account, setAccount, markAccountPushed] = useUrlSeededState(
+    params.get('account') ?? ''
+  );
+  const [payee, setPayee, markPayeePushed] = useUrlSeededState(
+    params.get('payee') ?? ''
+  );
+  const markPushed = {
+    q: markQPushed,
+    account: markAccountPushed,
+    payee: markPayeePushed,
+  };
 
   const apply = (next: Partial<Record<'q' | 'account' | 'payee', string>>) => {
     const query = new URLSearchParams(params.toString());
     for (const [key, value] of Object.entries(next)) {
+      markPushed[key as keyof typeof markPushed](value);
       if (value) query.set(key, value);
       else query.delete(key);
     }

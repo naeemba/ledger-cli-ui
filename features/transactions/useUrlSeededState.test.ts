@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { followUrl } from './useUrlSeededState';
+import { followUrl, pushed, typed } from './useUrlSeededState';
 
 describe('followUrl', () => {
   it('reseeds a field whose URL value changed (Back to another payee)', () => {
@@ -13,5 +13,18 @@ describe('followUrl', () => {
   it('keeps what the user typed when the URL value for it is unchanged', () => {
     const q = { value: 'coff', seen: '' };
     expect(followUrl(q, '')).toBe(q);
+  });
+
+  it('keeps text typed after applying when the applied value lands', () => {
+    let q = { value: '', seen: '' };
+    q = typed(q, 'coffee', '');
+    q = pushed(q, 'coffee');
+    q = typed(q, 'coffee shop', '');
+    q = followUrl(q, 'coffee');
+    expect(q.value).toBe('coffee shop');
+    // Back to the empty search then Forward to it reseeds both ways.
+    q = followUrl(q, '');
+    expect(q.value).toBe('');
+    expect(followUrl(q, 'coffee').value).toBe('coffee');
   });
 });
