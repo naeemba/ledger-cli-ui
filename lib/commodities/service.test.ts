@@ -402,6 +402,12 @@ describe('CommodityDefinitionService', () => {
       const before = await read();
       const rejected = await service.raiseDecimals(USER, file, 'BTC', 8);
       expect(!rejected.ok && rejected.message).toMatch(/does not balance/);
+      // The owner is told which transaction to fix, not only its line numbers,
+      // and the journal's directory stays hidden.
+      expect(!rejected.ok && rejected.message).toContain(
+        '2024/02/21 transfer btc to bingx)'
+      );
+      expect(!rejected.ok && rejected.message).not.toContain(dir);
       expect(await read()).toBe(before);
 
       await write('0.04400012');

@@ -2,7 +2,11 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { maskJournalDirectory, verifyJournalParseable } from './verify';
+import {
+  maskJournalDirectory,
+  sanitizeLedgerError,
+  verifyJournalParseable,
+} from './verify';
 
 let tmp: string;
 
@@ -97,6 +101,62 @@ describe('verifyJournalParseable', () => {
     }
   });
 
+  it('names every unbalanced transaction by its header line, slashes intact', async () => {
+    const main = path.join(tmp, 'main.ledger');
+    const sub = path.join(tmp, 'sub.ledger');
+    await fs.writeFile(main, 'include ./sub.ledger\n');
+    // Saved transactions carry a uid comment, which ledger quotes too.
+    const unbalanced = (date: string, payee: string, uid: string) => [
+      `${date} ${payee}`,
+      `    ; :uid: 1f3c9a2e-0000-4000-8000-00000000000${uid}`,
+      '    Assets:Crypto:Bingx     1 USDT',
+      '    Assets:Crypto:Wallet1  -2 USDT',
+      '',
+    ];
+    await fs.writeFile(
+      sub,
+      [
+        ...unbalanced('2026/04/01', 'Bingx transfer', '1'),
+        ...unbalanced('2026/04/02', 'Second gap', '2'),
+        ...unbalanced('2026/04/03', 'Third gap', '3'),
+      ].join('\n')
+    );
+    const result = await verifyJournalParseable(main);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.message).toBe(
+        'Error: Transaction does not balance (While balancing transaction from "<journal>", lines 1-4: ' +
+          '2026/04/01 Bingx transfer); ' +
+          'Error: Transaction does not balance (While balancing transaction from "<journal>", lines 6-9: ' +
+          '2026/04/02 Second gap); ' +
+          'Error: Transaction does not balance (While balancing transaction from "<journal>", lines 11-14: ' +
+          '2026/04/03 Third gap)'
+      );
+    }
+  });
+
+  it('does not echo a transaction from an included file outside the journal directory', async () => {
+    const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'verify-outside-'));
+    try {
+      const secret = path.join(outside, 'secret.txt');
+      await fs.writeFile(
+        secret,
+        '2026/01/01 SECRET_PAYEE hunter2\n    A  1 USD\n    B  -2 USD\n'
+      );
+      const main = path.join(tmp, 'main.ledger');
+      await fs.writeFile(main, `include ${secret}\n`);
+      const result = await verifyJournalParseable(main);
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.message).toBe(
+          'Error: Transaction does not balance (While balancing transaction from "<journal>", lines 1-3:)'
+        );
+      }
+    } finally {
+      await fs.rm(outside, { recursive: true, force: true });
+    }
+  });
+
   it('returns parse failure when the file is missing', async () => {
     const result = await verifyJournalParseable(
       path.join(tmp, 'missing.ledger')
@@ -131,6 +191,19 @@ describe('maskJournalDirectory', () => {
         '> 2024/01/01 Opening',
         'Error: Transaction does not balance',
       ].join('\n')
+    );
+  });
+});
+
+describe('sanitizeLedgerError', () => {
+  it('quotes nothing outside a balancing block', () => {
+    const stderr = [
+      'While parsing file "/srv/data/u1/main.ledger", line 1:',
+      '> include /srv/data/u1/other.ledger',
+      'Error: Could not find specified file',
+    ].join('\n');
+    expect(sanitizeLedgerError(stderr, '/srv/data/u1')).toBe(
+      'Error: Could not find specified file (While parsing file "<journal>", line 1:)'
     );
   });
 });
