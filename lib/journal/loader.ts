@@ -137,6 +137,12 @@ export const journalConfinementRefusal = async (
   }
 };
 
+/** {@link resolveIncludes}, or no files when the journal is refused. */
+export const resolveIncludesUnlessRefused = async (
+  mainPath: string
+): Promise<string[]> =>
+  (await journalConfinementRefusal(mainPath)) ? [] : resolveIncludes(mainPath);
+
 export const resolveIncludes = async (mainPath: string): Promise<string[]> => {
   await assertJournalConfined(mainPath);
   const seen = new Set<string>();

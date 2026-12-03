@@ -15,7 +15,7 @@ import {
   VALID_EXTS,
   getJournalDir,
 } from './layout';
-import { journalConfinementRefusal, resolveIncludes } from './loader';
+import { resolveIncludes, resolveIncludesUnlessRefused } from './loader';
 import { withUserLock } from './mutex';
 import { parseJournalFile, type ParsedJournal } from './parser';
 import { getJournalDirSize, journalQuotaBytes, journalQuotaMb } from './quota';
@@ -567,7 +567,9 @@ export class JournalService {
   /** Stamps a UID line on every transaction block that doesn't have one yet. */
   async backfillUids(userId: string): Promise<BackfillResult> {
     const { mainPath } = await this.repo.getLayout(userId);
-    const files = await resolveIncludes(mainPath);
+    // A refused upload is stored like an unparseable one (its verify reports
+    // why), but stamping its includes would write into the files they reach.
+    const files = await resolveIncludesUnlessRefused(mainPath);
     let filesTouched = 0;
     let uidsAdded = 0;
     for (const file of files) {
@@ -597,11 +599,7 @@ export class JournalService {
       const mainPath = path.join(dir, DEFAULT_MAIN);
       await fs.writeFile(mainPath, content);
       await this.repo.setMainFile(userId, DEFAULT_MAIN);
-      // A refused journal is stored like an unparseable one, but nothing reads
-      // its includes: backfilling them would write into the files it reaches.
-      const backfill = (await journalConfinementRefusal(mainPath))
-        ? { uidsAdded: 0 }
-        : await this.backfillUids(userId);
+      const backfill = await this.backfillUids(userId);
       invalidateCache(userId);
       // No rollback on parse failure for imports — too much state to undo.
       // Surface the error so the user can re-upload a clean journal.
@@ -682,11 +680,7 @@ export class JournalService {
 
       const mainFile = detectMain(entries.map((e) => ({ name: e.entryName })));
       await this.repo.setMainFile(userId, mainFile);
-      const backfill = (await journalConfinementRefusal(
-        path.join(dir, mainFile)
-      ))
-        ? { uidsAdded: 0 }
-        : await this.backfillUids(userId);
+      const backfill = await this.backfillUids(userId);
       invalidateCache(userId);
       // No rollback on parse failure for imports — too much state to undo.
       // Surface the error so the user can re-upload a clean journal.
