@@ -65,12 +65,13 @@ const physicalPath = async (file: string): Promise<string | null> => {
 // counts, unless the last part is only ASCII letters, digits, `_`, `-` and
 // `.`, which both dialects read alike (ledger matches the whole name, ignoring
 // case), so the JS regex picks the very files ledger does. Only a sibling
-// whose own name is plain is skipped that way: boost's `^`/`$` also match at
-// a `\n`, `\r` or `\f` inside the name, so `x\naccounts.ledger` is read by
-// `include accounts.ledger` and must still be judged. A
-// superset of what ledger reads, so a pattern it matches differently can't
-// slip a file past, and a sibling it never opens (an importer script, a
-// README) is not judged.
+// whose own name is printable ASCII is skipped that way: there both dialects
+// see one byte per character and no line break. boost's `^`/`$` also match
+// at a `\n`, `\r` or `\f` inside the name, so `x\naccounts.ledger` is read
+// by `include accounts.ledger` and must still be judged, as must any name
+// with a non-ASCII byte. A superset of what ledger reads, so a pattern it
+// matches differently can't slip a file past, and a sibling it never opens
+// (an importer script, a README, `bank import.py`) is not judged.
 const includeCandidates = async (
   hostFile: string,
   target: string
@@ -92,7 +93,7 @@ const includeCandidates = async (
   const files: string[] = [];
   for (const name of await fs.readdir(folder).catch(() => [])) {
     const file = `${folder}/${name}`;
-    if (literal && plain.test(name) && !literal.test(name)) continue;
+    if (literal && /^[\x20-\x7e]+$/.test(name) && !literal.test(name)) continue;
     if (await isRegularFile(file)) files.push(file);
   }
   return files;

@@ -181,6 +181,15 @@ describe('assertJournalConfined, before ledger runs', () => {
     expect(await verifyJournalParseable(main)).toEqual({ ok: true });
   });
 
+  // A space or parenthesis in a sibling's name doesn't make ledger read it.
+  it('ignores a sibling with a space in its name', async () => {
+    await write('journal/accounts.ledger', transaction('Mine'));
+    await write('journal/bank import.py', 'import csv\n');
+    await write('journal/notes (2024).md', '- buy milk\n');
+    await write('journal/main.ledger', 'include accounts.ledger\n');
+    expect(await verifyJournalParseable(main)).toEqual({ ok: true });
+  });
+
   // boost's `^`/`$` match at an embedded line break, so ledger reads
   // `x\naccounts.ledger` for `include accounts.ledger`.
   it.each(['\n', '\r', '\f'])(
