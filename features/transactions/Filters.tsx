@@ -106,9 +106,13 @@ const Filters = ({
             onClick={() => {
               // Reset by hand too: a Search typed but not yet applied has no
               // URL change to follow, so it would survive the navigation.
+              // Drop each field's pending push too: Clear preempts it, so it
+              // never lands, and a stale one would stop a later Back to that
+              // value from reseeding the box.
               setQ('');
               setAccount('');
               setPayee('');
+              for (const mark of Object.values(markPushed)) mark('');
               router.push('/transactions');
             }}
           >

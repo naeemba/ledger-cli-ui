@@ -27,4 +27,14 @@ describe('followUrl', () => {
     expect(q.value).toBe('');
     expect(followUrl(q, 'coffee').value).toBe('coffee');
   });
+
+  it('reseeds on Back to a value whose push Clear preempted', () => {
+    let q = { value: '', seen: '' };
+    q = typed(q, 'coffee', '');
+    q = pushed(q, 'coffee');
+    // Clear resets the text and drops the pending push before navigating.
+    q = pushed(typed(q, '', ''), '');
+    q = followUrl(q, '');
+    expect(followUrl(q, 'coffee').value).toBe('coffee');
+  });
 });
