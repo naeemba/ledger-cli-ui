@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
 import { transactionsDateUrlPattern } from './transactionsDateUrlPattern';
+import { useUrlSeededState } from './useUrlSeededState';
 import Combobox from '@/components/Combobox';
 import DateFilter from '@/components/DateFilter';
 import ExportButton from '@/components/ExportButton';
@@ -27,15 +27,15 @@ const Filters = ({
 }: Props) => {
   const router = useRouter();
   const params = useSearchParams();
-  const [q, setQ] = useState(params.get('q') ?? '');
-  const [account, setAccount] = useState(params.get('account') ?? '');
-  const [payee, setPayee] = useState(params.get('payee') ?? '');
+  const [q, setQ] = useUrlSeededState(params.get('q') ?? '');
+  const [account, setAccount] = useUrlSeededState(params.get('account') ?? '');
+  const [payee, setPayee] = useUrlSeededState(params.get('payee') ?? '');
 
   const apply = (next: Partial<Record<'q' | 'account' | 'payee', string>>) => {
     const query = new URLSearchParams(params.toString());
-    for (const [k, v] of Object.entries(next)) {
-      if (v) query.set(k, v);
-      else query.delete(k);
+    for (const [key, value] of Object.entries(next)) {
+      if (value) query.set(key, value);
+      else query.delete(key);
     }
     router.push('/transactions?' + query.toString());
   };
@@ -58,9 +58,9 @@ const Filters = ({
           <label className="text-xs text-muted-foreground">Account</label>
           <Combobox
             value={account}
-            onChange={(v) => {
-              setAccount(v);
-              apply({ account: v });
+            onChange={(selectedAccount) => {
+              setAccount(selectedAccount);
+              apply({ account: selectedAccount });
             }}
             options={accounts}
             placeholder="Any account"
@@ -70,9 +70,9 @@ const Filters = ({
           <label className="text-xs text-muted-foreground">Payee</label>
           <Combobox
             value={payee}
-            onChange={(v) => {
-              setPayee(v);
-              apply({ payee: v });
+            onChange={(selectedPayee) => {
+              setPayee(selectedPayee);
+              apply({ payee: selectedPayee });
             }}
             options={payees}
             placeholder="Any payee"
@@ -91,7 +91,17 @@ const Filters = ({
           />
         </div>
         {hasFilters && (
-          <Button variant="ghost" onClick={() => router.push('/transactions')}>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              // Reset by hand too: a Search typed but not yet applied has no
+              // URL change to follow, so it would survive the navigation.
+              setQ('');
+              setAccount('');
+              setPayee('');
+              router.push('/transactions');
+            }}
+          >
             Clear
           </Button>
         )}

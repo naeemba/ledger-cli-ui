@@ -178,9 +178,10 @@ const DateFilter = (props: Props) => {
   );
 };
 
-// The inputs hold their own state, which a navigation that keeps this
-// component mounted (a shortcut or Clear on /transactions only changes the
-// query) would leave on the old range. Keying on the range remounts it.
+// The inputs hold their own state. Next keeps a page mounted when only its
+// [from]/[to] params change (/balance, /payees), and /transactions keeps its
+// filter bar mounted when only the query changes; either would leave them on
+// the old range. Keying on the range remounts it.
 const DateFilterForRange = (props: Props) => (
   <DateFilter key={`${props.from ?? ''}|${props.to ?? ''}`} {...props} />
 );
