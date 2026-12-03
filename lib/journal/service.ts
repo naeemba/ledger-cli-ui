@@ -15,7 +15,7 @@ import {
   VALID_EXTS,
   getJournalDir,
 } from './layout';
-import { resolveIncludes } from './loader';
+import { journalConfinementRefusal, resolveIncludes } from './loader';
 import { withUserLock } from './mutex';
 import { parseJournalFile, type ParsedJournal } from './parser';
 import { getJournalDirSize, journalQuotaBytes, journalQuotaMb } from './quota';
@@ -597,7 +597,11 @@ export class JournalService {
       const mainPath = path.join(dir, DEFAULT_MAIN);
       await fs.writeFile(mainPath, content);
       await this.repo.setMainFile(userId, DEFAULT_MAIN);
-      const backfill = await this.backfillUids(userId);
+      // A refused journal is stored like an unparseable one, but nothing reads
+      // its includes: backfilling them would write into the files it reaches.
+      const backfill = (await journalConfinementRefusal(mainPath))
+        ? { uidsAdded: 0 }
+        : await this.backfillUids(userId);
       invalidateCache(userId);
       // No rollback on parse failure for imports — too much state to undo.
       // Surface the error so the user can re-upload a clean journal.
@@ -678,7 +682,11 @@ export class JournalService {
 
       const mainFile = detectMain(entries.map((e) => ({ name: e.entryName })));
       await this.repo.setMainFile(userId, mainFile);
-      const backfill = await this.backfillUids(userId);
+      const backfill = (await journalConfinementRefusal(
+        path.join(dir, mainFile)
+      ))
+        ? { uidsAdded: 0 }
+        : await this.backfillUids(userId);
       invalidateCache(userId);
       // No rollback on parse failure for imports — too much state to undo.
       // Surface the error so the user can re-upload a clean journal.

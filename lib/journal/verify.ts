@@ -1,6 +1,8 @@
 import { execFile } from 'child_process';
 import path from 'path';
 import { promisify } from 'util';
+import { isInsideDirectory } from './layout';
+import { journalConfinementRefusal } from './loader';
 import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
 
 const execFileP = promisify(execFile);
@@ -38,13 +40,7 @@ const quotesJournalTransaction = (
   const file = rawContext.match(
     /^\s*While balancing transaction from "([^"]+)"/
   )?.[1];
-  if (!file) return false;
-  const relative = path.relative(path.resolve(journalDir), path.resolve(file));
-  return (
-    relative !== '..' &&
-    !relative.startsWith(`..${path.sep}`) &&
-    !path.isAbsolute(relative)
-  );
+  return file !== undefined && isInsideDirectory(file, journalDir);
 };
 
 /**
@@ -83,8 +79,8 @@ export const maskJournalDirectory = (text: string, dir: string): string =>
  *
  * The header is quoted only when the block's file sits inside `journalDir`.
  * An `include` can name a file outside it, and echoing that file's text would
- * hand its contents to the client. Restricting `include` itself is tracked
- * separately; once it lands this check is redundant.
+ * hand its contents to the client. assertJournalConfined refuses such an
+ * include before ledger runs; this check is the second line behind it.
  */
 export const sanitizeLedgerError = (
   stderr: string,
@@ -138,12 +134,15 @@ export const sanitizeLedgerError = (
  * journal alone would miss it and let a broken layout through.
  *
  * On failure, returns the actual ledger diagnostic with absolute paths
- * redacted so the message is safe to surface to the client.
+ * redacted so the message is safe to surface to the client, or, without
+ * running ledger at all, the line assertJournalConfined refused.
  */
 export const verifyJournalParseable = async (
   mainPath: string,
   priceDbPath?: string
 ): Promise<VerifyResult> => {
+  const refusal = await journalConfinementRefusal(mainPath);
+  if (refusal) return { ok: false, message: refusal };
   try {
     const { args, env } = hermeticLedgerInvocation(mainPath, priceDbPath);
     args.push('stats');

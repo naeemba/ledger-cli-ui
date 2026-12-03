@@ -9,6 +9,7 @@ import {
 import { previewMonthlyCheck } from '../preview';
 import { requireUser } from '@/lib/auth/require-user';
 import { journalRepository } from '@/lib/journal';
+import { journalConfinementRefusal } from '@/lib/journal/loader';
 import { sanitizeLedgerError } from '@/lib/journal/verify';
 import { rateLimit, READ, RATE_LIMIT_MESSAGE } from '@/lib/rate-limit';
 
@@ -27,6 +28,8 @@ export async function previewMonthlyCheckAction(
   // Pulls the canonical journal into the local copy ledger reads.
   await journalRepository.getFingerprint(user.id);
   const { mainPath } = await journalRepository.ensureLayoutCached(user.id);
+  const refusal = await journalConfinementRefusal(mainPath);
+  if (refusal) return { ok: false, message: refusal };
   try {
     return {
       ok: true,
