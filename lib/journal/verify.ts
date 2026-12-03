@@ -29,6 +29,24 @@ const redactDiagnosticLine = (line: string): string =>
     ? line.replace(SOURCE_PATH_REDACT, '$1<journal>')
     : redactLedgerPaths(line);
 
+// True for an unredacted `While balancing transaction from "<file>"` line
+// whose file lies inside `journalDir`.
+const quotesJournalTransaction = (
+  rawContext: string,
+  journalDir: string
+): boolean => {
+  const file = rawContext.match(
+    /^\s*While balancing transaction from "([^"]+)"/
+  )?.[1];
+  if (!file) return false;
+  const relative = path.relative(path.resolve(journalDir), path.resolve(file));
+  return (
+    relative !== '..' &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative)
+  );
+};
+
 /**
  * Hide the user's journal directory in raw ledger output.
  *
@@ -56,14 +74,24 @@ export const maskJournalDirectory = (text: string, dir: string): string =>
  * line instead. Falls back to the first non-empty line when there is no
  * `Error:` marker.
  *
- * The first quoted source line between that location and the `Error:` is
- * kept: "lines 53-56" alone doesn't tell the owner which transaction to fix,
- * `2026/04/01 Bingx transfer` does. Only the first, because ledger quotes the
- * whole transaction (postings, `; :uid:` comments) and quoting all of it
- * spends the MAX_LEN budget on two transactions, hiding every later one.
+ * For a `While balancing transaction` block, the transaction's header line
+ * (its first quoted line) is kept: "lines 53-56" alone doesn't tell the owner
+ * which transaction to fix, `2026/04/01 Bingx transfer` does. Only the header,
+ * because ledger quotes the whole transaction (postings, `; :uid:` comments)
+ * and quoting all of it spends the MAX_LEN budget on two transactions, hiding
+ * every later one.
+ *
+ * The header is quoted only when the block's file sits inside `journalDir`.
+ * An `include` can name a file outside it, and echoing that file's text would
+ * hand its contents to the client. Restricting `include` itself is tracked
+ * separately; once it lands this check is redundant.
  */
-export const sanitizeLedgerError = (stderr: string): string => {
-  const lines = stderr.split('\n').map(redactDiagnosticLine);
+export const sanitizeLedgerError = (
+  stderr: string,
+  journalDir: string
+): string => {
+  const rawLines = stderr.split('\n');
+  const lines = rawLines.map(redactDiagnosticLine);
   const nonEmpty = lines.filter((l) => l.trim());
   if (nonEmpty.length === 0) return 'unknown error';
 
@@ -78,12 +106,13 @@ export const sanitizeLedgerError = (stderr: string): string => {
       diagnostics.push(line.trim());
       return;
     }
-    const source =
-      lines
-        .slice(contextIndex + 1, i)
-        .filter(isSourceLine)
-        .map((l) => l.replace(/^\s*>/, '').trim().replace(/\s+/g, ' '))
-        .find(Boolean) ?? '';
+    const source = quotesJournalTransaction(rawLines[contextIndex], journalDir)
+      ? (lines
+          .slice(contextIndex + 1, i)
+          .filter(isSourceLine)
+          .map((l) => l.replace(/^\s*>/, '').trim().replace(/\s+/g, ' '))
+          .find(Boolean) ?? '')
+      : '';
     const context = lines[contextIndex].trim();
     diagnostics.push(
       `${line.trim()} (${source ? `${context} ${source}` : context})`
@@ -125,7 +154,8 @@ export const verifyJournalParseable = async (
     return {
       ok: false,
       message: sanitizeLedgerError(
-        err.stderr ?? err.message ?? 'unknown error'
+        err.stderr ?? err.message ?? 'unknown error',
+        path.dirname(mainPath)
       ),
     };
   }

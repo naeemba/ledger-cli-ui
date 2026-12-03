@@ -135,6 +135,28 @@ describe('verifyJournalParseable', () => {
     }
   });
 
+  it('does not echo a transaction from an included file outside the journal directory', async () => {
+    const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'verify-outside-'));
+    try {
+      const secret = path.join(outside, 'secret.txt');
+      await fs.writeFile(
+        secret,
+        '2026/01/01 SECRET_PAYEE hunter2\n    A  1 USD\n    B  -2 USD\n'
+      );
+      const main = path.join(tmp, 'main.ledger');
+      await fs.writeFile(main, `include ${secret}\n`);
+      const result = await verifyJournalParseable(main);
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.message).toBe(
+          'Error: Transaction does not balance (While balancing transaction from "<journal>", lines 1-3:)'
+        );
+      }
+    } finally {
+      await fs.rm(outside, { recursive: true, force: true });
+    }
+  });
+
   it('returns parse failure when the file is missing', async () => {
     const result = await verifyJournalParseable(
       path.join(tmp, 'missing.ledger')
@@ -174,15 +196,14 @@ describe('maskJournalDirectory', () => {
 });
 
 describe('sanitizeLedgerError', () => {
-  it('masks an absolute path quoted in a source line', () => {
+  it('quotes nothing outside a balancing block', () => {
     const stderr = [
       'While parsing file "/srv/data/u1/main.ledger", line 1:',
       '> include /srv/data/u1/other.ledger',
-      '> 2026/04/01 Bingx transfer',
       'Error: Could not find specified file',
     ].join('\n');
-    expect(sanitizeLedgerError(stderr)).toBe(
-      'Error: Could not find specified file (While parsing file "<journal>", line 1: include <journal>)'
+    expect(sanitizeLedgerError(stderr, '/srv/data/u1')).toBe(
+      'Error: Could not find specified file (While parsing file "<journal>", line 1:)'
     );
   });
 });

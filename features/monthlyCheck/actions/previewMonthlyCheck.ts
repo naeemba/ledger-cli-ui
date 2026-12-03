@@ -1,5 +1,6 @@
 'use server';
 
+import path from 'path';
 import {
   buildMonthlyCheckDrafts,
   type MonthlyCheckInput,
@@ -39,7 +40,7 @@ export async function previewMonthlyCheckAction(
     const { stderr } = error as { stderr?: string };
     return {
       ok: false,
-      message: `Ledger rejected the check: ${sanitizeLedgerError(stderr ?? '')}`,
+      message: `Ledger rejected the check: ${sanitizeLedgerError(stderr ?? '', path.dirname(mainPath))}`,
     };
   }
 }
