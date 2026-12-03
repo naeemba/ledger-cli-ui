@@ -17,6 +17,16 @@ type Props = {
   existingViewNames: string[];
 };
 
+// The placeholders are appended by hand: URLSearchParams would encode them as
+// %7Bfrom%7D, and DateFilter's replace of '{from}' would never match.
+export const transactionsDateUrlPattern = (search: string) => {
+  const u = new URLSearchParams(search);
+  u.delete('start');
+  u.delete('end');
+  const rest = u.toString();
+  return `/transactions?${rest ? rest + '&' : ''}start={from}&end={to}`;
+};
+
 const Filters = ({
   payees,
   accounts,
@@ -39,14 +49,7 @@ const Filters = ({
     router.push('/transactions?' + u.toString());
   };
 
-  const dateUrlPattern = (() => {
-    const u = new URLSearchParams(params.toString());
-    u.delete('start');
-    u.delete('end');
-    u.set('start', '{from}');
-    u.set('end', '{to}');
-    return '/transactions?' + u.toString();
-  })();
+  const dateUrlPattern = transactionsDateUrlPattern(params.toString());
 
   const hasFilters = q || account || payee || start || end;
 
