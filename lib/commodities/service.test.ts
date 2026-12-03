@@ -405,7 +405,7 @@ describe('CommodityDefinitionService', () => {
       // The owner is told which transaction to fix, not only its line numbers,
       // and the journal's directory stays hidden.
       expect(!rejected.ok && rejected.message).toContain(
-        '2024/02/21 transfer btc to bingx | Assets:Crypto:Wallet1 -0.018187 BTC'
+        '2024/02/21 transfer btc to bingx)'
       );
       expect(!rejected.ok && rejected.message).not.toContain(dir);
       expect(await read()).toBe(before);

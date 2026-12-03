@@ -101,31 +101,36 @@ describe('verifyJournalParseable', () => {
     }
   });
 
-  it('names each unbalanced transaction by its date and payee, slashes intact', async () => {
+  it('names every unbalanced transaction by its header line, slashes intact', async () => {
     const main = path.join(tmp, 'main.ledger');
     const sub = path.join(tmp, 'sub.ledger');
     await fs.writeFile(main, 'include ./sub.ledger\n');
+    // Saved transactions carry a uid comment, which ledger quotes too.
+    const unbalanced = (date: string, payee: string, uid: string) => [
+      `${date} ${payee}`,
+      `    ; :uid: 1f3c9a2e-0000-4000-8000-00000000000${uid}`,
+      '    Assets:Crypto:Bingx     1 USDT',
+      '    Assets:Crypto:Wallet1  -2 USDT',
+      '',
+    ];
     await fs.writeFile(
       sub,
       [
-        '2026/04/01 Bingx transfer',
-        '    Assets:Bingx    100 USDT',
-        '    Assets:Wallet   -99 USDT',
-        '',
-        '2026/04/02 Second gap',
-        '    Assets:Bingx    1 USDT',
-        '    Assets:Wallet   -2 USDT',
-        '',
+        ...unbalanced('2026/04/01', 'Bingx transfer', '1'),
+        ...unbalanced('2026/04/02', 'Second gap', '2'),
+        ...unbalanced('2026/04/03', 'Third gap', '3'),
       ].join('\n')
     );
     const result = await verifyJournalParseable(main);
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.message).toBe(
-        'Error: Transaction does not balance (While balancing transaction from "<journal>", lines 1-3: ' +
-          '2026/04/01 Bingx transfer | Assets:Bingx 100 USDT | Assets:Wallet -99 USDT); ' +
-          'Error: Transaction does not balance (While balancing transaction from "<journal>", lines 5-7: ' +
-          '2026/04/02 Second gap | Assets:Bingx 1 USDT | Assets:Wallet -2 USDT)'
+        'Error: Transaction does not balance (While balancing transaction from "<journal>", lines 1-4: ' +
+          '2026/04/01 Bingx transfer); ' +
+          'Error: Transaction does not balance (While balancing transaction from "<journal>", lines 6-9: ' +
+          '2026/04/02 Second gap); ' +
+          'Error: Transaction does not balance (While balancing transaction from "<journal>", lines 11-14: ' +
+          '2026/04/03 Third gap)'
       );
     }
   });
@@ -169,7 +174,7 @@ describe('maskJournalDirectory', () => {
 });
 
 describe('sanitizeLedgerError', () => {
-  it('masks an absolute path quoted in a source line but keeps its date', () => {
+  it('masks an absolute path quoted in a source line', () => {
     const stderr = [
       'While parsing file "/srv/data/u1/main.ledger", line 1:',
       '> include /srv/data/u1/other.ledger',
@@ -177,7 +182,7 @@ describe('sanitizeLedgerError', () => {
       'Error: Could not find specified file',
     ].join('\n');
     expect(sanitizeLedgerError(stderr)).toBe(
-      'Error: Could not find specified file (While parsing file "<journal>", line 1: include <journal> | 2026/04/01 Bingx transfer)'
+      'Error: Could not find specified file (While parsing file "<journal>", line 1: include <journal>)'
     );
   });
 });

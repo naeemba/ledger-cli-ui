@@ -56,9 +56,11 @@ export const maskJournalDirectory = (text: string, dir: string): string =>
  * line instead. Falls back to the first non-empty line when there is no
  * `Error:` marker.
  *
- * The quoted source lines between that location and the `Error:` are kept,
- * flattened onto the one line: "lines 53-56" alone doesn't tell the owner
- * which transaction to fix, `2026/04/01 Bingx transfer` does.
+ * The first quoted source line between that location and the `Error:` is
+ * kept: "lines 53-56" alone doesn't tell the owner which transaction to fix,
+ * `2026/04/01 Bingx transfer` does. Only the first, because ledger quotes the
+ * whole transaction (postings, `; :uid:` comments) and quoting all of it
+ * spends the MAX_LEN budget on two transactions, hiding every later one.
  */
 export const sanitizeLedgerError = (stderr: string): string => {
   const lines = stderr.split('\n').map(redactDiagnosticLine);
@@ -76,12 +78,12 @@ export const sanitizeLedgerError = (stderr: string): string => {
       diagnostics.push(line.trim());
       return;
     }
-    const source = lines
-      .slice(contextIndex + 1, i)
-      .filter(isSourceLine)
-      .map((l) => l.replace(/^\s*>/, '').trim().replace(/\s+/g, ' '))
-      .filter(Boolean)
-      .join(' | ');
+    const source =
+      lines
+        .slice(contextIndex + 1, i)
+        .filter(isSourceLine)
+        .map((l) => l.replace(/^\s*>/, '').trim().replace(/\s+/g, ' '))
+        .find(Boolean) ?? '';
     const context = lines[contextIndex].trim();
     diagnostics.push(
       `${line.trim()} (${source ? `${context} ${source}` : context})`
