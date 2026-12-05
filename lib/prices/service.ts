@@ -435,18 +435,21 @@ export class PriceService {
   }
 
   /**
-   * Price a display currency the user just picked. Only a currency with no
-   * stored leg yet needs a provider call: one already fetched is in the price
-   * file and the daily run keeps it current, and USD is the pricing base.
-   * Skipping those keeps a currency toggle off the provider. The gate is the
-   * stored leg, not the mapping row: `refreshUser` writes the row before it
-   * fetches, so a failed first fetch leaves a row with no price behind, and a
-   * later switch must try again.
+   * Price a display currency the user just picked. USD is the pricing base;
+   * any other currency skips the provider only when both hold: this user has
+   * a mapping row for it (what puts its leg in this user's price file and
+   * keeps it there through the daily run) and a fetched leg is stored (what
+   * shows the first fetch landed). The row alone is not enough, since
+   * `refreshUser` writes it before it fetches and a failed fetch leaves a row
+   * with no price. The stored leg alone is not enough either: prices are
+   * shared across users, so another user's leg never reaches this user's file
+   * without this user's own row and a rebuild.
    */
   async priceDisplayCurrency(userId: string, currency: string): Promise<void> {
     const symbol = normalizeCommoditySymbol(currency);
     if (!symbol || symbol === 'USD') return;
-    if (await this.hasStoredLeg(symbol)) return;
+    const mappings = await this.deps.mappingRepo.mapForUser(userId);
+    if (mappings.has(symbol) && (await this.hasStoredLeg(symbol))) return;
     await this.refreshUser(userId, currency);
   }
 

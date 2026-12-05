@@ -272,6 +272,36 @@ describe('PriceService fetch set', () => {
     expect(priceRequests(spy)).toContain('aud');
   });
 
+  it('prices a currency for a user even when another user already stored its leg', async () => {
+    // Stored prices are shared, but a leg only reaches a user's file through
+    // that user's own mapping row; another user's leg must not skip the fetch.
+    await seedUser(
+      'bob',
+      '2026/12/01 Open\n  Assets:Wallet  1 BTC\n  Equity\n',
+      'USD'
+    );
+    await seedMapping('bob', [
+      { symbol: 'BTC', kind: 'crypto', providerId: 'bitcoin' },
+    ]);
+    await new CommodityPriceRepository(ctx.db).insert([
+      {
+        symbol: 'USDT',
+        quote: 'AUD',
+        price: 1.5,
+        fetchedAt: new Date('2026-12-01T06:00:00Z'),
+        fetchedDate: '2026-12-01',
+      },
+    ]);
+    const spy = mockProvider({
+      bitcoin: { usd: 90000 },
+      tether: { usd: 1, aud: 1.5 },
+    });
+
+    await service.priceDisplayCurrency('bob', 'AUD');
+    expect(priceRequests(spy)).toContain('aud');
+    expect(await unconvertedIn('bob', 'AUD')).toEqual([]);
+  });
+
   it('keeps a session-only display currency priced after a later rebuild', async () => {
     // The session currency lives in a cookie the daily job never sees; its
     // mapping row is what keeps its leg in the file after the next rebuild.
