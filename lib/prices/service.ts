@@ -8,10 +8,9 @@ import {
   recordBridgeAborts,
   recordBridgeViable,
 } from './bridgeViability';
-import { classifyCommodity } from './classify';
-import { getCoinSymbolMap } from './coingecko/coinCache';
 import { parseAliasMap } from './definitions';
-import { renderPriceDb, hasGeneratedBanner } from './formatter';
+import { addUserToPlan } from './fetchPlan';
+import { renderPriceDb } from './formatter';
 import type { CommodityPriceRow } from './formatter';
 import {
   BALANCE_BASE_FORMAT,
@@ -30,24 +29,25 @@ import { withPriceLock } from './lock';
 import type { ManualPriceRepository } from './manualRepository';
 import { buildPricedAt, type ManualPriceDraft } from './manualSchema';
 import type { CommodityMappingRepository } from './mappingRepository';
-import { parseLegacyPriceDb } from './migration';
-import { fetchPricesUsd, PIVOT_SYMBOL, type FetchPlan } from './provider';
+import { migrateLegacyPriceFiles } from './migration';
+import {
+  fetchPricesUsd,
+  PIVOT_SYMBOL,
+  type FetchPlan,
+  type PriceQuote,
+} from './provider';
 import {
   type CommodityPriceRepository,
   type PriceFetchRunRepository,
 } from './repository';
 import { storePriceDb } from './storePriceDb';
 import { normalizeCommoditySymbol } from './symbols';
-import type {
-  CommodityMapping,
-  CommodityPrice,
-  ManualPrice,
-} from '@/db/schema';
+import type { CommodityPrice, ManualPrice } from '@/db/schema';
 import type { DbInstance } from '@/lib/db/connection';
+import { env } from '@/lib/env';
 import {
   DEFINITIONS_NAME,
   GENERATED_PRICE_DB_NAME,
-  PRICE_DB_NAME,
 } from '@/lib/journal/layout';
 import { resolveIncludes } from '@/lib/journal/loader';
 import type {
@@ -56,6 +56,8 @@ import type {
 } from '@/lib/journal/repository';
 import { verifyJournalParseable } from '@/lib/journal/verify';
 import { createLogger } from '@/lib/log';
+import { UserSettingRepository } from '@/lib/settings/repository';
+import { pullLocked } from '@/lib/storage';
 import { mapWithConcurrency } from '@/utils/mapWithConcurrency';
 import { runLedgerForUser } from '@/utils/runLedgerForUser';
 import { user as userTable } from '@naeemba/next-starter/schema';
@@ -156,13 +158,11 @@ export class PriceService {
     const canonical = (symbol: string): string =>
       aliasMap.get(symbol) ?? symbol;
 
-    const userSymbols = new Set(
-      await this.listNormalizedSymbolsForUser(userId)
-    );
+    const userSymbols = new Set(await this.pricedSymbols(userId));
     // Match on the canonical symbol: a stored alias-symbol row still belongs to
     // a journal that only ever names the canonical commodity. Normalize the
     // canonical name before the membership test — `userSymbols` is upper-cased
-    // (listNormalizedSymbolsForUser), while canonical() preserves the journal's
+    // (pricedSymbols), while canonical() preserves the journal's
     // raw case, so a lower/mixed-case declaration (`commodity Bitcoin` / `alias
     // BTC`) would otherwise never match and drop the row silently.
     const canonicalSymbolOf = (symbol: string): string | null =>
@@ -173,8 +173,9 @@ export class PriceService {
     });
 
     // Fiat has no direct `<fiat> → USD` row; it is priced by the Tether pivot.
-    // Include the `USDT → USD` anchor plus a `USDT → <fiat>` leg for every held
-    // fiat so ledger can bridge `<fiat> → USDT → USD`. These rows are kept
+    // Include the `USDT → USD` anchor plus a `USDT → <fiat>` leg for every
+    // priced fiat (held or display currency) so ledger can bridge
+    // `<fiat> → USDT → USD`, and `-X <display fiat>` back out of USD. These rows are kept
     // regardless of whether USDT itself is a held commodity (it usually is not),
     // so the userSymbols filter above cannot be reused here.
     const normalizedBase = normalizeCommoditySymbol(base) ?? base;
@@ -336,34 +337,25 @@ export class PriceService {
 
     try {
       const users = await this.listUsers();
-      await this.maybeMigrateLegacyFiles(users);
+      await migrateLegacyPriceFiles(
+        this.deps.journalRepo,
+        this.deps.commodityRepo,
+        users
+      );
 
       const plan: FetchPlan = { crypto: [], fiat: [] };
       const seen = new Set<string>();
       for (const userId of users) {
-        const symbols = await this.listNormalizedSymbolsForUser(userId);
-        const filtered = symbols.filter((s) => s !== 'USD');
-        const mappings = await this.ensureMappings(userId, filtered);
-        this.planFromMappings(
-          filtered
-            .map((s) => mappings.get(s))
-            .filter((m): m is CommodityMapping => Boolean(m)),
-          plan,
-          seen
-        );
+        // The job reads the journal from local disk, which is an empty stub
+        // after a redeploy until something pulls it. Pull it first; a locked
+        // encrypted journal refuses, and its mapping rows stand in for it.
+        await pullLocked(userId).catch(() => {});
+        const symbols = await this.pricedSymbols(userId);
+        await addUserToPlan(this.deps.mappingRepo, userId, symbols, plan, seen);
       }
 
       const result = await fetchPricesUsd(plan);
-
-      await this.deps.commodityRepo.insert(
-        result.quotes.map((q) => ({
-          symbol: q.symbol,
-          quote: q.quote,
-          price: q.price,
-          fetchedAt: q.fetchedAt,
-          fetchedDate: utcDate(q.fetchedAt),
-        }))
-      );
+      await this.storeQuotes(result.quotes);
 
       for (const userId of users) {
         await this.regenerateUserPriceDb(userId);
@@ -400,6 +392,77 @@ export class PriceService {
       });
       return { status: 'failed', message };
     }
+  }
+
+  /**
+   * Fetch one user's prices now instead of at the next daily run, then rebuild
+   * their price file: after an import (new commodities) and when the display
+   * currency changes. `displayCurrency` names a session-only choice the
+   * settings row does not hold. Never throws: a failed fetch is logged and
+   * the rebuild still runs from the prices already stored; a failed rebuild is
+   * logged too, since the caller's own change (an import, a setting) worked.
+   */
+  async refreshUser(userId: string, displayCurrency?: string): Promise<void> {
+    try {
+      const symbols = await this.pricedSymbols(userId, displayCurrency);
+      const plan: FetchPlan = { crypto: [], fiat: [] };
+      await addUserToPlan(
+        this.deps.mappingRepo,
+        userId,
+        symbols,
+        plan,
+        new Set()
+      );
+      await this.storeQuotes((await fetchPricesUsd(plan)).quotes);
+    } catch (error) {
+      log.warn({ err: error }, 'per-user price fetch failed');
+    }
+    await this.regenerateUserPriceDb(userId).catch((error: unknown) => {
+      log.error({ err: error }, 'per-user price database rebuild failed');
+    });
+  }
+
+  private async storeQuotes(quotes: PriceQuote[]): Promise<void> {
+    await this.deps.commodityRepo.insert(
+      quotes.map((q) => ({
+        symbol: q.symbol,
+        quote: q.quote,
+        price: q.price,
+        fetchedAt: q.fetchedAt,
+        fetchedDate: utcDate(q.fetchedAt),
+      }))
+    );
+  }
+
+  /**
+   * Every symbol priced for a user, normalized, USD (the pricing base) left
+   * out: what the journal holds, the display currency (saved setting, else
+   * the default, plus an optional session one), and every symbol the user
+   * already has a mapping row for. The rows are the durable record: they
+   * outlive a journal the job cannot read (a stub on a fresh disk, a locked
+   * encrypted one), and a session-only display currency is kept nowhere else.
+   * A display currency counts like a held fiat, so its `USDT → <fiat>` leg is
+   * fetched and written and `-X <it>` has a path out of USD.
+   */
+  private async pricedSymbols(
+    userId: string,
+    displayCurrency?: string
+  ): Promise<string[]> {
+    const [held, mappings, setting] = await Promise.all([
+      this.listNormalizedSymbolsForUser(userId),
+      this.deps.mappingRepo.mapForUser(userId),
+      new UserSettingRepository(this.deps.db).get(userId),
+    ]);
+    const display = [
+      setting?.baseCurrency ?? env.DEFAULT_CURRENCY,
+      displayCurrency,
+    ].map((currency) => (currency ? normalizeCommoditySymbol(currency) : null));
+    const symbols = new Set(
+      [...held, ...mappings.keys(), ...display].filter(
+        (symbol): symbol is string => symbol !== null && symbol !== 'USD'
+      )
+    );
+    return [...symbols];
   }
 
   private async listUsers(): Promise<string[]> {
@@ -585,50 +648,6 @@ export class PriceService {
       if (sym) out.add(sym);
     }
     return Array.from(out);
-  }
-
-  /**
-   * Ensure every in-use symbol has a mapping row. Symbols with no row are
-   * auto-classified and persisted as source='auto'. Existing rows (auto or
-   * user) are left untouched so a user override is never clobbered.
-   */
-  private async ensureMappings(
-    userId: string,
-    symbols: string[]
-  ): Promise<Map<string, CommodityMapping>> {
-    const existing = await this.deps.mappingRepo.mapForUser(userId);
-    const missing = symbols.filter((s) => !existing.has(s));
-    if (missing.length === 0) return existing;
-    const coinMap = await getCoinSymbolMap();
-    const rows = missing.map((symbol) => {
-      const { kind, providerId } = classifyCommodity(symbol, coinMap);
-      return { userId, symbol, kind, providerId, source: 'auto' as const };
-    });
-    await this.deps.mappingRepo.upsertMany(rows);
-    return this.deps.mappingRepo.mapForUser(userId);
-  }
-
-  private planFromMappings(
-    mappings: Iterable<CommodityMapping>,
-    into: FetchPlan,
-    seen: Set<string>
-  ): void {
-    for (const m of mappings) {
-      if (m.kind === 'crypto' && m.providerId) {
-        const key = `c:${m.symbol}`;
-        if (!seen.has(key)) {
-          seen.add(key);
-          into.crypto.push({ symbol: m.symbol, id: m.providerId });
-        }
-      } else if (m.kind === 'fiat' && m.providerId) {
-        const key = `f:${m.symbol}`;
-        if (!seen.has(key)) {
-          seen.add(key);
-          into.fiat.push({ symbol: m.symbol, code: m.providerId });
-        }
-      }
-      // kind === 'manual' → skipped: user supplies the price.
-    }
   }
 
   /** Latest known price for every held commodity, with provenance and staleness. */
@@ -867,22 +886,5 @@ export class PriceService {
         ? { ...row, price: hit.price, quote: base }
         : { ...row, price: null, quote: null };
     });
-  }
-
-  private async maybeMigrateLegacyFiles(users: string[]): Promise<void> {
-    for (const userId of users) {
-      const layout = await this.deps.journalRepo.ensureLayout(userId);
-      const target = path.join(layout.dir, PRICE_DB_NAME);
-      let text: string;
-      try {
-        text = await fs.readFile(target, 'utf-8');
-      } catch {
-        continue; // no existing file → nothing to migrate
-      }
-      if (hasGeneratedBanner(text)) continue;
-      const rows = parseLegacyPriceDb(text);
-      if (rows.length === 0) continue;
-      await this.deps.commodityRepo.insert(rows);
-    }
   }
 }
