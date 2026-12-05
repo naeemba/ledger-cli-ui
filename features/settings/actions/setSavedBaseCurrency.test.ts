@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const requireUser = vi.fn();
 const saveBaseCurrency = vi.fn();
 const revalidatePath = vi.fn();
-const refreshUser = vi.fn();
+const priceDisplayCurrency = vi.fn();
 
 vi.mock('@/lib/auth/require-user', () => ({
   requireUser: () => requireUser(),
@@ -23,7 +23,7 @@ vi.mock('@/lib/settings', () => ({
 
 vi.mock('@/lib/prices', () => ({
   priceService: {
-    priceDisplayCurrency: (...a: unknown[]) => refreshUser(...a),
+    priceDisplayCurrency: (...a: unknown[]) => priceDisplayCurrency(...a),
   },
 }));
 
@@ -35,7 +35,7 @@ beforeEach(() => {
   requireUser.mockReset();
   saveBaseCurrency.mockReset();
   revalidatePath.mockReset();
-  refreshUser.mockReset();
+  priceDisplayCurrency.mockReset();
 });
 
 describe('setSavedBaseCurrencyAction', () => {
@@ -47,7 +47,7 @@ describe('setSavedBaseCurrencyAction', () => {
     expect(result).toEqual({ ok: true });
     expect(saveBaseCurrency).toHaveBeenCalledWith('alice', 'EUR');
     // The new currency is priced and the price file rebuilt without an import.
-    expect(refreshUser).toHaveBeenCalledWith('alice', 'EUR');
+    expect(priceDisplayCurrency).toHaveBeenCalledWith('alice', 'EUR');
     expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
   });
 
@@ -59,6 +59,6 @@ describe('setSavedBaseCurrencyAction', () => {
     const result = await setSavedBaseCurrencyAction('');
     expect(result.ok).toBe(false);
     expect(saveBaseCurrency).not.toHaveBeenCalled();
-    expect(refreshUser).not.toHaveBeenCalled();
+    expect(priceDisplayCurrency).not.toHaveBeenCalled();
   });
 });

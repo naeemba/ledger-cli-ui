@@ -436,16 +436,29 @@ export class PriceService {
 
   /**
    * Price a display currency the user just picked. Only a currency with no
-   * mapping row yet needs a provider call: a mapped one is already in the
-   * price file and the daily run keeps its leg current, and USD is the
-   * pricing base. Skipping those keeps a currency toggle off the provider.
+   * stored leg yet needs a provider call: one already fetched is in the price
+   * file and the daily run keeps it current, and USD is the pricing base.
+   * Skipping those keeps a currency toggle off the provider. The gate is the
+   * stored leg, not the mapping row: `refreshUser` writes the row before it
+   * fetches, so a failed first fetch leaves a row with no price behind, and a
+   * later switch must try again.
    */
   async priceDisplayCurrency(userId: string, currency: string): Promise<void> {
     const symbol = normalizeCommoditySymbol(currency);
     if (!symbol || symbol === 'USD') return;
-    const mappings = await this.deps.mappingRepo.mapForUser(userId);
-    if (mappings.has(symbol)) return;
+    if (await this.hasStoredLeg(symbol)) return;
     await this.refreshUser(userId, currency);
+  }
+
+  /** A fetched price for `symbol`: a `USDT → <fiat>` pivot leg or a crypto's own row. */
+  private async hasStoredLeg(symbol: string): Promise<boolean> {
+    const [quotedIn, own] = await Promise.all([
+      this.deps.commodityRepo.listForQuote(symbol),
+      this.deps.commodityRepo.listBySymbol(symbol),
+    ]);
+    return (
+      own.length > 0 || quotedIn.some((row) => row.symbol === PIVOT_SYMBOL)
+    );
   }
 
   private async storeQuotes(quotes: PriceQuote[]): Promise<void> {

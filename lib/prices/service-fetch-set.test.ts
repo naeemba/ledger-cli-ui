@@ -227,7 +227,7 @@ describe('PriceService fetch set', () => {
     expect(await priceFile('kim')).toMatch(/BTC 90000(\.0+)? USD/);
   });
 
-  it('skips the provider when switching to a currency that is already mapped', async () => {
+  it('skips the provider when switching to a currency already priced', async () => {
     await seedUser(
       'lee',
       '2026/12/01 Open\n  Assets:Wallet  1 BTC\n  Equity\n',
@@ -236,6 +236,15 @@ describe('PriceService fetch set', () => {
     await seedMapping('lee', [
       { symbol: 'EUR', kind: 'fiat', providerId: 'eur' },
     ]);
+    await new CommodityPriceRepository(ctx.db).insert([
+      {
+        symbol: 'USDT',
+        quote: 'EUR',
+        price: 0.9,
+        fetchedAt: new Date('2026-12-01T06:00:00Z'),
+        fetchedDate: '2026-12-01',
+      },
+    ]);
     const spy = mockProvider({ tether: { usd: 1, eur: 0.9 } });
 
     await service.priceDisplayCurrency('lee', 'EUR');
@@ -243,6 +252,23 @@ describe('PriceService fetch set', () => {
     expect(priceRequests(spy)).toBe('');
 
     await service.priceDisplayCurrency('lee', 'AUD');
+    expect(priceRequests(spy)).toContain('aud');
+  });
+
+  it('asks the provider again for a mapped currency whose first fetch failed', async () => {
+    // A failed first pick leaves the mapping row with no stored leg; a later
+    // switch must retry rather than trust the row.
+    await seedUser(
+      'ida',
+      '2026/12/01 Open\n  Assets:Wallet  1 BTC\n  Equity\n',
+      'USD'
+    );
+    await seedMapping('ida', [
+      { symbol: 'AUD', kind: 'fiat', providerId: 'aud' },
+    ]);
+    const spy = mockProvider({ tether: { usd: 1, aud: 1.5 } });
+
+    await service.priceDisplayCurrency('ida', 'AUD');
     expect(priceRequests(spy)).toContain('aud');
   });
 

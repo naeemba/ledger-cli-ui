@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const cookieSet = vi.fn();
 const revalidatePath = vi.fn();
-const refreshUser = vi.fn();
+const priceDisplayCurrency = vi.fn();
 const getOptionalUser = vi.fn();
 const rateLimit = vi.fn();
 
@@ -16,7 +16,7 @@ vi.mock('next/cache', () => ({
 
 vi.mock('@/lib/prices', () => ({
   priceService: {
-    priceDisplayCurrency: (...a: unknown[]) => refreshUser(...a),
+    priceDisplayCurrency: (...a: unknown[]) => priceDisplayCurrency(...a),
   },
 }));
 
@@ -42,7 +42,7 @@ vi.mock('@/lib/settings', () => ({
 beforeEach(() => {
   cookieSet.mockReset();
   revalidatePath.mockReset();
-  refreshUser.mockReset();
+  priceDisplayCurrency.mockReset();
   getOptionalUser.mockReset().mockResolvedValue({ id: 'alice' });
   rateLimit.mockReset().mockReturnValue({ allowed: true });
 });
@@ -63,7 +63,7 @@ describe('setSessionBaseCurrencyAction', () => {
       })
     );
     expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
-    expect(refreshUser).toHaveBeenCalledWith('alice', 'EUR');
+    expect(priceDisplayCurrency).toHaveBeenCalledWith('alice', 'EUR');
   });
 
   it('switches without a price fetch when over the rate limit', async () => {
@@ -73,7 +73,7 @@ describe('setSessionBaseCurrencyAction', () => {
     const result = await setSessionBaseCurrencyAction('EUR');
     expect(result).toEqual({ ok: true });
     expect(cookieSet).toHaveBeenCalled();
-    expect(refreshUser).not.toHaveBeenCalled();
+    expect(priceDisplayCurrency).not.toHaveBeenCalled();
   });
 
   it('rejects an invalid value without writing the cookie', async () => {
