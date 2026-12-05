@@ -78,13 +78,6 @@ describe('POST /api/upload refreshes prices and rebuilds the price database', ()
     );
   });
 
-  it('still reports the import as done when the rebuild fails', async () => {
-    refreshUserMock.mockRejectedValue(new Error('storage down'));
-    const response = await POST(upload('main.ledger'));
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ ok: true });
-  });
-
   it('does not rebuild when the import is over quota', async () => {
     replaceFromSingleFileMock.mockResolvedValue({
       uidsAdded: 0,

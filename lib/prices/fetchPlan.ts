@@ -37,7 +37,7 @@ export const addUserToPlan = async (
   userId: string,
   symbols: string[],
   into: FetchPlan,
-  seen: Set<string>
+  seen = new Set<string>()
 ): Promise<void> => {
   const mappings = await ensureMappings(mappingRepo, userId, symbols);
   for (const symbol of symbols) {

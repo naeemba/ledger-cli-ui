@@ -24,8 +24,8 @@ const BaseCurrencyBanner = async () => {
         Some amounts couldn&apos;t be converted to <strong>{base}</strong>.
         Missing exchange rates from: <strong>{unconverted.join(', ')}</strong>.
         Affected reports show original currencies inline. Fetched rates update
-        daily at {hour}:00 UTC; for a currency the price provider doesn&apos;t
-        cover, add a manual rate on the{' '}
+        daily at {hour}:00 server time; for a currency the price provider
+        doesn&apos;t cover, add a manual rate on the{' '}
         <Link href="/prices" className="underline">
           Prices
         </Link>{' '}

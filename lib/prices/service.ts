@@ -137,11 +137,19 @@ export class PriceService {
     return this.deps.runRepo.latest();
   }
 
-  regenerateUserPriceDb(userId: string): Promise<void> {
-    return storePriceDb(userId, () => this.writeUserPriceDb(userId));
+  regenerateUserPriceDb(
+    userId: string,
+    displayCurrency?: string
+  ): Promise<void> {
+    return storePriceDb(userId, () =>
+      this.writeUserPriceDb(userId, displayCurrency)
+    );
   }
 
-  private async writeUserPriceDb(userId: string): Promise<void> {
+  private async writeUserPriceDb(
+    userId: string,
+    displayCurrency?: string
+  ): Promise<void> {
     const layout = await this.deps.journalRepo.ensureLayout(userId);
     const base = await this.resolveBaseCurrency(userId);
     const all = await this.deps.commodityRepo.listForQuote(base);
@@ -158,7 +166,9 @@ export class PriceService {
     const canonical = (symbol: string): string =>
       aliasMap.get(symbol) ?? symbol;
 
-    const userSymbols = new Set(await this.pricedSymbols(userId));
+    const userSymbols = new Set(
+      await this.pricedSymbols(userId, displayCurrency)
+    );
     // Match on the canonical symbol: a stored alias-symbol row still belongs to
     // a journal that only ever names the canonical commodity. Normalize the
     // canonical name before the membership test — `userSymbols` is upper-cased
@@ -175,9 +185,9 @@ export class PriceService {
     // Fiat has no direct `<fiat> → USD` row; it is priced by the Tether pivot.
     // Include the `USDT → USD` anchor plus a `USDT → <fiat>` leg for every
     // priced fiat (held or display currency) so ledger can bridge
-    // `<fiat> → USDT → USD`, and `-X <display fiat>` back out of USD. These rows are kept
-    // regardless of whether USDT itself is a held commodity (it usually is not),
-    // so the userSymbols filter above cannot be reused here.
+    // `<fiat> → USDT → USD`, and `-X <display fiat>` back out of USD. These
+    // rows are kept regardless of whether USDT itself is a held commodity (it
+    // usually is not), so the userSymbols filter above cannot be reused here.
     const normalizedBase = normalizeCommoditySymbol(base) ?? base;
     const pivotAll = await this.deps.commodityRepo.listBySymbol(PIVOT_SYMBOL);
     const isBaseQuote = (quote: string): boolean =>
@@ -406,20 +416,16 @@ export class PriceService {
     try {
       const symbols = await this.pricedSymbols(userId, displayCurrency);
       const plan: FetchPlan = { crypto: [], fiat: [] };
-      await addUserToPlan(
-        this.deps.mappingRepo,
-        userId,
-        symbols,
-        plan,
-        new Set()
-      );
+      await addUserToPlan(this.deps.mappingRepo, userId, symbols, plan);
       await this.storeQuotes((await fetchPricesUsd(plan)).quotes);
     } catch (error) {
       log.warn({ err: error }, 'per-user price fetch failed');
     }
-    await this.regenerateUserPriceDb(userId).catch((error: unknown) => {
-      log.error({ err: error }, 'per-user price database rebuild failed');
-    });
+    await this.regenerateUserPriceDb(userId, displayCurrency).catch(
+      (error: unknown) => {
+        log.error({ err: error }, 'per-user price database rebuild failed');
+      }
+    );
   }
 
   private async storeQuotes(quotes: PriceQuote[]): Promise<void> {
