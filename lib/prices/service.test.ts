@@ -73,6 +73,7 @@ describe('PriceService.refreshAll', () => {
       journalRepo: new JournalRepository(ctx.db),
       manualRepo: new ManualPriceRepository(ctx.db),
       mappingRepo: new CommodityMappingRepository(ctx.db),
+      settingRepo: new UserSettingRepository(ctx.db),
     });
   });
 
@@ -422,6 +423,7 @@ describe('PriceService manual prices', () => {
       journalRepo: new JournalRepository(ctx.db),
       manualRepo: new ManualPriceRepository(ctx.db),
       mappingRepo: new CommodityMappingRepository(ctx.db),
+      settingRepo: new UserSettingRepository(ctx.db),
     });
 
   beforeEach(async () => {
@@ -556,6 +558,7 @@ describe('PriceService known-price reads', () => {
       journalRepo: new JournalRepository(ctx.db),
       manualRepo: new ManualPriceRepository(ctx.db),
       mappingRepo: new CommodityMappingRepository(ctx.db),
+      settingRepo: new UserSettingRepository(ctx.db),
     });
   });
 
@@ -635,6 +638,7 @@ describe('PriceService.listKnownPrices', () => {
       journalRepo: new JournalRepository(ctx.db),
       manualRepo: new ManualPriceRepository(ctx.db),
       mappingRepo: new CommodityMappingRepository(ctx.db),
+      settingRepo: new UserSettingRepository(ctx.db),
     });
   });
 
@@ -822,6 +826,7 @@ describe('PriceService.listKnownPricesInBase', () => {
       journalRepo: new JournalRepository(ctx.db),
       manualRepo: new ManualPriceRepository(ctx.db),
       mappingRepo: new CommodityMappingRepository(ctx.db),
+      settingRepo: new UserSettingRepository(ctx.db),
     });
   });
 

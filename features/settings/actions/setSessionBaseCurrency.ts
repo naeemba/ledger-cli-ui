@@ -1,5 +1,8 @@
 'use server';
 
+import { getOptionalUser } from '@/lib/auth/require-user';
+import { priceService } from '@/lib/prices';
+import { rateLimit, WRITE } from '@/lib/rate-limit';
 import { baseCurrencySchema, COOKIE_NAME } from '@/lib/settings';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
@@ -22,6 +25,14 @@ export const setSessionBaseCurrencyAction = async (
     httpOnly: false,
     path: '/',
   });
+  // Same as saving a default: price the currency and rebuild the price file
+  // so `-X` has a path to it. Rate-limited, since a first-time currency is a
+  // provider call; over the limit the switch still applies with the prices on
+  // file.
+  const user = await getOptionalUser();
+  if (user && rateLimit(WRITE, user.id).allowed) {
+    await priceService.priceDisplayCurrency(user.id, parsed.data);
+  }
   revalidatePath('/', 'layout');
   return { ok: true };
 };

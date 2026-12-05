@@ -3,7 +3,7 @@ import { POST } from './route';
 
 const replaceFromSingleFileMock = vi.fn();
 const replaceFromZipMock = vi.fn();
-const regenerateUserPriceDbMock = vi.fn();
+const refreshUserMock = vi.fn();
 
 vi.mock('@/lib/auth/require-user', () => ({
   requireUser: vi.fn(async () => ({ id: 'alice' })),
@@ -29,9 +29,11 @@ vi.mock('@/lib/journal', () => ({
 }));
 vi.mock('@/lib/prices', () => ({
   priceService: {
-    regenerateUserPriceDb: (...args: unknown[]) =>
-      regenerateUserPriceDbMock(...args),
+    refreshUser: (...args: unknown[]) => refreshUserMock(...args),
   },
+}));
+vi.mock('@/lib/settings', () => ({
+  getBaseCurrency: vi.fn(async () => 'AUD'),
 }));
 
 const upload = (name: string) => {
@@ -50,36 +52,30 @@ beforeEach(() => {
     fileCount: 1,
     uidsAdded: 0,
   });
-  regenerateUserPriceDbMock.mockResolvedValue(undefined);
+  refreshUserMock.mockResolvedValue(undefined);
 });
 afterEach(() => vi.clearAllMocks());
 
-describe('POST /api/upload rebuilds the price database', () => {
-  // An import wipes the journal folder and its generated price file. Without a
-  // rebuild, a USD view of a foreign-currency balance stays unconverted.
+describe('POST /api/upload refreshes prices and rebuilds the price database', () => {
+  // An import wipes the journal folder and its generated price file, and can
+  // bring commodities nothing has priced yet. Without a refresh, a view in the
+  // display currency stays unconverted until the next daily run.
   it('after a single-file import', async () => {
     const response = await POST(upload('main.ledger'));
     expect(response.status).toBe(200);
-    expect(regenerateUserPriceDbMock).toHaveBeenCalledWith('alice');
-    expect(
-      regenerateUserPriceDbMock.mock.invocationCallOrder[0]
-    ).toBeGreaterThan(replaceFromSingleFileMock.mock.invocationCallOrder[0]);
+    expect(refreshUserMock).toHaveBeenCalledWith('alice', 'AUD');
+    expect(refreshUserMock.mock.invocationCallOrder[0]).toBeGreaterThan(
+      replaceFromSingleFileMock.mock.invocationCallOrder[0]
+    );
   });
 
   it('after a zip import', async () => {
     const response = await POST(upload('journal.zip'));
     expect(response.status).toBe(200);
-    expect(regenerateUserPriceDbMock).toHaveBeenCalledWith('alice');
-    expect(
-      regenerateUserPriceDbMock.mock.invocationCallOrder[0]
-    ).toBeGreaterThan(replaceFromZipMock.mock.invocationCallOrder[0]);
-  });
-
-  it('still reports the import as done when the rebuild fails', async () => {
-    regenerateUserPriceDbMock.mockRejectedValue(new Error('storage down'));
-    const response = await POST(upload('main.ledger'));
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ ok: true });
+    expect(refreshUserMock).toHaveBeenCalledWith('alice', 'AUD');
+    expect(refreshUserMock.mock.invocationCallOrder[0]).toBeGreaterThan(
+      replaceFromZipMock.mock.invocationCallOrder[0]
+    );
   });
 
   it('does not rebuild when the import is over quota', async () => {
@@ -89,6 +85,6 @@ describe('POST /api/upload rebuilds the price database', () => {
     });
     const response = await POST(upload('main.ledger'));
     expect(response.status).toBe(413);
-    expect(regenerateUserPriceDbMock).not.toHaveBeenCalled();
+    expect(refreshUserMock).not.toHaveBeenCalled();
   });
 });

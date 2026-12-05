@@ -1,4 +1,9 @@
-import type { CommodityPriceRow } from './formatter';
+import { promises as fs } from 'fs';
+import path from 'path';
+import { hasGeneratedBanner, type CommodityPriceRow } from './formatter';
+import type { CommodityPriceRepository } from './repository';
+import { PRICE_DB_NAME } from '@/lib/journal/layout';
+import type { JournalRepository } from '@/lib/journal/repository';
 
 const LINE_RE =
   /^P\s+(\d{4})[/-](\d{2})[/-](\d{2})(?:\s+(\d{2}):(\d{2}):(\d{2}))?\s+(\S+)\s+([0-9.]+)\s+(\S+)\s*$/;
@@ -50,4 +55,29 @@ export const parseLegacyPriceDb = (
     });
   }
   return out;
+};
+
+/**
+ * Import each user's hand-kept `price-db.ledger` (one without the generated
+ * banner) into commodity_price, so its prices survive the switch to the
+ * generated file.
+ */
+export const migrateLegacyPriceFiles = async (
+  journalRepository: JournalRepository,
+  commodityRepository: CommodityPriceRepository,
+  users: string[]
+): Promise<void> => {
+  for (const userId of users) {
+    const layout = await journalRepository.ensureLayout(userId);
+    let text: string;
+    try {
+      text = await fs.readFile(path.join(layout.dir, PRICE_DB_NAME), 'utf-8');
+    } catch {
+      continue; // no existing file → nothing to migrate
+    }
+    if (hasGeneratedBanner(text)) continue;
+    const rows = parseLegacyPriceDb(text);
+    if (rows.length === 0) continue;
+    await commodityRepository.insert(rows);
+  }
 };

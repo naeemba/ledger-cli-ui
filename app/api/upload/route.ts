@@ -6,6 +6,7 @@ import { journalQuotaMb, getJournalDirSize } from '@/lib/journal/quota';
 import { createLogger } from '@/lib/log';
 import { priceService } from '@/lib/prices';
 import { rateLimit, UPLOAD } from '@/lib/rate-limit';
+import { getBaseCurrency } from '@/lib/settings';
 import { NextResponse, type NextRequest } from 'next/server';
 
 const log = createLogger('upload');
@@ -16,14 +17,13 @@ const MAX_BYTES = 25 * 1024 * 1024;
 
 /**
  * An import wipes the journal folder, the generated price file with it, and the
- * push that follows deletes the stored copy. Rebuild it from the saved prices
- * so a USD view still converts. A failed rebuild is logged, not thrown: the
- * import itself worked, and the nightly job rebuilds the file anyway.
+ * push that follows deletes the stored copy. Fetch prices for what the import
+ * brought in (a commodity it introduced has none yet) and for the display
+ * currency, then rebuild the file. refreshUser logs a failure rather than
+ * throwing: the import itself worked, and the nightly job rebuilds anyway.
  */
-const rebuildPriceDb = (userId: string): Promise<void> =>
-  priceService.regenerateUserPriceDb(userId).catch((error: unknown) => {
-    log.error({ err: error }, 'price database rebuild after import failed');
-  });
+const rebuildPriceDb = async (userId: string): Promise<void> =>
+  priceService.refreshUser(userId, await getBaseCurrency());
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   const user = await requireUser();
