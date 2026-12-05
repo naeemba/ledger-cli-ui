@@ -16,10 +16,10 @@ const BaseCurrencyBanner = async () => {
 
   if (unconverted.length === 0) return null;
   // The daily job only runs when the scheduler is on; otherwise rates move
-  // only on an import or a currency change.
+  // only on an import or a switch to a currency not priced yet.
   const refreshNote = env.PRICE_REFRESH_ENABLED
     ? `Fetched rates update daily at ${String(env.PRICE_REFRESH_HOUR).padStart(2, '0')}:00 server time`
-    : 'Fetched rates update when you import or change currency';
+    : 'Fetched rates update when you import, or when you switch to a currency not priced yet';
 
   return (
     <Alert className="mx-auto mt-4 w-full max-w-7xl">

@@ -427,11 +427,7 @@ export class PriceService {
     } catch (error) {
       log.warn({ err: error }, 'per-user price fetch failed');
     }
-    await this.regenerateUserPriceDb(userId, displayCurrency).catch(
-      (error: unknown) => {
-        log.error({ err: error }, 'per-user price database rebuild failed');
-      }
-    );
+    await this.rebuildQuietly(userId, displayCurrency);
   }
 
   /**
@@ -443,14 +439,31 @@ export class PriceService {
    * `refreshUser` writes it before it fetches and a failed fetch leaves a row
    * with no price. The stored leg alone is not enough either: prices are
    * shared across users, so another user's leg never reaches this user's file
-   * without this user's own row and a rebuild.
+   * without this user's own row and a rebuild. The skip path still rebuilds
+   * (no provider call): a leg another user stored after this user's own fetch
+   * failed only reaches this user's file through a rebuild.
    */
   async priceDisplayCurrency(userId: string, currency: string): Promise<void> {
     const symbol = normalizeCommoditySymbol(currency);
     if (!symbol || symbol === 'USD') return;
     const mappings = await this.deps.mappingRepo.mapForUser(userId);
-    if (mappings.has(symbol) && (await this.hasStoredLeg(symbol))) return;
+    if (mappings.has(symbol) && (await this.hasStoredLeg(symbol))) {
+      await this.rebuildQuietly(userId, currency);
+      return;
+    }
     await this.refreshUser(userId, currency);
+  }
+
+  /** Rebuild a user's price file, logging rather than throwing on failure. */
+  private async rebuildQuietly(
+    userId: string,
+    displayCurrency?: string
+  ): Promise<void> {
+    await this.regenerateUserPriceDb(userId, displayCurrency).catch(
+      (error: unknown) => {
+        log.error({ err: error }, 'per-user price database rebuild failed');
+      }
+    );
   }
 
   /** A fetched price for `symbol`: a `USDT → <fiat>` pivot leg or a crypto's own row. */

@@ -302,6 +302,56 @@ describe('PriceService fetch set', () => {
     expect(await unconvertedIn('bob', 'AUD')).toEqual([]);
   });
 
+  it('rebuilds on a skipped switch so a leg stored after a failed fetch lands', async () => {
+    // ann's first AUD fetch fails; another user then stores USDT → AUD. Her
+    // next switch skips the provider but must still rebuild her file.
+    await seedUser(
+      'ann',
+      '2026/12/01 Open\n  Assets:Wallet  1 BTC\n  Equity\n',
+      'USD'
+    );
+    await seedMapping('ann', [
+      { symbol: 'BTC', kind: 'crypto', providerId: 'bitcoin' },
+      { symbol: 'AUD', kind: 'fiat', providerId: 'aud' },
+    ]);
+    const prices = new CommodityPriceRepository(ctx.db);
+    await prices.insert([
+      {
+        symbol: 'BTC',
+        quote: 'USD',
+        price: 90000,
+        fetchedAt: new Date('2026-12-01T06:00:00Z'),
+        fetchedDate: '2026-12-01',
+      },
+    ]);
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('rate limited'));
+    await service.refreshUser('ann', 'AUD');
+    expect(await unconvertedIn('ann', 'AUD')).toEqual(['BTC']);
+    vi.restoreAllMocks();
+
+    await prices.insert([
+      {
+        symbol: 'USDT',
+        quote: 'USD',
+        price: 1,
+        fetchedAt: new Date('2026-12-01T07:00:00Z'),
+        fetchedDate: '2026-12-01',
+      },
+      {
+        symbol: 'USDT',
+        quote: 'AUD',
+        price: 1.5,
+        fetchedAt: new Date('2026-12-01T07:00:00Z'),
+        fetchedDate: '2026-12-01',
+      },
+    ]);
+    const spy = mockProvider({});
+
+    await service.priceDisplayCurrency('ann', 'AUD');
+    expect(priceRequests(spy)).toBe('');
+    expect(await unconvertedIn('ann', 'AUD')).toEqual([]);
+  });
+
   it('keeps a session-only display currency priced after a later rebuild', async () => {
     // The session currency lives in a cookie the daily job never sees; its
     // mapping row is what keeps its leg in the file after the next rebuild.
