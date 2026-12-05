@@ -15,7 +15,9 @@ vi.mock('next/cache', () => ({
 }));
 
 vi.mock('@/lib/prices', () => ({
-  priceService: { refreshUser: (...a: unknown[]) => refreshUser(...a) },
+  priceService: {
+    priceDisplayCurrency: (...a: unknown[]) => refreshUser(...a),
+  },
 }));
 
 vi.mock('@/lib/auth/require-user', () => ({

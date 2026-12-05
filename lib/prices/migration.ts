@@ -63,12 +63,12 @@ export const parseLegacyPriceDb = (
  * generated file.
  */
 export const migrateLegacyPriceFiles = async (
-  journalRepo: JournalRepository,
-  commodityRepo: CommodityPriceRepository,
+  journalRepository: JournalRepository,
+  commodityRepository: CommodityPriceRepository,
   users: string[]
 ): Promise<void> => {
   for (const userId of users) {
-    const layout = await journalRepo.ensureLayout(userId);
+    const layout = await journalRepository.ensureLayout(userId);
     let text: string;
     try {
       text = await fs.readFile(path.join(layout.dir, PRICE_DB_NAME), 'utf-8');
@@ -78,6 +78,6 @@ export const migrateLegacyPriceFiles = async (
     if (hasGeneratedBanner(text)) continue;
     const rows = parseLegacyPriceDb(text);
     if (rows.length === 0) continue;
-    await commodityRepo.insert(rows);
+    await commodityRepository.insert(rows);
   }
 };

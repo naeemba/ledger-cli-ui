@@ -11,11 +11,11 @@ import type { CommodityMapping } from '@/db/schema';
  * user) are left untouched so a user override is never clobbered.
  */
 const ensureMappings = async (
-  mappingRepo: CommodityMappingRepository,
+  mappingRepository: CommodityMappingRepository,
   userId: string,
   symbols: string[]
 ): Promise<Map<string, CommodityMapping>> => {
-  const existing = await mappingRepo.mapForUser(userId);
+  const existing = await mappingRepository.mapForUser(userId);
   const missing = symbols.filter((s) => !existing.has(s));
   if (missing.length === 0) return existing;
   const coinMap = await getCoinSymbolMap();
@@ -23,8 +23,8 @@ const ensureMappings = async (
     const { kind, providerId } = classifyCommodity(symbol, coinMap);
     return { userId, symbol, kind, providerId, source: 'auto' as const };
   });
-  await mappingRepo.upsertMany(rows);
-  return mappingRepo.mapForUser(userId);
+  await mappingRepository.upsertMany(rows);
+  return mappingRepository.mapForUser(userId);
 };
 
 /**
@@ -33,23 +33,23 @@ const ensureMappings = async (
  * A manual-kind symbol is skipped: the user supplies its price.
  */
 export const addUserToPlan = async (
-  mappingRepo: CommodityMappingRepository,
+  mappingRepository: CommodityMappingRepository,
   userId: string,
   symbols: string[],
   into: FetchPlan,
   seen = new Set<string>()
 ): Promise<void> => {
-  const mappings = await ensureMappings(mappingRepo, userId, symbols);
+  const mappings = await ensureMappings(mappingRepository, userId, symbols);
   for (const symbol of symbols) {
-    const m = mappings.get(symbol);
-    if (!m?.providerId || m.kind === 'manual') continue;
-    const key = `${m.kind}:${m.symbol}`;
+    const mapping = mappings.get(symbol);
+    if (!mapping?.providerId || mapping.kind === 'manual') continue;
+    const key = `${mapping.kind}:${mapping.symbol}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    if (m.kind === 'crypto') {
-      into.crypto.push({ symbol: m.symbol, id: m.providerId });
-    } else if (m.kind === 'fiat') {
-      into.fiat.push({ symbol: m.symbol, code: m.providerId });
+    if (mapping.kind === 'crypto') {
+      into.crypto.push({ symbol: mapping.symbol, id: mapping.providerId });
+    } else if (mapping.kind === 'fiat') {
+      into.fiat.push({ symbol: mapping.symbol, code: mapping.providerId });
     }
   }
 };

@@ -43,6 +43,7 @@ import {
 import { storePriceDb } from './storePriceDb';
 import { normalizeCommoditySymbol } from './symbols';
 import type { CommodityPrice, ManualPrice } from '@/db/schema';
+import { LockedError } from '@/lib/crypto/sessionKeys';
 import type { DbInstance } from '@/lib/db/connection';
 import { env } from '@/lib/env';
 import {
@@ -56,7 +57,7 @@ import type {
 } from '@/lib/journal/repository';
 import { verifyJournalParseable } from '@/lib/journal/verify';
 import { createLogger } from '@/lib/log';
-import { UserSettingRepository } from '@/lib/settings/repository';
+import type { UserSettingRepository } from '@/lib/settings/repository';
 import { pullLocked } from '@/lib/storage';
 import { mapWithConcurrency } from '@/utils/mapWithConcurrency';
 import { runLedgerForUser } from '@/utils/runLedgerForUser';
@@ -124,6 +125,7 @@ type Deps = {
   journalRepo: JournalRepository;
   manualRepo: ManualPriceRepository;
   mappingRepo: CommodityMappingRepository;
+  settingRepo: UserSettingRepository;
 };
 
 export class PriceService {
@@ -359,7 +361,11 @@ export class PriceService {
         // The job reads the journal from local disk, which is an empty stub
         // after a redeploy until something pulls it. Pull it first; a locked
         // encrypted journal refuses, and its mapping rows stand in for it.
-        await pullLocked(userId).catch(() => {});
+        await pullLocked(userId).catch((error: unknown) => {
+          if (!(error instanceof LockedError)) {
+            log.warn({ err: error }, 'journal pull before pricing failed');
+          }
+        });
         const symbols = await this.pricedSymbols(userId);
         await addUserToPlan(this.deps.mappingRepo, userId, symbols, plan, seen);
       }
@@ -428,14 +434,28 @@ export class PriceService {
     );
   }
 
+  /**
+   * Price a display currency the user just picked. Only a currency with no
+   * mapping row yet needs a provider call: a mapped one is already in the
+   * price file and the daily run keeps its leg current, and USD is the
+   * pricing base. Skipping those keeps a currency toggle off the provider.
+   */
+  async priceDisplayCurrency(userId: string, currency: string): Promise<void> {
+    const symbol = normalizeCommoditySymbol(currency);
+    if (!symbol || symbol === 'USD') return;
+    const mappings = await this.deps.mappingRepo.mapForUser(userId);
+    if (mappings.has(symbol)) return;
+    await this.refreshUser(userId, currency);
+  }
+
   private async storeQuotes(quotes: PriceQuote[]): Promise<void> {
     await this.deps.commodityRepo.insert(
-      quotes.map((q) => ({
-        symbol: q.symbol,
-        quote: q.quote,
-        price: q.price,
-        fetchedAt: q.fetchedAt,
-        fetchedDate: utcDate(q.fetchedAt),
+      quotes.map((quote) => ({
+        symbol: quote.symbol,
+        quote: quote.quote,
+        price: quote.price,
+        fetchedAt: quote.fetchedAt,
+        fetchedDate: utcDate(quote.fetchedAt),
       }))
     );
   }
@@ -457,7 +477,7 @@ export class PriceService {
     const [held, mappings, setting] = await Promise.all([
       this.listNormalizedSymbolsForUser(userId),
       this.deps.mappingRepo.mapForUser(userId),
-      new UserSettingRepository(this.deps.db).get(userId),
+      this.deps.settingRepo.get(userId),
     ]);
     const display = [
       setting?.baseCurrency ?? env.DEFAULT_CURRENCY,

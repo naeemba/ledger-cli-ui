@@ -26,11 +26,12 @@ export const setSessionBaseCurrencyAction = async (
     path: '/',
   });
   // Same as saving a default: price the currency and rebuild the price file
-  // so `-X` has a path to it. Rate-limited, since each switch is a provider
-  // call; over the limit the switch still applies with the prices on file.
+  // so `-X` has a path to it. Rate-limited, since a first-time currency is a
+  // provider call; over the limit the switch still applies with the prices on
+  // file.
   const user = await getOptionalUser();
   if (user && rateLimit(WRITE, user.id).allowed) {
-    await priceService.refreshUser(user.id, parsed.data);
+    await priceService.priceDisplayCurrency(user.id, parsed.data);
   }
   revalidatePath('/', 'layout');
   return { ok: true };

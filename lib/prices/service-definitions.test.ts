@@ -36,6 +36,7 @@ describe('PriceService.regenerateUserPriceDb', () => {
       journalRepo: new JournalRepository(ctx.db),
       manualRepo: new ManualPriceRepository(ctx.db),
       mappingRepo: new CommodityMappingRepository(ctx.db),
+      settingRepo: new UserSettingRepository(ctx.db),
     });
   });
 

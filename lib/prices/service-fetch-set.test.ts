@@ -110,6 +110,7 @@ describe('PriceService fetch set', () => {
       journalRepo,
       manualRepo: new ManualPriceRepository(ctx.db),
       mappingRepo: new CommodityMappingRepository(ctx.db),
+      settingRepo: new UserSettingRepository(ctx.db),
     });
   });
 
@@ -151,11 +152,11 @@ describe('PriceService fetch set', () => {
       '2026/12/01 Open\n  Assets:Wallet  10 DAI\n  Equity\n',
       'USD'
     );
-    await seedMapping('dana', [
-      { symbol: 'DAI', kind: 'crypto', providerId: 'dai' },
-    ]);
+    // No mapping row: the pulled journal is the only place DAI can come from.
     await fs.rm(getJournalDir('dana'), { recursive: true, force: true });
-    const spy = mockProvider({ dai: { usd: 1 } });
+    const spy = mockProvider({ dai: { usd: 1 } }, [
+      { id: 'dai', symbol: 'dai' },
+    ]);
 
     await service.refreshAll();
 
@@ -196,6 +197,53 @@ describe('PriceService fetch set', () => {
       providerId: 'polygon-ecosystem-token',
     });
     expect(await unconvertedIn('pat', 'USD')).toEqual([]);
+  });
+
+  it('still rebuilds the price file from stored prices when the fetch fails', async () => {
+    // The import and both currency actions rely on this never throwing: the
+    // caller's own change already worked.
+    await seedUser(
+      'kim',
+      '2026/12/01 Open\n  Assets:Wallet  1 BTC\n  Equity\n',
+      'USD'
+    );
+    await seedMapping('kim', [
+      { symbol: 'BTC', kind: 'crypto', providerId: 'bitcoin' },
+    ]);
+    const fetchedAt = new Date('2026-12-01T06:00:00Z');
+    await new CommodityPriceRepository(ctx.db).insert([
+      {
+        symbol: 'BTC',
+        quote: 'USD',
+        price: 90000,
+        fetchedAt,
+        fetchedDate: '2026-12-01',
+      },
+    ]);
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+
+    await expect(service.refreshUser('kim')).resolves.toBeUndefined();
+
+    expect(await priceFile('kim')).toMatch(/BTC 90000(\.0+)? USD/);
+  });
+
+  it('skips the provider when switching to a currency that is already mapped', async () => {
+    await seedUser(
+      'lee',
+      '2026/12/01 Open\n  Assets:Wallet  1 BTC\n  Equity\n',
+      'USD'
+    );
+    await seedMapping('lee', [
+      { symbol: 'EUR', kind: 'fiat', providerId: 'eur' },
+    ]);
+    const spy = mockProvider({ tether: { usd: 1, eur: 0.9 } });
+
+    await service.priceDisplayCurrency('lee', 'EUR');
+    await service.priceDisplayCurrency('lee', 'USD');
+    expect(priceRequests(spy)).toBe('');
+
+    await service.priceDisplayCurrency('lee', 'AUD');
+    expect(priceRequests(spy)).toContain('aud');
   });
 
   it('keeps a session-only display currency priced after a later rebuild', async () => {

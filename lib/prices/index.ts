@@ -7,6 +7,7 @@ import {
 import { PriceService } from './service';
 import { db } from '@/lib/db';
 import { journalRepository } from '@/lib/journal';
+import { userSettingRepository } from '@/lib/settings/instances';
 
 export const commodityPriceRepository = new CommodityPriceRepository(db);
 export const priceFetchRunRepository = new PriceFetchRunRepository(db);
@@ -19,6 +20,7 @@ export const priceService = new PriceService({
   journalRepo: journalRepository,
   manualRepo: manualPriceRepository,
   mappingRepo: commodityMappingRepository,
+  settingRepo: userSettingRepository,
 });
 
 export { PriceService } from './service';

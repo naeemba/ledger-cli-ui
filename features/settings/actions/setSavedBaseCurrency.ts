@@ -23,7 +23,7 @@ export const setSavedBaseCurrencyAction = async (
   await userSettingService.saveBaseCurrency(user.id, parsed.data);
   // A currency the journal does not hold has no pivot leg in the price file
   // yet, so `-X` would convert nothing. Fetch it and rebuild the file now.
-  await priceService.refreshUser(user.id, parsed.data);
+  await priceService.priceDisplayCurrency(user.id, parsed.data);
   revalidatePath('/', 'layout');
   return { ok: true };
 };
