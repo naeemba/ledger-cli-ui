@@ -55,9 +55,7 @@ export const pullToLocal = async (
   const nextManifest: Manifest = {};
   const remoteRelSet = new Set<string>();
   const resolvedRoot = path.resolve(dir) + path.sep;
-  // Looked up once, on the first ciphertext file, and reused for the rest.
-  let dek: Promise<Buffer | undefined> | undefined;
-  const getDek = () => (dek ??= getSessionDek(userId));
+  const dek = await getSessionDek(userId);
 
   for (const obj of remote) {
     const rel = relPathFromKey(userId, obj.key);
@@ -78,7 +76,7 @@ export const pullToLocal = async (
       }
     }
     const { body } = await store.get(obj.key);
-    const plaintext = await decryptFromDownload(getDek, rel, body);
+    const plaintext = decryptFromDownload(dek, rel, body);
     await fs.mkdir(path.dirname(localAbs), { recursive: true });
     await fs.writeFile(localAbs, plaintext);
   }

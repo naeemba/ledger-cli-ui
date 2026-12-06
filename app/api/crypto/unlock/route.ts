@@ -51,11 +51,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // This browser's session only: another session of the same user stays locked.
-  setSessionDek(
-    { id: session.id, userId: user.id, expiresAt: session.expiresAt },
-    dek
-  );
+  setSessionDek(session.id, user.id, dek);
   await auditService.record(user.id, {
     action: 'crypto.unlock',
     result: 'success',

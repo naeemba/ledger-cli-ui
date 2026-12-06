@@ -1,10 +1,8 @@
 import { randomBytes } from 'crypto';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { encryptFile, isCiphertext } from './fileCrypto';
 import { decryptFromDownload, encryptForUpload } from './journalCipher';
 import { LockedError } from './sessionKeys';
-
-const keyOf = (dek?: Buffer) => async () => dek;
 
 describe('journalCipher', () => {
   it('encryptForUpload encrypts when the session holds a DEK', () => {
@@ -23,30 +21,29 @@ describe('journalCipher', () => {
     );
   });
 
-  it('decryptFromDownload decrypts ciphertext when the DEK is present', async () => {
+  it('decryptFromDownload decrypts ciphertext when the DEK is present', () => {
     const dek = randomBytes(32);
     const ct = encryptFile(dek, 'main.ledger', Buffer.from('secret'));
-    const out = await decryptFromDownload(keyOf(dek), 'main.ledger', ct);
+    const out = decryptFromDownload(dek, 'main.ledger', ct);
     expect(out.toString()).toBe('secret');
   });
 
-  it('decryptFromDownload passes through plaintext bodies without a key lookup', async () => {
+  it('decryptFromDownload passes through plaintext bodies', () => {
     const pt = Buffer.from('2026/01/01 Payee\n');
-    const getDek = vi.fn(keyOf());
-    const out = await decryptFromDownload(getDek, 'main.ledger', pt);
-    expect(out.equals(pt)).toBe(true);
-    expect(getDek).not.toHaveBeenCalled();
+    expect(decryptFromDownload(undefined, 'main.ledger', pt).equals(pt)).toBe(
+      true
+    );
   });
 
-  it('decryptFromDownload throws LockedError on ciphertext with no DEK', async () => {
+  it('decryptFromDownload throws LockedError on ciphertext with no DEK', () => {
     const ct = encryptFile(
       randomBytes(32),
       'main.ledger',
       Buffer.from('secret')
     );
-    await expect(
-      decryptFromDownload(keyOf(), 'main.ledger', ct)
-    ).rejects.toThrow(LockedError);
+    expect(() => decryptFromDownload(undefined, 'main.ledger', ct)).toThrow(
+      LockedError
+    );
   });
 
   it('encryptForUpload does not re-wrap already-ciphertext bytes', () => {

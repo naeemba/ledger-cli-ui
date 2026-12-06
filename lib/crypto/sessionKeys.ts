@@ -5,20 +5,16 @@ import { unstable_rethrow } from 'next/navigation';
 /**
  * How long an unlocked session keeps its key with no request touching it.
  * Every read of the key (a page load, a save) restarts the clock, so working
- * in the app never locks it; a tab left open overnight does. The session's own
- * expiry is the hard cap on top of this.
+ * in the app never locks it; a tab left open overnight does. An expired or
+ * revoked session never reaches its key at all: better-auth stops returning it.
  */
 export const SESSION_KEY_IDLE_MS = 2 * 60 * 60 * 1000;
 
 type SessionKey = {
   userId: string;
   dek: Buffer;
-  expiresAt: number;
   lastUsedAt: number;
 };
-
-/** The auth session a key belongs to: unlocking one browser unlocks only it. */
-export type KeySession = { id: string; userId: string; expiresAt: Date };
 
 // The in-RAM DEK store MUST live on `globalThis`, not in a plain module-level
 // `const`. Next.js evaluates this module in separate instances per server
@@ -45,9 +41,9 @@ export class LockedError extends Error {
 }
 
 const isStale = (key: SessionKey, now: number): boolean =>
-  now >= key.expiresAt || now - key.lastUsedAt >= SESSION_KEY_IDLE_MS;
+  now - key.lastUsedAt >= SESSION_KEY_IDLE_MS;
 
-// A revoked session's key is already unreachable (the lookup needs better-auth
+// An ended session's key is already unreachable (the lookup needs better-auth
 // to return that session), so this only frees the memory.
 const dropStale = (now: number): void => {
   for (const [sessionId, key] of keys) {
@@ -55,18 +51,18 @@ const dropStale = (now: number): void => {
   }
 };
 
-export const setSessionDek = (session: KeySession, dek: Buffer): void => {
+/** Unlock one auth session: another session of the same user stays locked. */
+export const setSessionDek = (
+  sessionId: string,
+  userId: string,
+  dek: Buffer
+): void => {
   if (dek.length !== DEK_BYTES) {
     throw new Error(`DEK must be ${DEK_BYTES} bytes, got ${dek.length}`);
   }
   const now = Date.now();
   dropStale(now);
-  keys.set(session.id, {
-    userId: session.userId,
-    dek: Buffer.from(dek), // defensive copy
-    expiresAt: session.expiresAt.getTime(),
-    lastUsedAt: now,
-  });
+  keys.set(sessionId, { userId, dek: Buffer.from(dek), lastUsedAt: now }); // defensive copy
 };
 
 /**
@@ -95,7 +91,6 @@ export const getSessionDek = async (
     return undefined;
   }
   key.lastUsedAt = now;
-  key.expiresAt = new Date(current.session.expiresAt).getTime(); // the session slides
   return key.dek;
 };
 

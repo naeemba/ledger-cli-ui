@@ -20,16 +20,14 @@ export const encryptForUpload = (
 /**
  * Decrypt a downloaded journal file IFF it carries the LEJ1 envelope. Plaintext
  * bodies (legacy / mid-migration) pass through untouched. Ciphertext with no
- * session DEK is a locked read → LockedError. `getDek` is only called for
- * ciphertext, so a plaintext journal never looks up the session.
+ * session DEK is a locked read → LockedError.
  */
-export const decryptFromDownload = async (
-  getDek: () => Promise<Buffer | undefined>,
+export const decryptFromDownload = (
+  dek: Buffer | undefined,
   relPath: string,
   body: Buffer
-): Promise<Buffer> => {
+): Buffer => {
   if (!isCiphertext(body)) return body;
-  const dek = await getDek();
   if (!dek) throw new LockedError();
   return decryptFile(dek, relPath, body);
 };

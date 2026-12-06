@@ -1,4 +1,5 @@
 import { auth } from '@/lib/auth';
+import { getSession } from '@/lib/auth-server';
 import { dropEndedSessionKeys } from '@/lib/crypto/endedSessions';
 import { db } from '@/lib/db';
 import { createAuthRoute } from '@naeemba/next-starter/auth-route';
@@ -16,7 +17,7 @@ export const POST = async (request: Request): Promise<Response> => {
   if (!ENDS_SESSIONS.test(new URL(request.url).pathname)) {
     return handler.POST(request);
   }
-  const before = await auth.api.getSession({ headers: request.headers });
+  const before = await getSession();
   const response = await handler.POST(request);
   if (before) await dropEndedSessionKeys(before.user.id, db);
   return response;

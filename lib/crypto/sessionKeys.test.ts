@@ -87,7 +87,7 @@ describe('sessionKeys', () => {
 
   it('rejects a wrong-length DEK', () => {
     expect(() =>
-      setSessionDek(signInTestSession('alice'), randomBytes(16))
+      setSessionDek('alice-session', 'alice', randomBytes(16))
     ).toThrow();
   });
 

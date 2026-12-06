@@ -11,21 +11,15 @@ import { setSessionDek } from '@/lib/crypto/sessionKeys';
  * and then signs in, unlocks or switches sessions with the helpers below.
  * Reset it in afterEach with `signOutTestSession()`.
  */
-type TestSession = { id: string; userId: string; expiresAt: Date };
+type TestSession = { id: string; userId: string };
 
 const state: { current: TestSession | null } = { current: null };
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const signInTestSession = (
   userId: string,
   sessionId = `${userId}-session`
 ): TestSession => {
-  state.current = {
-    id: sessionId,
-    userId,
-    expiresAt: new Date(Date.now() + 7 * DAY_MS),
-  };
+  state.current = { id: sessionId, userId };
   return state.current;
 };
 
@@ -36,7 +30,7 @@ export const unlockTestSession = (
   sessionId = `${userId}-session`
 ): TestSession => {
   const session = signInTestSession(userId, sessionId);
-  setSessionDek(session, dek);
+  setSessionDek(session.id, userId, dek);
   return session;
 };
 
@@ -46,11 +40,7 @@ export const signOutTestSession = (): void => {
 
 const currentAuthSession = () =>
   state.current && {
-    session: {
-      id: state.current.id,
-      userId: state.current.userId,
-      expiresAt: state.current.expiresAt,
-    },
+    session: state.current,
     user: { id: state.current.userId },
   };
 

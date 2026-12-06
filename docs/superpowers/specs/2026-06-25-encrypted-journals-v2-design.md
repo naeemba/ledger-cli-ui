@@ -164,11 +164,11 @@ regardless of how you logged in).
 ## Session DEK management
 
 Module **`lib/crypto/sessionKeys.ts`** — an in-process map from better-auth
-**session id** to `{ userId, dek, expiresAt, lastUsedAt }`, pinned on `globalThis`.
+**session id** to `{ userId, dek, lastUsedAt }`, pinned on `globalThis`.
 API:
 
 ```ts
-setSessionDek(session: { id, userId, expiresAt }, dek: Buffer): void  // on /api/crypto/unlock
+setSessionDek(sessionId, userId, dek: Buffer): void  // on /api/crypto/unlock
 getSessionDek(userId): Promise<Buffer | undefined>  // this request's session's key
 hasSessionDek(userId): Promise<boolean>              // the crypto gate
 dropSessionDek(sessionId): void                      // Lock, sign-out
@@ -188,8 +188,8 @@ dropUserSessionDeks(userId, keep?): void             // reset encryption, accoun
   cookies in route handlers and server actions, and skips when it cannot read them.
 - The key is dropped on: explicit Lock (this session), sign-out and better-auth's
   revoke endpoints (the auth route drops the keys of every session row they
-  deleted), session expiry (checked on every read against the session's own
-  expiry), **2 hours idle** (no request read the key; each read restarts the
+  deleted), session expiry (better-auth stops returning an expired session, so its
+  key is unreachable), **2 hours idle** (no request read the key; each read restarts the
   clock — `SESSION_KEY_IDLE_MS`), reset encryption and account deletion (every
   session of the user), and process restart (RAM clears).
 - **Horizontal scaling** (shared DEK cache across instances) is explicitly out of scope.
