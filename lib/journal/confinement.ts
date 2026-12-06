@@ -68,6 +68,23 @@ const includeTarget = (hostFile: string, target: string): string | null => {
     : `${path.dirname(hostFile)}/${expanded}`;
 };
 
+// The regex ledger 3.4.1 makes of an include target's last part
+// (mask_t::assign_glob): `*` is `.*`, `?` is `.`, `\x` is `x`, a `[...]` and
+// every other character pass through as regex, matched against the whole
+// file name ignoring case. Null when JS can't compile it.
+const ledgerNameRegex = (pattern: string): RegExp | null => {
+  const source = pattern.replace(
+    /\[[^\]]*\]?|\\(.)|[*?]/g,
+    (token, escaped?: string) =>
+      escaped ?? (token === '*' ? '.*' : token === '?' ? '.' : token)
+  );
+  try {
+    return new RegExp(`^${source}$`, 'is');
+  } catch {
+    return null;
+  }
+};
+
 // Every file ledger could read for an include whose target, joined onto its
 // host file's physicalPath, is `joined` (see includeTarget). ledger never
 // opens the named file directly: it lists the parent folder and matches every
@@ -91,7 +108,7 @@ const includeCandidates = async (joined: string): Promise<string[]> => {
   if (!folder) return [];
   const pattern = joined.endsWith('/') ? '' : path.basename(joined);
   const plain = /^[\w.-]+$/;
-  const literal = plain.test(pattern) ? new RegExp(`^${pattern}$`, 'is') : null;
+  const literal = plain.test(pattern) ? ledgerNameRegex(pattern) : null;
   const files: string[] = [];
   for (const name of await fs.readdir(folder).catch(() => [])) {
     const file = `${folder}/${name}`;
@@ -116,10 +133,15 @@ const includeCandidates = async (joined: string): Promise<string[]> => {
  * or a glob is judged by where it lands, not by how it is spelled. A target
  * whose folder doesn't exist is left for ledger to report as not found. Throws
  * {@link RefusedJournalDirectiveError} naming the refused line; nothing from
- * the target file goes into the message. Returns the realpath of every file reached from the roots through
- * `include` lines that name it literally, so a caller asking whether the journal includes
- * a file needs no second walk. Not the judged candidates: those are a
- * superset, and `include 2026*.ledger` would count every sibling as included.
+ * the target file goes into the message.
+ *
+ * Returns the realpath of every file ledger opens from the roots through
+ * `include` lines, so a caller asking whether the journal includes a file
+ * needs no second walk. An include's edges are the candidates whose names
+ * match the target the way ledger does (ledgerNameRegex), so `include
+ * Price-DB.ledger` reaches `price-db.ledger` and `include 2026*.ledger`
+ * reaches `2026-01.ledger` but not `old-main.ledger`. Not the judged
+ * candidates themselves: those are a superset.
  */
 export const assertJournalConfined = async (
   mainPath: string,
@@ -132,17 +154,17 @@ export const assertJournalConfined = async (
     return !real || isInsideDirectory(real, journalDirectory);
   };
   const scanned = new Set<string>();
-  // host realpath -> realpaths its include lines name literally. Kept per host
-  // so only what the roots reach counts: a pattern include makes every sibling
-  // a scanned host, and a stray `old-main.ledger` ledger never opens must not
-  // make its own literal targets count as included.
-  const literalEdges = new Map<string, Set<string>>();
+  // host realpath -> realpaths of the files its include lines make ledger
+  // open. Kept per host so only what the roots reach counts: a pattern include
+  // makes every sibling a scanned host, and a stray `old-main.ledger` ledger
+  // never opens must not make its own targets count as included.
+  const includeEdges = new Map<string, Set<string>>();
 
   const scan = async (file: string): Promise<void> => {
     if (scanned.has(file) || !(await isRegularFile(file))) return;
     scanned.add(file);
     const edges = new Set<string>();
-    literalEdges.set((await realpathOrNull(file)) ?? file, edges);
+    includeEdges.set((await realpathOrNull(file)) ?? file, edges);
     const lines = (await fs.readFile(file, 'utf-8')).split('\n');
     for (const [index, line] of lines.entries()) {
       const match = line.match(DIRECTIVE_LINE_REGEX);
@@ -158,10 +180,17 @@ export const assertJournalConfined = async (
       }
       const joined = includeTarget(file, match[2] ?? '');
       if (!joined) throw refuse("reads another account's home folder");
-      const literal = await realpathOrNull(joined);
-      if (literal) edges.add(literal);
       const candidates = await includeCandidates(joined);
+      const opened = joined.endsWith('/')
+        ? null
+        : ledgerNameRegex(path.basename(joined));
       for (const candidate of candidates) {
+        // ponytail: a name ledger's boost regex reads differently from JS
+        // (non-ASCII bytes, `\n` in the name) may be judged wrong here; only
+        // whether the owner file is handed over depends on it.
+        if (opened?.test(path.basename(candidate))) {
+          edges.add((await realpathOrNull(candidate)) ?? candidate);
+        }
         if (!(await isInside(candidate))) {
           throw refuse('includes a file outside your journal folder');
         }
@@ -182,15 +211,15 @@ export const assertJournalConfined = async (
     await scan(file);
     pending.push((await realpathOrNull(file)) ?? file);
   }
-  const literalTargets = new Set<string>();
+  const reachedFiles = new Set<string>();
   for (let host = pending.pop(); host; host = pending.pop()) {
-    for (const target of literalEdges.get(host) ?? []) {
-      if (literalTargets.has(target)) continue;
-      literalTargets.add(target);
+    for (const target of includeEdges.get(host) ?? []) {
+      if (reachedFiles.has(target)) continue;
+      reachedFiles.add(target);
       pending.push(target);
     }
   }
-  return literalTargets;
+  return reachedFiles;
 };
 
 /** {@link assertJournalConfined}'s refusal as a message; null when it passes. */
