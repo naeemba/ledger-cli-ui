@@ -55,9 +55,21 @@ const physicalPath = async (file: string): Promise<string | null> => {
   return folder && `${folder}/${path.basename(file)}`;
 };
 
-// Every file ledger could read for `include <target>` from `hostFile` (itself
-// a physicalPath), or null for a `~name` target. ledger expands `~` to $HOME
-// and `~name` to that account's home, which this can't follow. ledger never
+// The path `include <target>` spells from `hostFile` (a physicalPath), or null
+// for a `~name` target. ledger expands `~` to $HOME and `~name` to that
+// account's home, which this can't follow.
+const includeTarget = (hostFile: string, target: string): string | null => {
+  if (/^~[^/]/.test(target)) return null;
+  const expanded = target.startsWith('~')
+    ? os.homedir() + target.slice(1)
+    : target;
+  return path.isAbsolute(expanded)
+    ? expanded
+    : `${path.dirname(hostFile)}/${expanded}`;
+};
+
+// Every file ledger could read for an include whose target, joined onto its
+// host file's physicalPath, is `joined` (see includeTarget). ledger never
 // opens the named file directly: it lists the parent folder and matches every
 // file name against the target's last part in its own regex dialect
 // (`include a+.ledger` also reads `aa.ledger`), and for `sub/` the parent is
@@ -72,17 +84,7 @@ const physicalPath = async (file: string): Promise<string | null> => {
 // with a non-ASCII byte. A superset of what ledger reads, so a pattern it
 // matches differently can't slip a file past, and a sibling it never opens
 // (an importer script, a README, `bank import.py`) is not judged.
-const includeCandidates = async (
-  hostFile: string,
-  target: string
-): Promise<string[] | null> => {
-  if (/^~[^/]/.test(target)) return null;
-  const expanded = target.startsWith('~')
-    ? os.homedir() + target.slice(1)
-    : target;
-  const joined = path.isAbsolute(expanded)
-    ? expanded
-    : `${path.dirname(hostFile)}/${expanded}`;
+const includeCandidates = async (joined: string): Promise<string[]> => {
   const folder = await realpathOrNull(
     joined.endsWith('/') ? joined : path.dirname(joined)
   );
@@ -114,8 +116,10 @@ const includeCandidates = async (
  * or a glob is judged by where it lands, not by how it is spelled. A target
  * whose folder doesn't exist is left for ledger to report as not found. Throws
  * {@link RefusedJournalDirectiveError} naming the refused line; nothing from
- * the target file goes into the message. Returns the realpath of every file it
- * judged, so a caller asking what the journal reads needs no second walk.
+ * the target file goes into the message. Returns the realpath of every file an
+ * `include` names literally, so a caller asking whether the journal includes
+ * a file needs no second walk. Not the judged candidates: those are a
+ * superset, and `include 2026*.ledger` would count every sibling as included.
  */
 export const assertJournalConfined = async (
   mainPath: string,
@@ -128,6 +132,7 @@ export const assertJournalConfined = async (
     return !real || isInsideDirectory(real, journalDirectory);
   };
   const scanned = new Set<string>();
+  const literalTargets = new Set<string>();
 
   const scan = async (file: string): Promise<void> => {
     if (scanned.has(file) || !(await isRegularFile(file))) return;
@@ -145,8 +150,11 @@ export const assertJournalConfined = async (
       if (!match || match[1] !== 'include') {
         throw refuse('would run code on the server');
       }
-      const candidates = await includeCandidates(file, match[2] ?? '');
-      if (!candidates) throw refuse("reads another account's home folder");
+      const joined = includeTarget(file, match[2] ?? '');
+      if (!joined) throw refuse("reads another account's home folder");
+      const literal = await realpathOrNull(joined);
+      if (literal) literalTargets.add(literal);
+      const candidates = await includeCandidates(joined);
       for (const candidate of candidates) {
         if (!(await isInside(candidate))) {
           throw refuse('includes a file outside your journal folder');
@@ -166,8 +174,7 @@ export const assertJournalConfined = async (
     }
     await scan(file);
   }
-  const judged = await Promise.all([...scanned].map(realpathOrNull));
-  return new Set(judged.filter((file): file is string => file !== null));
+  return literalTargets;
 };
 
 /** {@link assertJournalConfined}'s refusal as a message; null when it passes. */

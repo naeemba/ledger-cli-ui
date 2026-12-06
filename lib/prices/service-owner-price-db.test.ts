@@ -191,6 +191,23 @@ describe("PriceService with the owner's price-db.ledger", () => {
     expect((await ledger(['commodities'])).split('\n')).toContain('KIRT');
   });
 
+  it('still hands the owner file over when only a pattern include could match it', async () => {
+    await writeOwnerFile([]);
+    await fs.writeFile(
+      path.join(dir, 'Personal Accounts.ledger'),
+      JOURNAL,
+      'utf-8'
+    );
+    await fs.writeFile(
+      path.join(dir, 'main.ledger'),
+      'include Personal Accounts.ledger\n',
+      'utf-8'
+    );
+
+    const layout = await journalRepo.ensureLayout(USER);
+    expect(layout.userPriceDbPath).toBe(path.join(dir, 'price-db.ledger'));
+  });
+
   it("lets the owner's price win a same-day clash when the journal includes the file", async () => {
     await writeOwnerFile(['P 2026/12/01 BTC 80000 USD']);
     await fs.writeFile(

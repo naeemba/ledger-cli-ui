@@ -23,9 +23,9 @@ export class CommodityPriceRepository {
     if (rows.length === 0) return;
     // Collapse duplicate conflict keys before the batched upsert: a single
     // `ON CONFLICT DO UPDATE` statement that targets the same row twice throws
-    // Postgres 21000. The legacy-import path (one row per `P` directive) can
-    // carry several same-day entries for one commodity, so dedupe last-wins to
-    // match the upsert's intent.
+    // Postgres 21000. No caller is known to send a same-day duplicate today;
+    // this guards any batch that does, deduping last-wins to match the
+    // upsert's intent.
     const deduped = [
       ...new Map(
         rows.map((r) => [`${r.symbol}|${r.quote}|${r.fetchedDate}`, r])

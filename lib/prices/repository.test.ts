@@ -64,9 +64,9 @@ describe('CommodityPriceRepository', () => {
   });
 
   it('dedupes same-day duplicate conflict keys in one batch (last-wins)', async () => {
-    // Mirrors the legacy-import path, which emits one row per `P` directive and
-    // can carry several same-day entries for one commodity. Without deduping,
-    // the single ON CONFLICT DO UPDATE statement throws Postgres 21000.
+    // Any batch carrying two same-day entries for one commodity. Without
+    // deduping, the single ON CONFLICT DO UPDATE statement throws Postgres
+    // 21000.
     await repo.insert([
       {
         symbol: 'BTC',

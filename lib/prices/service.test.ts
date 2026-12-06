@@ -267,6 +267,10 @@ describe('PriceService.refreshAll', () => {
     );
     expect(file).not.toContain('50000');
     expect(file).toContain('60000');
+    const stored = await new CommodityPriceRepository(ctx.db).listBySymbol(
+      'BTC'
+    );
+    expect(stored.map((row) => row.price)).not.toContain(50000);
     const prices = await runLedgerForUser(
       'alice',
       ['prices', 'BTC'],
