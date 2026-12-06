@@ -442,7 +442,7 @@ describe('PriceService manual prices', () => {
       rows: [{ symbol: 'kirt', price: 2 }],
     });
     expect(ok).toEqual({ ok: true });
-    expect(await readPriceDb('alice')).toContain('KIRT 2 USD');
+    expect(await readPriceDb('alice')).toContain('KIRT 2.000000000000 USD');
 
     const bad = await service.addManualPrices('alice', {
       date: '2026-06-27',

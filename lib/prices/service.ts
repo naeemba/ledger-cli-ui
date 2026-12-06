@@ -10,7 +10,7 @@ import {
 } from './bridgeViability';
 import { parseAliasMap } from './definitions';
 import { addUserToPlan } from './fetchPlan';
-import { renderPriceDb } from './formatter';
+import { paddedPriceText, renderPriceDb } from './formatter';
 import type { CommodityPriceRow } from './formatter';
 import {
   BALANCE_BASE_FORMAT,
@@ -70,10 +70,11 @@ const log = createLogger('prices');
 // subprocesses at once.
 const PRICE_HISTORY_CONCURRENCY = 8;
 
-// Decimal places for rendered Tether pivot legs. Ledger inherits an input
-// price's decimal count when it inverts the leg to value a fiat, so padding to
-// this many places keeps the derived `fiat → USD` rate accurate.
-const PIVOT_PRICE_DECIMALS = 12;
+// Minimum decimal places for rendered pivot legs and manual rates. Ledger
+// inherits an input price's decimal count when it inverts a P line (a pivot leg
+// valuing a fiat, or a flipped manual rate), so padding to this many places
+// keeps the derived rate accurate.
+const MIN_PRICE_DECIMALS = 12;
 
 // `date|account|quantity|commodity` per probe posting — used to reconstruct a
 // pivot-priced fiat's history by valuing `1 <fiat>` at each pivot date.
@@ -206,7 +207,7 @@ export class PriceService {
     // directive would sort *after* the same-day posting and never apply.
     const withPrecision = (r: CommodityPriceRow): CommodityPriceRow => ({
       ...r,
-      priceText: r.price.toFixed(PIVOT_PRICE_DECIMALS),
+      priceText: paddedPriceText(r.price, MIN_PRICE_DECIMALS),
       fetchedAt: new Date(`${r.fetchedDate}T00:00:00.000Z`),
     });
     const pivotRows =
@@ -222,6 +223,9 @@ export class PriceService {
       symbol: m.symbol,
       quote: m.quote,
       price: m.price,
+      // Padded like the pivot legs: a flipped rate saved as `USDT 301644 KIRT`
+      // would otherwise make ledger value 1 KIRT at 0 USDT.
+      priceText: paddedPriceText(m.price, MIN_PRICE_DECIMALS),
       fetchedAt: m.pricedAt,
       fetchedDate: utcDate(m.pricedAt),
     }));

@@ -15,7 +15,7 @@ import { withLedgerJournal } from '@/lib/test-utils/ledger';
 
 vi.mock('@/lib/crypto/gate', () => ({ cryptoStatus: async () => 'unset' }));
 
-const JOURNAL = '2026/06/01 Opening\n  Assets:Cash  301.644 KIRT\n  Equity\n';
+const JOURNAL = '2026/06/01 Opening\n  Assets:Cash  1000000 KIRT\n  Equity\n';
 
 describe('PriceService flipped manual prices', () => {
   let ctx: TestDbContext;
@@ -33,14 +33,14 @@ describe('PriceService flipped manual prices', () => {
     vi.restoreAllMocks();
   });
 
-  it('saves "1 USDT = 301.644 KIRT" as typed, and ledger converts KIRT back to USDT', async () => {
+  it('saves "1 USDT = 301644 KIRT" as typed, and ledger converts KIRT back to USDT', async () => {
     await seedUser(ctx, 'alice', JOURNAL, 'USD');
     const result = await service.addManualPrices('alice', {
       date: '2026-06-27',
       utcOffsetMinutes: 0,
       quote: 'USDT',
       inverted: true,
-      rows: [{ symbol: 'KIRT', price: 301.644 }],
+      rows: [{ symbol: 'KIRT', price: 301644 }],
     });
     expect(result).toEqual({ ok: true });
 
@@ -48,14 +48,15 @@ describe('PriceService flipped manual prices', () => {
     expect(saved).toMatchObject({
       symbol: 'USDT',
       quote: 'KIRT',
-      price: 301.644,
+      price: 301644,
     });
 
     const priceDb = await fs.readFile(
       path.join(getJournalDir('alice'), 'generated-prices.ledger'),
       'utf-8'
     );
-    expect(priceDb).toContain('USDT 301.644 KIRT');
+    // Padded, so ledger's inverse is not cut to the typed 0 decimals.
+    expect(priceDb).toContain('USDT 301644.000000000000 KIRT');
 
     const balance = await withLedgerJournal(
       JOURNAL,
@@ -74,7 +75,10 @@ describe('PriceService flipped manual prices', () => {
         ]),
       { 'prices.ledger': priceDb }
     );
-    expect(balance.trim()).toBe('1|USDT');
+    // 1,000,000 / 301,644 = 3.3151…, not 3 (or 0 for a single KIRT).
+    const [quantity, commodity] = balance.trim().split('|');
+    expect(commodity).toBe('USDT');
+    expect(Number(quantity)).toBeCloseTo(3.31516, 4);
   });
 
   it('keeps one row per commodity when several are flipped against the same quote', async () => {
