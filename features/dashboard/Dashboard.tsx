@@ -200,9 +200,12 @@ const Dashboard = async () => {
               {currentMonthFees.length > 0 && (
                 <span className="text-xs font-normal text-muted-foreground">
                   plus{' '}
-                  {currentMonthFees.map((line) => (
-                    <Fragment key={line}>{formatAmount(line, true)} </Fragment>
-                  ))}
+                  {currentMonthFees.map((line, index) => (
+                    <Fragment key={line}>
+                      {index > 0 && ', '}
+                      {formatAmount(line, true)}
+                    </Fragment>
+                  ))}{' '}
                   cost of moving money
                 </span>
               )}
