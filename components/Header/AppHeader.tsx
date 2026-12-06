@@ -52,6 +52,9 @@ const AppHeader = ({ slot }: Props) => {
   // The menu cutoff (68rem) sits above the worst-case header — including the
   // base-currency Reset button that appears on a session override — rather
   // than the measured 1008px, so switching currency cannot spill it again.
+  // That bound holds for any commodity name only because BaseCurrencyPicker
+  // caps its trigger at 8.5rem and truncates the rest: with the cap, the menu,
+  // Reset and a truncated name measure exactly 68rem, so a wider cap spills.
   return (
     <header className="@container/header sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-3 border-b border-border bg-bg/95 px-[max(1rem,env(safe-area-inset-left))] pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-bg/60 sm:px-[max(1.5rem,env(safe-area-inset-left))] lg:px-[max(2rem,env(safe-area-inset-left))]">
       <SidebarTrigger />
