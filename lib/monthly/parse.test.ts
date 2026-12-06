@@ -73,13 +73,17 @@ const JOURNAL = `P 2026/01/01 EUR 1.10 USD
     Expenses:Rent   EUR 10
     Assets:Cash
 
+2027/01/15 post-dated, not lived yet
+    Expenses:Rent   USD 900
+    Assets:Cash
+
 2026/12/01 salary
     Assets:Cash     USD 1000
     Income:Salary
 `;
 
 describe('cashFlowArgs', () => {
-  it('includes the current month and stops 36 months back', async () => {
+  it('includes the current month, stops 36 months back, skips post-dated', async () => {
     const months = await withLedgerJournal(JOURNAL, async (run) =>
       parseMonthlyTotals(
         await run(cashFlowArgs('^Expenses', 'USD', false, NOW))

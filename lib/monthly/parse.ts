@@ -55,8 +55,13 @@ export const cashFlowArgs = (
   const cutoff = toISODate(
     new Date(now.getFullYear(), now.getMonth() - (MONTHS_BACK - 1), 1)
   );
+  // `-e` is exclusive: the first of next month keeps this month whole and
+  // drops post-dated entries, which would read as a month already lived.
+  const nextMonth = toISODate(
+    new Date(now.getFullYear(), now.getMonth() + 1, 1)
+  );
   const args = ['reg', query, '--monthly', '-X', currency];
   if (invert) args.push('--invert');
-  args.push('-b', cutoff, '--format', 'NNN%D|%A|%t\n');
+  args.push('-b', cutoff, '-e', nextMonth, '--format', 'NNN%D|%A|%t\n');
   return args;
 };
