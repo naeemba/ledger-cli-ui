@@ -5,15 +5,11 @@ import { BANNER_MARKER } from './formatter';
 import { __resetPriceLockForTests } from './lock';
 import { ManualPriceRepository } from './manualRepository';
 import { CommodityMappingRepository } from './mappingRepository';
-import {
-  CommodityPriceRepository,
-  PriceFetchRunRepository,
-} from './repository';
+import { CommodityPriceRepository } from './repository';
 import { PriceService } from './service';
 import { normalizeCommoditySymbol } from './symbols';
+import { makePriceService, seedUser } from './testHelpers';
 import { getJournalDir } from '@/lib/journal/layout';
-import { JournalRepository } from '@/lib/journal/repository';
-import { UserSettingRepository } from '@/lib/settings/repository';
 import { push, resetObjectStore } from '@/lib/storage';
 import {
   setupTestDb,
@@ -24,21 +20,6 @@ import {
 // The real gate reads the crypto row through the app-wide database, which the
 // test database does not share. These users have no encryption.
 vi.mock('@/lib/crypto/gate', () => ({ cryptoStatus: async () => 'unset' }));
-
-const seedUser = async (
-  ctx: TestDbContext,
-  id: string,
-  postings: string,
-  baseCurrency: string
-) => {
-  await ctx.insertUser(id, id, `${id}@example.com`);
-  await new UserSettingRepository(ctx.db).upsertBaseCurrency(id, baseCurrency);
-  const dir = getJournalDir(id);
-  await fs.mkdir(dir, { recursive: true });
-  await fs.writeFile(path.join(dir, 'main.ledger'), postings, 'utf-8');
-  // A rebuild pulls the canonical journal first; one only on disk is wiped.
-  await push(id);
-};
 
 const seedMapping = async (
   ctx: TestDbContext,
@@ -66,15 +47,7 @@ describe('PriceService.refreshAll', () => {
     __resetPriceLockForTests();
     ctx = await setupTestDb('prices-svc-');
 
-    service = new PriceService({
-      db: ctx.db,
-      commodityRepo: new CommodityPriceRepository(ctx.db),
-      runRepo: new PriceFetchRunRepository(ctx.db),
-      journalRepo: new JournalRepository(ctx.db),
-      manualRepo: new ManualPriceRepository(ctx.db),
-      mappingRepo: new CommodityMappingRepository(ctx.db),
-      settingRepo: new UserSettingRepository(ctx.db),
-    });
+    service = makePriceService(ctx);
   });
 
   afterEach(async () => {
@@ -415,16 +388,7 @@ describe('PriceService manual prices', () => {
   let ctx: TestDbContext;
   let service: PriceService;
 
-  const make = () =>
-    new PriceService({
-      db: ctx.db,
-      commodityRepo: new CommodityPriceRepository(ctx.db),
-      runRepo: new PriceFetchRunRepository(ctx.db),
-      journalRepo: new JournalRepository(ctx.db),
-      manualRepo: new ManualPriceRepository(ctx.db),
-      mappingRepo: new CommodityMappingRepository(ctx.db),
-      settingRepo: new UserSettingRepository(ctx.db),
-    });
+  const make = () => makePriceService(ctx);
 
   beforeEach(async () => {
     resetObjectStore();
@@ -453,6 +417,7 @@ describe('PriceService manual prices', () => {
     );
     const result = await service.addManualPrices('alice', {
       date: '2026-06-27',
+      utcOffsetMinutes: 0,
       quote: 'USD',
       rows: [{ symbol: 'KIRT', price: 0.0000033 }],
     });
@@ -460,7 +425,7 @@ describe('PriceService manual prices', () => {
     const file = await readPriceDb('alice');
     expect(file).toContain('KIRT');
     expect(file).toContain('0.0000033');
-    expect(file).toContain('2026/06/27 23:59:59');
+    expect(file).toContain('2026/06/27 00:00:00');
   });
 
   it('normalizes $ to USD and rejects pricing a symbol in itself', async () => {
@@ -472,6 +437,7 @@ describe('PriceService manual prices', () => {
     );
     const ok = await service.addManualPrices('alice', {
       date: '2026-06-27',
+      utcOffsetMinutes: 0,
       quote: '$',
       rows: [{ symbol: 'kirt', price: 2 }],
     });
@@ -480,13 +446,14 @@ describe('PriceService manual prices', () => {
 
     const bad = await service.addManualPrices('alice', {
       date: '2026-06-27',
+      utcOffsetMinutes: 0,
       quote: 'USD',
       rows: [{ symbol: 'USD', price: 2 }],
     });
     expect(bad.ok).toBe(false);
   });
 
-  it('manual rate beats a same-day fetched rate via end-of-day ordering', async () => {
+  it('a manual rate later in the day than a fetched one sorts after it', async () => {
     await seedUser(
       ctx,
       'alice',
@@ -504,11 +471,13 @@ describe('PriceService manual prices', () => {
     ]);
     await service.addManualPrices('alice', {
       date: '2026-06-27',
+      time: '18:00',
+      utcOffsetMinutes: 0,
       quote: 'USD',
       rows: [{ symbol: 'BTC', price: 65000 }],
     });
     const file = await readPriceDb('alice');
-    // both lines present; the 23:59:59 manual line sorts after the 12:00:00 one
+    // both lines present; the 18:00:00 manual line sorts after the 12:00:00 one
     const idxFetched = file.indexOf('60000');
     const idxManual = file.indexOf('65000');
     expect(idxFetched).toBeGreaterThan(-1);
@@ -524,6 +493,7 @@ describe('PriceService manual prices', () => {
     );
     await service.addManualPrices('alice', {
       date: '2026-06-27',
+      utcOffsetMinutes: 0,
       quote: 'USD',
       rows: [{ symbol: 'KIRT', price: 3 }],
     });
@@ -551,15 +521,7 @@ describe('PriceService known-price reads', () => {
   beforeEach(async () => {
     resetObjectStore();
     ctx = await setupTestDb('prices-known-');
-    service = new PriceService({
-      db: ctx.db,
-      commodityRepo: new CommodityPriceRepository(ctx.db),
-      runRepo: new PriceFetchRunRepository(ctx.db),
-      journalRepo: new JournalRepository(ctx.db),
-      manualRepo: new ManualPriceRepository(ctx.db),
-      mappingRepo: new CommodityMappingRepository(ctx.db),
-      settingRepo: new UserSettingRepository(ctx.db),
-    });
+    service = makePriceService(ctx);
   });
 
   afterEach(async () => {
@@ -631,15 +593,7 @@ describe('PriceService.listKnownPrices', () => {
   beforeEach(async () => {
     resetObjectStore();
     ctx = await setupTestDb('prices-list-');
-    service = new PriceService({
-      db: ctx.db,
-      commodityRepo: new CommodityPriceRepository(ctx.db),
-      runRepo: new PriceFetchRunRepository(ctx.db),
-      journalRepo: new JournalRepository(ctx.db),
-      manualRepo: new ManualPriceRepository(ctx.db),
-      mappingRepo: new CommodityMappingRepository(ctx.db),
-      settingRepo: new UserSettingRepository(ctx.db),
-    });
+    service = makePriceService(ctx);
   });
 
   afterEach(async () => {
@@ -819,15 +773,7 @@ describe('PriceService.listKnownPricesInBase', () => {
   beforeEach(async () => {
     resetObjectStore();
     ctx = await setupTestDb('prices-base-');
-    service = new PriceService({
-      db: ctx.db,
-      commodityRepo: new CommodityPriceRepository(ctx.db),
-      runRepo: new PriceFetchRunRepository(ctx.db),
-      journalRepo: new JournalRepository(ctx.db),
-      manualRepo: new ManualPriceRepository(ctx.db),
-      mappingRepo: new CommodityMappingRepository(ctx.db),
-      settingRepo: new UserSettingRepository(ctx.db),
-    });
+    service = makePriceService(ctx);
   });
 
   afterEach(async () => {

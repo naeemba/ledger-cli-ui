@@ -297,7 +297,7 @@ export class PriceService {
   ): Promise<ManualPriceResult> {
     const quote = normalizeCommoditySymbol(draft.quote);
     if (!quote) return { ok: false, formError: 'Invalid quote currency' };
-    const pricedAt = buildPricedAt(draft.date, draft.time);
+    const pricedAt = buildPricedAt(draft);
     if (!pricedAt) return { ok: false, formError: 'Invalid date or time' };
 
     const byKey = new Map<

@@ -15,7 +15,13 @@ import {
   deleteManualPriceAction,
   type PriceActionState,
 } from '@/features/prices/actions';
-import { formatLedgerInstant } from '@/utils/formatDateCore';
+import { useIsClient } from '@/hooks/useIsClient';
+import { browserUtcOffsetMinutes } from '@/lib/prices/manualSchema';
+import { toISODate } from '@/utils/date';
+import {
+  formatLedgerInstant,
+  formatLocalInstant,
+} from '@/utils/formatDateCore';
 
 type Row = { symbol: string; price: string };
 
@@ -25,18 +31,21 @@ type Props = {
   baseCurrency: string;
 };
 
-const todayUtc = () => new Date().toISOString().slice(0, 10);
-
 export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
   const [state, formAction, isPending] = useActionState<
     PriceActionState,
     FormData
   >(addManualPricesAction, { ok: false });
 
-  const [date, setDate] = useState(todayUtc());
+  const [date, setDate] = useState(() => toISODate(new Date()));
   const [time, setTime] = useState('');
   const [quote, setQuote] = useState(baseCurrency);
   const [rows, setRows] = useState<Row[]>([{ symbol: '', price: '' }]);
+
+  // History times are shown in the browser's time zone, which the server
+  // render cannot know: it and hydration show UTC.
+  const inBrowser = useIsClient();
+  const formatWhen = inBrowser ? formatLocalInstant : formatLedgerInstant;
 
   const [isDeleting, startDelete] = useTransition();
   const [, startPersist] = useTransition();
@@ -62,6 +71,7 @@ export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
   const draft = JSON.stringify({
     date,
     time: time || undefined,
+    utcOffsetMinutes: browserUtcOffsetMinutes(date, time),
     quote,
     rows: rows
       .filter((r) => r.symbol.trim() && r.price.trim())
@@ -197,7 +207,7 @@ export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
                 {prices.map((p) => (
                   <tr key={p.id} className="border-t">
                     <td className="py-1 whitespace-nowrap">
-                      {formatLedgerInstant(new Date(p.pricedAt))}
+                      {formatWhen(new Date(p.pricedAt))}
                     </td>
                     <td>{p.symbol}</td>
                     <td className="text-right tabular-nums whitespace-nowrap">

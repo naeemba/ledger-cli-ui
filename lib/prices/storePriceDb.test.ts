@@ -2,14 +2,9 @@ import { randomBytes } from 'crypto';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { ManualPriceRepository } from './manualRepository';
-import { CommodityMappingRepository } from './mappingRepository';
-import {
-  CommodityPriceRepository,
-  PriceFetchRunRepository,
-} from './repository';
 import { PriceService } from './service';
 import { storePriceDb } from './storePriceDb';
+import { makePriceService } from './testHelpers';
 import { CommodityDefinitionService } from '@/lib/commodities/service';
 import { isCiphertext } from '@/lib/crypto/fileCrypto';
 import {
@@ -20,7 +15,6 @@ import {
 } from '@/lib/crypto/sessionKeys';
 import { GENERATED_PRICE_DB_NAME, getJournalDir } from '@/lib/journal/layout';
 import { JournalRepository } from '@/lib/journal/repository';
-import { UserSettingRepository } from '@/lib/settings/repository';
 import {
   getObjectStore,
   manifestRelName,
@@ -55,6 +49,7 @@ const priceFileExists = (userId: string): Promise<boolean> =>
 
 const AUD_PRICE = {
   date: '2026-10-03',
+  utcOffsetMinutes: 0,
   quote: 'USD',
   rows: [{ symbol: 'AUD', price: 0.71 }],
 };
@@ -68,15 +63,7 @@ describe('the generated price database survives a journal sync', () => {
     resetObjectStore();
     ctx = await setupTestDb('prices-store-');
     journalRepo = new JournalRepository(ctx.db);
-    service = new PriceService({
-      db: ctx.db,
-      commodityRepo: new CommodityPriceRepository(ctx.db),
-      runRepo: new PriceFetchRunRepository(ctx.db),
-      journalRepo,
-      manualRepo: new ManualPriceRepository(ctx.db),
-      mappingRepo: new CommodityMappingRepository(ctx.db),
-      settingRepo: new UserSettingRepository(ctx.db),
-    });
+    service = makePriceService(ctx, journalRepo);
     await ctx.insertUser('alice', 'alice', 'alice@example.com');
     const dir = getJournalDir('alice');
     await fs.mkdir(dir, { recursive: true });
