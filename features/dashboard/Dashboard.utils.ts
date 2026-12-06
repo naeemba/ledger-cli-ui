@@ -1,4 +1,8 @@
-import { parseNetWorthRows, type NetWorthRow } from '@/lib/netWorth/parse';
+import {
+  netWorthRegisterArguments,
+  parseNetWorthRows,
+  type NetWorthRow,
+} from '@/lib/netWorth/parse';
 import { parseAmountParts } from '@/utils/amountParts';
 import runLedger from '@/utils/runLedger';
 
@@ -100,30 +104,17 @@ export const getSafeToSpend = async (
 };
 
 /**
- * Monthly net-worth running total for the sparkline — same query as the
- * /net-worth page: window with `--display`, never `-b`, because `%T` must
- * accumulate from journal start (see LEDGER-AUDIT #13). Months with no net
- * change emit no row; the sparkline just skips them.
+ * Monthly net-worth running total for the sparkline: the same register as the
+ * /net-worth page. Months with no posting emit no row; the sparkline just
+ * skips them.
  */
 export const getNetWorthSeries = async (
   currency: string,
   cutoff: string
 ): Promise<NetWorthRow[]> => {
-  const stdout = await runLedger(
-    [
-      'reg',
-      '^Assets',
-      '^Liabilities',
-      '--monthly',
-      '-X',
-      currency,
-      '--display',
-      `date>=[${cutoff}]`,
-      '--format',
-      'NNN%D|%T\n',
-    ],
-    { sortByDate: false }
-  );
+  const stdout = await runLedger(netWorthRegisterArguments(currency, cutoff), {
+    sortByDate: false,
+  });
   return parseNetWorthRows(stdout);
 };
 
