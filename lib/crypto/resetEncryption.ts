@@ -1,7 +1,7 @@
 // lib/crypto/resetEncryption.ts
 import { promises as fs } from 'fs';
 import 'server-only';
-import { dropSessionDek } from './sessionKeys';
+import { dropUserSessionDeks } from './sessionKeys';
 import { UserCryptoRepository } from './userCryptoRepository';
 import type { DbInstance } from '@/lib/db/connection';
 import { DebtShareRepository } from '@/lib/debt-share/repository';
@@ -29,6 +29,6 @@ export async function resetUserEncryption(
   await removeLocalJournal(userId); // wipe local working dir
   await new DebtShareRepository(db).deleteByUser(userId); // keys derived from the old DEK; unrebuildable; first so a later failure leaves none behind
   await new UserCryptoRepository(db).delete(userId); // remove crypto metadata → status 'unset'
-  dropSessionDek(userId); // clear any in-RAM DEK
+  dropUserSessionDeks(userId); // lock every session of this user
   await new JournalRepository(db).ensureLayout(userId); // recreate an empty plaintext stub
 }
