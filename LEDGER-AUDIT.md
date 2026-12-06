@@ -85,7 +85,7 @@ check the authority for submit/save.
 |---|----------|-------|-----|
 | 11 ✅ | `features/reconcile/Reconcile.utils.ts:28` `parseReconcileRows` | `Reconcile.tsx` disables runLedger's sort (`sortByDate: false`) then re-sorts ascending in JS | Pass `--sort date` to the register call; delete the `.sort()` (keep the `days` computation — it needs wall-clock now) |
 | 12 ✅ | `features/monthlyComparison/MonthlyComparison.utils.ts:34` `getCashFlow` | JS income sign flip, fetch-all-history, `.slice(-36)` windowing | `--invert` on the income run + `-p 'last 36 months'`. Semantic note: `slice(-36)` keeps the last 36 months-with-data while `-p` is a calendar window — the calendar window is arguably the intended behavior |
-| 13 ✅ | `features/netWorth/NetWorth.tsx:29` | Fetch-all-history + `.slice(-36)` | `--display 'date>=[cutoff]'` — NOT `-b`: the `%T` running total must accumulate from journal start (verified identical values) |
+| 13 ✅ | `features/netWorth/NetWorth.tsx:29` | Fetch-all-history + `.slice(-36)` | Never `-b`: the `%T` running total must accumulate from journal start. Now one row per month from the plain register (see the `reg --monthly` gotcha), so slicing the last 36 months is windowing, not math |
 
 ---
 
@@ -141,20 +141,32 @@ query. Verified by attempting (and failing) the candidate replacements.
 - `--sort '-amount'` under `-X` compares pre-conversion commodities; use
   `--sort '-display_amount'` to rank by the converted value.
 - `--head` is a no-op under `--monthly` grouping.
-- `reg --monthly` is not one row per month. It prints a row per account posted
-  to in the month, plus an `<Adjustment>` row when `-X` revalues what was
-  already held, all with the same date and each with the running total so far.
-  Only the month's last row is its closing `%T`: keep that one per date
-  (`parseNetWorthRows`). **Do not reach for `--collapse` to thin the rows**: it
-  folds the accounts into one `<Total>` row, and drops the whole month when
-  that row is zero, price move included. `--no-revalued` (after `-X`) removes
-  the `<Adjustment>` row but not that hole. Verified on 3.4.1-20251025: 110
-  KIRT held at $3, then a May where a card is paid off from DAI (nets to zero)
-  and KIRT goes to $5. Plain `--monthly -X $` ends on a May row at `$550`,
-  which is what `bal -e 2024/06/01 -X $` prints; with `--collapse`, or
-  `--collapse --no-revalued`, the last row is February at `$330`. `--collapse
-  --empty` brings May back, and also prints the months with no posting at all
-  (`<None>` rows carrying the revalued total), which the plain register skips.
+- `reg --monthly` is not one row per month, and it stops at the last month
+  with a posting. It prints a row per account posted to in the month, plus an
+  `<Adjustment>` row when `-X` revalues what was already held, all with the
+  same date and each with the running total so far. `--collapse` folds the
+  accounts into one `<Total>` row and drops the whole month when that row is
+  zero, price move included; `--collapse --empty` brings such months back
+  (`<None>` rows carrying the revalued total), but only up to the last
+  posting: a price move after it never shows, with or without `-e`/`-p`.
+  The plain register (no `--monthly`) has none of these holes: it prints a
+  `<Revalued>` row on the date of every price move, trailing ones included,
+  and its last `%T` under `-e tomorrow` equals `bal -X <ccy> -e tomorrow`.
+  Net worth uses it (`netWorthRegisterArguments`) and keeps the last row per
+  month. Verified on 3.4.1-20251025: last posting in September, KIRT to $5 on
+  10/02 and $7 on 12/02. `--monthly --collapse --empty -e 2027/01/01` ends on
+  September at `$315`; the plain register ends `$535` (10/02), `$755`
+  (12/02), and `bal -X $ -e 2026/12/07` prints `$755`. Its `%t` is no help
+  for a month's change either: a `<None>` month prints `%t` 0 while `%T`
+  jumps by the price move.
+- A period-limited `bal` (`-p 'from A to B'`, or `-b`) is not a period's
+  net-worth change: it never sees holdings from before the period, so it
+  leaves out their price move. There is no one-run windowed delta that keeps
+  it (`--subtotal`/`--group-by` with `--display` print nothing or regroup
+  without the revaluation). The dashboard takes two month closes from the
+  plain register and subtracts them with `ledger eval '(<close>) - (<close>)'`;
+  that cannot subtract a multi-commodity close (`($100, 5 XYZ) - ($50)`
+  silently returns the left side), so it skips any close on several lines.
 - `ledger print` does **not** materialize elided amounts (with or without
   `--explicit`); only register formats expose the generated postings.
 - `--invert --collapse` double-counts on grouped registers.
