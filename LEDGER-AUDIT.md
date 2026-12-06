@@ -203,6 +203,19 @@ query. Verified by attempting (and failing) the candidate replacements.
   `ledger prices` reads `P` lines from a `--file` just as from `--price-db`.
   All verified on 3.4.1-20251025 (card 5665fcc6); hermeticLedgerInvocation
   orders the files accordingly.
+- `balance` folds a parent with no postings of its own and one visible child
+  onto the child's line, and `%A` then names only the child: one posting to
+  `Expenses:Fees:MovingMoney` prints `Expenses:Fees:MovingMoney|$1.04` and no
+  line for `Expenses:Fees`. Nothing turns it off: `--no-elide` is `Illegal
+  option`, `--empty` leaves the line folded, `--flat` drops every parent.
+  `--depth N` cuts the chain at level N and prints that level's own total
+  (`--depth 2` gives `Expenses:Fees|$1.04`), which is how
+  `loadAccountBalances` fills the levels in. A parent whose children net to
+  zero is not folded: it prints as `0`. But `--depth N` hides a level whose
+  total is zero unless `--empty` is passed: under `Liabilities:Card:Visa|0`,
+  `--depth 1` prints nothing for `Liabilities`, `--depth 1 --empty` prints
+  `Liabilities|0`. Verified on 3.4.1-20251025 (card
+  429b18e5).
 
 ---
 
