@@ -4,7 +4,7 @@ import { parseBalanceRows } from '@/lib/balance/parse';
 import { csvDownload } from '@/lib/csv';
 import { createLogger } from '@/lib/log';
 import { getBaseCurrency } from '@/lib/settings';
-import { parseISODateStrict } from '@/utils/date';
+import { dayAfter, parseISODateStrict } from '@/utils/date';
 import runLedger from '@/utils/runLedger';
 import { type NextRequest, NextResponse } from 'next/server';
 
@@ -27,7 +27,8 @@ const buildArgs = (
     '%A|%T\n',
   ];
   if (start) args.push('-b', start);
-  if (end) args.push('-e', end);
+  // `end` is the last day counted, and the day the balance is valued on.
+  if (end) args.push('-e', dayAfter(end), '--now', end);
   return args;
 };
 

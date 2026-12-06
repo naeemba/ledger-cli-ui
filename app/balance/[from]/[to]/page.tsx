@@ -6,6 +6,7 @@ import PageContainer from '@/components/PageContainer';
 import { Card, CardContent } from '@/components/ui/card';
 import SaveViewButton from '@/features/savedViews/SaveViewButton';
 import { requireUser } from '@/lib/auth/require-user';
+import { periodicBalanceArgs } from '@/lib/balance/parsePeriodic';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency } from '@/lib/settings';
 import { parseAmountParts } from '@/utils/amountParts';
@@ -27,18 +28,9 @@ const PeriodBalance = async ({
   const existingViewNames = await savedViewService.listNames(user.id);
   const currentPath = `/balance/${fromParam}/${toParam}`;
   const defaultCurrency = await getBaseCurrency();
-  const stdout = await runLedger([
-    'bal',
-    'Expenses',
-    '-b',
-    toISODate(from),
-    '-e',
-    toISODate(to),
-    '-X',
-    defaultCurrency,
-    '--format',
-    'NNN%A|%t|%T\n',
-  ]);
+  const stdout = await runLedger(
+    periodicBalanceArgs(defaultCurrency, toISODate(from), toISODate(to))
+  );
   const results = stdout
     .split('NNN')
     .filter(Boolean)

@@ -3,6 +3,7 @@ import {
   RECORD_SEPARATOR,
   isPseudoPayee,
 } from '@/features/transactions/row/registerRows';
+import { dayAfter } from '@/utils/date';
 import parseAmountColumn from '@/utils/parseAmountColumn';
 
 export type PayeeRow = { payee: string; total: number };
@@ -10,7 +11,37 @@ export type PayeeRow = { payee: string; total: number };
 // Format for the by-payee register surfaces (Payees page + CSV export). A
 // payee is free text, so it uses the shared control-char separators instead of
 // a printable marker that could appear inside a payee.
-export const PAYEE_REGISTER_FORMAT = `${RECORD_SEPARATOR}%P${FIELD_SEPARATOR}%t\n`;
+const PAYEE_REGISTER_FORMAT = `${RECORD_SEPARATOR}%P${FIELD_SEPARATOR}%t\n`;
+
+/**
+ * The by-payee register the Payees page and its CSV export both run.
+ * `--by-payee --collapse` makes ledger emit one converted row per payee and
+ * `--sort '-display_amount'` ranks them descending by converted value, so
+ * there is no JS summing or sorting, and no plain register, which segfaults
+ * ledger 3.4.1 under `-X` (LEDGER-AUDIT.md #5). `start` and `end` are the
+ * range as shown, both inclusive.
+ */
+export const payeeRegisterArgs = (
+  currency: string,
+  start?: string,
+  end?: string
+): string[] => {
+  const args = [
+    'reg',
+    '^Expenses',
+    '-X',
+    currency,
+    '--by-payee',
+    '--collapse',
+    '--sort',
+    '-display_amount',
+    '--format',
+    PAYEE_REGISTER_FORMAT,
+  ];
+  if (start) args.push('-b', start);
+  if (end) args.push('-e', dayAfter(end));
+  return args;
+};
 
 /**
  * Parse `ledger reg ^Expenses --by-payee --collapse -X <base>
