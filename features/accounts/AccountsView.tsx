@@ -4,7 +4,12 @@
 import { useMemo, useState } from 'react';
 import AccountTreeView from './AccountTreeView';
 import BucketSection from './BucketSection';
-import { bucketRoots, buildAccountTree, countLeaves } from './accountTree';
+import {
+  bucketRoots,
+  buildAccountTree,
+  countLeaves,
+  filterAccountRows,
+} from './accountTree';
 import type { BalanceRow } from '@/lib/balance/parse';
 
 type Props = {
@@ -13,16 +18,12 @@ type Props = {
 
 const AccountsView = ({ rows }: Props) => {
   const [query, setQuery] = useState('');
-  const trimmed = query.trim().toLowerCase();
+  const buckets = useMemo(
+    () => bucketRoots(buildAccountTree(filterAccountRows(rows, query))),
+    [rows, query]
+  );
 
-  const buckets = useMemo(() => {
-    const filtered = trimmed
-      ? rows.filter((r) => r.account.toLowerCase().includes(trimmed))
-      : rows;
-    return bucketRoots(buildAccountTree(filtered));
-  }, [rows, trimmed]);
-
-  const searching = trimmed.length > 0;
+  const searching = query.trim().length > 0;
 
   return (
     <div className="flex flex-col gap-4">

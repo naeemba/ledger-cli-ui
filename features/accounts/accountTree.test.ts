@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { buildAccountTree, bucketRoots, countLeaves } from './accountTree';
+import {
+  buildAccountTree,
+  bucketRoots,
+  countLeaves,
+  filterAccountRows,
+} from './accountTree';
 
 const rows = [
   { account: 'Assets', amount: '$ 3,150.00' },
@@ -32,6 +37,34 @@ describe('buildAccountTree', () => {
     expect(expenses.amount).toBe('');
     expect(expenses.children[0].name).toBe('Food');
     expect(expenses.children[0].amount).toBe('');
+  });
+});
+
+describe('filterAccountRows', () => {
+  const ledgerRows = [
+    { account: 'Assets', amount: '$ 100.00' },
+    { account: 'Assets:Cash', amount: '$ 100.00' },
+    { account: 'Expenses', amount: '$ 70.00' },
+    { account: 'Expenses:Food', amount: '$ 50.00' },
+    { account: 'Expenses:Food:Groceries', amount: '$ 50.00' },
+    { account: 'Expenses:Rent', amount: '$ 20.00' },
+  ];
+
+  it('keeps ancestors of a match with their ledger totals', () => {
+    const roots = buildAccountTree(filterAccountRows(ledgerRows, 'groceries'));
+    expect(roots.map((r) => r.path)).toEqual(['Expenses']);
+    const [expenses] = roots;
+    expect(expenses.amount).toBe('$ 70.00');
+    const [food] = expenses.children;
+    expect(food.path).toBe('Expenses:Food');
+    expect(food.amount).toBe('$ 50.00');
+    expect(food.children.map((c) => [c.path, c.amount])).toEqual([
+      ['Expenses:Food:Groceries', '$ 50.00'],
+    ]);
+  });
+
+  it('returns every row for a blank query', () => {
+    expect(filterAccountRows(ledgerRows, '  ')).toBe(ledgerRows);
   });
 });
 
