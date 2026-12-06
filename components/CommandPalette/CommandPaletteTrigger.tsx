@@ -30,6 +30,8 @@ const CommandPaletteTrigger = ({ className }: { className?: string }) => {
   );
   const shortcut = isMac ? '⌘ K' : 'Ctrl K';
 
+  // The label and shortcut are sized by the app header's named container
+  // (`@container/header`); placed anywhere else they stay hidden on purpose.
   return (
     <Button
       type="button"
@@ -44,9 +46,9 @@ const CommandPaletteTrigger = ({ className }: { className?: string }) => {
     >
       <span className="flex items-center gap-2">
         <SearchIcon className="h-3.5 w-3.5" />
-        <span className="hidden @xl:inline">Search pages…</span>
+        <span className="hidden @xl/header:inline">Search pages…</span>
       </span>
-      <kbd className="pointer-events-none ml-2 hidden h-5 select-none items-center gap-0.5 rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground @xl:inline-flex">
+      <kbd className="pointer-events-none ml-2 hidden h-5 select-none items-center gap-0.5 rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground @xl/header:inline-flex">
         {shortcut}
       </kbd>
     </Button>
