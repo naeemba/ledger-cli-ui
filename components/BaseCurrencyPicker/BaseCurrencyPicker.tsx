@@ -39,7 +39,7 @@ const BaseCurrencyPicker = ({ current, available, savedDefault }: Props) => {
         value={current}
         onChange={onChange}
         options={available}
-        triggerClassName="min-w-[120px] max-w-[10rem]"
+        triggerClassName="min-w-[120px]"
         placeholder={current}
         allowFreeText={false}
       />
