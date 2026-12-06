@@ -97,7 +97,7 @@ export const getSessionDek = async (
 export const hasSessionDek = async (userId: string): Promise<boolean> =>
   (await getSessionDek(userId)) !== undefined;
 
-/** Lock one session (Lock, sign-out). */
+/** Lock one session (the Lock button). */
 export const dropSessionDek = (sessionId: string): void => {
   keys.delete(sessionId);
 };

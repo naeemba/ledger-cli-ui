@@ -132,7 +132,7 @@ describe('storage seam encryption', () => {
     await expect(pushFromLocal(store, userId)).rejects.toBeInstanceOf(
       LockedError
     );
-    await fs.rm(getJournalDir(userId), { recursive: true, force: true });
+    // The decrypted files A pulled are still on disk: B must not be served them.
     await expect(pullToLocal(store, userId)).rejects.toBeInstanceOf(
       LockedError
     );

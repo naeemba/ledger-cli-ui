@@ -26,11 +26,11 @@ export class StorageConflictError extends Error {
 /**
  * Throws LockedError if any stored object is ciphertext. Called only when no
  * key is in memory: uploading then would replace an encrypted journal with
- * plaintext. Reads just the first few bytes of each file (the ciphertext
+ * plaintext, and serving the local copy would hand out decrypted files. Reads just the first few bytes of each file (the ciphertext
  * marker), so a plaintext user with a large journal does not download it all.
  * A file shorter than the marker cannot be ciphertext and is skipped.
  */
-const refuseIfStoredEncrypted = async (
+export const refuseIfStoredEncrypted = async (
   store: ObjectStore,
   remote: readonly ObjectMeta[]
 ): Promise<void> => {
