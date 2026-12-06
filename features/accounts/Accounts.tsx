@@ -1,9 +1,10 @@
 import AccountsView from './AccountsView';
+import { loadAccountBalances } from './accountBalances';
 import { buildAccountTree, countLeaves } from './accountTree';
 import ExportButton from '@/components/ExportButton';
 import Help from '@/components/Help';
 import PageContainer from '@/components/PageContainer';
-import { parseBalanceRows, type BalanceRow } from '@/lib/balance/parse';
+import type { BalanceRow } from '@/lib/balance/parse';
 import { getBaseCurrency } from '@/lib/settings';
 import runLedger from '@/utils/runLedger';
 
@@ -11,15 +12,7 @@ const Accounts = async () => {
   let rows: BalanceRow[];
   try {
     const base = await getBaseCurrency();
-    const stdout = await runLedger([
-      'balance',
-      '--no-total',
-      '-X',
-      base,
-      '--format',
-      '%A|%T\n',
-    ]);
-    rows = parseBalanceRows(stdout).filter((r) => r.account !== 'Total');
+    rows = await loadAccountBalances(runLedger, base);
   } catch (e) {
     console.error(e);
     return (

@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { loadAccountBalances } from './accountBalances';
+import { withLedgerJournal } from '@/lib/test-utils/ledger';
+
+const JOURNAL = `P 2026/01/01 BTC $46800
+
+2026/01/02 Spending
+    Expenses:Fees:MovingMoney   0.00002223 BTC
+    Expenses:Car                $12.83
+    Expenses:Food:Groceries     $10.46
+    Expenses:Food:Dining        $5
+    Expenses:Half:Live          $7
+    Expenses:Half:Dead          $2
+    Expenses:Half:Dead          $-2
+    Expenses:Net:In             $4
+    Expenses:Net:Out            $-4
+    Assets:Bank:Checking
+
+2026/01/03 Pay
+    Assets:Bank:Checking        $5
+    Income:Salary
+`;
+
+const balances = (journal: string) =>
+  withLedgerJournal(journal, async (run) =>
+    Object.fromEntries(
+      (await loadAccountBalances(run, '$')).map((row) => [
+        row.account,
+        row.amount,
+      ])
+    )
+  );
+
+describe('loadAccountBalances', () => {
+  it('gives a parent ledger folded into its only child its own total', async () => {
+    const byAccount = await balances(JOURNAL);
+    // ledger prints these chains as one line each: Expenses:Fees:MovingMoney,
+    // Expenses:Half:Live, Assets:Bank:Checking, Income:Salary.
+    expect(byAccount['Expenses:Fees:MovingMoney']).toBe('$1.04');
+    expect(byAccount['Expenses:Fees']).toBe('$1.04');
+    expect(byAccount['Expenses:Half']).toBe('$7.00');
+    expect(byAccount['Assets:Bank:Checking']).toBe('$-31.33');
+    expect(byAccount['Assets:Bank']).toBe('$-31.33');
+    expect(byAccount['Assets']).toBe('$-31.33');
+    expect(byAccount['Income']).toBe('$-5.00');
+  });
+
+  it('leaves what ledger already printed alone and adds no other account', async () => {
+    const byAccount = await balances(JOURNAL);
+    expect(byAccount['Expenses']).toBe('$36.33');
+    expect(byAccount['Expenses:Food']).toBe('$15.46');
+    expect(byAccount['Expenses:Net']).toBe('0');
+    // Expenses:Half:Dead is not in the list: a zero balance ledger hides
+    // stays hidden.
+    expect(Object.keys(byAccount).sort()).toEqual([
+      'Assets',
+      'Assets:Bank',
+      'Assets:Bank:Checking',
+      'Expenses',
+      'Expenses:Car',
+      'Expenses:Fees',
+      'Expenses:Fees:MovingMoney',
+      'Expenses:Food',
+      'Expenses:Food:Dining',
+      'Expenses:Food:Groceries',
+      'Expenses:Half',
+      'Expenses:Half:Live',
+      'Expenses:Net',
+      'Expenses:Net:In',
+      'Expenses:Net:Out',
+      'Income',
+      'Income:Salary',
+    ]);
+  });
+
+  it('runs ledger once when no parent is folded away', async () => {
+    const calls: string[][] = [];
+    await withLedgerJournal(
+      `2026/01/02 Spending
+    Expenses:Car     $12.83
+    Expenses:Food    $10.46
+    Assets:Checking
+    Assets:Cash      $-1
+`,
+      async (run) =>
+        loadAccountBalances((args) => {
+          calls.push(args);
+          return run(args);
+        }, '$')
+    );
+    expect(calls).toHaveLength(1);
+  });
+});
