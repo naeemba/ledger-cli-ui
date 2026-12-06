@@ -3,7 +3,6 @@ import {
   getHighestExpense,
   getJournalStats,
   getNetWorthChange,
-  getNetWorthSeries,
   getSafeToSpend,
 } from './Dashboard.utils';
 import EmptyJournal from './EmptyJournal';
@@ -39,6 +38,7 @@ import { requireUser } from '@/lib/auth/require-user';
 import { type WidgetId } from '@/lib/dashboard/widgets';
 import { env } from '@/lib/env';
 import { journalService } from '@/lib/journal';
+import { loadNetWorthRows } from '@/lib/netWorth/load';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency, getDashboardWidgets } from '@/lib/settings';
 import { endOfMonth, startOfMonth, toISODate } from '@/utils/date';
@@ -76,12 +76,8 @@ const Dashboard = async () => {
     new Date(now.getTime() + UPCOMING_DAYS * 24 * 60 * 60 * 1000)
   );
   const tomorrow = toISODate(new Date(now.getTime() + 24 * 60 * 60 * 1000));
-  const thisMonthStart = toISODate(startOfMonth(now));
   const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const lastMonthStart = toISODate(lastMonth);
-  const sparklineCutoff = toISODate(
-    new Date(now.getFullYear(), now.getMonth() - (SPARKLINE_MONTHS - 1), 1)
-  );
 
   const [
     currentMonthSpentRaw,
@@ -92,8 +88,7 @@ const Dashboard = async () => {
     stats,
     savedViews,
     dueList,
-    netWorthSeries,
-    netWorthChange,
+    { series: netWorthSeries, change: netWorthChange },
     cashFlow,
     widgets,
     budgetReport,
@@ -133,8 +128,10 @@ const Dashboard = async () => {
     journalService
       .listRecurring(user.id)
       .then((rules) => buildDueList(rules, upcomingStart, upcomingEnd)),
-    getNetWorthSeries(currency, sparklineCutoff),
-    getNetWorthChange(currency, lastMonthStart, thisMonthStart),
+    loadNetWorthRows(currency).then(async (rows) => ({
+      series: rows.slice(-SPARKLINE_MONTHS),
+      change: await getNetWorthChange(rows),
+    })),
     getCashFlow(currency),
     // ponytail: data for hidden widgets is still fetched; skip the fetches if
     // the ledger calls ever get slow enough to matter.

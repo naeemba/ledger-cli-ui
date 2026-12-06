@@ -1,8 +1,4 @@
-import {
-  netWorthRegisterArguments,
-  parseNetWorthRows,
-  type NetWorthRow,
-} from '@/lib/netWorth/parse';
+import type { NetWorthRow } from '@/lib/netWorth/parse';
 import { parseAmountParts } from '@/utils/amountParts';
 import runLedger from '@/utils/runLedger';
 
@@ -104,41 +100,24 @@ export const getSafeToSpend = async (
 };
 
 /**
- * Monthly net-worth running total for the sparkline: the same register as the
- * /net-worth page. Months with no posting emit no row; the sparkline just
- * skips them.
- */
-export const getNetWorthSeries = async (
-  currency: string,
-  cutoff: string
-): Promise<NetWorthRow[]> => {
-  const stdout = await runLedger(netWorthRegisterArguments(currency, cutoff), {
-    sortByDate: false,
-  });
-  return parseNetWorthRows(stdout);
-};
-
-/**
- * Net-worth change over a period as ledger renders it: a period-limited
- * `bal ^Assets ^Liabilities` IS the delta — no JS subtraction of two totals.
+ * Last month's net-worth change: its close minus the month before's, both as
+ * ledger rendered them in `rows` (one per month, the last being this month),
+ * subtracted by `ledger eval`, never in JS. A period-limited `bal` can't
+ * stand in: it leaves out price moves on what was already held. Empty when
+ * there is no last month, or a close holds a commodity ledger could not
+ * convert (several lines) and so has no single difference.
  */
 export const getNetWorthChange = async (
-  currency: string,
-  start: string,
-  end: string
+  rows: NetWorthRow[]
 ): Promise<string> => {
-  const stdout = await runLedger([
-    'bal',
-    '^Assets',
-    '^Liabilities',
-    '-p',
-    `from ${start} to ${end}`,
-    '-X',
-    currency,
-    '--collapse',
-    '--format',
-    '%T\n',
-  ]);
+  const close = rows.at(-2)?.amount;
+  const previousClose = rows.at(-3)?.amount;
+  if (!close) return '';
+  if (!previousClose) return close;
+  if (close.includes('\n') || previousClose.includes('\n')) return '';
+  const stdout = await runLedger(['eval', `(${close}) - (${previousClose})`], {
+    sortByDate: false,
+  });
   return firstNonEmptyLine(stdout);
 };
 

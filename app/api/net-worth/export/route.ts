@@ -2,12 +2,8 @@ import { requireUser } from '@/lib/auth/require-user';
 import { csvDownload } from '@/lib/csv';
 import { createLogger } from '@/lib/log';
 import { netWorthRowsToCsv } from '@/lib/netWorth/csv';
-import {
-  netWorthRegisterArguments,
-  parseNetWorthRows,
-} from '@/lib/netWorth/parse';
+import { loadNetWorthRows } from '@/lib/netWorth/load';
 import { getBaseCurrency } from '@/lib/settings';
-import runLedger from '@/utils/runLedger';
 import { NextResponse } from 'next/server';
 
 const log = createLogger('export');
@@ -18,11 +14,8 @@ export async function GET(): Promise<Response> {
   await requireUser();
   try {
     const base = await getBaseCurrency();
-    const stdout = await runLedger(netWorthRegisterArguments(base), {
-      sortByDate: false,
-    });
     return csvDownload(
-      netWorthRowsToCsv(parseNetWorthRows(stdout), base),
+      netWorthRowsToCsv(await loadNetWorthRows(base), base),
       'net-worth'
     );
   } catch (e) {
