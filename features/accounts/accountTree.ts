@@ -68,6 +68,14 @@ export function buildAccountTree(rows: BalanceRow[]): AccountNode[] {
   return roots;
 }
 
+/** `A:B:C` -> `['A', 'A:B']`: every proper ancestor of an account path. */
+export function ancestorPaths(account: string): string[] {
+  const segments = account.split(':');
+  return segments
+    .slice(0, -1)
+    .map((_, index) => segments.slice(0, index + 1).join(':'));
+}
+
 /**
  * The rows whose account matches `query`, plus every ancestor of a match.
  * Ancestors keep ledger's own total from their row, so a search never shows a
@@ -82,10 +90,9 @@ export function filterAccountRows(
   const keep = new Set<string>();
   for (const row of rows) {
     if (!row.account.toLowerCase().includes(needle)) continue;
-    const segments = row.account.split(':');
-    segments.forEach((_, index) =>
-      keep.add(segments.slice(0, index + 1).join(':'))
-    );
+    for (const path of [...ancestorPaths(row.account), row.account]) {
+      keep.add(path);
+    }
   }
   return rows.filter((row) => keep.has(row.account));
 }

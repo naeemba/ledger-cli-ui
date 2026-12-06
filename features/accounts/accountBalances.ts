@@ -1,3 +1,4 @@
+import { ancestorPaths } from './accountTree';
 import { parseBalanceRows, type BalanceRow } from '@/lib/balance/parse';
 
 /**
@@ -33,9 +34,7 @@ export const loadAccountBalances = async (
   const printed = new Set(rows.map((row) => row.account));
   const folded = new Set<string>();
   for (const { account } of rows) {
-    const segments = account.split(':');
-    for (let depth = 1; depth < segments.length; depth++) {
-      const ancestor = segments.slice(0, depth).join(':');
+    for (const ancestor of ancestorPaths(account)) {
       if (!printed.has(ancestor)) folded.add(ancestor);
     }
   }
