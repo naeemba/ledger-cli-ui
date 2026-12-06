@@ -111,7 +111,7 @@ export const ledgerNameMatcher = (
     }
   );
   const atoms: NameAtom[] = [];
-  const parts = source.match(/\[(?:\\.|[^\]])*\]|\\.|[\s\S]/g) ?? [];
+  const parts = source.match(/\[(?:\\.|[^\]\\])*\]|\\.|[\s\S]/g) ?? [];
   for (const part of parts) {
     const last = atoms.at(-1);
     if (part === '*' || part === '?' || part === '+') {
