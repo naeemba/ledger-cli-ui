@@ -2,7 +2,10 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RefusedJournalDirectiveError } from './confinement';
+import {
+  RefusedJournalDirectiveError,
+  assertJournalConfined,
+} from './confinement';
 import { resolveIncludes } from './loader';
 import { verifyJournalParseable } from './verify';
 
@@ -244,6 +247,34 @@ describe('assertJournalConfined, before ledger runs', () => {
         'sub/a, line 1: "include ../../other/main.ledger"'
       ),
     });
+  });
+
+  // A target the matcher can't read counts every sibling as included, so the
+  // owner's price-db.ledger goes unread rather than read twice; read as "none
+  // included", every ledger run for the user would abort on the alias.
+  it('counts every sibling as included for a pattern it cannot read', async () => {
+    await write('journal/a.ledger', transaction('Mine'));
+    await write('journal/price-db.ledger', '');
+    await write('journal/main.ledger', 'include (a|b).ledger\n');
+    expect(await assertJournalConfined(main)).toContain(
+      path.join(journal, 'price-db.ledger')
+    );
+  });
+
+  // That fallback only decides what counts as included: every file the
+  // pattern could reach is still judged, so it can't open an outside file.
+  it('still refuses an outside file behind a pattern it cannot read', async () => {
+    await write('journal/main.ledger', 'include ../other/(m|x)ain.ledger\n');
+    await expect(assertJournalConfined(main)).rejects.toBeInstanceOf(
+      RefusedJournalDirectiveError
+    );
+    await write(
+      'journal/main.ledger',
+      `include ../other/${'m'.repeat(300)}*.ledger\n`
+    );
+    await expect(assertJournalConfined(main)).rejects.toBeInstanceOf(
+      RefusedJournalDirectiveError
+    );
   });
 
   it('refuses an include inside the price db ledger is handed', async () => {

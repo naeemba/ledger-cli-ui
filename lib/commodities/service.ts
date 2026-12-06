@@ -302,8 +302,11 @@ export class CommodityDefinitionService {
         await ensureIncluded(this.repo, layout.mainPath, filePath);
       }
 
-      const priceDbPath = layout.priceDbPath ?? undefined;
-      const verify = await verifyJournalParseable(layout.mainPath, priceDbPath);
+      const verify = await verifyJournalParseable(
+        layout.mainPath,
+        layout.priceDbPath,
+        layout.userPriceDbPath
+      );
       if (!verify.ok) {
         await restore();
         return {

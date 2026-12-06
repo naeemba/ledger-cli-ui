@@ -161,7 +161,9 @@ export default function ImportPage() {
             <strong>Price database:</strong>
             {' include a file named '}
             <code>price-db.ledger</code>
-            {' at the root and it’s wired in automatically.'}
+            {
+              ' at the root: its commodity declarations and prices are read with your journal, and its price wins over a fetched one for the same currency on the same day.'
+            }
           </li>
         </ul>
       </div>

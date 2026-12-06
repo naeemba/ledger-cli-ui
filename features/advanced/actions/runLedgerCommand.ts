@@ -50,12 +50,20 @@ export const runLedgerCommandAction = async (
   // and must finish before the layout is read: the pull is what puts the
   // generated price DB on disk for ensureLayout to find.
   await journalRepository.getFingerprint(user.id);
-  const { dir, mainPath, priceDbPath } =
+  const { dir, mainPath, priceDbPath, userPriceDbPath } =
     await journalRepository.ensureLayoutCached(user.id);
-  const refusal = await journalConfinementRefusal(mainPath, priceDbPath);
+  const refusal = await journalConfinementRefusal(
+    mainPath,
+    priceDbPath,
+    userPriceDbPath
+  );
   if (refusal) return rejected(refusal);
 
-  const { args, env } = hermeticLedgerInvocation(mainPath, priceDbPath);
+  const { args, env } = hermeticLedgerInvocation(
+    mainPath,
+    priceDbPath,
+    userPriceDbPath
+  );
   args.push(...parsed.args);
   const command = parsed.args.join(' ');
 

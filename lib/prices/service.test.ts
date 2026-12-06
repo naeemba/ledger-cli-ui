@@ -10,12 +10,14 @@ import { PriceService } from './service';
 import { normalizeCommoditySymbol } from './symbols';
 import { makePriceService, seedUser } from './testHelpers';
 import { getJournalDir } from '@/lib/journal/layout';
+import { JournalRepository } from '@/lib/journal/repository';
 import { push, resetObjectStore } from '@/lib/storage';
 import {
   setupTestDb,
   teardownTestDb,
   type TestDbContext,
 } from '@/lib/test-utils/db';
+import { runLedgerForUser } from '@/utils/runLedgerForUser';
 
 // The real gate reads the crypto row through the app-wide database, which the
 // test database does not share. These users have no encryption.
@@ -208,7 +210,7 @@ describe('PriceService.refreshAll', () => {
     expect(file).toBe(existing);
   });
 
-  it('migrates a legacy price-db.ledger into the table before regenerating', async () => {
+  it("keeps the owner's price-db.ledger out of the table and lets ledger read it", async () => {
     await seedUser(
       ctx,
       'alice',
@@ -237,8 +239,18 @@ describe('PriceService.refreshAll', () => {
       path.join(getJournalDir('alice'), 'generated-prices.ledger'),
       'utf-8'
     );
-    expect(file).toContain('50000');
+    expect(file).not.toContain('50000');
     expect(file).toContain('60000');
+    const stored = await new CommodityPriceRepository(ctx.db).listBySymbol(
+      'BTC'
+    );
+    expect(stored.map((row) => row.price)).not.toContain(50000);
+    const prices = await runLedgerForUser(
+      'alice',
+      ['prices', 'BTC'],
+      new JournalRepository(ctx.db)
+    );
+    expect(prices).toMatch(/2026\/01\/01 BTC\s+\S*50,?000/);
   });
 
   it('persists the price_fetch_run row with completion data', async () => {

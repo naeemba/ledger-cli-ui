@@ -126,12 +126,13 @@ export const sanitizeLedgerError = (
  * diverges from ledger's grammar, we catch it before the user has to find
  * out via a broken report page.
  *
- * Pass `priceDbPath` to load a `--price-db` alongside the journal, exactly as
- * the real read paths do. This matters because some parse errors only surface
- * with the price DB present: ledger auto-vivifies a commodity from a `P` line's
- * symbol/quote, so a price DB that names an alias (e.g. `BTC`) collides with the
- * journal's `alias BTC` directive and aborts (pool.cc assertion). Verifying the
- * journal alone would miss it and let a broken layout through.
+ * Pass `priceDbPath` (and the owner's `userPriceDbPath`) to load the price
+ * files alongside the journal, exactly as the real read paths do. This matters
+ * because some parse errors only surface with the price DB present: ledger
+ * auto-vivifies a commodity from a `P` line's symbol/quote, so a price DB that
+ * names an alias (e.g. `BTC`) collides with the journal's `alias BTC`
+ * directive and aborts (pool.cc assertion). Verifying the journal alone would
+ * miss it and let a broken layout through.
  *
  * On failure, returns the actual ledger diagnostic with absolute paths
  * redacted so the message is safe to surface to the client, or, without
@@ -139,12 +140,21 @@ export const sanitizeLedgerError = (
  */
 export const verifyJournalParseable = async (
   mainPath: string,
-  priceDbPath?: string
+  priceDbPath?: string | null,
+  userPriceDbPath?: string | null
 ): Promise<VerifyResult> => {
-  const refusal = await journalConfinementRefusal(mainPath, priceDbPath);
+  const refusal = await journalConfinementRefusal(
+    mainPath,
+    priceDbPath,
+    userPriceDbPath
+  );
   if (refusal) return { ok: false, message: refusal };
   try {
-    const { args, env } = hermeticLedgerInvocation(mainPath, priceDbPath);
+    const { args, env } = hermeticLedgerInvocation(
+      mainPath,
+      priceDbPath,
+      userPriceDbPath
+    );
     args.push('stats');
     await execFileP('ledger', args, { env });
     return { ok: true };

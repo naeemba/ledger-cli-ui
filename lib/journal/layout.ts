@@ -1,9 +1,11 @@
 import path from 'path';
 
 export const DEFAULT_MAIN = 'main.ledger';
-// Legacy price-db filename. Once owned by the price fetcher, it doubled as a
-// hand-edited definitions file for early users — the fetcher then overwrote
-// their declarations. Retained only to detect and migrate those legacy files.
+// The owner's hand-kept prices and commodity declarations, handed to ledger
+// ahead of the journal on every run (see JournalLayout.userPriceDbPath) so
+// its aliases decide what each commodity is called. When it carries the
+// generated banner it is instead the old fetcher's output, read until the next
+// refresh writes GENERATED_PRICE_DB_NAME.
 export const PRICE_DB_NAME = 'price-db.ledger';
 // System-owned file the price fetcher writes and `--price-db` points at. Kept
 // separate from any user-authored file so regeneration can never clobber

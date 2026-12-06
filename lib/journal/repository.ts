@@ -2,6 +2,7 @@ import { cache } from 'react';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { eq, sql } from 'drizzle-orm';
+import { assertJournalConfined } from './confinement';
 import {
   DEFAULT_MAIN,
   GENERATED_PRICE_DB_NAME,
@@ -12,6 +13,7 @@ import { parseJournal } from './loader';
 import { type ParsedJournal } from './parser';
 import { userSetting } from '@/db/schema';
 import type { DbInstance } from '@/lib/db/connection';
+import { hasGeneratedBanner } from '@/lib/prices/formatter';
 import { pullLocked, manifestRelName } from '@/lib/storage';
 import type { ParsedTransaction } from '@/lib/transactions/model';
 
@@ -44,6 +46,14 @@ export type JournalLayout = {
   mainFile: string;
   mainPath: string;
   priceDbPath: string | null;
+  /**
+   * The owner's own `price-db.ledger`, loaded ahead of the journal on every
+   * run so its `commodity`/`alias` declarations and `P` lines take effect.
+   * Null when there is none, when it is legacy fetcher output, or when the
+   * journal already includes it (loading it twice would declare each alias
+   * twice, which aborts ledger).
+   */
+  userPriceDbPath: string | null;
 };
 
 /**
@@ -63,11 +73,12 @@ export class JournalRepository {
       .limit(1);
     const mainFile = rows[0]?.journalMain ?? DEFAULT_MAIN;
     const dir = getJournalDir(userId);
+    const mainPath = path.join(dir, mainFile);
     return {
       dir,
       mainFile,
-      mainPath: path.join(dir, mainFile),
-      priceDbPath: await this.findPriceDb(dir),
+      mainPath,
+      ...(await this.findPriceFiles(dir, mainPath)),
     };
   }
 
@@ -158,21 +169,44 @@ export class JournalRepository {
   }
 
   /**
-   * Resolves the file to pass as `--price-db`. Prefers the system-owned
-   * generated file; falls back to the legacy `price-db.ledger` so users who
-   * haven't been regenerated onto the new filename keep valuing correctly until
-   * the next refresh writes {@link GENERATED_PRICE_DB_NAME}.
+   * Resolves both price files. The system-owned one is the generated file, or
+   * failing that a `price-db.ledger` the old fetcher wrote (it carries the
+   * generated banner) until the next refresh writes
+   * {@link GENERATED_PRICE_DB_NAME}. A `price-db.ledger` without the banner is
+   * the owner's: see {@link JournalLayout.userPriceDbPath}.
    */
-  private async findPriceDb(dir: string): Promise<string | null> {
-    for (const name of [GENERATED_PRICE_DB_NAME, PRICE_DB_NAME]) {
-      const candidate = path.join(dir, name);
-      try {
-        await fs.access(candidate);
-        return candidate;
-      } catch {
-        // try next candidate
-      }
+  private async findPriceFiles(
+    dir: string,
+    mainPath: string
+  ): Promise<Pick<JournalLayout, 'priceDbPath' | 'userPriceDbPath'>> {
+    const generated = path.join(dir, GENERATED_PRICE_DB_NAME);
+    const hasGenerated = await fs.access(generated).then(
+      () => true,
+      () => false
+    );
+    const priceDb = path.join(dir, PRICE_DB_NAME);
+    const text = await fs.readFile(priceDb, 'utf-8').catch(() => null);
+    if (text === null) {
+      return {
+        priceDbPath: hasGenerated ? generated : null,
+        userPriceDbPath: null,
+      };
     }
-    return null;
+    if (hasGeneratedBanner(text)) {
+      return {
+        priceDbPath: hasGenerated ? generated : priceDb,
+        userPriceDbPath: null,
+      };
+    }
+    // A refused journal fails every run anyway; the file is still handed over
+    // so the refusal, not a missing price, is what the owner sees.
+    const [included, realPriceDb] = await Promise.all([
+      assertJournalConfined(mainPath).catch(() => new Set<string>()),
+      fs.realpath(priceDb).catch(() => priceDb),
+    ]);
+    return {
+      priceDbPath: hasGenerated ? generated : null,
+      userPriceDbPath: included.has(realPriceDb) ? null : priceDb,
+    };
   }
 }
