@@ -20,6 +20,7 @@ import {
   deleteManualPriceAction,
   type PriceActionState,
 } from '@/features/prices/actions';
+import { todayLocal } from '@/features/transactions/quickEntryKit';
 import { browserUtcOffsetMinutes } from '@/lib/prices/manualSchema';
 import {
   formatLedgerInstant,
@@ -34,9 +35,6 @@ type Props = {
   baseCurrency: string;
 };
 
-// `en-CA` formats as YYYY-MM-DD, the date input's value shape, in local time.
-const localToday = () => new Date().toLocaleDateString('en-CA');
-
 const noopSubscribe = () => () => {};
 
 export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
@@ -45,7 +43,7 @@ export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
     FormData
   >(addManualPricesAction, { ok: false });
 
-  const [date, setDate] = useState(localToday());
+  const [date, setDate] = useState(todayLocal);
   const [time, setTime] = useState('');
   const [quote, setQuote] = useState(baseCurrency);
   const [rows, setRows] = useState<Row[]>([{ symbol: '', price: '' }]);
