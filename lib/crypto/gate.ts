@@ -6,5 +6,5 @@ export type CryptoStatus = 'unset' | 'locked' | 'ready';
 
 export const cryptoStatus = async (userId: string): Promise<CryptoStatus> => {
   if (!(await getUserCryptoRepository().exists(userId))) return 'unset';
-  return hasSessionDek(userId) ? 'ready' : 'locked';
+  return (await hasSessionDek(userId)) ? 'ready' : 'locked';
 };

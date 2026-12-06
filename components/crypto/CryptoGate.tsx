@@ -9,7 +9,9 @@ import { redirect } from 'next/navigation';
 
 /** Server gate: routes set-up-incomplete users to /crypto/setup and locked
  * users to /crypto/unlock. No-op on auth/public/crypto paths. Correctness is
- * still backstopped by LockedError at the data layer. */
+ * still backstopped by LockedError at the data layer: a pull or push from a
+ * session with no key refuses an encrypted journal, so a route or server
+ * action that skips this gate cannot read or write it either. */
 export async function CryptoGate() {
   const h = await headers();
   const pathname = h.get('x-pathname') ?? '';

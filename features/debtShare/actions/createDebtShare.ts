@@ -37,7 +37,7 @@ export async function createDebtShareAction(
       error: `Enter a name between 1 and ${OWNER_NAME_MAX_LENGTH} characters.`,
     };
   }
-  if (!hasSessionDek(user.id)) {
+  if (!(await hasSessionDek(user.id))) {
     return { ok: false, error: 'Unlock your journal first.' };
   }
   try {

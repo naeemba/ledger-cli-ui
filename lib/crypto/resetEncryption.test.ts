@@ -4,11 +4,7 @@ import path from 'path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { DEK_BYTES } from './constants';
 import { resetUserEncryption } from './resetEncryption';
-import {
-  setSessionDek,
-  hasSessionDek,
-  __resetSessionKeysForTest,
-} from './sessionKeys';
+import { hasSessionDek, __resetSessionKeysForTest } from './sessionKeys';
 import { UserCryptoRepository } from './userCryptoRepository';
 import { DebtShareRepository } from '@/lib/debt-share/repository';
 import {
@@ -16,6 +12,15 @@ import {
   teardownTestDb,
   type TestDbContext,
 } from '@/lib/test-utils/db';
+import {
+  signInTestSession,
+  signOutTestSession,
+  unlockTestSession,
+} from '@/lib/test-utils/session';
+
+vi.mock('@/lib/auth-server', async () =>
+  (await import('@/lib/test-utils/session')).authServerMock()
+);
 
 describe('resetUserEncryption', () => {
   let ctx: TestDbContext;
@@ -29,10 +34,11 @@ describe('resetUserEncryption', () => {
 
   afterEach(async () => {
     __resetSessionKeysForTest();
+    signOutTestSession();
     await teardownTestDb(ctx);
   });
 
-  it('deletes the userCrypto row, calls both wipes, drops the DEK, and creates a stub journal', async () => {
+  it('deletes the userCrypto row, calls both wipes, drops every session DEK, and creates a stub journal', async () => {
     // Arrange: create a userCrypto row
     await repo.create({
       userId: 'alice',
@@ -43,10 +49,11 @@ describe('resetUserEncryption', () => {
     });
     expect(await repo.exists('alice')).toBe(true);
 
-    // Arrange: set a session DEK so we can verify it is dropped
+    // Arrange: unlock two sessions so we can verify both are dropped
     const fakeDek = Buffer.alloc(DEK_BYTES, 0xab);
-    setSessionDek('alice', fakeDek);
-    expect(hasSessionDek('alice')).toBe(true);
+    unlockTestSession('alice', fakeDek, 'browser-a');
+    unlockTestSession('alice', fakeDek, 'browser-b');
+    expect(await hasSessionDek('alice')).toBe(true);
 
     // Arrange: fake injections to keep test hermetic
     const clearRemote = vi.fn().mockResolvedValue(undefined);
@@ -67,8 +74,10 @@ describe('resetUserEncryption', () => {
     expect(removeLocalJournal).toHaveBeenCalledOnce();
     expect(removeLocalJournal).toHaveBeenCalledWith('alice');
 
-    // Assert: in-RAM DEK was dropped
-    expect(hasSessionDek('alice')).toBe(false);
+    // Assert: every session's in-RAM DEK was dropped
+    expect(await hasSessionDek('alice')).toBe(false);
+    signInTestSession('alice', 'browser-a');
+    expect(await hasSessionDek('alice')).toBe(false);
 
     // Assert: empty stub journal was recreated (ensureLayout ran)
     const journalPath = path.join(

@@ -11,7 +11,6 @@ import {
   __resetSessionKeysForTest,
   dropSessionDek,
   hasSessionDek,
-  setSessionDek,
 } from '@/lib/crypto/sessionKeys';
 import { GENERATED_PRICE_DB_NAME, getJournalDir } from '@/lib/journal/layout';
 import { JournalRepository } from '@/lib/journal/repository';
@@ -27,15 +26,25 @@ import {
   teardownTestDb,
   type TestDbContext,
 } from '@/lib/test-utils/db';
+import {
+  signOutTestSession,
+  unlockTestSession,
+} from '@/lib/test-utils/session';
 import { runLedgerForUser } from '@/utils/runLedgerForUser';
 
 // The real gate reads the crypto row through the app-wide database; the test
 // database is separate, so the "has encryption" flag is set here instead.
+vi.mock('@/lib/auth-server', async () =>
+  (await import('@/lib/test-utils/session')).authServerMock()
+);
 let encrypted = false;
 vi.mock('@/lib/crypto/gate', () => ({
   cryptoStatus: async (userId: string) =>
-    !encrypted ? 'unset' : hasSessionDek(userId) ? 'ready' : 'locked',
+    !encrypted ? 'unset' : (await hasSessionDek(userId)) ? 'ready' : 'locked',
 }));
+// An unlocked save queues a shared-page rebuild with next/server's `after`,
+// which needs a request scope this test does not have.
+vi.mock('next/server', () => ({ after: () => {} }));
 
 const JOURNAL =
   'commodity USD\n  format USD 1,000.00\n\n' +
@@ -101,10 +110,10 @@ describe('the generated price database survives a journal sync', () => {
     // manifest, so the pull downloads nothing and does not fail. Uploading
     // then would send those plaintext files over the ciphertext in storage.
     encrypted = true;
-    setSessionDek('alice', randomBytes(32));
+    unlockTestSession('alice', randomBytes(32));
     await push('alice');
     await pull('alice');
-    dropSessionDek('alice');
+    dropSessionDek('alice-session');
 
     const result = await service.addManualPrices('alice', AUD_PRICE);
     expect(result).toEqual({ ok: true });
@@ -116,7 +125,7 @@ describe('the generated price database survives a journal sync', () => {
 
   it('skips the upload when the user locks during the rebuild', async () => {
     encrypted = true;
-    setSessionDek('alice', randomBytes(32));
+    unlockTestSession('alice', randomBytes(32));
     await push('alice');
     let listAfterLock: ReturnType<typeof vi.spyOn> | undefined;
 
@@ -124,7 +133,7 @@ describe('the generated price database survives a journal sync', () => {
       const dir = getJournalDir('alice');
       await fs.writeFile(path.join(dir, GENERATED_PRICE_DB_NAME), 'P', 'utf-8');
       // The user clicks Lock after the price file is written.
-      dropSessionDek('alice');
+      dropSessionDek('alice-session');
       listAfterLock = vi.spyOn(getObjectStore(), 'list');
     });
 

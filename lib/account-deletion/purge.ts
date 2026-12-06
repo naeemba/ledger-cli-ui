@@ -1,6 +1,7 @@
 import { promises as fs } from 'fs';
 import { eq } from 'drizzle-orm';
 import 'server-only';
+import { dropUserSessionDeks } from '@/lib/crypto/sessionKeys';
 import type { DbInstance } from '@/lib/db/connection';
 import { getJournalDir } from '@/lib/journal/layout';
 import { clearRemote as clearRemoteDefault } from '@/lib/storage/sync';
@@ -33,4 +34,5 @@ export async function purgeUserData(
   await clearRemote(userId);
   await removeLocalJournal(userId);
   await db.delete(user).where(eq(user.id, userId));
+  dropUserSessionDeks(userId); // its sessions are gone; free their keys
 }
