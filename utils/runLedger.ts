@@ -17,13 +17,13 @@ const buildExecLedger = (
   fingerprint: string,
   env: NodeJS.ProcessEnv,
   mainPath: string,
-  priceDbPath: string | null
+  priceFiles: (string | null)[]
 ) =>
   unstable_cache(
     async (allArgs: string[]): Promise<string> => {
       // Inside the cache: a hit was produced by a run that passed the guard,
       // and any change to the journal changes the fingerprint in the key.
-      await assertJournalConfined(mainPath, priceDbPath);
+      await assertJournalConfined(mainPath, ...priceFiles);
       const { stdout } = await execFilePromise('ledger', allArgs, { env });
       return stdout;
     },
@@ -46,15 +46,15 @@ const runLedger = async (
   const fingerprint = await journalRepository.getFingerprint(user.id);
   // Same request-scoped cached lookup getFingerprint just resolved — no second
   // userSetting select or fs round-trip per runLedger call.
-  const { mainPath, priceDbPath } = await journalRepository.ensureLayoutCached(
-    user.id
-  );
+  const { mainPath, priceDbPath, userPriceDbPath } =
+    await journalRepository.ensureLayoutCached(user.id);
 
   // Same hermetic args/env the command console uses, so a page and the console
   // never report different totals for the same journal.
   const { args: baseArgs, env } = hermeticLedgerInvocation(
     mainPath,
-    priceDbPath
+    priceDbPath,
+    userPriceDbPath
   );
   if (options?.sortByDate ?? true) baseArgs.push('--sort', '-date');
 
@@ -63,7 +63,7 @@ const runLedger = async (
     fingerprint,
     env,
     mainPath,
-    priceDbPath
+    [priceDbPath, userPriceDbPath]
   );
   return execLedger([...baseArgs, ...args]);
 };

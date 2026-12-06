@@ -8,10 +8,11 @@ import {
   PRICE_DB_NAME,
   getJournalDir,
 } from './layout';
-import { parseJournal } from './loader';
+import { parseJournal, resolveIncludes } from './loader';
 import { type ParsedJournal } from './parser';
 import { userSetting } from '@/db/schema';
 import type { DbInstance } from '@/lib/db/connection';
+import { hasGeneratedBanner } from '@/lib/prices/formatter';
 import { pullLocked, manifestRelName } from '@/lib/storage';
 import type { ParsedTransaction } from '@/lib/transactions/model';
 
@@ -44,6 +45,14 @@ export type JournalLayout = {
   mainFile: string;
   mainPath: string;
   priceDbPath: string | null;
+  /**
+   * The owner's own `price-db.ledger`, loaded ahead of the journal on every
+   * run so its `commodity`/`alias` declarations and `P` lines take effect.
+   * Null when there is none, when it is legacy fetcher output, or when the
+   * journal already includes it (loading it twice would declare each alias
+   * twice, which aborts ledger).
+   */
+  userPriceDbPath: string | null;
 };
 
 /**
@@ -63,11 +72,14 @@ export class JournalRepository {
       .limit(1);
     const mainFile = rows[0]?.journalMain ?? DEFAULT_MAIN;
     const dir = getJournalDir(userId);
+    const mainPath = path.join(dir, mainFile);
+    const priceDbPath = await this.findPriceDb(dir);
     return {
       dir,
       mainFile,
-      mainPath: path.join(dir, mainFile),
-      priceDbPath: await this.findPriceDb(dir),
+      mainPath,
+      priceDbPath,
+      userPriceDbPath: await this.findUserPriceDb(dir, mainPath, priceDbPath),
     };
   }
 
@@ -158,21 +170,38 @@ export class JournalRepository {
   }
 
   /**
-   * Resolves the file to pass as `--price-db`. Prefers the system-owned
-   * generated file; falls back to the legacy `price-db.ledger` so users who
-   * haven't been regenerated onto the new filename keep valuing correctly until
-   * the next refresh writes {@link GENERATED_PRICE_DB_NAME}.
+   * Resolves the system-owned price file. Prefers the generated file; falls
+   * back to a `price-db.ledger` the old fetcher wrote (it carries the generated
+   * banner) until the next refresh writes {@link GENERATED_PRICE_DB_NAME}.
    */
   private async findPriceDb(dir: string): Promise<string | null> {
-    for (const name of [GENERATED_PRICE_DB_NAME, PRICE_DB_NAME]) {
-      const candidate = path.join(dir, name);
-      try {
-        await fs.access(candidate);
-        return candidate;
-      } catch {
-        // try next candidate
-      }
+    const generated = path.join(dir, GENERATED_PRICE_DB_NAME);
+    if (
+      await fs.access(generated).then(
+        () => true,
+        () => false
+      )
+    ) {
+      return generated;
     }
-    return null;
+    const legacy = path.join(dir, PRICE_DB_NAME);
+    const text = await fs.readFile(legacy, 'utf-8').catch(() => null);
+    return text !== null && hasGeneratedBanner(text) ? legacy : null;
+  }
+
+  /** See {@link JournalLayout.userPriceDbPath}. */
+  private async findUserPriceDb(
+    dir: string,
+    mainPath: string,
+    priceDbPath: string | null
+  ): Promise<string | null> {
+    const candidate = path.join(dir, PRICE_DB_NAME);
+    if (candidate === priceDbPath) return null;
+    const text = await fs.readFile(candidate, 'utf-8').catch(() => null);
+    if (text === null || hasGeneratedBanner(text)) return null;
+    // A journal whose includes cannot be resolved fails in ledger anyway; the
+    // file is still handed over so the error is ledger's, not a missing price.
+    const included = await resolveIncludes(mainPath).catch((): string[] => []);
+    return included.includes(path.resolve(candidate)) ? null : candidate;
   }
 }

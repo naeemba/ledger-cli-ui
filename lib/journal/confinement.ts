@@ -107,8 +107,8 @@ const includeCandidates = async (
  * file that ledger's parse error then quotes back, and a `python` block runs
  * on the server.
  *
- * Pass the `--price-db` the run hands ledger: ledger follows the same
- * directives in it, and an uploaded zip can ship its own.
+ * Pass every price file the run hands ledger: ledger follows the same
+ * directives in them, and an uploaded zip can ship its own.
  *
  * Every file is judged by its realpath, so a symlink, an absolute path, `~`
  * or a glob is judged by where it lands, not by how it is spelled. A target
@@ -118,7 +118,7 @@ const includeCandidates = async (
  */
 export const assertJournalConfined = async (
   mainPath: string,
-  priceDbPath?: string | null
+  ...priceFiles: (string | null | undefined)[]
 ): Promise<void> => {
   const journalDirectory = await realpathOrNull(journalDirectoryOf(mainPath));
   if (!journalDirectory) return;
@@ -155,7 +155,7 @@ export const assertJournalConfined = async (
     }
   };
 
-  for (const root of [mainPath, priceDbPath]) {
+  for (const root of [mainPath, ...priceFiles]) {
     const file = root && (await physicalPath(root));
     if (!file) continue;
     if (!(await isInside(file))) {
@@ -170,10 +170,10 @@ export const assertJournalConfined = async (
 /** {@link assertJournalConfined}'s refusal as a message; null when it passes. */
 export const journalConfinementRefusal = async (
   mainPath: string,
-  priceDbPath?: string | null
+  ...priceFiles: (string | null | undefined)[]
 ): Promise<string | null> => {
   try {
-    await assertJournalConfined(mainPath, priceDbPath);
+    await assertJournalConfined(mainPath, ...priceFiles);
     return null;
   } catch (error) {
     if (error instanceof RefusedJournalDirectiveError) return error.message;

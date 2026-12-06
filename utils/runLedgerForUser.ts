@@ -27,10 +27,17 @@ export const runLedgerForUser = async (
   repo: JournalRepository = journalRepository,
   { includePriceDb = true }: { includePriceDb?: boolean } = {}
 ): Promise<string> => {
-  const { mainPath, priceDbPath } = await repo.ensureLayout(userId);
+  const { mainPath, priceDbPath, userPriceDbPath } =
+    await repo.ensureLayout(userId);
+  // The owner's price-db.ledger stays even then: it carries the commodity
+  // declarations that make `Kirt` and `KIRT` one commodity.
   const priceDb = includePriceDb ? priceDbPath : null;
-  await assertJournalConfined(mainPath, priceDb);
-  const { args: baseArgs, env } = hermeticLedgerInvocation(mainPath, priceDb);
+  await assertJournalConfined(mainPath, priceDb, userPriceDbPath);
+  const { args: baseArgs, env } = hermeticLedgerInvocation(
+    mainPath,
+    priceDb,
+    userPriceDbPath
+  );
   const { stdout } = await execFilePromise('ledger', [...baseArgs, ...args], {
     env,
   });
