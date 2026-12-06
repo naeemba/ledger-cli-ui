@@ -19,7 +19,7 @@ import { safeErrorFields } from '@/lib/log/safeError';
 import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
 
 const execFilePromise = promisify(execFile);
-const log = createLogger('owner-prices');
+const log = createLogger('prices');
 // An owner file of imported daily history prints one ~20-byte line per `P`
 // line; Node's 1 MiB default would cut it off at about 50k of them.
 const MAX_PROBE_OUTPUT_BYTES = 64 * 1024 * 1024;
@@ -124,7 +124,7 @@ export const dropOwnerOverridden = async (
     // A file ledger cannot read (or the guard refuses) fails the real run too.
     // Anything else means fetched rows now override the owner's prices.
     log.warn(
-      { ...safeErrorFields(error) },
+      safeErrorFields(error),
       'owner price probe failed; fetched prices left unfiltered'
     );
     return rows;

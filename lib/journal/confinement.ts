@@ -116,8 +116,8 @@ const includeCandidates = async (joined: string): Promise<string[]> => {
  * or a glob is judged by where it lands, not by how it is spelled. A target
  * whose folder doesn't exist is left for ledger to report as not found. Throws
  * {@link RefusedJournalDirectiveError} naming the refused line; nothing from
- * the target file goes into the message. Returns the realpath of every file an
- * `include` names literally, so a caller asking whether the journal includes
+ * the target file goes into the message. Returns the realpath of every file reached from the roots through
+ * `include` lines that name it literally, so a caller asking whether the journal includes
  * a file needs no second walk. Not the judged candidates: those are a
  * superset, and `include 2026*.ledger` would count every sibling as included.
  */
@@ -132,11 +132,17 @@ export const assertJournalConfined = async (
     return !real || isInsideDirectory(real, journalDirectory);
   };
   const scanned = new Set<string>();
-  const literalTargets = new Set<string>();
+  // host realpath -> realpaths its include lines name literally. Kept per host
+  // so only what the roots reach counts: a pattern include makes every sibling
+  // a scanned host, and a stray `old-main.ledger` ledger never opens must not
+  // make its own literal targets count as included.
+  const literalEdges = new Map<string, Set<string>>();
 
   const scan = async (file: string): Promise<void> => {
     if (scanned.has(file) || !(await isRegularFile(file))) return;
     scanned.add(file);
+    const edges = new Set<string>();
+    literalEdges.set((await realpathOrNull(file)) ?? file, edges);
     const lines = (await fs.readFile(file, 'utf-8')).split('\n');
     for (const [index, line] of lines.entries()) {
       const match = line.match(DIRECTIVE_LINE_REGEX);
@@ -153,7 +159,7 @@ export const assertJournalConfined = async (
       const joined = includeTarget(file, match[2] ?? '');
       if (!joined) throw refuse("reads another account's home folder");
       const literal = await realpathOrNull(joined);
-      if (literal) literalTargets.add(literal);
+      if (literal) edges.add(literal);
       const candidates = await includeCandidates(joined);
       for (const candidate of candidates) {
         if (!(await isInside(candidate))) {
@@ -164,6 +170,7 @@ export const assertJournalConfined = async (
     }
   };
 
+  const pending: string[] = [];
   for (const root of [mainPath, ...priceFiles]) {
     const file = root && (await physicalPath(root));
     if (!file) continue;
@@ -173,6 +180,15 @@ export const assertJournalConfined = async (
       );
     }
     await scan(file);
+    pending.push((await realpathOrNull(file)) ?? file);
+  }
+  const literalTargets = new Set<string>();
+  for (let host = pending.pop(); host; host = pending.pop()) {
+    for (const target of literalEdges.get(host) ?? []) {
+      if (literalTargets.has(target)) continue;
+      literalTargets.add(target);
+      pending.push(target);
+    }
   }
   return literalTargets;
 };

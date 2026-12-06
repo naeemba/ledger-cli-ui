@@ -208,6 +208,26 @@ describe("PriceService with the owner's price-db.ledger", () => {
     expect(layout.userPriceDbPath).toBe(path.join(dir, 'price-db.ledger'));
   });
 
+  it('ignores an include in a sibling ledger never opens', async () => {
+    // `2026*.ledger` makes `old-main.ledger` a judged file, but ledger never
+    // reads it, so its `include price-db.ledger` does not count.
+    await writeOwnerFile([]);
+    await fs.writeFile(path.join(dir, '2026-01.ledger'), JOURNAL, 'utf-8');
+    await fs.writeFile(
+      path.join(dir, 'old-main.ledger'),
+      'include price-db.ledger\n',
+      'utf-8'
+    );
+    await fs.writeFile(
+      path.join(dir, 'main.ledger'),
+      'include 2026*.ledger\n',
+      'utf-8'
+    );
+
+    const layout = await journalRepo.ensureLayout(USER);
+    expect(layout.userPriceDbPath).toBe(path.join(dir, 'price-db.ledger'));
+  });
+
   it("lets the owner's price win a same-day clash when the journal includes the file", async () => {
     await writeOwnerFile(['P 2026/12/01 BTC 80000 USD']);
     await fs.writeFile(
