@@ -246,6 +246,24 @@ describe("PriceService with the owner's price-db.ledger", () => {
     expect((await ledger(['commodities'])).split('\n')).toContain('KIRT');
   });
 
+  it('leaves the owner file out when a POSIX-class pattern include reads a file that includes it', async () => {
+    await writeOwnerFile([]);
+    await fs.writeFile(
+      path.join(dir, '2026-01.ledger'),
+      `include price-db.ledger\n${JOURNAL}`,
+      'utf-8'
+    );
+    await fs.writeFile(
+      path.join(dir, 'main.ledger'),
+      'include [[:digit:]]*.ledger\n',
+      'utf-8'
+    );
+
+    const layout = await journalRepo.ensureLayout(USER);
+    expect(layout.userPriceDbPath).toBeNull();
+    expect((await ledger(['commodities'])).split('\n')).toContain('KIRT');
+  });
+
   it('leaves the owner file out when the journal includes it in another case', async () => {
     // ledger matches the name ignoring case, so it reads price-db.ledger.
     await writeOwnerFile([]);

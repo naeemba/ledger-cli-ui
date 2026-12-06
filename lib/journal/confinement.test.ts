@@ -2,7 +2,7 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RefusedJournalDirectiveError } from './confinement';
+import { RefusedJournalDirectiveError, ledgerNameRegex } from './confinement';
 import { resolveIncludes } from './loader';
 import { verifyJournalParseable } from './verify';
 
@@ -269,5 +269,21 @@ describe('assertJournalConfined, before ledger runs', () => {
       ok: false,
       message: expect.stringContaining('File to include was not found'),
     });
+  });
+});
+
+describe('ledgerNameRegex', () => {
+  // ledger 3.4.1 drops the `\` and keeps `+` as regex, so `include a\+.ledger`
+  // reads `aa.ledger` and not `a+.ledger` (checked against the binary).
+  it.each([
+    ['A?.LEDGER', 'ab.ledger', true],
+    ['a\\+.ledger', 'aa.ledger', true],
+    ['a\\+.ledger', 'a+.ledger', false],
+    ['[0-9]*.ledger', '2026-01.ledger', true],
+    ['[0-9]*.ledger', 'old-main.ledger', false],
+    ['[[:digit:]]*.ledger', '2026-01.ledger', true],
+    ['[[:digit:]]*.ledger', 'old-main.ledger', false],
+  ])('%s matches %s: %s', (pattern, name, matches) => {
+    expect(ledgerNameRegex(pattern)?.test(name)).toBe(matches);
   });
 });

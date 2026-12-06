@@ -68,15 +68,38 @@ const includeTarget = (hostFile: string, target: string): string | null => {
     : `${path.dirname(hostFile)}/${expanded}`;
 };
 
+// The JS spelling of each POSIX class boost accepts inside a `[...]`. JS has
+// none, and reads `[[:digit:]]` as a class of `[ : d i g t` then a `]`. The
+// regex is case-insensitive, so `upper` and `lower` both cover every letter.
+const POSIX_CLASSES: Record<string, string> = {
+  alnum: 'A-Za-z0-9',
+  alpha: 'A-Za-z',
+  blank: ' \\t',
+  digit: '0-9',
+  lower: 'A-Za-z',
+  punct: '!-\\/:-@\\[-`{-~',
+  space: '\\s',
+  upper: 'A-Za-z',
+  word: '\\w',
+  xdigit: '0-9A-Fa-f',
+};
+
 // The regex ledger 3.4.1 makes of an include target's last part
 // (mask_t::assign_glob): `*` is `.*`, `?` is `.`, `\x` is `x`, a `[...]` and
 // every other character pass through as regex, matched against the whole
 // file name ignoring case. Null when JS can't compile it.
-const ledgerNameRegex = (pattern: string): RegExp | null => {
+export const ledgerNameRegex = (pattern: string): RegExp | null => {
   const source = pattern.replace(
-    /\[[^\]]*\]?|\\(.)|[*?]/g,
-    (token, escaped?: string) =>
-      escaped ?? (token === '*' ? '.*' : token === '?' ? '.' : token)
+    /\[(?:\[:[a-z]+:\]|[^\]])*\]?|\\(.)|[*?]/g,
+    (token, escaped?: string) => {
+      if (escaped !== undefined) return escaped;
+      if (token === '*') return '.*';
+      if (token === '?') return '.';
+      return token.replace(
+        /\[:([a-z]+):\]/g,
+        (posix, name: string) => POSIX_CLASSES[name] ?? posix
+      );
+    }
   );
   try {
     return new RegExp(`^${source}$`, 'is');
@@ -185,9 +208,11 @@ export const assertJournalConfined = async (
         ? null
         : ledgerNameRegex(path.basename(joined));
       for (const candidate of candidates) {
-        // ponytail: a name ledger's boost regex reads differently from JS
-        // (non-ASCII bytes, `\n` in the name) may be judged wrong here; only
-        // whether the owner file is handed over depends on it.
+        // ponytail: pattern syntax only boost has (`\A`, `\z`, `\Q…\E`, `\h`;
+        // JS reads each as its letter) can miss a file ledger opens. The owner
+        // file is then handed over a second time and every ledger run for the
+        // user aborts on the duplicate alias. Translate it in ledgerNameRegex
+        // if a journal ever uses it.
         if (opened?.test(path.basename(candidate))) {
           edges.add((await realpathOrNull(candidate)) ?? candidate);
         }
