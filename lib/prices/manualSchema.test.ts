@@ -1,5 +1,9 @@
-import { describe, it, expect } from 'vitest';
-import { manualPriceDraftSchema, buildPricedAt } from './manualSchema';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import {
+  browserUtcOffsetMinutes,
+  buildPricedAt,
+  manualPriceDraftSchema,
+} from './manualSchema';
 
 describe('manualPriceDraftSchema', () => {
   const valid = {
@@ -54,16 +58,19 @@ describe('manualPriceDraftSchema', () => {
 
 describe('buildPricedAt', () => {
   // The owner's case: +03:30, 16:29 local on 2026-12-06 is 12:59 UTC.
-  const TEHRAN = 210;
+  const TEHRAN_OFFSET = 210;
   const now = new Date('2026-12-06T12:59:00Z');
 
   it("stamps a blank time on the browser's today as now", () => {
     expect(
-      buildPricedAt({ date: '2026-12-06', utcOffsetMinutes: TEHRAN }, now)
+      buildPricedAt(
+        { date: '2026-12-06', utcOffsetMinutes: TEHRAN_OFFSET },
+        now
+      )
     ).toEqual(now);
     expect(
       buildPricedAt(
-        { date: '2026-12-06', time: '', utcOffsetMinutes: TEHRAN },
+        { date: '2026-12-06', time: '', utcOffsetMinutes: TEHRAN_OFFSET },
         now
       )
     ).toEqual(now);
@@ -73,14 +80,17 @@ describe('buildPricedAt', () => {
     // 01:00 local on Dec 7 is still Dec 6 in UTC.
     const lateNight = new Date('2026-12-06T21:30:00Z');
     expect(
-      buildPricedAt({ date: '2026-12-07', utcOffsetMinutes: TEHRAN }, lateNight)
+      buildPricedAt(
+        { date: '2026-12-07', utcOffsetMinutes: TEHRAN_OFFSET },
+        lateNight
+      )
     ).toEqual(lateNight);
   });
 
   it("starts a blank time on a past date at that local day's 00:00", () => {
     expect(
       buildPricedAt(
-        { date: '2026-12-01', utcOffsetMinutes: TEHRAN },
+        { date: '2026-12-01', utcOffsetMinutes: TEHRAN_OFFSET },
         now
       )?.toISOString()
     ).toBe('2026-11-30T20:30:00.000Z');
@@ -89,7 +99,7 @@ describe('buildPricedAt', () => {
   it('reads an explicit time as local wall-clock time', () => {
     expect(
       buildPricedAt(
-        { date: '2026-12-06', time: '16:29', utcOffsetMinutes: TEHRAN },
+        { date: '2026-12-06', time: '16:29', utcOffsetMinutes: TEHRAN_OFFSET },
         now
       )?.toISOString()
     ).toBe('2026-12-06T12:59:00.000Z');
@@ -105,5 +115,22 @@ describe('buildPricedAt', () => {
     expect(
       buildPricedAt({ date: '2026-13-40', utcOffsetMinutes: 0 })
     ).toBeNull();
+  });
+});
+
+describe('browserUtcOffsetMinutes', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('reads the offset at the typed date, not today', () => {
+    vi.stubEnv('TZ', 'America/New_York');
+    expect(browserUtcOffsetMinutes('2026-07-01')).toBe(-240);
+    expect(browserUtcOffsetMinutes('2026-01-15')).toBe(-300);
+  });
+
+  it('reports an offset east of UTC as positive', () => {
+    vi.stubEnv('TZ', 'Asia/Tehran');
+    expect(browserUtcOffsetMinutes('2026-12-06', '16:29')).toBe(210);
   });
 });

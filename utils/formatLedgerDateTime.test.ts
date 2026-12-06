@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import {
   formatLedgerDate,
   formatLedgerDateTime,
@@ -52,20 +52,19 @@ describe('formatLedgerInstant', () => {
 });
 
 describe('formatLocalInstant', () => {
-  const originalTimeZone = process.env.TZ;
   afterEach(() => {
-    process.env.TZ = originalTimeZone;
+    vi.unstubAllEnvs();
   });
 
   it("shows the instant in the runtime's time zone", () => {
-    process.env.TZ = 'Asia/Tehran';
+    vi.stubEnv('TZ', 'Asia/Tehran');
     expect(formatLocalInstant(new Date('2026-12-06T12:59:00.000Z'))).toBe(
       '2026/12/06 16:29'
     );
   });
 
   it('keeps a legacy date-only row as its date', () => {
-    process.env.TZ = 'Asia/Tehran';
+    vi.stubEnv('TZ', 'Asia/Tehran');
     expect(formatLocalInstant(new Date('2026-06-27T23:59:59.000Z'))).toBe(
       '2026/06/27'
     );
