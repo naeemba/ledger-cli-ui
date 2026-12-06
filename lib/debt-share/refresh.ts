@@ -57,20 +57,12 @@ export const rebuildDebtShares = async (
  * Locked (this session holds no DEK, or there is no session at all, e.g. a
  * background job) means nothing to rebuild with, so it returns before touching
  * anything. The rebuild itself reads the key again inside `after`, which keeps
- * the request's cookies in a route handler or server action. Outside a request
- * (a script or a test)
- * there is no response to wait for: the rebuild starts at once and queues
- * behind the caller's lock.
+ * the request's cookies in a route handler or server action.
  */
 export const refreshDebtShares = async (userId: string): Promise<void> => {
   if (!(await hasSessionDek(userId))) return;
   queueCount += 1;
   const queuedAs = queueCount;
   newestQueued.set(userId, queuedAs);
-  const task = () => rebuildDebtShares(userId, queuedAs);
-  try {
-    after(task);
-  } catch {
-    void task();
-  }
+  after(() => rebuildDebtShares(userId, queuedAs));
 };

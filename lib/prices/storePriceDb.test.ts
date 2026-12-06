@@ -48,6 +48,9 @@ vi.mock('@/lib/crypto/gate', () => ({
   cryptoStatus: async (userId: string) =>
     !encrypted ? 'unset' : (await hasSessionDek(userId)) ? 'ready' : 'locked',
 }));
+// An unlocked save queues a shared-page rebuild with next/server's `after`,
+// which needs a request scope this test does not have.
+vi.mock('next/server', () => ({ after: () => {} }));
 
 const JOURNAL =
   'commodity USD\n  format USD 1,000.00\n\n' +

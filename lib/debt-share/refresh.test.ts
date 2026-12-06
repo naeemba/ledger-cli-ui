@@ -51,15 +51,6 @@ describe('refreshDebtShares', () => {
     expect(pull).toHaveBeenCalledOnce();
     expect(refresh).toHaveBeenCalledOnce();
   });
-
-  it('starts the rebuild at once outside a request', async () => {
-    hasSessionDek.mockResolvedValue(true);
-    after.mockImplementation(() => {
-      throw new Error('`after` was called outside a request scope');
-    });
-    await refreshDebtShares('alice');
-    await vi.waitFor(() => expect(refresh).toHaveBeenCalledWith('alice'));
-  });
 });
 
 describe('rebuildDebtShares', () => {
