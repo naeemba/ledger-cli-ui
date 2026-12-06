@@ -8,11 +8,11 @@ import {
 } from './Dashboard.utils';
 import EmptyJournal from './EmptyJournal';
 import SavedViewsCard from './SavedViewsCard';
+import SpentThisMonth from './SpentThisMonth';
 import UpcomingBillsWidget from './UpcomingBillsWidget';
 import Card from '@/components/Card';
 import Chart from '@/components/Chart';
 import Help from '@/components/Help';
-import LedgerTotal from '@/components/LedgerTotal';
 import PageContainer from '@/components/PageContainer';
 import { buttonVariants } from '@/components/ui/button';
 import { Card as ShadcnCard } from '@/components/ui/card';
@@ -195,21 +195,7 @@ const Dashboard = async () => {
         <Card
           label="Spent This Month"
           value={
-            <span className="flex flex-col gap-1">
-              <LedgerTotal lines={currentMonthSpent} />
-              {currentMonthFees.length > 0 && (
-                <span className="text-xs font-normal text-muted-foreground">
-                  plus{' '}
-                  {currentMonthFees.map((line, index) => (
-                    <Fragment key={line}>
-                      {index > 0 && ', '}
-                      {formatAmount(line, true)}
-                    </Fragment>
-                  ))}{' '}
-                  cost of moving money
-                </span>
-              )}
-            </span>
+            <SpentThisMonth spent={currentMonthSpent} fees={currentMonthFees} />
           }
           action={{ title: 'More details', href: `/balance/${monthRange}` }}
         />
