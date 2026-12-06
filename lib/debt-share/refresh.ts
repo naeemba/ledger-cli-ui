@@ -54,13 +54,16 @@ export const rebuildDebtShares = async (
  * Queue a rebuild of the owner's shared pages after a save. It runs once the
  * response is sent, so a save does not wait on two ledger runs per share.
  * Never throws: a broken rebuild must not fail the save that triggered it.
- * Locked (no DEK, e.g. a background job) means nothing to rebuild with, so it
- * returns before touching anything. Outside a request (a script or a test)
+ * Locked (this session holds no DEK, or there is no session at all, e.g. a
+ * background job) means nothing to rebuild with, so it returns before touching
+ * anything. The rebuild itself reads the key again inside `after`, which keeps
+ * the request's cookies in a route handler or server action. Outside a request
+ * (a script or a test)
  * there is no response to wait for: the rebuild starts at once and queues
  * behind the caller's lock.
  */
-export const refreshDebtShares = (userId: string): void => {
-  if (!hasSessionDek(userId)) return;
+export const refreshDebtShares = async (userId: string): Promise<void> => {
+  if (!(await hasSessionDek(userId))) return;
   queueCount += 1;
   const queuedAs = queueCount;
   newestQueued.set(userId, queuedAs);

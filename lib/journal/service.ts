@@ -873,7 +873,7 @@ export class JournalService {
     userId: string
   ): Promise<{ encrypted: number; alreadyCiphertext: number }> {
     return withUserLock(userId, async () => {
-      const dek = getSessionDek(userId);
+      const dek = await getSessionDek(userId);
       if (!dek) throw new LockedError();
       await pull(userId); // bring canonical down (decrypts any already-ciphertext)
       const dir = getJournalDir(userId);

@@ -16,9 +16,17 @@ import {
   __resetSessionKeysForTest,
   dropSessionDek,
   LockedError,
-  setSessionDek,
 } from '@/lib/crypto/sessionKeys';
 import { getJournalDir } from '@/lib/journal/layout';
+import {
+  signInTestSession,
+  signOutTestSession,
+  unlockTestSession,
+} from '@/lib/test-utils/session';
+
+vi.mock('@/lib/auth-server', async () =>
+  (await import('@/lib/test-utils/session')).authServerMock()
+);
 
 let prevDataDir: string | undefined;
 let tmp: string;
@@ -31,6 +39,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   __resetSessionKeysForTest();
+  signOutTestSession();
   if (prevDataDir === undefined) delete process.env.DATA_DIR;
   else process.env.DATA_DIR = prevDataDir;
   await fs.rm(tmp, { recursive: true, force: true });
@@ -46,7 +55,7 @@ describe('storage seam encryption', () => {
   it('enabled user: push stores ciphertext, pull restores plaintext', async () => {
     const store = new MemoryObjectStore();
     const userId = 'alice';
-    setSessionDek(userId, randomBytes(32)); // "enabled"
+    unlockTestSession(userId, randomBytes(32)); // "enabled"
     const plaintext = '2026/01/01 Opening\n  Assets:Cash  $10\n';
     await writeLocal(userId, 'main.ledger', plaintext);
 
@@ -70,14 +79,14 @@ describe('storage seam encryption', () => {
   it('a Lock halfway through a push still uploads every file encrypted', async () => {
     const store = new MemoryObjectStore();
     const userId = 'dave';
-    setSessionDek(userId, randomBytes(32));
+    unlockTestSession(userId, randomBytes(32));
     await writeLocal(userId, 'a.ledger', 'first secret');
     await writeLocal(userId, 'b.ledger', 'second secret');
     // The user clicks Lock right after the first file is uploaded.
     const put = store.put.bind(store);
     store.put = async (key, body) => {
       const result = await put(key, body);
-      dropSessionDek(userId);
+      dropSessionDek(`${userId}-session`);
       return result;
     };
 
@@ -94,11 +103,11 @@ describe('storage seam encryption', () => {
     // manifest. A save from a stale tab must not upload it in plaintext.
     const store = new MemoryObjectStore();
     const userId = 'erin';
-    setSessionDek(userId, randomBytes(32));
+    unlockTestSession(userId, randomBytes(32));
     await writeLocal(userId, 'main.ledger', 'secret one');
     await pushFromLocal(store, userId);
     await pullToLocal(store, userId);
-    dropSessionDek(userId);
+    dropSessionDek(`${userId}-session`);
     await writeLocal(userId, 'main.ledger', 'secret one and two');
 
     await expect(pushFromLocal(store, userId)).rejects.toBeInstanceOf(
@@ -106,6 +115,27 @@ describe('storage seam encryption', () => {
     );
     const remote = await store.get(keyFor(userId, 'main.ledger'));
     expect(isCiphertext(remote.body)).toBe(true);
+  });
+
+  it('another session of the same user cannot write while the first is unlocked', async () => {
+    // Browser A unlocks and syncs. Browser B signs in to the same account
+    // (a magic link alone) and saves: it holds no key, so it is refused.
+    const store = new MemoryObjectStore();
+    const userId = 'grace';
+    unlockTestSession(userId, randomBytes(32), 'browser-a');
+    await writeLocal(userId, 'main.ledger', 'secret');
+    await pushFromLocal(store, userId);
+    await pullToLocal(store, userId);
+
+    signInTestSession(userId, 'browser-b');
+    await writeLocal(userId, 'main.ledger', 'secret, edited from b');
+    await expect(pushFromLocal(store, userId)).rejects.toBeInstanceOf(
+      LockedError
+    );
+    await fs.rm(getJournalDir(userId), { recursive: true, force: true });
+    await expect(pullToLocal(store, userId)).rejects.toBeInstanceOf(
+      LockedError
+    );
   });
 
   it('a plaintext save checks only the start of each stored file', async () => {
@@ -142,7 +172,7 @@ describe('storage seam encryption', () => {
     const store = new MemoryObjectStore();
     const userId = 'carol';
     // Seed remote with ciphertext authored by an unlocked session.
-    setSessionDek(userId, randomBytes(32));
+    unlockTestSession(userId, randomBytes(32));
     await writeLocal(userId, 'main.ledger', 'secret');
     await pushFromLocal(store, userId);
     // Now "lock" and wipe local cache.

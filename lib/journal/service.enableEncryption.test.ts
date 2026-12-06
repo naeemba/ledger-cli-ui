@@ -2,12 +2,11 @@
 import { randomBytes } from 'crypto';
 import { promises as fs } from 'fs';
 import path from 'path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isCiphertext } from '@/lib/crypto/fileCrypto';
 import {
   LockedError,
   __resetSessionKeysForTest,
-  setSessionDek,
 } from '@/lib/crypto/sessionKeys';
 import { journalService } from '@/lib/journal';
 import { getJournalDir } from '@/lib/journal/layout';
@@ -18,6 +17,14 @@ import {
   teardownTestDb,
   type TestDbContext,
 } from '@/lib/test-utils/db';
+import {
+  signOutTestSession,
+  unlockTestSession,
+} from '@/lib/test-utils/session';
+
+vi.mock('@/lib/auth-server', async () =>
+  (await import('@/lib/test-utils/session')).authServerMock()
+);
 
 // resetObjectStore() + STORAGE_BACKEND=memory (default when not 's3') forces a
 // fresh MemoryObjectStore for each test — mirrors quota-enforcement.test.ts.
@@ -31,6 +38,7 @@ describe('JournalService.enableEncryption', () => {
   });
   afterEach(async () => {
     __resetSessionKeysForTest();
+    signOutTestSession();
     await teardownTestDb(ctx);
   });
 
@@ -47,7 +55,7 @@ describe('JournalService.enableEncryption', () => {
     // user already has unencrypted files on the remote store).
     await push(userId);
 
-    setSessionDek(userId, randomBytes(32));
+    unlockTestSession(userId, randomBytes(32));
     const r1 = await journalService.enableEncryption(userId);
     expect(r1.encrypted).toBe(1);
 

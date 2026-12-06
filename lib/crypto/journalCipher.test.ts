@@ -1,14 +1,10 @@
 import { randomBytes } from 'crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { encryptFile, isCiphertext } from './fileCrypto';
 import { decryptFromDownload, encryptForUpload } from './journalCipher';
-import {
-  LockedError,
-  __resetSessionKeysForTest,
-  setSessionDek,
-} from './sessionKeys';
+import { LockedError } from './sessionKeys';
 
-afterEach(() => __resetSessionKeysForTest());
+const keyOf = (dek?: Buffer) => async () => dek;
 
 describe('journalCipher', () => {
   it('encryptForUpload encrypts when the session holds a DEK', () => {
@@ -27,29 +23,30 @@ describe('journalCipher', () => {
     );
   });
 
-  it('decryptFromDownload decrypts ciphertext when the DEK is present', () => {
+  it('decryptFromDownload decrypts ciphertext when the DEK is present', async () => {
     const dek = randomBytes(32);
-    setSessionDek('alice', dek);
     const ct = encryptFile(dek, 'main.ledger', Buffer.from('secret'));
-    expect(decryptFromDownload('alice', 'main.ledger', ct).toString()).toBe(
-      'secret'
-    );
+    const out = await decryptFromDownload(keyOf(dek), 'main.ledger', ct);
+    expect(out.toString()).toBe('secret');
   });
 
-  it('decryptFromDownload passes through plaintext bodies', () => {
+  it('decryptFromDownload passes through plaintext bodies without a key lookup', async () => {
     const pt = Buffer.from('2026/01/01 Payee\n');
-    expect(decryptFromDownload('bob', 'main.ledger', pt).equals(pt)).toBe(true);
+    const getDek = vi.fn(keyOf());
+    const out = await decryptFromDownload(getDek, 'main.ledger', pt);
+    expect(out.equals(pt)).toBe(true);
+    expect(getDek).not.toHaveBeenCalled();
   });
 
-  it('decryptFromDownload throws LockedError on ciphertext with no DEK', () => {
+  it('decryptFromDownload throws LockedError on ciphertext with no DEK', async () => {
     const ct = encryptFile(
       randomBytes(32),
       'main.ledger',
       Buffer.from('secret')
     );
-    expect(() => decryptFromDownload('carol', 'main.ledger', ct)).toThrow(
-      LockedError
-    );
+    await expect(
+      decryptFromDownload(keyOf(), 'main.ledger', ct)
+    ).rejects.toThrow(LockedError);
   });
 
   it('encryptForUpload does not re-wrap already-ciphertext bytes', () => {

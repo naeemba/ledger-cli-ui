@@ -27,7 +27,7 @@ export type PersonShareLink = ShareLink & { person: string };
 export type DebtShareDependencies = {
   repository: DebtShareRepository;
   runLedger: (userId: string, args: string[]) => Promise<string>;
-  getDek: (userId: string) => Buffer | undefined;
+  getDek: (userId: string) => Promise<Buffer | undefined>;
   now?: () => Date;
 };
 
@@ -110,7 +110,7 @@ export class DebtShareService {
     person: string,
     ownerName: string
   ): Promise<ShareLink> {
-    const dek = this.dependencies.getDek(userId);
+    const dek = await this.dependencies.getDek(userId);
     if (!dek) throw new LockedError();
     const existing = await this.findOpened(userId, dek, person);
     if (existing) return this.linkOf(dek, existing.share);
@@ -135,7 +135,7 @@ export class DebtShareService {
   }
 
   async linkFor(userId: string, person: string): Promise<ShareLink | null> {
-    const dek = this.dependencies.getDek(userId);
+    const dek = await this.dependencies.getDek(userId);
     if (!dek) return null;
     const opened = await this.findOpened(userId, dek, person);
     return opened ? this.linkOf(dek, opened.share) : null;
@@ -147,7 +147,7 @@ export class DebtShareService {
    * this is the only place their link can still be found and revoked.
    */
   async sharedLinks(userId: string): Promise<PersonShareLink[]> {
-    const dek = this.dependencies.getDek(userId);
+    const dek = await this.dependencies.getDek(userId);
     if (!dek) return [];
     return (await this.openAll(userId, dek))
       .map(({ share, meta }) => ({
@@ -159,7 +159,7 @@ export class DebtShareService {
 
   /** Rebuild every share. A failing share keeps its previous page. */
   async refresh(userId: string): Promise<void> {
-    const dek = this.dependencies.getDek(userId);
+    const dek = await this.dependencies.getDek(userId);
     if (!dek) return;
     try {
       const opened = await this.openAll(userId, dek);

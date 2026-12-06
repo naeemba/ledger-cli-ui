@@ -1,5 +1,5 @@
 import { decryptFile, encryptFile, isCiphertext } from './fileCrypto';
-import { getSessionDek, LockedError } from './sessionKeys';
+import { LockedError } from './sessionKeys';
 
 /**
  * Encrypt a journal file for upload with `dek`, the key the caller read once
@@ -20,15 +20,16 @@ export const encryptForUpload = (
 /**
  * Decrypt a downloaded journal file IFF it carries the LEJ1 envelope. Plaintext
  * bodies (legacy / mid-migration) pass through untouched. Ciphertext with no
- * session DEK is a locked read → LockedError.
+ * session DEK is a locked read → LockedError. `getDek` is only called for
+ * ciphertext, so a plaintext journal never looks up the session.
  */
-export const decryptFromDownload = (
-  userId: string,
+export const decryptFromDownload = async (
+  getDek: () => Promise<Buffer | undefined>,
   relPath: string,
   body: Buffer
-): Buffer => {
+): Promise<Buffer> => {
   if (!isCiphertext(body)) return body;
-  const dek = getSessionDek(userId);
+  const dek = await getDek();
   if (!dek) throw new LockedError();
   return decryptFile(dek, relPath, body);
 };

@@ -73,7 +73,7 @@ export const pushFromLocal = async (
   store: ObjectStore,
   userId: string
 ): Promise<void> => {
-  const dek = getSessionDek(userId);
+  const dek = await getSessionDek(userId);
   const dir = getJournalDir(userId);
   const prefix = userPrefix(userId);
   const manifest = await readManifest(userId);
