@@ -1,3 +1,4 @@
+import { toISODate } from '@/utils/date';
 import parseAmountColumn from '@/utils/parseAmountColumn';
 
 export type CashFlowRow = {
@@ -29,4 +30,33 @@ export const parseMonthlyTotals = (stdout: string): Map<string, number> => {
     map.set(date, (map.get(date) ?? 0) + parseAmountColumn(amount));
   }
   return map;
+};
+
+const MONTHS_BACK = 36;
+
+/**
+ * One side of Cash Flow: a monthly register of `query` over the last
+ * MONTHS_BACK calendar months, the current one included.
+ *
+ * The window is `-b <first day of the month MONTHS_BACK - 1 back>`, the same
+ * cutoff Net Worth uses. NOT `-p 'last N months'`: ledger ends that period
+ * before the current month, so the month being lived in never showed and a
+ * new journal rendered "No data". `--invert` (income only) flips ledger's
+ * credit sign so income arrives positive, no JS negation. The `%A` account
+ * column lets parseMonthlyTotals drop `-X` revaluation pseudo-postings and
+ * accumulate months that span several accounts.
+ */
+export const cashFlowArgs = (
+  query: string,
+  currency: string,
+  invert: boolean,
+  now: Date = new Date()
+): string[] => {
+  const cutoff = toISODate(
+    new Date(now.getFullYear(), now.getMonth() - (MONTHS_BACK - 1), 1)
+  );
+  const args = ['reg', query, '--monthly', '-X', currency];
+  if (invert) args.push('--invert');
+  args.push('-b', cutoff, '--format', 'NNN%D|%A|%t\n');
+  return args;
 };
