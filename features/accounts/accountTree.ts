@@ -68,6 +68,35 @@ export function buildAccountTree(rows: BalanceRow[]): AccountNode[] {
   return roots;
 }
 
+/** `A:B:C` -> `['A', 'A:B']`: every proper ancestor of an account path. */
+export function ancestorPaths(account: string): string[] {
+  const segments = account.split(':');
+  return segments
+    .slice(0, -1)
+    .map((_, index) => segments.slice(0, index + 1).join(':'));
+}
+
+/**
+ * The rows whose account matches `query`, plus every ancestor of a match.
+ * Ancestors keep ledger's own total from their row, so a search never shows a
+ * parent as an empty synthesised node.
+ */
+export function filterAccountRows(
+  rows: BalanceRow[],
+  query: string
+): BalanceRow[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return rows;
+  const keep = new Set<string>();
+  for (const row of rows) {
+    if (!row.account.toLowerCase().includes(needle)) continue;
+    for (const path of [...ancestorPaths(row.account), row.account]) {
+      keep.add(path);
+    }
+  }
+  return rows.filter((row) => keep.has(row.account));
+}
+
 export function bucketRoots(roots: AccountNode[]): Bucket[] {
   const order: BucketKey[] = ['accounts', 'categories', 'advanced'];
   const groups: Record<BucketKey, AccountNode[]> = {
