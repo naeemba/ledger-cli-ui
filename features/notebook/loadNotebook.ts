@@ -11,12 +11,12 @@ import {
   monthViews,
   parseCategoryRows,
   spentByCategoryArgs,
-  totalLines,
 } from './notebookLedger';
 import { createLogger } from '@/lib/log';
 import { getBaseCurrency } from '@/lib/settings';
 import { getAccountSuggestions } from '@/lib/transactions/suggestions';
 import runLedger from '@/utils/runLedger';
+import { totalLines } from '@/utils/totalLines';
 import { unstable_rethrow } from 'next/navigation';
 
 const log = createLogger('notebook');

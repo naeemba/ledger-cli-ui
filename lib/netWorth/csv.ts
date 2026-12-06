@@ -4,7 +4,8 @@ import { formatRow } from '@/lib/csv';
 const COLUMNS = ['month', 'net_worth', 'currency'] as const;
 
 const fmt = (n: number) => n.toFixed(2);
-const monthKey = (date: string) => date.slice(0, 7);
+/** `2024/01/01` → `2024-01`. */
+const monthKey = (date: string) => date.slice(0, 7).replace('/', '-');
 
 export const netWorthRowsToCsv = (
   rows: NetWorthRow[],

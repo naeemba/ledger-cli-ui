@@ -7,18 +7,23 @@ describe('parseNetWorthRows', () => {
     expect(parseNetWorthRows('')).toEqual([]);
   });
 
-  it('parses one row per non-empty NNN-split chunk', () => {
-    const stdout = 'NNN2024-01-31|USD 12,000.00\nNNN2024-02-29|USD 12,500.00\n';
-    expect(parseNetWorthRows(stdout)).toEqual([
-      { date: '2024-01-31', value: 12000, amount: 'USD 12,000.00' },
-      { date: '2024-02-29', value: 12500, amount: 'USD 12,500.00' },
+  it('keeps the last total per month and carries it through quiet months', () => {
+    const stdout =
+      'NNN2024/01/01|$100\nNNN2024/01/01|$120\nNNN2024/03/01|$150\n';
+    expect(parseNetWorthRows(stdout, new Date(2024, 3, 15))).toEqual([
+      { date: '2024/01/01', value: 120, amount: '$120' },
+      { date: '2024/02/01', value: 120, amount: '$120' },
+      { date: '2024/03/01', value: 150, amount: '$150' },
+      { date: '2024/04/01', value: 150, amount: '$150' },
     ]);
   });
 
-  it('handles bare numeric amounts (no currency prefix)', () => {
-    const stdout = 'NNN2024-01-31|12,000.00\n';
-    expect(parseNetWorthRows(stdout)).toEqual([
-      { date: '2024-01-31', value: 12000, amount: '12,000.00' },
+  it("fills to today's month across a year boundary", () => {
+    const stdout = 'NNN2024/11/01|USD 12,000.00\n';
+    expect(parseNetWorthRows(stdout, new Date(2025, 0, 2))).toEqual([
+      { date: '2024/11/01', value: 12000, amount: 'USD 12,000.00' },
+      { date: '2024/12/01', value: 12000, amount: 'USD 12,000.00' },
+      { date: '2025/01/01', value: 12000, amount: 'USD 12,000.00' },
     ]);
   });
 
@@ -51,29 +56,79 @@ P 2024/05/02 KIRT $5
     Assets:Wallet        -30 DAI
 `;
     const stdout = await withLedgerJournal(journal, (run) =>
-      run(netWorthRegisterArguments('$'))
+      run(netWorthRegisterArguments('$', new Date(2024, 4, 31)))
     );
-    expect(parseNetWorthRows(stdout)).toEqual([
+    expect(parseNetWorthRows(stdout, new Date(2024, 4, 31))).toEqual([
       { date: '2024/01/01', value: 250, amount: '$250' },
       { date: '2024/02/01', value: 330, amount: '$330' },
+      { date: '2024/03/01', value: 330, amount: '$330' },
+      { date: '2024/04/01', value: 330, amount: '$330' },
       { date: '2024/05/01', value: 550, amount: '$550' },
     ]);
   });
 
-  it('windows the rows without restarting the running total', async () => {
-    const journal = `2024/01/05 Opening
-    Assets:Bank          $100
+  it("has a point for every month to today, the last being today's balance", async () => {
+    // The last posting is in September; KIRT then moves to $5 in October and
+    // $7 in December. Today is 2026/12/06, so the December 20 price and the
+    // January entry are in the future and count for nothing yet. The journal
+    // is out of date order on purpose.
+    const today = new Date(2026, 11, 6);
+    const journal = `P 2026/07/01 KIRT $2
+P 2026/07/01 DAI $1
+P 2026/08/01 KIRT $3
+P 2026/10/02 KIRT $5
+P 2026/12/02 KIRT $7
+P 2026/12/20 KIRT $9
+
+2026/09/20 Spend more
+    Assets:Wallet        -5 DAI
+    Liabilities:Card     $-10
+    Expenses:Food
+
+2026/07/05 Opening
+    Assets:Bank          100 KIRT
+    Assets:Wallet        50 DAI
     Equity:Opening
 
-2024/02/03 Pay
-    Assets:Bank          $20
-    Income:Salary
+2026/08/03 Swap
+    Assets:Bank          10 KIRT
+    Assets:Wallet        -20 DAI
+    Income:Misc
+
+2026/08/10 Card
+    Liabilities:Card     $-30
+    Expenses:Food
+
+2027/01/05 Future
+    Assets:Wallet        100 DAI
+    Income:Misc
 `;
-    const stdout = await withLedgerJournal(journal, (run) =>
-      run(netWorthRegisterArguments('$', '2024-02-01'))
+    const [register, balanceToday] = await withLedgerJournal(journal, (run) =>
+      Promise.all([
+        run(netWorthRegisterArguments('$', today)),
+        run([
+          'bal',
+          '^Assets',
+          '^Liabilities',
+          '-X',
+          '$',
+          '-e',
+          '2026-12-07',
+          '--collapse',
+          '--format',
+          '%T\n',
+        ]),
+      ])
     );
-    expect(parseNetWorthRows(stdout)).toEqual([
-      { date: '2024/02/01', value: 120, amount: '$120' },
+    const rows = parseNetWorthRows(register, today);
+    expect(rows.map((row) => [row.date, row.amount])).toEqual([
+      ['2026/07/01', '$250'],
+      ['2026/08/01', '$330'],
+      ['2026/09/01', '$315'],
+      ['2026/10/01', '$535'],
+      ['2026/11/01', '$535'],
+      ['2026/12/01', '$755'],
     ]);
+    expect(rows.at(-1)?.amount).toBe(balanceToday.trim().split('\n').at(-1));
   });
 });

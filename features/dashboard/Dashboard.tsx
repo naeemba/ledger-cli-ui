@@ -3,7 +3,6 @@ import {
   getHighestExpense,
   getJournalStats,
   getNetWorthChange,
-  getNetWorthSeries,
   getSafeToSpend,
 } from './Dashboard.utils';
 import EmptyJournal from './EmptyJournal';
@@ -13,6 +12,7 @@ import UpcomingBillsWidget from './UpcomingBillsWidget';
 import Card from '@/components/Card';
 import Chart from '@/components/Chart';
 import Help from '@/components/Help';
+import LedgerTotal from '@/components/LedgerTotal';
 import PageContainer from '@/components/PageContainer';
 import { buttonVariants } from '@/components/ui/button';
 import { Card as ShadcnCard } from '@/components/ui/card';
@@ -23,7 +23,6 @@ import {
   FEES_QUERY,
   SPENT_QUERY,
   monthTotalArgs,
-  totalLines,
 } from '@/features/notebook/notebookLedger';
 import { buildDueList } from '@/features/recurring/dueList';
 import AddTransactionButton from '@/features/transactions/AddTransactionButton';
@@ -39,12 +38,14 @@ import { requireUser } from '@/lib/auth/require-user';
 import { type WidgetId } from '@/lib/dashboard/widgets';
 import { env } from '@/lib/env';
 import { journalService } from '@/lib/journal';
+import { loadNetWorthRows } from '@/lib/netWorth/load';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency, getDashboardWidgets } from '@/lib/settings';
 import { endOfMonth, startOfMonth, toISODate } from '@/utils/date';
 import formatAmount from '@/utils/formatAmount';
 import formatDate, { Format } from '@/utils/formatDate';
 import runLedger from '@/utils/runLedger';
+import { totalLines } from '@/utils/totalLines';
 import Link from 'next/link';
 
 const RECENT_LIMIT = 10;
@@ -76,12 +77,8 @@ const Dashboard = async () => {
     new Date(now.getTime() + UPCOMING_DAYS * 24 * 60 * 60 * 1000)
   );
   const tomorrow = toISODate(new Date(now.getTime() + 24 * 60 * 60 * 1000));
-  const thisMonthStart = toISODate(startOfMonth(now));
   const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const lastMonthStart = toISODate(lastMonth);
-  const sparklineCutoff = toISODate(
-    new Date(now.getFullYear(), now.getMonth() - (SPARKLINE_MONTHS - 1), 1)
-  );
 
   const [
     currentMonthSpentRaw,
@@ -92,8 +89,7 @@ const Dashboard = async () => {
     stats,
     savedViews,
     dueList,
-    netWorthSeries,
-    netWorthChange,
+    { series: netWorthSeries, change: netWorthChange },
     cashFlow,
     widgets,
     budgetReport,
@@ -133,8 +129,10 @@ const Dashboard = async () => {
     journalService
       .listRecurring(user.id)
       .then((rules) => buildDueList(rules, upcomingStart, upcomingEnd)),
-    getNetWorthSeries(currency, sparklineCutoff),
-    getNetWorthChange(currency, lastMonthStart, thisMonthStart),
+    loadNetWorthRows(currency).then(async (rows) => ({
+      series: rows.slice(-SPARKLINE_MONTHS),
+      change: await getNetWorthChange(rows),
+    })),
     getCashFlow(currency),
     // ponytail: data for hidden widgets is still fetched; skip the fetches if
     // the ledger calls ever get slow enough to matter.
@@ -326,8 +324,8 @@ const Dashboard = async () => {
                 <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   Net worth Δ
                 </dt>
-                <dd className="font-semibold tabular-nums">
-                  {formatAmount(netWorthChange, true)}
+                <dd className="font-semibold">
+                  <LedgerTotal lines={netWorthChange} />
                 </dd>
               </div>
             </dl>

@@ -15,10 +15,10 @@ import {
   peopleTotalArgs,
   recentCategories,
   spentByCategoryArgs,
-  totalLines,
 } from './notebookLedger';
 import { parseNet } from '@/features/debts/parse';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { totalLines } from '@/utils/totalLines';
 
 // Three currencies bridged to USD through price directives; one entry last
 // month that "this month" must leave out.

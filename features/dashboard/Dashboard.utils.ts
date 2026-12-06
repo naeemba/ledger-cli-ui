@@ -1,16 +1,7 @@
-import {
-  netWorthRegisterArguments,
-  parseNetWorthRows,
-  type NetWorthRow,
-} from '@/lib/netWorth/parse';
+import type { NetWorthRow } from '@/lib/netWorth/parse';
 import { parseAmountParts } from '@/utils/amountParts';
 import runLedger from '@/utils/runLedger';
-
-export const firstNonEmptyLine = (stdout: string): string =>
-  stdout
-    .split('\n')
-    .find((line) => line.trim() !== '')
-    ?.trim() ?? '';
+import { totalLines } from '@/utils/totalLines';
 
 export const getHighestExpense = (stdout: string): string => {
   let highestExpense = { amount: 0, str: '' };
@@ -104,42 +95,28 @@ export const getSafeToSpend = async (
 };
 
 /**
- * Monthly net-worth running total for the sparkline: the same register as the
- * /net-worth page. Months with no posting emit no row; the sparkline just
- * skips them.
- */
-export const getNetWorthSeries = async (
-  currency: string,
-  cutoff: string
-): Promise<NetWorthRow[]> => {
-  const stdout = await runLedger(netWorthRegisterArguments(currency, cutoff), {
-    sortByDate: false,
-  });
-  return parseNetWorthRows(stdout);
-};
-
-/**
- * Net-worth change over a period as ledger renders it: a period-limited
- * `bal ^Assets ^Liabilities` IS the delta — no JS subtraction of two totals.
+ * Last month's net-worth change: its close minus the month before's, both as
+ * ledger rendered them in `rows` (one per month, the last being this month),
+ * subtracted by `ledger eval`, never in JS. A period-limited `bal` can't
+ * stand in: it leaves out price moves on what was already held. A close on
+ * several lines (a commodity ledger could not convert) is joined with `+`, so
+ * eval builds a balance from it; the comma form would be a sequence and
+ * evaluate to its left side. One line per commodity, none when there is no
+ * last month.
  */
 export const getNetWorthChange = async (
-  currency: string,
-  start: string,
-  end: string
-): Promise<string> => {
-  const stdout = await runLedger([
-    'bal',
-    '^Assets',
-    '^Liabilities',
-    '-p',
-    `from ${start} to ${end}`,
-    '-X',
-    currency,
-    '--collapse',
-    '--format',
-    '%T\n',
-  ]);
-  return firstNonEmptyLine(stdout);
+  rows: NetWorthRow[]
+): Promise<string[]> => {
+  const close = rows.at(-2)?.amount;
+  const previousClose = rows.at(-3)?.amount;
+  if (!close) return [];
+  if (!previousClose) return totalLines(close);
+  const operand = (amount: string) => `((${totalLines(amount).join(') + (')}))`;
+  const stdout = await runLedger(
+    ['eval', `${operand(close)} - ${operand(previousClose)}`],
+    { sortByDate: false }
+  );
+  return totalLines(stdout);
 };
 
 export type JournalStats = {
