@@ -62,6 +62,8 @@ const Combobox = ({
       variant="outline"
       role="combobox"
       aria-expanded={open}
+      // A capped trigger truncates a long value; the tooltip keeps it readable.
+      title={value || undefined}
       className={cn(
         'w-full justify-between font-normal',
         !value && 'text-muted-foreground',
