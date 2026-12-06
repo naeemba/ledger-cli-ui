@@ -61,8 +61,8 @@ export const parseNetWorthRows = (
   const [year, month] = first.split('/').map(Number);
   const last = monthOf(today);
   let amount = '';
-  for (let m = month - 1; ; m++) {
-    const date = monthOf(new Date(year, m, 1));
+  for (let monthIndex = month - 1; ; monthIndex++) {
+    const date = monthOf(new Date(year, monthIndex, 1));
     if (date > last) break;
     amount = closingByMonth.get(date) ?? amount;
     rows.push({ date, value: parseAmountColumn(amount), amount });

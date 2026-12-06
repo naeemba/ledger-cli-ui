@@ -18,7 +18,7 @@ describe('parseNetWorthRows', () => {
     ]);
   });
 
-  it('runs to the end of the register over a year boundary', () => {
+  it("fills to today's month across a year boundary", () => {
     const stdout = 'NNN2024/11/01|USD 12,000.00\n';
     expect(parseNetWorthRows(stdout, new Date(2025, 0, 2))).toEqual([
       { date: '2024/11/01', value: 12000, amount: 'USD 12,000.00' },
