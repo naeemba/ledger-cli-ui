@@ -31,7 +31,7 @@ export const KnownPricesView = ({ rows }: Props) => (
             <tr>
               <th>Commodity</th>
               <th className="text-right">Latest price</th>
-              <th>Date</th>
+              <th>Date (UTC)</th>
               <th>Age</th>
               <th>Source</th>
             </tr>
