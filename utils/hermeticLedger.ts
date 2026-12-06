@@ -22,6 +22,10 @@ export const hermeticLedgerInvocation = (
   for (const name of Object.keys(env)) {
     if (name.startsWith('LEDGER_')) delete env[name];
   }
+  // Price-db `P` lines are written in UTC (formatLedgerDateTime); ledger reads
+  // them, and its own "now", in its process time zone. Pin it so a server or
+  // test machine east of UTC does not see a rate saved now as hours ahead.
+  env.TZ = 'UTC';
   const args = ['--init-file', '/dev/null', '--file', mainPath];
   if (priceDbPath) args.push('--price-db', priceDbPath);
   return { args, env };

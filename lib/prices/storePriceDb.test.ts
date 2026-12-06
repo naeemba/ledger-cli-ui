@@ -55,6 +55,7 @@ const priceFileExists = (userId: string): Promise<boolean> =>
 
 const AUD_PRICE = {
   date: '2026-10-03',
+  utcOffsetMinutes: 0,
   quote: 'USD',
   rows: [{ symbol: 'AUD', price: 0.71 }],
 };

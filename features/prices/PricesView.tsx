@@ -1,7 +1,12 @@
 'use client';
 
 import { Trash2 } from 'lucide-react';
-import { useActionState, useState, useTransition } from 'react';
+import {
+  useActionState,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from 'react';
 import Combobox from '@/components/Combobox/Combobox';
 import CommodityCombobox from '@/components/CommodityCombobox';
 import { Button } from '@/components/ui/button';
@@ -15,7 +20,11 @@ import {
   deleteManualPriceAction,
   type PriceActionState,
 } from '@/features/prices/actions';
-import { formatLedgerInstant } from '@/utils/formatDateCore';
+import { browserUtcOffsetMinutes } from '@/lib/prices/manualSchema';
+import {
+  formatLedgerInstant,
+  formatLocalInstant,
+} from '@/utils/formatDateCore';
 
 type Row = { symbol: string; price: string };
 
@@ -25,7 +34,10 @@ type Props = {
   baseCurrency: string;
 };
 
-const todayUtc = () => new Date().toISOString().slice(0, 10);
+// `en-CA` formats as YYYY-MM-DD, the date input's value shape, in local time.
+const localToday = () => new Date().toLocaleDateString('en-CA');
+
+const noopSubscribe = () => () => {};
 
 export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
   const [state, formAction, isPending] = useActionState<
@@ -33,10 +45,19 @@ export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
     FormData
   >(addManualPricesAction, { ok: false });
 
-  const [date, setDate] = useState(todayUtc());
+  const [date, setDate] = useState(localToday());
   const [time, setTime] = useState('');
   const [quote, setQuote] = useState(baseCurrency);
   const [rows, setRows] = useState<Row[]>([{ symbol: '', price: '' }]);
+
+  // History times are shown in the browser's time zone, which the server
+  // render cannot know: it and hydration show UTC.
+  const inBrowser = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false
+  );
+  const formatWhen = inBrowser ? formatLocalInstant : formatLedgerInstant;
 
   const [isDeleting, startDelete] = useTransition();
   const [, startPersist] = useTransition();
@@ -62,6 +83,7 @@ export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
   const draft = JSON.stringify({
     date,
     time: time || undefined,
+    utcOffsetMinutes: browserUtcOffsetMinutes(date, time),
     quote,
     rows: rows
       .filter((r) => r.symbol.trim() && r.price.trim())
@@ -197,7 +219,7 @@ export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
                 {prices.map((p) => (
                   <tr key={p.id} className="border-t">
                     <td className="py-1 whitespace-nowrap">
-                      {formatLedgerInstant(new Date(p.pricedAt))}
+                      {formatWhen(new Date(p.pricedAt))}
                     </td>
                     <td>{p.symbol}</td>
                     <td className="text-right tabular-nums whitespace-nowrap">

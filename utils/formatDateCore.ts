@@ -52,8 +52,9 @@ export const formatLedgerDateTime = (d: Date): string =>
   `${formatLedgerDate(d)} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
 
 /**
- * Sentinel UTC time stamped on date-only manual rates (`23:59:59`) so they sort
- * last within their day. Used to detect "no real time was given".
+ * Sentinel UTC time once stamped on date-only manual rates (`23:59:59`) so they
+ * sorted last within their day. New rates no longer use it, but rows saved
+ * before still carry it; used to detect "no real time was given".
  */
 const isEndOfDaySentinel = (d: Date): boolean =>
   d.getUTCHours() === 23 &&
@@ -66,3 +67,13 @@ const isEndOfDaySentinel = (d: Date): boolean =>
  */
 export const formatLedgerInstant = (d: Date): string =>
   isEndOfDaySentinel(d) ? formatLedgerDate(d) : formatLedgerDateTime(d);
+
+/**
+ * A manual rate's instant as `YYYY/MM/DD HH:MM` in the runtime's own time zone
+ * — the browser's, where the Prices History table shows it. A legacy date-only
+ * row (the end-of-day sentinel) shows just its date.
+ */
+export const formatLocalInstant = (d: Date): string =>
+  isEndOfDaySentinel(d)
+    ? formatLedgerDate(d)
+    : `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;

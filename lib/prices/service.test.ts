@@ -453,6 +453,7 @@ describe('PriceService manual prices', () => {
     );
     const result = await service.addManualPrices('alice', {
       date: '2026-06-27',
+      utcOffsetMinutes: 0,
       quote: 'USD',
       rows: [{ symbol: 'KIRT', price: 0.0000033 }],
     });
@@ -460,7 +461,7 @@ describe('PriceService manual prices', () => {
     const file = await readPriceDb('alice');
     expect(file).toContain('KIRT');
     expect(file).toContain('0.0000033');
-    expect(file).toContain('2026/06/27 23:59:59');
+    expect(file).toContain('2026/06/27 00:00:00');
   });
 
   it('normalizes $ to USD and rejects pricing a symbol in itself', async () => {
@@ -472,6 +473,7 @@ describe('PriceService manual prices', () => {
     );
     const ok = await service.addManualPrices('alice', {
       date: '2026-06-27',
+      utcOffsetMinutes: 0,
       quote: '$',
       rows: [{ symbol: 'kirt', price: 2 }],
     });
@@ -480,13 +482,14 @@ describe('PriceService manual prices', () => {
 
     const bad = await service.addManualPrices('alice', {
       date: '2026-06-27',
+      utcOffsetMinutes: 0,
       quote: 'USD',
       rows: [{ symbol: 'USD', price: 2 }],
     });
     expect(bad.ok).toBe(false);
   });
 
-  it('manual rate beats a same-day fetched rate via end-of-day ordering', async () => {
+  it('a manual rate later in the day than a fetched one sorts after it', async () => {
     await seedUser(
       ctx,
       'alice',
@@ -504,11 +507,13 @@ describe('PriceService manual prices', () => {
     ]);
     await service.addManualPrices('alice', {
       date: '2026-06-27',
+      time: '18:00',
+      utcOffsetMinutes: 0,
       quote: 'USD',
       rows: [{ symbol: 'BTC', price: 65000 }],
     });
     const file = await readPriceDb('alice');
-    // both lines present; the 23:59:59 manual line sorts after the 12:00:00 one
+    // both lines present; the 18:00:00 manual line sorts after the 12:00:00 one
     const idxFetched = file.indexOf('60000');
     const idxManual = file.indexOf('65000');
     expect(idxFetched).toBeGreaterThan(-1);
@@ -524,6 +529,7 @@ describe('PriceService manual prices', () => {
     );
     await service.addManualPrices('alice', {
       date: '2026-06-27',
+      utcOffsetMinutes: 0,
       quote: 'USD',
       rows: [{ symbol: 'KIRT', price: 3 }],
     });
