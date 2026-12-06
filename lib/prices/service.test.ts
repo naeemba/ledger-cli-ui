@@ -5,15 +5,11 @@ import { BANNER_MARKER } from './formatter';
 import { __resetPriceLockForTests } from './lock';
 import { ManualPriceRepository } from './manualRepository';
 import { CommodityMappingRepository } from './mappingRepository';
-import {
-  CommodityPriceRepository,
-  PriceFetchRunRepository,
-} from './repository';
+import { CommodityPriceRepository } from './repository';
 import { PriceService } from './service';
 import { normalizeCommoditySymbol } from './symbols';
+import { makePriceService, seedUser } from './testHelpers';
 import { getJournalDir } from '@/lib/journal/layout';
-import { JournalRepository } from '@/lib/journal/repository';
-import { UserSettingRepository } from '@/lib/settings/repository';
 import { push, resetObjectStore } from '@/lib/storage';
 import {
   setupTestDb,
@@ -24,21 +20,6 @@ import {
 // The real gate reads the crypto row through the app-wide database, which the
 // test database does not share. These users have no encryption.
 vi.mock('@/lib/crypto/gate', () => ({ cryptoStatus: async () => 'unset' }));
-
-const seedUser = async (
-  ctx: TestDbContext,
-  id: string,
-  postings: string,
-  baseCurrency: string
-) => {
-  await ctx.insertUser(id, id, `${id}@example.com`);
-  await new UserSettingRepository(ctx.db).upsertBaseCurrency(id, baseCurrency);
-  const dir = getJournalDir(id);
-  await fs.mkdir(dir, { recursive: true });
-  await fs.writeFile(path.join(dir, 'main.ledger'), postings, 'utf-8');
-  // A rebuild pulls the canonical journal first; one only on disk is wiped.
-  await push(id);
-};
 
 const seedMapping = async (
   ctx: TestDbContext,
@@ -66,15 +47,7 @@ describe('PriceService.refreshAll', () => {
     __resetPriceLockForTests();
     ctx = await setupTestDb('prices-svc-');
 
-    service = new PriceService({
-      db: ctx.db,
-      commodityRepo: new CommodityPriceRepository(ctx.db),
-      runRepo: new PriceFetchRunRepository(ctx.db),
-      journalRepo: new JournalRepository(ctx.db),
-      manualRepo: new ManualPriceRepository(ctx.db),
-      mappingRepo: new CommodityMappingRepository(ctx.db),
-      settingRepo: new UserSettingRepository(ctx.db),
-    });
+    service = makePriceService(ctx);
   });
 
   afterEach(async () => {
@@ -415,16 +388,7 @@ describe('PriceService manual prices', () => {
   let ctx: TestDbContext;
   let service: PriceService;
 
-  const make = () =>
-    new PriceService({
-      db: ctx.db,
-      commodityRepo: new CommodityPriceRepository(ctx.db),
-      runRepo: new PriceFetchRunRepository(ctx.db),
-      journalRepo: new JournalRepository(ctx.db),
-      manualRepo: new ManualPriceRepository(ctx.db),
-      mappingRepo: new CommodityMappingRepository(ctx.db),
-      settingRepo: new UserSettingRepository(ctx.db),
-    });
+  const make = () => makePriceService(ctx);
 
   beforeEach(async () => {
     resetObjectStore();
@@ -557,15 +521,7 @@ describe('PriceService known-price reads', () => {
   beforeEach(async () => {
     resetObjectStore();
     ctx = await setupTestDb('prices-known-');
-    service = new PriceService({
-      db: ctx.db,
-      commodityRepo: new CommodityPriceRepository(ctx.db),
-      runRepo: new PriceFetchRunRepository(ctx.db),
-      journalRepo: new JournalRepository(ctx.db),
-      manualRepo: new ManualPriceRepository(ctx.db),
-      mappingRepo: new CommodityMappingRepository(ctx.db),
-      settingRepo: new UserSettingRepository(ctx.db),
-    });
+    service = makePriceService(ctx);
   });
 
   afterEach(async () => {
@@ -637,15 +593,7 @@ describe('PriceService.listKnownPrices', () => {
   beforeEach(async () => {
     resetObjectStore();
     ctx = await setupTestDb('prices-list-');
-    service = new PriceService({
-      db: ctx.db,
-      commodityRepo: new CommodityPriceRepository(ctx.db),
-      runRepo: new PriceFetchRunRepository(ctx.db),
-      journalRepo: new JournalRepository(ctx.db),
-      manualRepo: new ManualPriceRepository(ctx.db),
-      mappingRepo: new CommodityMappingRepository(ctx.db),
-      settingRepo: new UserSettingRepository(ctx.db),
-    });
+    service = makePriceService(ctx);
   });
 
   afterEach(async () => {
@@ -825,15 +773,7 @@ describe('PriceService.listKnownPricesInBase', () => {
   beforeEach(async () => {
     resetObjectStore();
     ctx = await setupTestDb('prices-base-');
-    service = new PriceService({
-      db: ctx.db,
-      commodityRepo: new CommodityPriceRepository(ctx.db),
-      runRepo: new PriceFetchRunRepository(ctx.db),
-      journalRepo: new JournalRepository(ctx.db),
-      manualRepo: new ManualPriceRepository(ctx.db),
-      mappingRepo: new CommodityMappingRepository(ctx.db),
-      settingRepo: new UserSettingRepository(ctx.db),
-    });
+    service = makePriceService(ctx);
   });
 
   afterEach(async () => {
