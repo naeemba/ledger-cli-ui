@@ -17,7 +17,7 @@ const HISTORY_LIMIT = 20;
 
 const EXAMPLES = [
   'bal Assets Liabilities',
-  'reg Expenses --period "last 3 months"',
+  'reg Expenses --period "this month"',
   'bal --flat --sort -amount Expenses',
   'print --limit "amount > 100"',
   'stats',

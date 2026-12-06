@@ -1,23 +1,18 @@
-import { parseMonthlyTotals, type CashFlowRow } from '@/lib/monthly/parse';
+import {
+  cashFlowArgs,
+  parseMonthlyTotals,
+  type CashFlowRow,
+} from '@/lib/monthly/parse';
 import runLedger from '@/utils/runLedger';
-
-const MONTHS_BACK = 36;
-const PERIOD = `last ${MONTHS_BACK} months`;
 
 const fetchMonthly = async (
   query: string,
   currency: string,
   invert: boolean
 ): Promise<Map<string, number>> => {
-  // `-p 'last N months'` lets ledger apply the calendar window instead of
-  // fetching all history and slicing in JS. `--invert` (income only) flips
-  // ledger's credit sign so income arrives positive — no JS negation. The
-  // `%A` account column lets parseMonthlyTotals drop `-X` revaluation
-  // pseudo-postings and accumulate months that span several accounts.
-  const args = ['reg', query, '--monthly', '-X', currency];
-  if (invert) args.push('--invert');
-  args.push('-p', PERIOD, '--format', 'NNN%D|%A|%t\n');
-  const stdout = await runLedger(args, { sortByDate: false });
+  const stdout = await runLedger(cashFlowArgs(query, currency, invert), {
+    sortByDate: false,
+  });
   return parseMonthlyTotals(stdout);
 };
 
