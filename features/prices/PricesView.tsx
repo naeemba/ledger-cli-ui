@@ -1,12 +1,7 @@
 'use client';
 
 import { Trash2 } from 'lucide-react';
-import {
-  useActionState,
-  useState,
-  useSyncExternalStore,
-  useTransition,
-} from 'react';
+import { useActionState, useState, useTransition } from 'react';
 import Combobox from '@/components/Combobox/Combobox';
 import CommodityCombobox from '@/components/CommodityCombobox';
 import { Button } from '@/components/ui/button';
@@ -20,8 +15,9 @@ import {
   deleteManualPriceAction,
   type PriceActionState,
 } from '@/features/prices/actions';
-import { todayLocal } from '@/features/transactions/quickEntryKit';
+import { useIsClient } from '@/hooks/useIsClient';
 import { browserUtcOffsetMinutes } from '@/lib/prices/manualSchema';
+import { toISODate } from '@/utils/date';
 import {
   formatLedgerInstant,
   formatLocalInstant,
@@ -35,26 +31,20 @@ type Props = {
   baseCurrency: string;
 };
 
-const noopSubscribe = () => () => {};
-
 export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
   const [state, formAction, isPending] = useActionState<
     PriceActionState,
     FormData
   >(addManualPricesAction, { ok: false });
 
-  const [date, setDate] = useState(todayLocal);
+  const [date, setDate] = useState(() => toISODate(new Date()));
   const [time, setTime] = useState('');
   const [quote, setQuote] = useState(baseCurrency);
   const [rows, setRows] = useState<Row[]>([{ symbol: '', price: '' }]);
 
   // History times are shown in the browser's time zone, which the server
   // render cannot know: it and hydration show UTC.
-  const inBrowser = useSyncExternalStore(
-    noopSubscribe,
-    () => true,
-    () => false
-  );
+  const inBrowser = useIsClient();
   const formatWhen = inBrowser ? formatLocalInstant : formatLedgerInstant;
 
   const [isDeleting, startDelete] = useTransition();
