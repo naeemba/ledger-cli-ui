@@ -6,7 +6,11 @@ import PageContainer from '@/components/PageContainer';
 import { Card, CardContent } from '@/components/ui/card';
 import SaveViewButton from '@/features/savedViews/SaveViewButton';
 import { requireUser } from '@/lib/auth/require-user';
-import { periodicBalanceArgs } from '@/lib/balance/parsePeriodic';
+import {
+  extractPeriodicTotal,
+  parsePeriodicBalanceRows,
+  periodicBalanceArgs,
+} from '@/lib/balance/parsePeriodic';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency } from '@/lib/settings';
 import { parseAmountParts } from '@/utils/amountParts';
@@ -31,16 +35,8 @@ const PeriodBalance = async ({
   const stdout = await runLedger(
     periodicBalanceArgs(defaultCurrency, toISODate(from), toISODate(to))
   );
-  const results = stdout
-    .split('NNN')
-    .filter(Boolean)
-    .filter((each) => each.split('|')[1].split('\n')[0] !== '0');
-  const total =
-    stdout
-      .split('NNN')
-      .filter(Boolean)
-      .find((each) => each.split('|')[1] === '0')
-      ?.split('|')[2] ?? '';
+  const results = parsePeriodicBalanceRows(stdout);
+  const total = extractPeriodicTotal(stdout);
 
   return (
     <PageContainer>
@@ -110,24 +106,21 @@ const PeriodBalance = async ({
                 </td>
               </tr>
             ) : (
-              results.map((item, index) => {
-                const columns = item.split('|');
-                return (
-                  <tr key={index}>
-                    <td>
-                      <Link
-                        className="block text-fg hover:text-accent-text"
-                        href={`/accounts/${encodeURIComponent(columns[0])}`}
-                      >
-                        {columns[0]}
-                      </Link>
-                    </td>
-                    <td className="text-right">
-                      {formatAmount(columns[1], false)}
-                    </td>
-                  </tr>
-                );
-              })
+              results.map((row, index) => (
+                <tr key={index}>
+                  <td>
+                    <Link
+                      className="block text-fg hover:text-accent-text"
+                      href={`/accounts/${encodeURIComponent(row.account)}`}
+                    >
+                      {row.account}
+                    </Link>
+                  </td>
+                  <td className="text-right">
+                    {formatAmount(row.amount, false)}
+                  </td>
+                </tr>
+              ))
             )}
           </tbody>
         </table>
@@ -138,13 +131,10 @@ const PeriodBalance = async ({
           <CardContent>
             <Chart
               type="bar"
-              data={results.map((each) => {
-                const [account, raw] = each.split('|');
-                return {
-                  account,
-                  spend: parseAmountParts(raw).signed,
-                };
-              })}
+              data={results.map((row) => ({
+                account: row.account,
+                spend: parseAmountParts(row.amount).signed,
+              }))}
               xKey="account"
               series={[
                 {
