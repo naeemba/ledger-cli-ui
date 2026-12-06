@@ -2,6 +2,7 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import { isInsideDirectory, journalDirectoryOf } from './layout';
+import { ledgerNameMatcher } from './ledgerNameMatcher';
 
 // A directive as ledger 3.4.1 reads it: at column 0, optionally led by `!` or
 // `@`, the word ending at whitespace or the line's end. `include` reads a
@@ -68,99 +69,6 @@ const includeTarget = (hostFile: string, target: string): string | null => {
     : `${path.dirname(hostFile)}/${expanded}`;
 };
 
-// The JS spelling of each POSIX class boost accepts inside a `[...]`. JS has
-// none, and reads `[[:digit:]]` as a class of `[ : d i g t` then a `]`. The
-// regex is case-insensitive, so `upper` and `lower` both cover every letter.
-const POSIX_CLASSES: Record<string, string> = {
-  alnum: 'A-Za-z0-9',
-  alpha: 'A-Za-z',
-  blank: ' \\t',
-  digit: '0-9',
-  lower: 'A-Za-z',
-  punct: '!-\\/:-@\\[-`{-~',
-  space: '\\s',
-  upper: 'A-Za-z',
-  word: '\\w',
-  xdigit: '0-9A-Fa-f',
-};
-
-type NameAtom = { test: RegExp; skippable: boolean; repeats: boolean };
-
-// The regex ledger 3.4.1 makes of an include target's last part
-// (mask_t::assign_glob): `*` is `.*`, `?` is `.`, `\x` is `x`, a `[...]` and
-// every other character pass through as regex, matched against the whole
-// file name ignoring case. The target is uploaded text, so it is never handed
-// to the JS regex engine whole: `include (a+)+$` beside a long file name
-// would backtrack for minutes on the server's only thread. It is split into
-// single-character atoms with `*`, `+` and `?` quantifiers and matched by
-// stepping a set of positions, linear in the name. Null when it uses syntax
-// outside that (a group, `|`, `{n}`, an anchor) or JS can't compile an atom.
-export const ledgerNameMatcher = (
-  pattern: string
-): ((name: string) => boolean) | null => {
-  const source = pattern.replace(
-    /\[(?:\[:[a-z]+:\]|[^\]])*\]?|\\(.)|[*?]/g,
-    (token, escaped?: string) => {
-      if (escaped !== undefined) return escaped;
-      if (token === '*') return '.*';
-      if (token === '?') return '.';
-      return token.replace(
-        /\[:([a-z]+):\]/g,
-        (posix, name: string) => POSIX_CLASSES[name] ?? posix
-      );
-    }
-  );
-  const atoms: NameAtom[] = [];
-  const parts = source.match(/\[(?:\\.|[^\]\\])*\]|\\.|[\s\S]/g) ?? [];
-  for (const part of parts) {
-    const last = atoms.at(-1);
-    if (part === '*' || part === '?' || part === '+') {
-      if (!last || last.skippable) return null;
-      if (part === '+') atoms.push({ ...last, skippable: true, repeats: true });
-      else {
-        last.skippable = true;
-        last.repeats = part === '*';
-      }
-      continue;
-    }
-    if (/^[()|{}^$[]$/.test(part)) return null;
-    const fragment =
-      part === '.' || part.length > 1
-        ? part
-        : part.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&');
-    try {
-      const test = new RegExp(`^${fragment}$`, 'is');
-      atoms.push({ test, skippable: false, repeats: false });
-    } catch {
-      return null;
-    }
-  }
-  // Positions in `atoms` still able to match; a skippable atom also lets the
-  // next one start where it stands.
-  const close = (positions: Set<number>) => {
-    for (const position of positions) {
-      if (atoms[position]?.skippable) positions.add(position + 1);
-    }
-    return positions;
-  };
-  return (name) => {
-    let positions = close(new Set([0]));
-    // Code units, as the `[...]` atoms read them without the `u` flag.
-    for (let index = 0; index < name.length; index++) {
-      const character = name[index] ?? '';
-      const next = new Set<number>();
-      for (const position of positions) {
-        const atom = atoms[position];
-        if (!atom?.test.test(character)) continue;
-        next.add(atom.repeats ? position : position + 1);
-      }
-      positions = close(next);
-      if (positions.size === 0) return false;
-    }
-    return positions.has(atoms.length);
-  };
-};
-
 // Every file ledger could read for an include whose target, joined onto its
 // host file's physicalPath, is `joined` (see includeTarget). ledger never
 // opens the named file directly: it lists the parent folder and matches every
@@ -169,7 +77,8 @@ export const ledgerNameMatcher = (
 // `sub` itself. Rather than mirror that, every regular file in that folder
 // counts, unless the last part is only ASCII letters, digits, `_`, `-` and
 // `.`, which both dialects read alike (ledger matches the whole name, ignoring
-// case), so the JS regex picks the very files ledger does. Only a sibling
+// case), so `literal` (that name's ledgerNameMatcher) picks the very files
+// ledger does. Only a sibling
 // whose own name is printable ASCII is skipped that way: there both dialects
 // see one byte per character and no line break. boost's `^`/`$` also match
 // at a `\n`, `\r` or `\f` inside the name, so `x\naccounts.ledger` is read
@@ -177,14 +86,14 @@ export const ledgerNameMatcher = (
 // with a non-ASCII byte. A superset of what ledger reads, so a pattern it
 // matches differently can't slip a file past, and a sibling it never opens
 // (an importer script, a README, `bank import.py`) is not judged.
-const includeCandidates = async (joined: string): Promise<string[]> => {
+const includeCandidates = async (
+  joined: string,
+  literal: ((name: string) => boolean) | null
+): Promise<string[]> => {
   const folder = await realpathOrNull(
     joined.endsWith('/') ? joined : path.dirname(joined)
   );
   if (!folder) return [];
-  const pattern = joined.endsWith('/') ? '' : path.basename(joined);
-  const plain = /^[\w.-]+$/;
-  const literal = plain.test(pattern) ? ledgerNameMatcher(pattern) : null;
   const files: string[] = [];
   for (const name of await fs.readdir(folder).catch(() => [])) {
     const file = `${folder}/${name}`;
@@ -217,7 +126,9 @@ const includeCandidates = async (joined: string): Promise<string[]> => {
  * match the target the way ledger does (ledgerNameMatcher), so `include
  * Price-DB.ledger` reaches `price-db.ledger` and `include 2026*.ledger`
  * reaches `2026-01.ledger` but not `old-main.ledger`. Not the judged
- * candidates themselves: those are a superset.
+ * candidates themselves: those are a superset. A target the matcher can't
+ * read (a group, `|`, an overlong name) counts every candidate as an edge:
+ * the owner's price-db.ledger then goes unread rather than read twice.
  */
 export const assertJournalConfined = async (
   mainPath: string,
@@ -256,18 +167,24 @@ export const assertJournalConfined = async (
       }
       const joined = includeTarget(file, match[2] ?? '');
       if (!joined) throw refuse("reads another account's home folder");
-      const candidates = await includeCandidates(joined);
-      const opened = joined.endsWith('/')
-        ? null
-        : (ledgerNameMatcher(path.basename(joined)) ?? (() => true));
+      const pattern = joined.endsWith('/') ? null : path.basename(joined);
+      const matcher = pattern === null ? null : ledgerNameMatcher(pattern);
+      const candidates = await includeCandidates(
+        joined,
+        pattern !== null && /^[\w.-]+$/.test(pattern) ? matcher : null
+      );
+      // A pattern the matcher can't read counts every candidate as opened: the
+      // owner file then goes unread, which loses its aliases but leaves the
+      // run working. Read as "none opened", the file would be handed over a
+      // second time and every ledger run for the user would abort on the
+      // duplicate alias. Only edges depend on this: every candidate is still
+      // judged below.
+      const opened = pattern === null ? null : (matcher ?? (() => true));
       for (const candidate of candidates) {
         // ponytail: pattern syntax only boost has (`\A`, `\z`, `\Q…\E`, `\h`;
-        // JS reads each as its letter) can miss a file ledger opens. The owner
-        // file is then handed over a second time and every ledger run for the
-        // user aborts on the duplicate alias. Translate it in ledgerNameMatcher
-        // if a journal ever uses it. A pattern the matcher can't read counts
-        // every candidate as opened: the owner file then goes unread, which
-        // loses its aliases but leaves the run working.
+        // JS reads each as its letter) can miss a file ledger opens, with the
+        // duplicate-alias abort above. Translate it in ledgerNameMatcher if a
+        // journal ever uses it.
         if (opened?.(path.basename(candidate))) {
           edges.add((await realpathOrNull(candidate)) ?? candidate);
         }

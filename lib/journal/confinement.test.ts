@@ -2,7 +2,10 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RefusedJournalDirectiveError, ledgerNameMatcher } from './confinement';
+import {
+  RefusedJournalDirectiveError,
+  assertJournalConfined,
+} from './confinement';
 import { resolveIncludes } from './loader';
 import { verifyJournalParseable } from './verify';
 
@@ -246,6 +249,34 @@ describe('assertJournalConfined, before ledger runs', () => {
     });
   });
 
+  // A target the matcher can't read counts every sibling as included, so the
+  // owner's price-db.ledger goes unread rather than read twice; read as "none
+  // included", every ledger run for the user would abort on the alias.
+  it('counts every sibling as included for a pattern it cannot read', async () => {
+    await write('journal/a.ledger', transaction('Mine'));
+    await write('journal/price-db.ledger', '');
+    await write('journal/main.ledger', 'include (a|b).ledger\n');
+    expect(await assertJournalConfined(main)).toContain(
+      path.join(journal, 'price-db.ledger')
+    );
+  });
+
+  // That fallback only decides what counts as included: every file the
+  // pattern could reach is still judged, so it can't open an outside file.
+  it('still refuses an outside file behind a pattern it cannot read', async () => {
+    await write('journal/main.ledger', 'include ../other/(m|x)ain.ledger\n');
+    await expect(assertJournalConfined(main)).rejects.toBeInstanceOf(
+      RefusedJournalDirectiveError
+    );
+    await write(
+      'journal/main.ledger',
+      `include ../other/${'m'.repeat(300)}*.ledger\n`
+    );
+    await expect(assertJournalConfined(main)).rejects.toBeInstanceOf(
+      RefusedJournalDirectiveError
+    );
+  });
+
   it('refuses an include inside the price db ledger is handed', async () => {
     await write('journal/main.ledger', transaction('Mine'));
     const priceDb = await write(
@@ -269,34 +300,5 @@ describe('assertJournalConfined, before ledger runs', () => {
       ok: false,
       message: expect.stringContaining('File to include was not found'),
     });
-  });
-});
-
-describe('ledgerNameMatcher', () => {
-  // ledger 3.4.1 drops the `\` and keeps `+` as regex, so `include a\+.ledger`
-  // reads `aa.ledger` and not `a+.ledger` (checked against the binary).
-  it.each([
-    ['A?.LEDGER', 'ab.ledger', true],
-    ['a\\+.ledger', 'aa.ledger', true],
-    ['a\\+.ledger', 'a+.ledger', false],
-    ['[0-9]*.ledger', '2026-01.ledger', true],
-    ['[0-9]*.ledger', 'old-main.ledger', false],
-    ['[[:digit:]]*.ledger', '2026-01.ledger', true],
-    ['[[:digit:]]*.ledger', 'old-main.ledger', false],
-    ['a+b*', 'aab-x', true],
-    ['a\\?b.ledger', 'b.ledger', true],
-  ])('%s matches %s: %s', (pattern, name, matches) => {
-    expect(ledgerNameMatcher(pattern)?.(name)).toBe(matches);
-  });
-
-  it('stays linear on a pattern that backtracks in a regex engine', () => {
-    const matches = ledgerNameMatcher('a\\+a\\+a\\+a\\+a\\+a\\+b');
-    const started = Date.now();
-    expect(matches?.('a'.repeat(250))).toBe(false);
-    expect(Date.now() - started).toBeLessThan(100);
-  });
-
-  it('leaves a group or alternation unread', () => {
-    expect(ledgerNameMatcher('(a\\+)\\+.ledger')).toBeNull();
   });
 });

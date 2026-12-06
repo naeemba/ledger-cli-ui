@@ -38,7 +38,7 @@ describe('runLedgerForUser', () => {
     expect(stdout.trim().length).toBeGreaterThan(0);
   });
 
-  it('omits --price-db when no price-db.ledger exists', async () => {
+  it('runs without a price-db.ledger', async () => {
     const stdout = await runLedgerForUser('u1', ['stats'], repo);
     // stats output contains posting or transaction counts
     expect(stdout).toMatch(/postings|Transactions found/i);
