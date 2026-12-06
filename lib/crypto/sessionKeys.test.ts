@@ -10,11 +10,13 @@ import {
   hasSessionDek,
   setSessionDek,
 } from './sessionKeys';
+import * as authServer from '@/lib/auth-server';
 import {
   signInTestSession,
   signOutTestSession,
   unlockTestSession,
 } from '@/lib/test-utils/session';
+import { redirect } from 'next/navigation';
 
 vi.mock('@/lib/auth-server', async () =>
   (await import('@/lib/test-utils/session')).authServerMock()
@@ -24,7 +26,14 @@ afterEach(() => {
   __resetSessionKeysForTest();
   signOutTestSession();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
+
+const storedSessionIds = (): string[] => [
+  ...(
+    globalThis as { __ledgerSessionDeks?: Map<string, unknown> }
+  ).__ledgerSessionDeks!.keys(),
+];
 
 describe('sessionKeys', () => {
   it('gives the key to the session that unlocked it', async () => {
@@ -83,6 +92,34 @@ describe('sessionKeys', () => {
     expect(await hasSessionDek('alice')).toBe(true);
     vi.advanceTimersByTime(SESSION_KEY_IDLE_MS);
     expect(await hasSessionDek('alice')).toBe(false);
+  });
+
+  it("frees an idle session's key when another session unlocks", () => {
+    vi.useFakeTimers();
+    unlockTestSession('alice', randomBytes(32), 'browser-a');
+    vi.advanceTimersByTime(SESSION_KEY_IDLE_MS);
+    unlockTestSession('bob', randomBytes(32), 'bob-browser');
+    expect(storedSessionIds()).toEqual(['bob-browser']);
+  });
+
+  it('reads a failed session lookup as locked', async () => {
+    unlockTestSession('alice', randomBytes(32));
+    vi.spyOn(authServer, 'getSession').mockRejectedValueOnce(
+      new Error('database down')
+    );
+    expect(await getSessionDek('alice')).toBeUndefined();
+  });
+
+  it("rethrows Next's control-flow errors instead of reading them as locked", async () => {
+    unlockTestSession('alice', randomBytes(32));
+    let controlFlow: unknown;
+    try {
+      redirect('/sign-in');
+    } catch (error) {
+      controlFlow = error;
+    }
+    vi.spyOn(authServer, 'getSession').mockRejectedValueOnce(controlFlow);
+    await expect(getSessionDek('alice')).rejects.toBe(controlFlow);
   });
 
   it('rejects a wrong-length DEK', () => {
