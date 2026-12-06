@@ -147,8 +147,8 @@ collapses into the conceded live-server case on a single box.)
    **locally**, AES-GCM-decrypts the wrap to recover the DEK. The passphrase / recovery
    code **never leaves the browser.**
 5. Browser `POST`s the **raw DEK** to the server over TLS (`POST /api/crypto/unlock`);
-   the server stores it in an in-memory map keyed by `userId` (see §Session DEK). The
-   browser then **discards** its copy.
+   the server stores it in an in-memory map keyed by the auth **session id** (see
+   §Session DEK). The browser then **discards** its copy.
 6. Subsequent `pull`/`push` decrypt/encrypt using that DEK. `ledger` runs against the
    decrypted local working dir.
 7. **Lock / logout / expiry / restart:** drop the DEK from the map and shred the local
@@ -163,24 +163,35 @@ regardless of how you logged in).
 
 ## Session DEK management
 
-New module **`lib/crypto/session-keys.ts`** — an in-process `Map<userId, Uint8Array>`
-(sibling to `lib/journal/mutex.ts`; the only other in-RAM per-user state). API roughly:
+Module **`lib/crypto/sessionKeys.ts`** — an in-process map from better-auth
+**session id** to `{ userId, dek, expiresAt, lastUsedAt }`, pinned on `globalThis`.
+API:
 
 ```ts
-setSessionDek(userId: string, dek: Uint8Array): void   // on /api/crypto/unlock
-getSessionDek(userId: string): Uint8Array | undefined  // read by pull/push
-dropSessionDek(userId: string): void                   // on lock / logout
+setSessionDek(session: { id, userId, expiresAt }, dek: Buffer): void  // on /api/crypto/unlock
+getSessionDek(userId): Promise<Buffer | undefined>  // this request's session's key
+hasSessionDek(userId): Promise<boolean>              // the crypto gate
+dropSessionDek(sessionId): void                      // Lock, sign-out
+dropUserSessionDeks(userId, keep?): void             // reset encryption, account deletion, revokes
 ```
 
-- `pull`/`push` call `getSessionDek`; if `undefined`, they throw a typed `LockedError`
-  that callers map to a `locked` UI state.
-- DEK is dropped on: explicit Lock button, sign-out (hook better-auth's sign-out),
-  and implicitly on process restart (RAM clears). Session-expiry is best-effort: a
-  request arriving after the session cookie expired is rejected by `requireSession`
-  before reaching journal code, and the next valid login re-unlocks.
-- **Multi-session:** multiple sessions for one user share the single `userId`-keyed DEK
-  (it is the same key). Last unlock wins; any Lock/sign-out drops it for all — acceptable
-  for v1 (single-user / sticky-session deployment).
+- `getSessionDek` resolves the current request's session (`getSession()` from
+  `lib/auth-server`) and returns a key only if **that session** unlocked it and it
+  belongs to `userId`. Unlocking one browser unlocks only that browser: another
+  session of the same user (e.g. a new magic-link sign-in) sees `locked` and must
+  unlock with the passphrase / passkey itself.
+- `pull`/`push` call `getSessionDek`; if `undefined` over ciphertext, they throw a
+  typed `LockedError` that callers map to a `locked` UI state.
+- **No request, no key.** Outside a request (the price cron, a script) there is no
+  session, so the lookup answers locked. The price-DB rebuild then writes locally
+  only; the debt-share rebuild runs inside `after()`, which keeps the request's
+  cookies in route handlers and server actions, and skips when it cannot read them.
+- The key is dropped on: explicit Lock (this session), sign-out and better-auth's
+  revoke endpoints (the auth route drops the keys of every session row they
+  deleted), session expiry (checked on every read against the session's own
+  expiry), **2 hours idle** (no request read the key; each read restarts the
+  clock — `SESSION_KEY_IDLE_MS`), reset encryption and account deletion (every
+  session of the user), and process restart (RAM clears).
 - **Horizontal scaling** (shared DEK cache across instances) is explicitly out of scope.
 
 ## Storage at rest (Postgres + Drizzle)
