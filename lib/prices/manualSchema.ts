@@ -16,6 +16,11 @@ export const manualPriceDraftSchema = z.object({
     .min(-MAX_OFFSET_MINUTES)
     .max(MAX_OFFSET_MINUTES),
   quote: z.string().min(1, 'Quote currency is required'),
+  /**
+   * Rates read "1 quote = rate commodity" instead of "1 commodity = rate
+   * quote". Saved the way they were typed, never inverted here.
+   */
+  inverted: z.boolean().optional(),
   rows: z
     .array(
       z.object({
