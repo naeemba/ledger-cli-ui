@@ -7,7 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { TableScroll } from '@/components/ui/table';
 import SaveViewButton from '@/features/savedViews/SaveViewButton';
 import { requireUser } from '@/lib/auth/require-user';
-import { PAYEE_REGISTER_FORMAT, parsePayeeRows } from '@/lib/payees/parse';
+import { payeeRegisterArgs, parsePayeeRows } from '@/lib/payees/parse';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency } from '@/lib/settings';
 import { parseISODate, toISODate } from '@/utils/date';
@@ -34,27 +34,8 @@ const Payees = async ({ from: fromParam, to: toParam }: Props) => {
   const user = await requireUser();
   const existingViewNames = await savedViewService.listNames(user.id);
   const currentPath = `/payees/${fromParam}/${toParam}`;
-  // `--by-payee --collapse` makes ledger emit one converted row per payee;
-  // `--sort '-display_amount'` ranks them descending by converted value. This
-  // replaces JS-side summing/sorting and avoids the plain-register variant that
-  // segfaults ledger 3.4.1 under `-X`. See LEDGER-AUDIT.md #5.
   const stdout = await runLedger(
-    [
-      'reg',
-      '^Expenses',
-      '-b',
-      toISODate(from),
-      '-e',
-      toISODate(to),
-      '-X',
-      currency,
-      '--by-payee',
-      '--collapse',
-      '--sort',
-      '-display_amount',
-      '--format',
-      PAYEE_REGISTER_FORMAT,
-    ],
+    payeeRegisterArgs(currency, toISODate(from), toISODate(to)),
     { sortByDate: false }
   );
 

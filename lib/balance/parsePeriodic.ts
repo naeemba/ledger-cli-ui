@@ -1,8 +1,35 @@
+import { dayAfter } from '@/utils/date';
+
 export type PeriodicBalanceRow = {
   account: string;
   /** Per-account spend in the period, as ledger emitted it (e.g. "USD 1234.50"). */
   amount: string;
 };
+
+/**
+ * The Periodic Balance command, page and CSV export alike. `start` and `end`
+ * are the range as shown, both inclusive. `--now end` keeps the `-X`
+ * valuation on the To date: a `bal` is valued at its `-e`, which is a day
+ * later, and a price dated that day would otherwise convert the range.
+ */
+export const periodicBalanceArgs = (
+  currency: string,
+  start: string,
+  end: string
+): string[] => [
+  'bal',
+  'Expenses',
+  '-b',
+  start,
+  '-e',
+  dayAfter(end),
+  '--now',
+  end,
+  '-X',
+  currency,
+  '--format',
+  'NNN%A|%t|%T\n',
+];
 
 /**
  * Parse `ledger bal <query> --format 'NNN%A|%t|%T\n'` output. Each NNN-split

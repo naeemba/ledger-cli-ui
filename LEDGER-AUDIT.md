@@ -84,7 +84,7 @@ check the authority for submit/save.
 | # | Location | Issue | Fix |
 |---|----------|-------|-----|
 | 11 ✅ | `features/reconcile/Reconcile.utils.ts:28` `parseReconcileRows` | `Reconcile.tsx` disables runLedger's sort (`sortByDate: false`) then re-sorts ascending in JS | Pass `--sort date` to the register call; delete the `.sort()` (keep the `days` computation — it needs wall-clock now) |
-| 12 ✅ | `features/monthlyComparison/MonthlyComparison.utils.ts:34` `getCashFlow` | JS income sign flip, fetch-all-history, `.slice(-36)` windowing | `--invert` on the income run + `-p 'last 36 months'`. Semantic note: `slice(-36)` keeps the last 36 months-with-data while `-p` is a calendar window — the calendar window is arguably the intended behavior |
+| 12 ✅ | `lib/monthly/parse.ts` `cashFlowArgs` (was `features/monthlyComparison/MonthlyComparison.utils.ts` `getCashFlow`) | JS income sign flip, fetch-all-history, `.slice(-36)` windowing | `--invert` on the income run + `-b <first day of the month 35 back>` `-e <first day of next month>` (exclusive end, so post-dated entries do not add a future month). Semantic note: `slice(-36)` keeps the last 36 months-with-data while `-b` is a calendar window — the calendar window is arguably the intended behavior. Was `-p 'last 36 months'` until 2026-12-06: that period ends before the current month (see gotchas) |
 | 13 ✅ | `features/netWorth/NetWorth.tsx:29` | Fetch-all-history + `.slice(-36)` | Never `-b`: the `%T` running total must accumulate from journal start. Now one row per month from the plain register (see the `reg --monthly` gotcha), so slicing the last 36 months is windowing, not math |
 
 ---
@@ -141,6 +141,18 @@ query. Verified by attempting (and failing) the candidate replacements.
 - `--sort '-amount'` under `-X` compares pre-conversion commodities; use
   `--sort '-display_amount'` to rank by the converted value.
 - `--head` is a no-op under `--monthly` grouping.
+- `-p 'last N months'` ends before the current month: on 2026/12/06,
+  `last 36 months` is 2023/12 through 2026/11 and today's postings are left
+  out. For a window that includes the current month pass `-b <first day of
+  the month N-1 back>` (or `--display 'date>=[...]'` when `%T` must
+  accumulate). `-p 'this month'` does include today.
+- `-e <date>` is exclusive, and so is the `to` of `-p 'from A to B'`. A range
+  shown to the user as "From .. To" passes the day after To (`dayAfter` in
+  `utils/date.ts`), or everything dated on the To day is dropped.
+- A `bal -X` is valued at its `-e` date, so the day after To also moves the
+  valuation: a price dated that day converts the whole range. Pass
+  `--now <To>` beside it to keep the rate of the last day shown. A register
+  is not affected.
 - `reg --monthly` is not one row per month, and it stops at the last month
   with a posting. It prints a row per account posted to in the month, plus an
   `<Adjustment>` row when `-X` revalues what was already held, all with the
@@ -203,6 +215,19 @@ query. Verified by attempting (and failing) the candidate replacements.
   `ledger prices` reads `P` lines from a `--file` just as from `--price-db`.
   All verified on 3.4.1-20251025 (card 5665fcc6); hermeticLedgerInvocation
   orders the files accordingly.
+- `balance` folds a parent with no postings of its own and one visible child
+  onto the child's line, and `%A` then names only the child: one posting to
+  `Expenses:Fees:MovingMoney` prints `Expenses:Fees:MovingMoney|$1.04` and no
+  line for `Expenses:Fees`. Nothing turns it off: `--no-elide` is `Illegal
+  option`, `--empty` leaves the line folded, `--flat` drops every parent.
+  `--depth N` cuts the chain at level N and prints that level's own total
+  (`--depth 2` gives `Expenses:Fees|$1.04`), which is how
+  `loadAccountBalances` fills the levels in. A parent whose children net to
+  zero is not folded: it prints as `0`. But `--depth N` hides a level whose
+  total is zero unless `--empty` is passed: under `Liabilities:Card:Visa|0`,
+  `--depth 1` prints nothing for `Liabilities`, `--depth 1 --empty` prints
+  `Liabilities|0`. Verified on 3.4.1-20251025 (card
+  429b18e5).
 
 ---
 
