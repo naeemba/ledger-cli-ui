@@ -44,6 +44,10 @@ export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
   // Off: "1 commodity = rate quote". On: "1 quote = rate commodity".
   const [inverted, setInverted] = useState(false);
   const [rows, setRows] = useState<Row[]>([{ symbol: '', price: '' }]);
+  // "1 from = rate × to": which side of the rate the commodity sits on.
+  const sides = (symbol: string): [string, string] =>
+    inverted ? [quote, symbol] : [symbol, quote];
+  const [readFrom, readTo] = sides('commodity').map((side) => side || 'quote');
 
   // History times are shown in the browser's time zone, which the server
   // render cannot know: it and hydration show UTC.
@@ -121,9 +125,7 @@ export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
 
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted-foreground">
-            {inverted
-              ? `Rates read: 1 ${quote || 'quote'} = rate × commodity`
-              : `Rates read: 1 commodity = rate × ${quote || 'quote'}`}
+            Rates read: 1 {readFrom} = rate × {readTo}
           </span>
           <Button
             type="button"
@@ -140,9 +142,8 @@ export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
         <div className="space-y-2">
           {rows.map((row, i) => {
             const symbol = row.symbol.trim();
-            const preview = inverted
-              ? ratePreview(quote, row.price, symbol)
-              : ratePreview(symbol, row.price, quote);
+            const [from, to] = sides(symbol);
+            const preview = ratePreview(from, row.price, to);
             return (
               <div key={i} className="space-y-1">
                 <div className="flex flex-col gap-2 rounded-lg border p-2 sm:flex-row sm:items-end sm:rounded-none sm:border-0 sm:p-0">

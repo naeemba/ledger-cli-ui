@@ -19,6 +19,6 @@ export const ratePreview = (
   to: string
 ): string | null => {
   const value = Number(rate);
-  if (!from || !to || !rate.trim() || !(value > 0)) return null;
+  if (!from || !to || !(value > 0)) return null;
   return `1 ${from} = ${priceFormatter.format(value)} ${to}  ·  1 ${to} = ${priceFormatter.format(1 / value)} ${from}`;
 };

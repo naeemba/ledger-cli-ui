@@ -323,7 +323,7 @@ export class PriceService {
       const priced = draft.inverted
         ? { symbol: quote, quote: symbol }
         : { symbol, quote };
-      byKey.set(`${priced.symbol}|${priced.quote}`, {
+      byKey.set(symbol, {
         userId,
         ...priced,
         price: row.price,
