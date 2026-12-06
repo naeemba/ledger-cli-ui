@@ -8,10 +8,13 @@ import {
   recordBridgeAborts,
   recordBridgeViable,
 } from './bridgeViability';
-import { parseAliasMap } from './definitions';
 import { addUserToPlan } from './fetchPlan';
 import { renderPriceDb } from './formatter';
 import type { CommodityPriceRow } from './formatter';
+import {
+  dropOwnerOverridden,
+  readCommodityAliasMap,
+} from './journalDeclarations';
 import {
   BALANCE_BASE_FORMAT,
   PRICES_FORMAT,
@@ -46,15 +49,8 @@ import type { CommodityPrice, ManualPrice } from '@/db/schema';
 import { LockedError } from '@/lib/crypto/sessionKeys';
 import type { DbInstance } from '@/lib/db/connection';
 import { env } from '@/lib/env';
-import {
-  DEFINITIONS_NAME,
-  GENERATED_PRICE_DB_NAME,
-} from '@/lib/journal/layout';
-import { resolveIncludes } from '@/lib/journal/loader';
-import type {
-  JournalLayout,
-  JournalRepository,
-} from '@/lib/journal/repository';
+import { GENERATED_PRICE_DB_NAME } from '@/lib/journal/layout';
+import type { JournalRepository } from '@/lib/journal/repository';
 import { verifyJournalParseable } from '@/lib/journal/verify';
 import { createLogger } from '@/lib/log';
 import type { UserSettingRepository } from '@/lib/settings/repository';
@@ -164,7 +160,7 @@ export class PriceService {
     // canonicalize at render, not at insert, so the base-currency quote stays
     // intact for listForQuote's filter above and cron-fetched rows are covered
     // too. See parseAliasMap and lib/journal/verify.ts.
-    const aliasMap = await this.readCommodityAliasMap(layout);
+    const aliasMap = await readCommodityAliasMap(this.deps.journalRepo, layout);
     const canonical = (symbol: string): string =>
       aliasMap.get(symbol) ?? symbol;
 
@@ -229,14 +225,19 @@ export class PriceService {
     // timestamps keep fetched before manual, so a manual override ends up later
     // in the file and wins. Dedupe by (symbol|quote|fetchedDate) so a held-USDT
     // anchor row is not emitted twice (once via `fetched`, once via `pivotRows`).
-    const deduped = [
-      ...new Map(
-        [...fetched, ...pivotRows].map((r) => [
-          `${r.symbol}|${r.quote}|${r.fetchedDate}`,
-          r,
-        ])
-      ).values(),
-    ];
+    const deduped = await dropOwnerOverridden(
+      this.deps.journalRepo,
+      layout,
+      canonical,
+      [
+        ...new Map(
+          [...fetched, ...pivotRows].map((r) => [
+            `${r.symbol}|${r.quote}|${r.fetchedDate}`,
+            r,
+          ])
+        ).values(),
+      ]
+    );
     const merged = [...deduped, ...manualRows].sort(
       (a, b) => a.fetchedAt.getTime() - b.fetchedAt.getTime()
     );
@@ -248,47 +249,6 @@ export class PriceService {
     const body = renderPriceDb(canonicalized);
     const target = path.join(layout.dir, GENERATED_PRICE_DB_NAME);
     await this.deps.journalRepo.writeFileAtomic(target, body);
-  }
-
-  /**
-   * Alias→canonical-commodity map for the whole journal (empty when it declares
-   * none). ledger honors `commodity`/`alias` blocks wherever they appear — a
-   * common layout declares `commodity $` / `alias USD` directly in the main
-   * journal, never in `definitions.ledger` — so consulting only the relocated
-   * definitions file would miss them and let a generated `P … USD` collide with
-   * the journal's `alias USD` (the pool.cc assertion this canonicalization
-   * exists to prevent). We therefore parse every file reachable from the main
-   * journal via its `include` directives, the same set ledger loads.
-   *
-   * `definitions.ledger` is read explicitly as well so the map still resolves if
-   * include-resolution fails (an include cycle or a missing include, which would
-   * make ledger itself fail to parse anyway). Later files win on a duplicate
-   * alias, but a genuine duplicate `alias` would abort ledger regardless.
-   */
-  private async readCommodityAliasMap(
-    layout: JournalLayout
-  ): Promise<Map<string, string>> {
-    const defsPath = path.join(layout.dir, DEFINITIONS_NAME);
-    const files = [defsPath];
-    try {
-      for (const file of await resolveIncludes(layout.mainPath)) {
-        // definitions.ledger is already first in the list; skip the duplicate.
-        if (path.resolve(file) !== path.resolve(defsPath)) files.push(file);
-      }
-    } catch {
-      // Include cycle or missing include — ledger would fail to parse too. Fall
-      // back to the definitions.ledger declarations collected above.
-    }
-
-    const map = new Map<string, string>();
-    for (const file of files) {
-      const text = await this.deps.journalRepo.readFile(file).catch(() => '');
-      if (!text) continue;
-      for (const [alias, commodity] of parseAliasMap(text)) {
-        map.set(alias, commodity);
-      }
-    }
-    return map;
   }
 
   async addManualPrices(
@@ -586,7 +546,7 @@ export class PriceService {
           .catch((error: NodeJS.ErrnoException) => {
             if (error.code !== 'EEXIST') throw error;
             // File already exists (a prior call or a concurrent regeneration created
-            // it). Either way --price-db will be passed by runLedgerForUser.
+            // it). Either way runLedgerForUser passes it.
           });
       }
       stdout = await runLedgerForUser(
