@@ -1,4 +1,4 @@
-import { toISODate } from '@/utils/date';
+import { monthsBackStart, toISODate } from '@/utils/date';
 import parseAmountColumn from '@/utils/parseAmountColumn';
 
 export type CashFlowRow = {
@@ -52,9 +52,7 @@ export const cashFlowArgs = (
   invert: boolean,
   now: Date = new Date()
 ): string[] => {
-  const cutoff = toISODate(
-    new Date(now.getFullYear(), now.getMonth() - (MONTHS_BACK - 1), 1)
-  );
+  const cutoff = toISODate(monthsBackStart(MONTHS_BACK, now));
   // `-e` is exclusive: the first of next month keeps this month whole and
   // drops post-dated entries, which would read as a month already lived.
   const nextMonth = toISODate(

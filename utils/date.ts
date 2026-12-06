@@ -38,6 +38,13 @@ export const dayAfter = (iso: string): string => {
 export const startOfMonth = (d: Date = new Date()): Date =>
   new Date(d.getFullYear(), d.getMonth(), 1);
 
+/**
+ * First day of the month `count - 1` months back, so a window starting here
+ * spans `count` calendar months with the current one included.
+ */
+export const monthsBackStart = (count: number, now: Date = new Date()): Date =>
+  new Date(now.getFullYear(), now.getMonth() - (count - 1), 1);
+
 export const endOfMonth = (d: Date = new Date()): Date =>
   new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
 
