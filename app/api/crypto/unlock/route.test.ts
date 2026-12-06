@@ -5,13 +5,17 @@ import {
   __resetSessionKeysForTest,
   hasSessionDek,
 } from '@/lib/crypto/sessionKeys';
+import {
+  signInTestSession,
+  signOutTestSession,
+} from '@/lib/test-utils/session';
 
 const existsMock = vi.fn();
 const rateLimitMock = vi.fn();
 
-vi.mock('@/lib/auth/require-user', () => ({
-  requireUser: vi.fn(async () => ({ id: 'alice' })),
-}));
+vi.mock('@/lib/auth-server', async () =>
+  (await import('@/lib/test-utils/session')).authServerMock()
+);
 vi.mock('@/lib/crypto', () => ({
   getUserCryptoRepository: () => ({ exists: existsMock }),
 }));
@@ -29,6 +33,7 @@ const req = (body: unknown) =>
   }) as unknown as Parameters<typeof POST>[0];
 
 beforeEach(() => {
+  signInTestSession('alice', 'browser-a');
   existsMock.mockResolvedValue(true);
   rateLimitMock.mockReturnValue({
     allowed: true,
@@ -37,6 +42,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   __resetSessionKeysForTest();
+  signOutTestSession();
   vi.clearAllMocks();
 });
 
@@ -45,20 +51,26 @@ describe('POST /api/crypto/unlock', () => {
     const dek = randomBytes(32).toString('base64');
     const res = await POST(req({ dek }));
     expect(res.status).toBe(204);
-    expect(hasSessionDek('alice')).toBe(true);
+    expect(await hasSessionDek('alice')).toBe(true);
+  });
+
+  it('unlocks only the session that sent it', async () => {
+    await POST(req({ dek: randomBytes(32).toString('base64') }));
+    signInTestSession('alice', 'browser-b');
+    expect(await hasSessionDek('alice')).toBe(false);
   });
 
   it('returns 409 when encryption is not set up', async () => {
     existsMock.mockResolvedValue(false);
     const res = await POST(req({ dek: randomBytes(32).toString('base64') }));
     expect(res.status).toBe(409);
-    expect(hasSessionDek('alice')).toBe(false);
+    expect(await hasSessionDek('alice')).toBe(false);
   });
 
   it('returns 400 on a malformed DEK', async () => {
     const res = await POST(req({ dek: 'too-short' }));
     expect(res.status).toBe(400);
-    expect(hasSessionDek('alice')).toBe(false);
+    expect(await hasSessionDek('alice')).toBe(false);
   });
 
   it('returns 429 with a Retry-After header when rate-limited', async () => {
@@ -70,6 +82,6 @@ describe('POST /api/crypto/unlock', () => {
     const res = await POST(req({ dek }));
     expect(res.status).toBe(429);
     expect(Number(res.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1);
-    expect(hasSessionDek('alice')).toBe(false);
+    expect(await hasSessionDek('alice')).toBe(false);
   });
 });

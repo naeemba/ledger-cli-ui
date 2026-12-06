@@ -1,14 +1,8 @@
 import { randomBytes } from 'crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { encryptFile, isCiphertext } from './fileCrypto';
 import { decryptFromDownload, encryptForUpload } from './journalCipher';
-import {
-  LockedError,
-  __resetSessionKeysForTest,
-  setSessionDek,
-} from './sessionKeys';
-
-afterEach(() => __resetSessionKeysForTest());
+import { LockedError } from './sessionKeys';
 
 describe('journalCipher', () => {
   it('encryptForUpload encrypts when the session holds a DEK', () => {
@@ -29,16 +23,16 @@ describe('journalCipher', () => {
 
   it('decryptFromDownload decrypts ciphertext when the DEK is present', () => {
     const dek = randomBytes(32);
-    setSessionDek('alice', dek);
     const ct = encryptFile(dek, 'main.ledger', Buffer.from('secret'));
-    expect(decryptFromDownload('alice', 'main.ledger', ct).toString()).toBe(
-      'secret'
-    );
+    const out = decryptFromDownload(dek, 'main.ledger', ct);
+    expect(out.toString()).toBe('secret');
   });
 
   it('decryptFromDownload passes through plaintext bodies', () => {
     const pt = Buffer.from('2026/01/01 Payee\n');
-    expect(decryptFromDownload('bob', 'main.ledger', pt).equals(pt)).toBe(true);
+    expect(decryptFromDownload(undefined, 'main.ledger', pt).equals(pt)).toBe(
+      true
+    );
   });
 
   it('decryptFromDownload throws LockedError on ciphertext with no DEK', () => {
@@ -47,7 +41,7 @@ describe('journalCipher', () => {
       'main.ledger',
       Buffer.from('secret')
     );
-    expect(() => decryptFromDownload('carol', 'main.ledger', ct)).toThrow(
+    expect(() => decryptFromDownload(undefined, 'main.ledger', ct)).toThrow(
       LockedError
     );
   });

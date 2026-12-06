@@ -84,7 +84,7 @@ export const PriceHistoryView = ({ symbol, points }: Props) => {
               <table>
                 <thead>
                   <tr>
-                    <th>Date</th>
+                    <th>Date (UTC)</th>
                     <th className="text-right">Price</th>
                     <th>Quote</th>
                   </tr>

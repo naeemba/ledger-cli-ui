@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { renderPriceDb, hasGeneratedBanner, BANNER_MARKER } from './formatter';
+import {
+  renderPriceDb,
+  hasGeneratedBanner,
+  BANNER_MARKER,
+  paddedPriceText,
+} from './formatter';
 
 const sampleRows = [
   {
@@ -79,5 +84,16 @@ describe('hasGeneratedBanner', () => {
   it('returns false for arbitrary text', () => {
     expect(hasGeneratedBanner('P 2026/01/01 BTC 50000 USD')).toBe(false);
     expect(hasGeneratedBanner('')).toBe(false);
+  });
+});
+
+describe('paddedPriceText', () => {
+  it('pads a short price to the minimum decimals', () => {
+    expect(paddedPriceText(301644, 12)).toBe('301644.000000000000');
+    expect(paddedPriceText(0.9, 12)).toBe('0.900000000000');
+  });
+
+  it('keeps every digit of a price that needs more places', () => {
+    expect(paddedPriceText(3.3e-14, 12)).toBe('0.000000000000033');
   });
 });

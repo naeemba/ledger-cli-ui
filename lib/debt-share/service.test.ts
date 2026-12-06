@@ -41,7 +41,7 @@ describe('DebtShareService', () => {
     service = new DebtShareService({
       repository,
       runLedger,
-      getDek: () => dek,
+      getDek: async () => dek,
       now: () => now,
     });
   });

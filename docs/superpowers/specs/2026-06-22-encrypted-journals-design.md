@@ -83,7 +83,8 @@ the realistic threats for a self-hosted app:
 3. Browser derives the KEK **locally** and AES-GCM-decrypts the wrap to recover
    the DEK. The passphrase / recovery code / PRF output **never leaves the browser.**
 4. Browser `POST`s the **raw DEK** to the server over TLS (`/crypto/unlock`); the
-   server stores it in an in-memory map keyed by session id (TTL = session).
+   server stores it in an in-memory map keyed by session id (TTL = the session's
+   expiry, plus a 2-hour idle limit; see the v2 design §Session DEK).
    The browser then **discards** its copy of the DEK.
 5. On unlock, the server decrypts the journal into a per-session **tmpfs**
    (RAM-backed) working directory and runs `ledger` against it for the session.

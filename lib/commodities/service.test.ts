@@ -1,17 +1,31 @@
+import { randomBytes } from 'crypto';
 import { promises as fs } from 'fs';
 import path from 'path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommodityDefinitionService } from './service';
+import {
+  __resetSessionKeysForTest,
+  LockedError,
+} from '@/lib/crypto/sessionKeys';
 import { getJournalDir } from '@/lib/journal/layout';
 import { JournalRepository } from '@/lib/journal/repository';
-import { push, resetObjectStore } from '@/lib/storage';
+import { getObjectStore, push, resetObjectStore } from '@/lib/storage';
 import {
   setupTestDb,
   teardownTestDb,
   type TestDbContext,
 } from '@/lib/test-utils/db';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import {
+  signInTestSession,
+  signOutTestSession,
+  unlockTestSession,
+} from '@/lib/test-utils/session';
 import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
+
+vi.mock('@/lib/auth-server', async () =>
+  (await import('@/lib/test-utils/session')).authServerMock()
+);
 
 const USER = 'test-user';
 
@@ -49,6 +63,8 @@ describe('CommodityDefinitionService', () => {
   });
 
   afterEach(async () => {
+    __resetSessionKeysForTest();
+    signOutTestSession();
     await teardownTestDb(ctx);
     resetObjectStore();
     await fs.rm(dir, { recursive: true, force: true });
@@ -456,5 +472,32 @@ describe('CommodityDefinitionService', () => {
       message: 'ETH is not defined in price-db.ledger',
     });
     expect(await fs.readFile(file, 'utf-8')).toBe(text);
+  });
+
+  it('list refuses a keyless session the decrypted local copy', async () => {
+    // Browser A unlocks and syncs; its decrypted files stay on disk. Browser
+    // B signs in to the same account with no key and must not be served them.
+    unlockTestSession(USER, randomBytes(32), 'browser-a');
+    await fs.writeFile(
+      path.join(dir, 'definitions.ledger'),
+      'commodity KIRT\n'
+    );
+    await push(USER, { refreshShares: false });
+
+    signInTestSession(USER, 'browser-b');
+    await expect(service.list(USER)).rejects.toBeInstanceOf(LockedError);
+  });
+
+  it('list still lists local blocks when storage is down', async () => {
+    await fs.writeFile(
+      path.join(dir, 'definitions.ledger'),
+      'commodity KIRT\n'
+    );
+    getObjectStore().list = async () => {
+      throw new Error('storage down');
+    };
+
+    const rows = await service.list(USER);
+    expect(rows.map((row) => row.symbol)).toContain('KIRT');
   });
 });

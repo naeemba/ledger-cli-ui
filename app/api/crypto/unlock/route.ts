@@ -1,5 +1,5 @@
 import { auditService, auditRequestMeta } from '@/lib/audit';
-import { requireUser } from '@/lib/auth/require-user';
+import { requireSession } from '@/lib/auth-server';
 import { getUserCryptoRepository } from '@/lib/crypto';
 import { setSessionDek } from '@/lib/crypto/sessionKeys';
 import { decodeDek } from '@/lib/crypto/transport';
@@ -7,7 +7,7 @@ import { rateLimit, UNLOCK } from '@/lib/rate-limit';
 import { NextResponse, type NextRequest } from 'next/server';
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  const user = await requireUser();
+  const { user, session } = await requireSession();
 
   const limit = rateLimit(UNLOCK, user.id);
   if (!limit.allowed) {
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     );
   }
 
-  setSessionDek(user.id, dek);
+  setSessionDek(session.id, user.id, dek);
   await auditService.record(user.id, {
     action: 'crypto.unlock',
     result: 'success',

@@ -7,6 +7,7 @@ import {
   type CommodityBlock,
   type CommodityDefinition,
 } from './blocks';
+import { LockedError } from '@/lib/crypto/sessionKeys';
 import { ensureIncluded } from '@/lib/journal/include';
 import {
   DEFINITIONS_NAME,
@@ -86,7 +87,11 @@ export class CommodityDefinitionService {
   constructor(private readonly repo: JournalRepository) {}
 
   async list(userId: string): Promise<CommodityRow[]> {
-    await pull(userId).catch(() => {}); // locked journal → list what's local
+    // Storage down → list what's local. A locked session is refused: the
+    // local files are another session's decrypted copy.
+    await pull(userId).catch((error: unknown) => {
+      if (error instanceof LockedError) throw error;
+    });
     const layout = await this.repo.ensureLayout(userId);
     const rows: CommodityRow[] = [];
     const entries = await fs.readdir(layout.dir).catch(() => [] as string[]);

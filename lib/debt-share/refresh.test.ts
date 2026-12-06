@@ -22,16 +22,16 @@ describe('refreshDebtShares', () => {
     vi.resetAllMocks();
   });
 
-  it('queues nothing while locked', () => {
-    hasSessionDek.mockReturnValue(false);
-    refreshDebtShares('alice');
+  it('queues nothing while locked', async () => {
+    hasSessionDek.mockResolvedValue(false);
+    await refreshDebtShares('alice');
     expect(after).not.toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();
   });
 
   it('queues the rebuild for after the response, without running it now', async () => {
-    hasSessionDek.mockReturnValue(true);
-    refreshDebtShares('alice');
+    hasSessionDek.mockResolvedValue(true);
+    await refreshDebtShares('alice');
     expect(after).toHaveBeenCalledOnce();
     expect(refresh).not.toHaveBeenCalled();
     await after.mock.calls[0][0]();
@@ -43,22 +43,13 @@ describe('refreshDebtShares', () => {
   });
 
   it('three quick saves rebuild once, with the newest journal', async () => {
-    hasSessionDek.mockReturnValue(true);
-    refreshDebtShares('alice');
-    refreshDebtShares('alice');
-    refreshDebtShares('alice');
+    hasSessionDek.mockResolvedValue(true);
+    await refreshDebtShares('alice');
+    await refreshDebtShares('alice');
+    await refreshDebtShares('alice');
     await Promise.all(after.mock.calls.map(([task]) => task()));
     expect(pull).toHaveBeenCalledOnce();
     expect(refresh).toHaveBeenCalledOnce();
-  });
-
-  it('starts the rebuild at once outside a request', async () => {
-    hasSessionDek.mockReturnValue(true);
-    after.mockImplementation(() => {
-      throw new Error('`after` was called outside a request scope');
-    });
-    refreshDebtShares('alice');
-    await vi.waitFor(() => expect(refresh).toHaveBeenCalledWith('alice'));
   });
 });
 

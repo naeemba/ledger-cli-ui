@@ -39,7 +39,7 @@ export const push = async (
   { refreshShares = true }: { refreshShares?: boolean } = {}
 ): Promise<void> => {
   await pushFromLocal(getObjectStore(), userId);
-  if (refreshShares) refreshDebtShares(userId);
+  if (refreshShares) await refreshDebtShares(userId);
 };
 
 /** Delete every canonical object for the user (used before a full import). */

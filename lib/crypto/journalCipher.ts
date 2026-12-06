@@ -1,5 +1,5 @@
 import { decryptFile, encryptFile, isCiphertext } from './fileCrypto';
-import { getSessionDek, LockedError } from './sessionKeys';
+import { LockedError } from './sessionKeys';
 
 /**
  * Encrypt a journal file for upload with `dek`, the key the caller read once
@@ -23,12 +23,11 @@ export const encryptForUpload = (
  * session DEK is a locked read → LockedError.
  */
 export const decryptFromDownload = (
-  userId: string,
+  dek: Buffer | undefined,
   relPath: string,
   body: Buffer
 ): Buffer => {
   if (!isCiphertext(body)) return body;
-  const dek = getSessionDek(userId);
   if (!dek) throw new LockedError();
   return decryptFile(dek, relPath, body);
 };

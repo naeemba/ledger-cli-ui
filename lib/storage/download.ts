@@ -10,7 +10,9 @@ import {
   type Manifest,
 } from './manifest';
 import type { ObjectStore } from './objectStore';
+import { refuseIfStoredEncrypted } from './save';
 import { decryptFromDownload } from '@/lib/crypto/journalCipher';
+import { getSessionDek } from '@/lib/crypto/sessionKeys';
 import { GENERATED_PRICE_DB_NAME, getJournalDir } from '@/lib/journal/layout';
 import { createLogger } from '@/lib/log';
 
@@ -24,6 +26,14 @@ const log = createLogger('storage');
  * If the store is unreachable but a manifest exists, serves the stale local
  * cache (warn + fingerprint from manifest). With no manifest, the error
  * propagates.
+ *
+ * The local files are decrypted and shared by every session of the user, so a
+ * session with no key is refused (LockedError) whenever the stored journal is
+ * ciphertext, even if every file is already on disk. Example: browser A
+ * unlocks and loads a page; browser B signs in with a magic link alone and
+ * asks for the export. Without the check, B gets A's decrypted files. With the
+ * store unreachable there is nothing to check against, so a session with no
+ * key gets the error instead of the stale cache.
  */
 export const pullToLocal = async (
   store: ObjectStore,
@@ -32,12 +42,13 @@ export const pullToLocal = async (
   const dir = getJournalDir(userId);
   const prefix = userPrefix(userId);
   const prevManifest = await readManifest(userId);
+  const dek = await getSessionDek(userId);
 
   let remote;
   try {
     remote = await store.list(prefix);
   } catch (err) {
-    if (Object.keys(prevManifest).length > 0) {
+    if (dek && Object.keys(prevManifest).length > 0) {
       log.warn({ err }, 'Garage unreachable; serving stale local cache');
       return {
         fingerprint: fingerprint(
@@ -50,6 +61,7 @@ export const pullToLocal = async (
     }
     throw err;
   }
+  if (!dek) await refuseIfStoredEncrypted(store, remote);
 
   const nextManifest: Manifest = {};
   const remoteRelSet = new Set<string>();
@@ -74,7 +86,7 @@ export const pullToLocal = async (
       }
     }
     const { body } = await store.get(obj.key);
-    const plaintext = decryptFromDownload(userId, rel, body);
+    const plaintext = decryptFromDownload(dek, rel, body);
     await fs.mkdir(path.dirname(localAbs), { recursive: true });
     await fs.writeFile(localAbs, plaintext);
   }

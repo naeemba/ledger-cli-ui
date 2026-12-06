@@ -48,7 +48,7 @@ describe('createDebtShareAction', () => {
       return { shareId: 's1', key: 'k', updatedAt: new Date() };
     });
     pull.mockClear();
-    hasSessionDek.mockReturnValue(true);
+    hasSessionDek.mockResolvedValue(true);
   });
 
   it('pulls the journal, then creates the share', async () => {
@@ -74,7 +74,7 @@ describe('createDebtShareAction', () => {
   });
 
   it('asks to unlock when locked', async () => {
-    hasSessionDek.mockReturnValue(false);
+    hasSessionDek.mockResolvedValue(false);
     expect(await createDebtShareAction('Bashir', 'Naeem')).toEqual({
       ok: false,
       error: 'Unlock your journal first.',
