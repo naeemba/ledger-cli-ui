@@ -15,7 +15,7 @@ import {
   deleteManualPriceAction,
   type PriceActionState,
 } from '@/features/prices/actions';
-import { priceFormatter, ratePreview } from '@/features/prices/format.util';
+import { rateFormatter, ratePreview } from '@/features/prices/format.util';
 import { useIsClient } from '@/hooks/useIsClient';
 import { browserUtcOffsetMinutes } from '@/lib/prices/manualSchema';
 import { toISODate } from '@/utils/date';
@@ -243,7 +243,7 @@ export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
                       {formatWhen(new Date(p.pricedAt))}
                     </td>
                     <td className="tabular-nums whitespace-nowrap">
-                      1 {p.symbol} = {priceFormatter.format(p.price)} {p.quote}
+                      1 {p.symbol} = {rateFormatter.format(p.price)} {p.quote}
                     </td>
                     <td className="text-right">
                       <Button
