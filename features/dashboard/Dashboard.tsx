@@ -12,13 +12,13 @@ import UpcomingBillsWidget from './UpcomingBillsWidget';
 import Card from '@/components/Card';
 import Chart from '@/components/Chart';
 import Help from '@/components/Help';
+import LedgerTotal from '@/components/LedgerTotal';
 import PageContainer from '@/components/PageContainer';
 import { buttonVariants } from '@/components/ui/button';
 import { Card as ShadcnCard } from '@/components/ui/card';
 import BudgetsWidget from '@/features/budgets/BudgetsWidget';
 import { getBudgetReport } from '@/features/budgets/report';
 import { getCashFlow } from '@/features/monthlyComparison/MonthlyComparison.utils';
-import NotebookTotal from '@/features/notebook/NotebookTotal';
 import {
   FEES_QUERY,
   SPENT_QUERY,
@@ -196,7 +196,7 @@ const Dashboard = async () => {
           label="Spent This Month"
           value={
             <span className="flex flex-col gap-1">
-              <NotebookTotal lines={currentMonthSpent} className="" />
+              <LedgerTotal lines={currentMonthSpent} />
               {currentMonthFees.length > 0 && (
                 <span className="text-xs font-normal text-muted-foreground">
                   plus{' '}

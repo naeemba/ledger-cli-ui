@@ -1,9 +1,12 @@
 import formatAmount from '@/utils/formatAmount';
 
-/** A ledger total, one line per commodity it could not convert. */
-const NotebookTotal = ({
+/**
+ * A ledger total, one line per commodity it could not convert. It carries no
+ * size of its own: each caller passes the classes its page styles totals with.
+ */
+const LedgerTotal = ({
   lines,
-  className = 'text-lg font-semibold',
+  className = '',
 }: {
   lines: string[];
   className?: string;
@@ -19,4 +22,4 @@ const NotebookTotal = ({
   </span>
 );
 
-export default NotebookTotal;
+export default LedgerTotal;
