@@ -85,7 +85,28 @@ P 2026/11/15 KIRT $3
     Liabilities:Card     $-30
     Expenses:Food
 `;
-    expect(await changeFor(journal)).toBe('$20');
+    expect(await changeFor(journal)).toEqual(['$20']);
+  });
+
+  it('subtracts closes that hold a commodity with no price', async () => {
+    // XYZ has no price, so each close renders on two lines. October closes at
+    // $100 + 10 KIRT x $2 = $120 and 5 XYZ; November adds $40, 2 XYZ and moves
+    // KIRT to $3: $170 and 7 XYZ. The change is $50 and 2 XYZ.
+    const journal = `P 2026/10/01 KIRT $2
+P 2026/11/15 KIRT $3
+
+2026/10/05 Opening
+    Assets:Bank          $100
+    Assets:Broker        10 KIRT
+    Assets:Vault         5 XYZ
+    Equity:Opening
+
+2026/11/03 Pay
+    Assets:Bank          $40
+    Assets:Vault         2 XYZ
+    Income:Salary
+`;
+    expect(await changeFor(journal)).toEqual(['$50', '2 XYZ']);
   });
 
   it("is last month's close when the journal starts last month", async () => {
@@ -93,7 +114,7 @@ P 2026/11/15 KIRT $3
     Assets:Bank          $100
     Equity:Opening
 `;
-    expect(await changeFor(journal)).toBe('$100');
+    expect(await changeFor(journal)).toEqual(['$100']);
   });
 
   it('is empty when the journal starts this month', async () => {
@@ -101,6 +122,6 @@ P 2026/11/15 KIRT $3
     Assets:Bank          $100
     Equity:Opening
 `;
-    expect(await changeFor(journal)).toBe('');
+    expect(await changeFor(journal)).toEqual([]);
   });
 });

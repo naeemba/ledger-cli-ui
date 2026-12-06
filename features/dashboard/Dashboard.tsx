@@ -12,6 +12,7 @@ import UpcomingBillsWidget from './UpcomingBillsWidget';
 import Card from '@/components/Card';
 import Chart from '@/components/Chart';
 import Help from '@/components/Help';
+import LedgerTotal from '@/components/LedgerTotal';
 import PageContainer from '@/components/PageContainer';
 import { buttonVariants } from '@/components/ui/button';
 import { Card as ShadcnCard } from '@/components/ui/card';
@@ -323,8 +324,8 @@ const Dashboard = async () => {
                 <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   Net worth Δ
                 </dt>
-                <dd className="font-semibold tabular-nums">
-                  {formatAmount(netWorthChange, true)}
+                <dd className="font-semibold">
+                  <LedgerTotal lines={netWorthChange} />
                 </dd>
               </div>
             </dl>

@@ -176,9 +176,11 @@ query. Verified by attempting (and failing) the candidate replacements.
   leaves out their price move. There is no one-run windowed delta that keeps
   it (`--subtotal`/`--group-by` with `--display` print nothing or regroup
   without the revaluation). The dashboard takes two month closes from the
-  plain register and subtracts them with `ledger eval '(<close>) - (<close>)'`;
-  that cannot subtract a multi-commodity close (`($100, 5 XYZ) - ($50)`
-  silently returns the left side), so it skips any close on several lines.
+  plain register and subtracts them with `ledger eval`. A close on several
+  lines (a commodity with no price) must be joined with `+`:
+  `(($160) + (7 XYZ)) - (($120) + (5 XYZ))` prints `$40` and `2 XYZ`, while
+  the comma form `($160, 7 XYZ) - ($120)` is a sequence and silently returns
+  its left side.
 - `ledger print` does **not** materialize elided amounts (with or without
   `--explicit`); only register formats expose the generated postings.
 - `--invert --collapse` double-counts on grouped registers.

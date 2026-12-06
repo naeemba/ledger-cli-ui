@@ -1,12 +1,7 @@
+import { totalLines } from '@/features/notebook/notebookLedger';
 import type { NetWorthRow } from '@/lib/netWorth/parse';
 import { parseAmountParts } from '@/utils/amountParts';
 import runLedger from '@/utils/runLedger';
-
-export const firstNonEmptyLine = (stdout: string): string =>
-  stdout
-    .split('\n')
-    .find((line) => line.trim() !== '')
-    ?.trim() ?? '';
 
 export const getHighestExpense = (stdout: string): string => {
   let highestExpense = { amount: 0, str: '' };
@@ -103,22 +98,25 @@ export const getSafeToSpend = async (
  * Last month's net-worth change: its close minus the month before's, both as
  * ledger rendered them in `rows` (one per month, the last being this month),
  * subtracted by `ledger eval`, never in JS. A period-limited `bal` can't
- * stand in: it leaves out price moves on what was already held. Empty when
- * there is no last month, or a close holds a commodity ledger could not
- * convert (several lines) and so has no single difference.
+ * stand in: it leaves out price moves on what was already held. A close on
+ * several lines (a commodity ledger could not convert) is joined with `+`, so
+ * eval builds a balance from it; the comma form would be a sequence and
+ * evaluate to its left side. One line per commodity, none when there is no
+ * last month.
  */
 export const getNetWorthChange = async (
   rows: NetWorthRow[]
-): Promise<string> => {
+): Promise<string[]> => {
   const close = rows.at(-2)?.amount;
   const previousClose = rows.at(-3)?.amount;
-  if (!close) return '';
-  if (!previousClose) return close;
-  if (close.includes('\n') || previousClose.includes('\n')) return '';
-  const stdout = await runLedger(['eval', `(${close}) - (${previousClose})`], {
-    sortByDate: false,
-  });
-  return firstNonEmptyLine(stdout);
+  if (!close) return [];
+  if (!previousClose) return totalLines(close);
+  const operand = (amount: string) => `((${totalLines(amount).join(') + (')}))`;
+  const stdout = await runLedger(
+    ['eval', `${operand(close)} - ${operand(previousClose)}`],
+    { sortByDate: false }
+  );
+  return totalLines(stdout);
 };
 
 export type JournalStats = {
