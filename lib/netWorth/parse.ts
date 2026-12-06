@@ -1,6 +1,7 @@
 import parseAmountColumn from '@/utils/parseAmountColumn';
 
-export type NetWorthRow = { date: string; value: number };
+/** `amount` is ledger's rendered closing total, for display via `formatAmount`. */
+export type NetWorthRow = { date: string; value: number; amount: string };
 
 /**
  * The register every net-worth view runs: `%T` is the running total, so the
@@ -34,11 +35,11 @@ export const netWorthRegisterArguments = (
  * See the `reg --monthly` gotcha in LEDGER-AUDIT.md.
  */
 export const parseNetWorthRows = (stdout: string): NetWorthRow[] => {
-  const closingByDate = new Map<string, number>();
+  const closingByDate = new Map<string, NetWorthRow>();
   for (const line of stdout.split('NNN')) {
     const [date, amount] = line.split('|').map((s) => s?.trim() ?? '');
     if (!date || !amount) continue;
-    closingByDate.set(date, parseAmountColumn(amount));
+    closingByDate.set(date, { date, value: parseAmountColumn(amount), amount });
   }
-  return [...closingByDate].map(([date, value]) => ({ date, value }));
+  return [...closingByDate.values()];
 };

@@ -10,15 +10,15 @@ describe('parseNetWorthRows', () => {
   it('parses one row per non-empty NNN-split chunk', () => {
     const stdout = 'NNN2024-01-31|USD 12,000.00\nNNN2024-02-29|USD 12,500.00\n';
     expect(parseNetWorthRows(stdout)).toEqual([
-      { date: '2024-01-31', value: 12000 },
-      { date: '2024-02-29', value: 12500 },
+      { date: '2024-01-31', value: 12000, amount: 'USD 12,000.00' },
+      { date: '2024-02-29', value: 12500, amount: 'USD 12,500.00' },
     ]);
   });
 
   it('handles bare numeric amounts (no currency prefix)', () => {
     const stdout = 'NNN2024-01-31|12,000.00\n';
     expect(parseNetWorthRows(stdout)).toEqual([
-      { date: '2024-01-31', value: 12000 },
+      { date: '2024-01-31', value: 12000, amount: '12,000.00' },
     ]);
   });
 
@@ -54,9 +54,9 @@ P 2024/05/02 KIRT $5
       run(netWorthRegisterArguments('$'))
     );
     expect(parseNetWorthRows(stdout)).toEqual([
-      { date: '2024/01/01', value: 250 },
-      { date: '2024/02/01', value: 330 },
-      { date: '2024/05/01', value: 550 },
+      { date: '2024/01/01', value: 250, amount: '$250' },
+      { date: '2024/02/01', value: 330, amount: '$330' },
+      { date: '2024/05/01', value: 550, amount: '$550' },
     ]);
   });
 
@@ -73,7 +73,7 @@ P 2024/05/02 KIRT $5
       run(netWorthRegisterArguments('$', '2024-02-01'))
     );
     expect(parseNetWorthRows(stdout)).toEqual([
-      { date: '2024/02/01', value: 120 },
+      { date: '2024/02/01', value: 120, amount: '$120' },
     ]);
   });
 });

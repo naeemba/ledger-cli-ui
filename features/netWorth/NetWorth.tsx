@@ -28,15 +28,7 @@ const NetWorth = async () => {
   const rows = parseNetWorthRows(stdout);
   const labels = rows.map((r) => formatDate(r.date, Format.SHORT_MONTH_YEAR));
   const data = rows.map((r) => r.value);
-
-  // Preserve the raw amount string (`"<CCY> <comma-grouped>"`) for the last
-  // row so `formatAmount` renders the "Current" total identically to before.
-  const rawAmounts = stdout
-    .split('NNN')
-    .map((line) => line.split('|').map((s) => s.trim()))
-    .filter(([date, amount]) => date && amount)
-    .map(([, amount]) => amount);
-  const latest = rawAmounts[rawAmounts.length - 1] ?? '';
+  const latest = rows.at(-1)?.amount ?? '';
 
   return (
     <PageContainer>
