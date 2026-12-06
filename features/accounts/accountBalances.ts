@@ -49,9 +49,9 @@ export const loadAccountBalances = async (
     [...depths].map((depth) => balance(['--depth', String(depth), '--empty']))
   );
   for (const row of shallower.flat()) {
-    // Only the levels found missing: a `--depth` run prints every account at
-    // or above its level, the ones already in hand included, and with
-    // `--empty` the zero ones too.
+    // Only the levels found missing: a `--depth` run also prints accounts
+    // already in hand (and with `--empty` the zero ones), but it folds the
+    // levels above its own like the first run does, hence one run per depth.
     if (folded.delete(row.account)) rows.push(row);
   }
   return rows;
