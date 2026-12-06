@@ -225,20 +225,21 @@ export class PriceService {
     // timestamps keep fetched before manual, so a manual override ends up later
     // in the file and wins. Dedupe by (symbol|quote|fetchedDate) so a held-USDT
     // anchor row is not emitted twice (once via `fetched`, once via `pivotRows`).
-    const deduped = await dropOwnerOverridden(
+    const deduped = [
+      ...new Map(
+        [...fetched, ...pivotRows].map((r) => [
+          `${r.symbol}|${r.quote}|${r.fetchedDate}`,
+          r,
+        ])
+      ).values(),
+    ];
+    const kept = await dropOwnerOverridden(
       this.deps.journalRepo,
       layout,
-      canonical,
-      [
-        ...new Map(
-          [...fetched, ...pivotRows].map((r) => [
-            `${r.symbol}|${r.quote}|${r.fetchedDate}`,
-            r,
-          ])
-        ).values(),
-      ]
+      (symbol) => canonicalSymbolOf(symbol) ?? canonical(symbol),
+      deduped
     );
-    const merged = [...deduped, ...manualRows].sort(
+    const merged = [...kept, ...manualRows].sort(
       (a, b) => a.fetchedAt.getTime() - b.fetchedAt.getTime()
     );
     const canonicalized = merged.map((r) => ({

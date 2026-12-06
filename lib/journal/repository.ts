@@ -73,13 +73,11 @@ export class JournalRepository {
     const mainFile = rows[0]?.journalMain ?? DEFAULT_MAIN;
     const dir = getJournalDir(userId);
     const mainPath = path.join(dir, mainFile);
-    const priceDbPath = await this.findPriceDb(dir);
     return {
       dir,
       mainFile,
       mainPath,
-      priceDbPath,
-      userPriceDbPath: await this.findUserPriceDb(dir, mainPath, priceDbPath),
+      ...(await this.findPriceFiles(dir, mainPath)),
     };
   }
 
@@ -170,38 +168,43 @@ export class JournalRepository {
   }
 
   /**
-   * Resolves the system-owned price file. Prefers the generated file; falls
-   * back to a `price-db.ledger` the old fetcher wrote (it carries the generated
-   * banner) until the next refresh writes {@link GENERATED_PRICE_DB_NAME}.
+   * Resolves both price files. The system-owned one is the generated file, or
+   * failing that a `price-db.ledger` the old fetcher wrote (it carries the
+   * generated banner) until the next refresh writes
+   * {@link GENERATED_PRICE_DB_NAME}. A `price-db.ledger` without the banner is
+   * the owner's: see {@link JournalLayout.userPriceDbPath}.
    */
-  private async findPriceDb(dir: string): Promise<string | null> {
-    const generated = path.join(dir, GENERATED_PRICE_DB_NAME);
-    if (
-      await fs.access(generated).then(
-        () => true,
-        () => false
-      )
-    ) {
-      return generated;
-    }
-    const legacy = path.join(dir, PRICE_DB_NAME);
-    const text = await fs.readFile(legacy, 'utf-8').catch(() => null);
-    return text !== null && hasGeneratedBanner(text) ? legacy : null;
-  }
-
-  /** See {@link JournalLayout.userPriceDbPath}. */
-  private async findUserPriceDb(
+  private async findPriceFiles(
     dir: string,
-    mainPath: string,
-    priceDbPath: string | null
-  ): Promise<string | null> {
-    const candidate = path.join(dir, PRICE_DB_NAME);
-    if (candidate === priceDbPath) return null;
-    const text = await fs.readFile(candidate, 'utf-8').catch(() => null);
-    if (text === null || hasGeneratedBanner(text)) return null;
+    mainPath: string
+  ): Promise<Pick<JournalLayout, 'priceDbPath' | 'userPriceDbPath'>> {
+    const generated = path.join(dir, GENERATED_PRICE_DB_NAME);
+    const hasGenerated = await fs.access(generated).then(
+      () => true,
+      () => false
+    );
+    const priceDb = path.join(dir, PRICE_DB_NAME);
+    const text = await fs.readFile(priceDb, 'utf-8').catch(() => null);
+    if (text === null) {
+      return {
+        priceDbPath: hasGenerated ? generated : null,
+        userPriceDbPath: null,
+      };
+    }
+    if (hasGeneratedBanner(text)) {
+      return {
+        priceDbPath: hasGenerated ? generated : priceDb,
+        userPriceDbPath: null,
+      };
+    }
     // A journal whose includes cannot be resolved fails in ledger anyway; the
     // file is still handed over so the error is ledger's, not a missing price.
     const included = await resolveIncludes(mainPath).catch((): string[] => []);
-    return included.includes(path.resolve(candidate)) ? null : candidate;
+    return {
+      priceDbPath: hasGenerated ? generated : null,
+      userPriceDbPath: included.includes(path.resolve(priceDb))
+        ? null
+        : priceDb,
+    };
   }
 }

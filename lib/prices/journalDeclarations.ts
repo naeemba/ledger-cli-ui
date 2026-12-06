@@ -3,7 +3,6 @@ import 'server-only';
 import { parseAliasMap } from './definitions';
 import type { CommodityPriceRow } from './formatter';
 import { parseLegacyPriceDb } from './migration';
-import { normalizeCommoditySymbol } from './symbols';
 import { DEFINITIONS_NAME } from '@/lib/journal/layout';
 import { resolveIncludes } from '@/lib/journal/loader';
 import type {
@@ -67,17 +66,14 @@ export const readCommodityAliasMap = async (
 export const dropOwnerOverridden = async (
   journalRepo: JournalRepository,
   layout: JournalLayout,
-  canonical: (symbol: string) => string,
+  // The commodity a name stands for, as writeUserPriceDb matches rows.
+  name: (symbol: string) => string,
   rows: CommodityPriceRow[]
 ): Promise<CommodityPriceRow[]> => {
   if (!layout.userPriceDbPath) return rows;
   const text = await journalRepo
     .readFile(layout.userPriceDbPath)
     .catch(() => '');
-  // Compare case-blind, `$` as `USD`: stored rows are upper-cased while the
-  // owner's file keeps the journal's spelling.
-  const name = (symbol: string) =>
-    normalizeCommoditySymbol(canonical(symbol)) ?? canonical(symbol);
   const key = (a: string, b: string, date: string) =>
     `${name(a)}|${name(b)}|${date}`;
   const owned = new Set<string>();
