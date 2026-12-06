@@ -2,7 +2,7 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RefusedJournalDirectiveError, ledgerNameRegex } from './confinement';
+import { RefusedJournalDirectiveError, ledgerNameMatcher } from './confinement';
 import { resolveIncludes } from './loader';
 import { verifyJournalParseable } from './verify';
 
@@ -272,7 +272,7 @@ describe('assertJournalConfined, before ledger runs', () => {
   });
 });
 
-describe('ledgerNameRegex', () => {
+describe('ledgerNameMatcher', () => {
   // ledger 3.4.1 drops the `\` and keeps `+` as regex, so `include a\+.ledger`
   // reads `aa.ledger` and not `a+.ledger` (checked against the binary).
   it.each([
@@ -283,7 +283,20 @@ describe('ledgerNameRegex', () => {
     ['[0-9]*.ledger', 'old-main.ledger', false],
     ['[[:digit:]]*.ledger', '2026-01.ledger', true],
     ['[[:digit:]]*.ledger', 'old-main.ledger', false],
+    ['a+b*', 'aab-x', true],
+    ['a\\?b.ledger', 'b.ledger', true],
   ])('%s matches %s: %s', (pattern, name, matches) => {
-    expect(ledgerNameRegex(pattern)?.test(name)).toBe(matches);
+    expect(ledgerNameMatcher(pattern)?.(name)).toBe(matches);
+  });
+
+  it('stays linear on a pattern that backtracks in a regex engine', () => {
+    const matches = ledgerNameMatcher('a\\+a\\+a\\+a\\+a\\+a\\+b');
+    const started = Date.now();
+    expect(matches?.('a'.repeat(250))).toBe(false);
+    expect(Date.now() - started).toBeLessThan(100);
+  });
+
+  it('leaves a group or alternation unread', () => {
+    expect(ledgerNameMatcher('(a\\+)\\+.ledger')).toBeNull();
   });
 });
