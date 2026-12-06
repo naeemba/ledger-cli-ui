@@ -167,6 +167,16 @@ query. Verified by attempting (and failing) the candidate replacements.
   3.4.1-20251025: Kirt 6758 posted 2026/10/20, `$ -1875` on 10/25, the only
   Kirt price dated 11/01 — the full register throws, `--tail 1` and `balance
   -X` both give `-1874.93`. A commodity with no price at all still throws.
+- A name ledger has already auto-created cannot become an `alias`: `P … USD`
+  read before `commodity $` / `alias USD` aborts with the pool.cc:110
+  assertion. `--price-db` is read before every `--file`, wherever it sits on
+  the command line, so a price file that names an alias must go as a `--file`
+  after the declarations. Prices tie-break by instant, then by read order: of
+  two `P` lines at the same instant the one read later wins, and a direct
+  price beats a bridged one (`KIRT → $` over `USDT → KIRT` + `USDT → $`).
+  `ledger prices` reads `P` lines from a `--file` just as from `--price-db`.
+  All verified on 3.4.1-20251025 (card 5665fcc6); hermeticLedgerInvocation
+  orders the files accordingly.
 
 ---
 

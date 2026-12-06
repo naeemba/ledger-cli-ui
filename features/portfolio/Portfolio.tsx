@@ -103,8 +103,9 @@ const Portfolio = async () => {
               <Help label="About portfolio">
                 Per-account holdings under <code>{prefix}</code> in their native
                 commodities, plus the value converted to your default currency.
-                Prices come from your <code>price-db.ledger</code> if you have
-                one; missing prices show a blank converted column.
+                Prices come from your journal, your <code>price-db.ledger</code>{' '}
+                if you have one, and the fetched rates; missing prices show a
+                blank converted column.
               </Help>
               <ExportButton href="/api/portfolio/export" />
             </div>
