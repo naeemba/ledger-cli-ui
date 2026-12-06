@@ -1,14 +1,22 @@
+import { execFile } from 'child_process';
+import { randomUUID } from 'crypto';
+import { promises as fs } from 'fs';
+import os from 'os';
 import path from 'path';
+import { promisify } from 'util';
 import 'server-only';
 import { parseAliasMap } from './definitions';
-import type { CommodityPriceRow } from './formatter';
-import { parseLegacyPriceDb } from './migration';
-import { DEFINITIONS_NAME } from '@/lib/journal/layout';
+import { hasGeneratedBanner, type CommodityPriceRow } from './formatter';
+import { assertJournalConfined } from '@/lib/journal/confinement';
+import { DEFINITIONS_NAME, PRICE_DB_NAME } from '@/lib/journal/layout';
 import { resolveIncludes } from '@/lib/journal/loader';
 import type {
   JournalLayout,
   JournalRepository,
 } from '@/lib/journal/repository';
+import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
+
+const execFilePromise = promisify(execFile);
 
 /**
  * Alias→canonical-commodity map for the whole journal (empty when it declares
@@ -52,6 +60,12 @@ export const readCommodityAliasMap = async (
   return map;
 };
 
+// One `prices` row per owner `P` line: date, priced commodity, its quote.
+const OWNER_PRICES_FORMAT =
+  "%(format_date(date,'%Y-%m-%d'))|%(display_account)|%(commodity(scrub(display_amount)))\n";
+
+const unquote = (name: string) => name.trim().replace(/^"(.*)"$/, '$1');
+
 /**
  * Fetched rows the owner's `price-db.ledger` overrides: a row whose commodity
  * pair (in either direction) the owner's file prices on the same day.
@@ -62,6 +76,11 @@ export const readCommodityAliasMap = async (
  * Leaving the clashing fetched row out makes the owner's price the one ledger
  * values with. A pair priced on another path (`KIRT → $` against the fetched
  * `USDT → KIRT` leg) needs nothing: ledger prefers the direct price.
+ *
+ * The owner's file is read whether it goes to ledger as its own `--file` or
+ * through the journal's `include`. ledger lists its `P` lines, so every amount
+ * format it accepts (`$80,000`, `80,000.00 USD`) is matched. `ledger prices`
+ * skips a commodity no posting names, so a probe journal posts each symbol.
  */
 export const dropOwnerOverridden = async (
   journalRepo: JournalRepository,
@@ -70,16 +89,46 @@ export const dropOwnerOverridden = async (
   name: (symbol: string) => string,
   rows: CommodityPriceRow[]
 ): Promise<CommodityPriceRow[]> => {
-  if (!layout.userPriceDbPath) return rows;
-  const text = await journalRepo
-    .readFile(layout.userPriceDbPath)
-    .catch(() => '');
+  const ownerPath = path.join(layout.dir, PRICE_DB_NAME);
+  const text = await journalRepo.readFile(ownerPath).catch(() => null);
+  if (text === null || hasGeneratedBanner(text)) return rows;
+  const symbols = [
+    ...new Set(rows.flatMap((row) => [row.symbol, row.quote])),
+  ].filter((symbol) => !/["\n\r]/.test(symbol));
+  if (symbols.length === 0) return rows;
+
+  const probe = `2000-01-01 * probe\n${symbols
+    .map((symbol) => `  Probe    1 "${symbol}"\n  Offset    -1 "${symbol}"\n`)
+    .join('')}`;
+  const probePath = path.join(
+    os.tmpdir(),
+    `ledger-owner-prices-${randomUUID()}.ledger`
+  );
+  let stdout: string;
+  try {
+    await fs.writeFile(probePath, probe, 'utf-8');
+    await assertJournalConfined(ownerPath);
+    const { args, env } = hermeticLedgerInvocation(probePath, null, ownerPath);
+    ({ stdout } = await execFilePromise(
+      'ledger',
+      [...args, 'prices', '--prices-format', OWNER_PRICES_FORMAT],
+      { env }
+    ));
+  } catch {
+    // A file ledger cannot read (or the guard refuses) fails the real run too.
+    return rows;
+  } finally {
+    await fs.rm(probePath, { force: true }).catch(() => {});
+  }
+
   const key = (a: string, b: string, date: string) =>
     `${name(a)}|${name(b)}|${date}`;
   const owned = new Set<string>();
-  for (const price of parseLegacyPriceDb(text)) {
-    owned.add(key(price.symbol, price.quote, price.fetchedDate));
-    owned.add(key(price.quote, price.symbol, price.fetchedDate));
+  for (const line of stdout.split('\n')) {
+    const [date, symbol, quote] = line.split('|');
+    if (!date || !symbol || !quote) continue;
+    owned.add(key(unquote(symbol), unquote(quote), date));
+    owned.add(key(unquote(quote), unquote(symbol), date));
   }
   return rows.filter(
     (row) => !owned.has(key(row.symbol, row.quote, row.fetchedDate))

@@ -114,14 +114,15 @@ const includeCandidates = async (
  * or a glob is judged by where it lands, not by how it is spelled. A target
  * whose folder doesn't exist is left for ledger to report as not found. Throws
  * {@link RefusedJournalDirectiveError} naming the refused line; nothing from
- * the target file goes into the message.
+ * the target file goes into the message. Returns the realpath of every file it
+ * judged, so a caller asking what the journal reads needs no second walk.
  */
 export const assertJournalConfined = async (
   mainPath: string,
   ...priceFiles: (string | null | undefined)[]
-): Promise<void> => {
+): Promise<Set<string>> => {
   const journalDirectory = await realpathOrNull(journalDirectoryOf(mainPath));
-  if (!journalDirectory) return;
+  if (!journalDirectory) return new Set();
   const isInside = async (file: string) => {
     const real = await realpathOrNull(file);
     return !real || isInsideDirectory(real, journalDirectory);
@@ -165,6 +166,8 @@ export const assertJournalConfined = async (
     }
     await scan(file);
   }
+  const judged = await Promise.all([...scanned].map(realpathOrNull));
+  return new Set(judged.filter((file): file is string => file !== null));
 };
 
 /** {@link assertJournalConfined}'s refusal as a message; null when it passes. */

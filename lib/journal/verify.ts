@@ -127,11 +127,12 @@ export const sanitizeLedgerError = (
  * out via a broken report page.
  *
  * Pass `priceDbPath` (and the owner's `userPriceDbPath`) to load the price
- * files alongside the journal, exactly as the real read paths do. This matters because some parse errors only surface
- * with the price DB present: ledger auto-vivifies a commodity from a `P` line's
- * symbol/quote, so a price DB that names an alias (e.g. `BTC`) collides with the
- * journal's `alias BTC` directive and aborts (pool.cc assertion). Verifying the
- * journal alone would miss it and let a broken layout through.
+ * files alongside the journal, exactly as the real read paths do. This matters
+ * because some parse errors only surface with the price DB present: ledger
+ * auto-vivifies a commodity from a `P` line's symbol/quote, so a price DB that
+ * names an alias (e.g. `BTC`) collides with the journal's `alias BTC`
+ * directive and aborts (pool.cc assertion). Verifying the journal alone would
+ * miss it and let a broken layout through.
  *
  * On failure, returns the actual ledger diagnostic with absolute paths
  * redacted so the message is safe to surface to the client, or, without

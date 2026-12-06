@@ -32,7 +32,6 @@ import { withPriceLock } from './lock';
 import type { ManualPriceRepository } from './manualRepository';
 import { buildPricedAt, type ManualPriceDraft } from './manualSchema';
 import type { CommodityMappingRepository } from './mappingRepository';
-import { migrateLegacyPriceFiles } from './migration';
 import {
   fetchPricesUsd,
   PIVOT_SYMBOL,
@@ -310,12 +309,6 @@ export class PriceService {
 
     try {
       const users = await this.listUsers();
-      await migrateLegacyPriceFiles(
-        this.deps.journalRepo,
-        this.deps.commodityRepo,
-        users
-      );
-
       const plan: FetchPlan = { crypto: [], fiat: [] };
       const seen = new Set<string>();
       for (const userId of users) {
@@ -518,11 +511,6 @@ export class PriceService {
 
   /**
    * Full known price history for one commodity, ascending by date.
-   *
-   * Side effect: when no price-db.ledger exists yet this method creates an
-   * empty one so that `ledger prices` can surface P directives. The file is
-   * created with an exclusive open (`wx`) so a concurrent regeneration is never
-   * clobbered.
    */
   async listPriceHistory(
     userId: string,
@@ -535,21 +523,6 @@ export class PriceService {
     if (!symbol.trim() || /[\n\r]/.test(symbol)) return [];
     let stdout: string;
     try {
-      // ledger prices only surfaces P directives when --price-db is present,
-      // even if the file is empty. Ensure one exists before shelling out.
-      const layout = await this.deps.journalRepo.ensureLayout(userId);
-      if (!layout.priceDbPath) {
-        await fs
-          .writeFile(path.join(layout.dir, GENERATED_PRICE_DB_NAME), '', {
-            encoding: 'utf-8',
-            flag: 'wx',
-          })
-          .catch((error: NodeJS.ErrnoException) => {
-            if (error.code !== 'EEXIST') throw error;
-            // File already exists (a prior call or a concurrent regeneration created
-            // it). Either way runLedgerForUser passes it.
-          });
-      }
       stdout = await runLedgerForUser(
         userId,
         ['prices', '--prices-format', PRICES_FORMAT, '--', symbol],

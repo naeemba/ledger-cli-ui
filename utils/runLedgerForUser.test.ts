@@ -57,4 +57,20 @@ describe('runLedgerForUser', () => {
       RefusedJournalDirectiveError
     );
   });
+
+  it('refuses an owner price-db.ledger that includes another user, read on every run', async () => {
+    const otherDirectory = getJournalDir('other');
+    await fs.mkdir(otherDirectory, { recursive: true });
+    await fs.writeFile(path.join(otherDirectory, 'main.ledger'), '', 'utf-8');
+    const dir = getJournalDir('u1');
+    await fs.writeFile(path.join(dir, 'generated-prices.ledger'), '', 'utf-8');
+    await fs.writeFile(
+      path.join(dir, 'price-db.ledger'),
+      'include ../other/main.ledger\n',
+      'utf-8'
+    );
+    await expect(runLedgerForUser('u1', ['bal'], repo)).rejects.toBeInstanceOf(
+      RefusedJournalDirectiveError
+    );
+  });
 });

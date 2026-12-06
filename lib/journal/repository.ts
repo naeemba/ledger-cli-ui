@@ -2,13 +2,14 @@ import { cache } from 'react';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { eq, sql } from 'drizzle-orm';
+import { assertJournalConfined } from './confinement';
 import {
   DEFAULT_MAIN,
   GENERATED_PRICE_DB_NAME,
   PRICE_DB_NAME,
   getJournalDir,
 } from './layout';
-import { parseJournal, resolveIncludes } from './loader';
+import { parseJournal } from './loader';
 import { type ParsedJournal } from './parser';
 import { userSetting } from '@/db/schema';
 import type { DbInstance } from '@/lib/db/connection';
@@ -197,14 +198,15 @@ export class JournalRepository {
         userPriceDbPath: null,
       };
     }
-    // A journal whose includes cannot be resolved fails in ledger anyway; the
-    // file is still handed over so the error is ledger's, not a missing price.
-    const included = await resolveIncludes(mainPath).catch((): string[] => []);
+    // A refused journal fails every run anyway; the file is still handed over
+    // so the refusal, not a missing price, is what the owner sees.
+    const [included, realPriceDb] = await Promise.all([
+      assertJournalConfined(mainPath).catch(() => new Set<string>()),
+      fs.realpath(priceDb).catch(() => priceDb),
+    ]);
     return {
       priceDbPath: hasGenerated ? generated : null,
-      userPriceDbPath: included.includes(path.resolve(priceDb))
-        ? null
-        : priceDb,
+      userPriceDbPath: included.has(realPriceDb) ? null : priceDb,
     };
   }
 }

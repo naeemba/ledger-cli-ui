@@ -236,7 +236,7 @@ describe('PriceService.refreshAll', () => {
     expect(file).toBe(existing);
   });
 
-  it('migrates a legacy price-db.ledger into the table before regenerating', async () => {
+  it("keeps the owner's price-db.ledger out of the table and lets ledger read it", async () => {
     await seedUser(
       ctx,
       'alice',
@@ -265,8 +265,6 @@ describe('PriceService.refreshAll', () => {
       path.join(getJournalDir('alice'), 'generated-prices.ledger'),
       'utf-8'
     );
-    // The owner's file is now read by ledger itself, so the migrated copy of
-    // its line is left out of the generated file rather than duplicated.
     expect(file).not.toContain('50000');
     expect(file).toContain('60000');
     const prices = await runLedgerForUser(

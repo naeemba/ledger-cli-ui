@@ -190,4 +190,37 @@ describe("PriceService with the owner's price-db.ledger", () => {
     expect(layout.userPriceDbPath).toBeNull();
     expect((await ledger(['commodities'])).split('\n')).toContain('KIRT');
   });
+
+  it("lets the owner's price win a same-day clash when the journal includes the file", async () => {
+    await writeOwnerFile(['P 2026/12/01 BTC 80000 USD']);
+    await fs.writeFile(
+      path.join(dir, 'main.ledger'),
+      `include price-db.ledger\n${JOURNAL}`,
+      'utf-8'
+    );
+    await new CommodityPriceRepository(ctx.db).insert([
+      fetched('BTC', 'USD', 90000, '2026-12-01T16:29:00Z'),
+    ]);
+    await push(USER);
+
+    await service.regenerateUserPriceDb(USER);
+
+    expect(await ledger(['bal', 'Assets:Btc', '-X', 'USD'])).toContain(
+      '$80,000.00'
+    );
+  });
+
+  it('matches owner prices written in any amount format ledger reads', async () => {
+    await writeOwnerFile(['P 2026/12/01 BTC $80,000']);
+    await new CommodityPriceRepository(ctx.db).insert([
+      fetched('BTC', 'USD', 90000, '2026-12-01T16:29:00Z'),
+    ]);
+    await push(USER);
+
+    await service.regenerateUserPriceDb(USER);
+
+    expect(await ledger(['bal', 'Assets:Btc', '-X', 'USD'])).toContain(
+      '$80,000.00'
+    );
+  });
 });
