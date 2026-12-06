@@ -7,10 +7,12 @@ export type CommodityPriceRow = {
   price: number;
   /**
    * Optional pre-formatted price string. When set, it is rendered verbatim in
-   * place of `price`. Used for the Tether pivot legs, which must carry extra
-   * decimal places: ledger inherits an input price's decimal count when it
-   * inverts it, so a short quote like `0.9` would truncate the derived
-   * `fiat → USD` rate (0.9 → 1.1 instead of 1.111…).
+   * place of `price`. Used for any row ledger may invert (the Tether pivot
+   * legs and manual rates), which must carry extra decimal places: ledger
+   * inherits an input price's decimal count when it inverts it, so a short
+   * quote like `0.9` would truncate the derived `fiat → USD` rate (0.9 → 1.1
+   * instead of 1.111…), and a whole-number `USDT 301644 KIRT` would value
+   * 1 KIRT at `0 USDT`.
    */
   priceText?: string;
   fetchedAt: Date;
