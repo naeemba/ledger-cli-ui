@@ -318,7 +318,17 @@ export class PriceService {
       if (symbol === quote) {
         return { ok: false, formError: `Cannot price ${symbol} in itself` };
       }
-      byKey.set(symbol, { userId, symbol, quote, price: row.price, pricedAt });
+      // Flipped ("1 USDT = 301.644 KIRT"): store the rate the way it was typed,
+      // so the P line reads `USDT 301.644 KIRT` and ledger does the inverting.
+      const priced = draft.inverted
+        ? { symbol: quote, quote: symbol }
+        : { symbol, quote };
+      byKey.set(`${priced.symbol}|${priced.quote}`, {
+        userId,
+        ...priced,
+        price: row.price,
+        pricedAt,
+      });
     }
 
     await this.deps.manualRepo.upsertMany([...byKey.values()]);
