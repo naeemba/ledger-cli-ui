@@ -49,7 +49,9 @@ const AppShell = ({ children, headerSlot, bannerSlot }: Props) => {
       <CommandPaletteProvider>
         <SidebarProvider>
           <AppSidebar />
-          <SidebarInset>
+          {/* min-w-0: a flex child never shrinks below its content by default,
+              so one wide child would widen the whole page past the window. */}
+          <SidebarInset className="min-w-0">
             <AppHeader slot={headerSlot} />
             <div className="app-content-box mx-auto w-full max-w-7xl px-4 pb-[max(3rem,env(safe-area-inset-bottom))] pt-8 sm:px-6 sm:pb-[max(5rem,env(safe-area-inset-bottom))] lg:px-8">
               {bannerSlot}

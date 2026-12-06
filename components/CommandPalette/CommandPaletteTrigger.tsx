@@ -44,9 +44,9 @@ const CommandPaletteTrigger = ({ className }: { className?: string }) => {
     >
       <span className="flex items-center gap-2">
         <SearchIcon className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">Search pages…</span>
+        <span className="hidden @xl:inline">Search pages…</span>
       </span>
-      <kbd className="pointer-events-none ml-2 hidden h-5 select-none items-center gap-0.5 rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground sm:inline-flex">
+      <kbd className="pointer-events-none ml-2 hidden h-5 select-none items-center gap-0.5 rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground @xl:inline-flex">
         {shortcut}
       </kbd>
     </Button>
