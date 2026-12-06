@@ -55,6 +55,7 @@ describe('filterAccountRows', () => {
     expect(roots.map((r) => r.path)).toEqual(['Expenses']);
     const [expenses] = roots;
     expect(expenses.amount).toBe('$ 70.00');
+    expect(expenses.children.map((c) => c.path)).toEqual(['Expenses:Food']);
     const [food] = expenses.children;
     expect(food.path).toBe('Expenses:Food');
     expect(food.amount).toBe('$ 50.00');
