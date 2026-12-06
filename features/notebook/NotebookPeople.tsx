@@ -1,6 +1,7 @@
-import NotebookTotal from './NotebookTotal';
 import NotebookUnavailable from './NotebookUnavailable';
 import type { NotebookData } from './loadNotebook';
+import { total } from './notebookStyles';
+import LedgerTotal from '@/components/LedgerTotal';
 import { directionClass } from '@/features/debts/parse';
 
 /** The People tile's body: the net debt, per commodity, settled, or failed. */
@@ -12,7 +13,7 @@ const NotebookPeople = ({ people }: { people: NotebookData['people'] }) => {
         <span className="text-xs text-muted-foreground">
           net, in several currencies
         </span>
-        <NotebookTotal lines={people.lines} />
+        <LedgerTotal lines={people.lines} className={total} />
       </>
     );
   if (!people.net)

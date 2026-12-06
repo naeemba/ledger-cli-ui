@@ -1,8 +1,8 @@
 import NotebookPeople from './NotebookPeople';
-import NotebookTotal from './NotebookTotal';
 import NotebookUnavailable from './NotebookUnavailable';
 import type { NotebookData } from './loadNotebook';
-import { label, tile } from './notebookStyles';
+import { label, tile, total } from './notebookStyles';
+import LedgerTotal from '@/components/LedgerTotal';
 import Link from 'next/link';
 
 const linkTile = `${tile} hover:bg-accent`;
@@ -17,7 +17,7 @@ const NotebookNumbers = ({ data }: { data: NotebookData }) => (
       <details className={`${tile} group`}>
         <summary className="flex cursor-pointer list-none flex-col gap-1">
           <span className={label}>Spent this month</span>
-          <NotebookTotal lines={data.spent} />
+          <LedgerTotal lines={data.spent} className={total} />
           <span className="text-xs text-muted-foreground group-open:hidden">
             By category ›
           </span>
@@ -36,10 +36,7 @@ const NotebookNumbers = ({ data }: { data: NotebookData }) => (
           {data.byCategory?.map((row) => (
             <li key={row.account} className="flex justify-between gap-3">
               <span className="min-w-0 truncate">{row.account}</span>
-              <NotebookTotal
-                lines={row.lines}
-                className="shrink-0 text-right"
-              />
+              <LedgerTotal lines={row.lines} className="shrink-0 text-right" />
             </li>
           ))}
         </ul>
@@ -53,7 +50,7 @@ const NotebookNumbers = ({ data }: { data: NotebookData }) => (
     <Link href="/monthly-check" className={linkTile}>
       <span className={label}>Cost of moving money</span>
       {data.fees ? (
-        <NotebookTotal lines={data.fees} />
+        <LedgerTotal lines={data.fees} className={total} />
       ) : (
         <NotebookUnavailable page="Monthly check" />
       )}

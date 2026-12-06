@@ -16,14 +16,17 @@ import type { TransactionRowView } from '@/features/transactions/row/rowView';
 import { unstable_rethrow } from 'next/navigation';
 
 // The ledger side of the Notebook page: every argument list it hands to ledger,
-// and the parsing of what comes back. Ledger does every sum and conversion
+// and the parsing of what comes back. The Dashboard's "Spent This Month" card
+// reuses its spent and fees queries, `monthTotalArgs` and `totalLines`, so a
+// change to those changes both pages. Ledger does every sum and conversion
 // (CLAUDE.md); this file builds queries, splits output, and picks the people
 // fallback when ledger cannot net in `base`.
 
 const THIS_MONTH = ['--period', 'this month'];
 
 // Spending is every expense except the cost of moving money, which gets its
-// own number.
+// own number. The Dashboard's "Spent This Month" runs these same queries, so
+// a change here changes both pages.
 export const SPENT_QUERY = ['^Expenses', 'and', 'not', '^Expenses:Fees'];
 export const FEES_QUERY = ['^Expenses:Fees'];
 

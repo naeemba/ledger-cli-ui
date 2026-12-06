@@ -1,6 +1,5 @@
 import { Fragment } from 'react';
 import {
-  firstNonEmptyLine,
   getHighestExpense,
   getJournalStats,
   getNetWorthChange,
@@ -9,6 +8,7 @@ import {
 } from './Dashboard.utils';
 import EmptyJournal from './EmptyJournal';
 import SavedViewsCard from './SavedViewsCard';
+import SpentThisMonth from './SpentThisMonth';
 import UpcomingBillsWidget from './UpcomingBillsWidget';
 import Card from '@/components/Card';
 import Chart from '@/components/Chart';
@@ -19,6 +19,12 @@ import { Card as ShadcnCard } from '@/components/ui/card';
 import BudgetsWidget from '@/features/budgets/BudgetsWidget';
 import { getBudgetReport } from '@/features/budgets/report';
 import { getCashFlow } from '@/features/monthlyComparison/MonthlyComparison.utils';
+import {
+  FEES_QUERY,
+  SPENT_QUERY,
+  monthTotalArgs,
+  totalLines,
+} from '@/features/notebook/notebookLedger';
 import { buildDueList } from '@/features/recurring/dueList';
 import AddTransactionButton from '@/features/transactions/AddTransactionButton';
 import {
@@ -78,7 +84,8 @@ const Dashboard = async () => {
   );
 
   const [
-    currentMonthBalanceRaw,
+    currentMonthSpentRaw,
+    currentMonthFeesRaw,
     safeToSpend,
     expensesMonthly,
     recent,
@@ -91,21 +98,12 @@ const Dashboard = async () => {
     widgets,
     budgetReport,
   ] = await Promise.all([
-    // `bal --collapse` folds the whole period into one rollup row, so the
-    // total comes straight from ledger's `%T` instead of guessing which line
-    // of a periodic register is the grand total (fragile once a `<Revalued>`
-    // row or the default `--sort -date` reorders the output). See #6.
-    runLedger([
-      'bal',
-      '^Expenses',
-      '--period',
-      'this month',
-      '-X',
-      currency,
-      '--collapse',
-      '--format',
-      '%T\n',
-    ]),
+    // The Notebook's own queries, so "Spent this month" means the same thing
+    // on both pages: spending leaves out the cost of moving money, which is
+    // shown as its own figure.
+    // Unsorted like the Notebook's calls, so both pages share one cached run.
+    runLedger(monthTotalArgs(SPENT_QUERY, currency), { sortByDate: false }),
+    runLedger(monthTotalArgs(FEES_QUERY, currency), { sortByDate: false }),
     getSafeToSpend(
       currency,
       tomorrow,
@@ -155,7 +153,9 @@ const Dashboard = async () => {
       ? netWorthSeries[netWorthSeries.length - 1].value
       : null;
 
-  const currentMonthBalance = firstNonEmptyLine(currentMonthBalanceRaw);
+  // One line per commodity ledger could not convert, as the Notebook shows.
+  const currentMonthSpent = totalLines(currentMonthSpentRaw);
+  const currentMonthFees = totalLines(currentMonthFeesRaw);
   const highestExpenseThisMonth = getHighestExpense(expensesMonthly);
   const [highestAccount, highestAmount] = highestExpenseThisMonth
     ? highestExpenseThisMonth.split('|')
@@ -194,7 +194,9 @@ const Dashboard = async () => {
         />
         <Card
           label="Spent This Month"
-          value={formatAmount(currentMonthBalance, true)}
+          value={
+            <SpentThisMonth spent={currentMonthSpent} fees={currentMonthFees} />
+          }
           action={{ title: 'More details', href: `/balance/${monthRange}` }}
         />
         <Card

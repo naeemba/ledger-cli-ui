@@ -153,6 +153,20 @@ query. Verified by attempting (and failing) the candidate replacements.
   valuation: a price dated that day converts the whole range. Pass
   `--now <To>` beside it to keep the rate of the last day shown. A register
   is not affected.
+- `reg --monthly` is not one row per month. It prints a row per account posted
+  to in the month, plus an `<Adjustment>` row when `-X` revalues what was
+  already held, all with the same date and each with the running total so far.
+  Only the month's last row is its closing `%T`: keep that one per date
+  (`parseNetWorthRows`). **Do not reach for `--collapse` to thin the rows**: it
+  folds the accounts into one `<Total>` row, and drops the whole month when
+  that row is zero, price move included. `--no-revalued` (after `-X`) removes
+  the `<Adjustment>` row but not that hole. Verified on 3.4.1-20251025: 110
+  KIRT held at $3, then a May where a card is paid off from DAI (nets to zero)
+  and KIRT goes to $5. Plain `--monthly -X $` ends on a May row at `$550`,
+  which is what `bal -e 2024/06/01 -X $` prints; with `--collapse`, or
+  `--collapse --no-revalued`, the last row is February at `$330`. `--collapse
+  --empty` brings May back, and also prints the months with no posting at all
+  (`<None>` rows carrying the revalued total), which the plain register skips.
 - `ledger print` does **not** materialize elided amounts (with or without
   `--explicit`); only register formats expose the generated postings.
 - `--invert --collapse` double-counts on grouped registers.
