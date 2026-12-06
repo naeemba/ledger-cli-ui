@@ -23,7 +23,8 @@ import { unstable_rethrow } from 'next/navigation';
 const THIS_MONTH = ['--period', 'this month'];
 
 // Spending is every expense except the cost of moving money, which gets its
-// own number.
+// own number. The Dashboard's "Spent This Month" runs these same queries, so
+// a change here changes both pages.
 export const SPENT_QUERY = ['^Expenses', 'and', 'not', '^Expenses:Fees'];
 export const FEES_QUERY = ['^Expenses:Fees'];
 
