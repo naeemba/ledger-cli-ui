@@ -23,7 +23,6 @@ import {
   FEES_QUERY,
   SPENT_QUERY,
   monthTotalArgs,
-  totalLines,
 } from '@/features/notebook/notebookLedger';
 import { buildDueList } from '@/features/recurring/dueList';
 import AddTransactionButton from '@/features/transactions/AddTransactionButton';
@@ -46,6 +45,7 @@ import { endOfMonth, startOfMonth, toISODate } from '@/utils/date';
 import formatAmount from '@/utils/formatAmount';
 import formatDate, { Format } from '@/utils/formatDate';
 import runLedger from '@/utils/runLedger';
+import { totalLines } from '@/utils/totalLines';
 import Link from 'next/link';
 
 const RECENT_LIMIT = 10;

@@ -13,11 +13,12 @@ import {
   splitRegisterRows,
 } from '@/features/transactions/row/registerRows';
 import type { TransactionRowView } from '@/features/transactions/row/rowView';
+import { totalLines } from '@/utils/totalLines';
 import { unstable_rethrow } from 'next/navigation';
 
 // The ledger side of the Notebook page: every argument list it hands to ledger,
 // and the parsing of what comes back. The Dashboard's "Spent This Month" card
-// reuses its spent and fees queries, `monthTotalArgs` and `totalLines`, so a
+// reuses its spent and fees queries and `monthTotalArgs`, so a
 // change to those changes both pages. Ledger does every sum and conversion
 // (CLAUDE.md); this file builds queries, splits output, and picks the people
 // fallback when ledger cannot net in `base`.
@@ -142,13 +143,6 @@ export const expenseHistoryArgs = (related = false): string[] => [
   HISTORY_TRANSACTIONS,
   '^Expenses',
 ];
-
-/** A `%T` total as its non-empty lines (one per commodity ledger could not convert). */
-export const totalLines = (stdout: string): string[] =>
-  stdout
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
 
 const newestFirst = (stdout: string): string[] => totalLines(stdout).reverse();
 

@@ -1,7 +1,7 @@
-import { totalLines } from '@/features/notebook/notebookLedger';
 import type { NetWorthRow } from '@/lib/netWorth/parse';
 import { parseAmountParts } from '@/utils/amountParts';
 import runLedger from '@/utils/runLedger';
+import { totalLines } from '@/utils/totalLines';
 
 export const getHighestExpense = (stdout: string): string => {
   let highestExpense = { amount: 0, str: '' };
