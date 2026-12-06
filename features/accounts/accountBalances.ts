@@ -43,12 +43,15 @@ export const loadAccountBalances = async (
   const depths = new Set(
     [...folded].map((ancestor) => ancestor.split(':').length)
   );
+  // `--empty`: at its depth a folded level whose total is zero is a zero
+  // leaf, and `--depth` hides those like any other.
   const shallower = await Promise.all(
-    [...depths].map((depth) => balance(['--depth', String(depth)]))
+    [...depths].map((depth) => balance(['--depth', String(depth), '--empty']))
   );
   for (const row of shallower.flat()) {
     // Only the levels found missing: a `--depth` run prints every account at
-    // or above its level, the ones already in hand included.
+    // or above its level, the ones already in hand included, and with
+    // `--empty` the zero ones too.
     if (folded.delete(row.account)) rows.push(row);
   }
   return rows;

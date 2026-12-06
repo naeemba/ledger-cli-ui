@@ -185,7 +185,10 @@ query. Verified by attempting (and failing) the candidate replacements.
   `--depth N` cuts the chain at level N and prints that level's own total
   (`--depth 2` gives `Expenses:Fees|$1.04`), which is how
   `loadAccountBalances` fills the levels in. A parent whose children net to
-  zero is not folded: it prints as `0`. Verified on 3.4.1-20251025 (card
+  zero is not folded: it prints as `0`. But `--depth N` hides a level whose
+  total is zero unless `--empty` is passed: under `Liabilities:Card:Visa|0`,
+  `--depth 1` prints nothing for `Liabilities`, `--depth 1 --empty` prints
+  `Liabilities|0`. Verified on 3.4.1-20251025 (card
   429b18e5).
 
 ---

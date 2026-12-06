@@ -73,6 +73,20 @@ describe('loadAccountBalances', () => {
     ]);
   });
 
+  it('gives a folded parent whose total is zero its 0', async () => {
+    const byAccount = await balances(`2026/01/03 x
+    Liabilities:Card:Visa:A   $5
+    Liabilities:Card:Visa:B   $-5
+    Equity:Open               $1
+    Assets:Bank:Checking
+`);
+    // ledger prints Liabilities:Card:Visa|0 and no line above it; a
+    // `--depth` run hides a zero level unless asked for `--empty`.
+    expect(byAccount['Liabilities:Card:Visa']).toBe('0');
+    expect(byAccount['Liabilities:Card']).toBe('0');
+    expect(byAccount['Liabilities']).toBe('0');
+  });
+
   it('runs ledger once when no parent is folded away', async () => {
     const calls: string[][] = [];
     await withLedgerJournal(
