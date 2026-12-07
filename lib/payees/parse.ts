@@ -46,8 +46,7 @@ export const payeeRegisterArgs = (
 };
 
 /**
- * Parse `ledger reg ^Expenses --by-payee --collapse -X <base>
- * --sort '-display_amount' --format PAYEE_REGISTER_FORMAT` output. Ledger
+ * Parse the output of the {@link payeeRegisterArgs} command. Ledger
  * already collapses to one converted row per payee and sorts them descending,
  * so this only maps each `<payee><FIELD_SEPARATOR><amount>` record to a typed
  * row, drops the revaluation pseudo-payee, and keeps positive spend — no JS
