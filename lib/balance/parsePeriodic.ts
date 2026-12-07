@@ -1,3 +1,4 @@
+import { valuedAtEndOf } from '@/lib/ledger/valuation';
 import { dayAfter } from '@/utils/date';
 
 export type PeriodicBalanceRow = {
@@ -8,9 +9,7 @@ export type PeriodicBalanceRow = {
 
 /**
  * The Periodic Balance command, page and CSV export alike. `start` and `end`
- * are the range as shown, both inclusive. `--now end` keeps the `-X`
- * valuation on the To date: a `bal` is valued at its `-e`, which is a day
- * later, and a price dated that day would otherwise convert the range.
+ * are the range as shown, both inclusive, valued at the end of the To day.
  */
 export const periodicBalanceArgs = (
   currency: string,
@@ -23,10 +22,7 @@ export const periodicBalanceArgs = (
   start,
   '-e',
   dayAfter(end),
-  '--now',
-  end,
-  '-X',
-  currency,
+  ...valuedAtEndOf(currency, end),
   '--format',
   'NNN%A|%t|%T\n',
 ];

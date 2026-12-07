@@ -1,3 +1,4 @@
+import { valuedAtEndOf } from '@/lib/ledger/valuation';
 import { dayAfter } from '@/utils/date';
 
 export type BalanceRow = {
@@ -26,8 +27,7 @@ export const parseBalanceRows = (stdout: string): BalanceRow[] => {
 
 /**
  * The balance CSV export's command. `end` is the last day counted, and the
- * day the balance is valued on: `--now end` keeps a price dated the day
- * after (where the exclusive `-e` points) from converting it.
+ * balance is valued at the end of it.
  */
 export const balanceArgs = (
   currency: string,
@@ -38,12 +38,11 @@ export const balanceArgs = (
     'balance',
     'Assets',
     'Liabilities',
-    '-X',
-    currency,
+    ...valuedAtEndOf(currency, end),
     '--format',
     '%A|%T\n',
   ];
   if (start) args.push('-b', start);
-  if (end) args.push('-e', dayAfter(end), '--now', end);
+  if (end) args.push('-e', dayAfter(end));
   return args;
 };

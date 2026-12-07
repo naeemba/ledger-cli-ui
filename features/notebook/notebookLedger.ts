@@ -13,6 +13,7 @@ import {
   splitRegisterRows,
 } from '@/features/transactions/row/registerRows';
 import type { TransactionRowView } from '@/features/transactions/row/rowView';
+import { unquote } from '@/lib/commodities/blocks';
 import { totalLines } from '@/utils/totalLines';
 import { unstable_rethrow } from 'next/navigation';
 
@@ -136,7 +137,8 @@ export const expenseHistoryArgs = (related = false): string[] => [
   'register',
   ...(related ? ['--related'] : []),
   '--format',
-  '%A\n',
+  // Beside a paid-from account, the commodity it was paid in.
+  related ? `%A${FIELD_SEPARATOR}%(commodity(scrub(amount)))\n` : '%A\n',
   '--sort',
   'date',
   '--tail',
@@ -176,13 +178,21 @@ export const monthViews = (stdout: string): TransactionRowView[] =>
     }))
     .reverse();
 
-/** The money account the newest expense was paid from, or '' if none. */
-export const lastPaidFrom = (stdout: string): string =>
-  newestFirst(stdout).find((account) => {
+export type PaidFrom = { account: string; commodity: string };
+
+/**
+ * The money account the newest expense was paid from and the commodity it was
+ * paid in, or blanks if none: the entry line opens on both.
+ */
+export const lastPaidFrom = (stdout: string): PaidFrom => {
+  for (const line of newestFirst(stdout)) {
+    const [account, commodity = ''] = line.split(FIELD_SEPARATOR);
     const role = classifyAccount(account);
     // A person's debt account sits beside an expense someone else paid for
     // you; it is not an account you pay from, so it never becomes the default.
-    return (
-      (role === 'asset' || role === 'liability') && !isPersonAccount(account)
-    );
-  }) ?? '';
+    if ((role === 'asset' || role === 'liability') && !isPersonAccount(account))
+      // Ledger quotes a commodity with a digit in it; the form holds it bare.
+      return { account, commodity: unquote(commodity) };
+  }
+  return { account: '', commodity: '' };
+};

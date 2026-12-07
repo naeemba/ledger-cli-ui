@@ -1,0 +1,41 @@
+import { symbolMatches } from '@/features/currencies/actions/symbolMatches';
+import type { CommoditySuggestion } from '@/features/currencies/actions/types';
+
+/** The search's answer and the text it answered. */
+export type Found = { results: CommoditySuggestion[]; query: string };
+
+/**
+ * The journal's own rows that fit what is typed. The search is debounced and
+ * slow, so until it answers the list would otherwise still show the rows for
+ * the old text, and Enter would pick the first of them.
+ */
+export const narrowSuggestions = (
+  journal: CommoditySuggestion[],
+  query: string
+): CommoditySuggestion[] =>
+  journal.filter(({ symbol }) => symbolMatches(symbol, query));
+
+/**
+ * The rows the picker lists: the search's answer once it is for this text,
+ * the journal's rows that fit it until then. The first row is what Enter
+ * picks.
+ */
+export const rowsToShow = (
+  found: Found,
+  journal: CommoditySuggestion[],
+  query: string
+): CommoditySuggestion[] => {
+  const trimmed = query.trim();
+  return found.query === trimmed
+    ? found.results
+    : narrowSuggestions(journal, trimmed);
+};
+
+/** Whether one of `suggestions` is what is typed, whatever its case. */
+export const hasSymbol = (
+  suggestions: CommoditySuggestion[],
+  query: string
+): boolean => {
+  const needle = query.trim().toUpperCase();
+  return suggestions.some(({ symbol }) => symbol.toUpperCase() === needle);
+};

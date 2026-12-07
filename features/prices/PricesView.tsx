@@ -151,7 +151,6 @@ export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
                     {i === 0 && <Label>Commodity</Label>}
                     <CommodityCombobox
                       value={row.symbol}
-                      placeholder="KIRT"
                       onSelect={(suggestion) => {
                         updateRow(i, { symbol: suggestion.symbol });
                         startPersist(
