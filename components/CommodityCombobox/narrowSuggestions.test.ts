@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { hasSymbol, narrowSuggestions, rowsToShow } from './narrowSuggestions';
+import {
+  hasSymbol,
+  narrowSuggestions,
+  offersFreeText,
+  rowsToShow,
+} from './narrowSuggestions';
+import { buildCommoditySuggestions } from '@/features/currencies/actions/buildCommoditySuggestions';
 import { symbolMatches } from '@/features/currencies/actions/symbolMatches';
 import type { CommoditySuggestion } from '@/features/currencies/actions/types';
+import { parseCommodityList } from '@/lib/settings/parseCommodityList';
+import { withLedgerJournal } from '@/lib/test-utils/ledger';
 
 const journal: CommoditySuggestion[] = ['USD', 'BTC', 'KIRT', 'USDT'].map(
   (symbol) => ({
@@ -68,5 +76,45 @@ describe('symbolMatches', () => {
     expect(symbolMatches('USDT', ' us ')).toBe(true);
     expect(symbolMatches('BTC', 'eur')).toBe(false);
     expect(symbolMatches('BTC', '  ')).toBe(true);
+  });
+});
+
+describe('offersFreeText', () => {
+  it('takes new text only once the journal is known not to hold it', () => {
+    expect(offersFreeText(null, 'eur')).toBe(false);
+    expect(offersFreeText(journal, 'eur')).toBe(true);
+    expect(offersFreeText(journal, '  ')).toBe(false);
+  });
+
+  it('never offers kirt or Kirt as new beside a journal KIRT aliased to Kirt', async () => {
+    const stdout = await withLedgerJournal(
+      `commodity KIRT
+    alias Kirt
+
+2026-01-01 Opening
+    Assets:Bank    100 KIRT
+    Equity:Opening
+
+2026-01-02 Lunch
+    Expenses:Food    5 Kirt
+    Assets:Bank
+`,
+      (run) => run(['commodities'])
+    );
+    // What the picker holds once it has opened: the journal's own rows.
+    const rows = buildCommoditySuggestions({
+      query: '',
+      journal: parseCommodityList(stdout, 'KIRT'),
+      mappings: new Map(),
+      coinMap: new Map(),
+      fiatCodes: [],
+      coinHits: [],
+    });
+
+    expect(symbols(rows)).toEqual(['KIRT']);
+    for (const typed of ['kirt', 'Kirt', 'KIRT']) {
+      expect(offersFreeText(rows, typed)).toBe(false);
+      expect(symbols(narrowSuggestions(rows, typed))).toEqual(['KIRT']);
+    }
   });
 });

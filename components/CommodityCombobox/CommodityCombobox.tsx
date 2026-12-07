@@ -2,7 +2,7 @@
 
 import { ChevronsUpDown } from 'lucide-react';
 import * as React from 'react';
-import { type Found, hasSymbol, rowsToShow } from './narrowSuggestions';
+import { type Found, offersFreeText, rowsToShow } from './narrowSuggestions';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -61,8 +61,10 @@ const CommodityCombobox = ({
   // What the last search returned and the text it answered.
   const [found, setFound] = React.useState<Found>(NOTHING_FOUND);
   // The journal's own commodities: what the search on open, with nothing
-  // typed, answers.
-  const [journal, setJournal] = React.useState<CommoditySuggestion[]>([]);
+  // typed, answers. Null until it has.
+  const [journal, setJournal] = React.useState<CommoditySuggestion[] | null>(
+    null
+  );
   const [isPending, startSearch] = React.useTransition();
   // Journal commodities + mappings are invariant while the picker is open, so
   // load them once and reuse across keystrokes rather than re-spawning the
@@ -74,7 +76,7 @@ const CommodityCombobox = ({
     if (!next) {
       setQuery('');
       setFound(NOTHING_FOUND);
-      setJournal([]);
+      setJournal(null);
       contextRef.current = null;
     }
   };
@@ -109,11 +111,11 @@ const CommodityCombobox = ({
   // Until the search for this text answers, show the journal's commodities
   // that fit it rather than the rows for the old text: the highlighted first
   // row is what Enter picks.
-  const displayedResults = rowsToShow(found, journal, trimmedQuery);
+  const displayedResults = rowsToShow(found, journal ?? [], trimmedQuery);
   // A currency the journal already has, typed in any case, is offered as that
   // row alone, with no "Use" row beside it. A coin that only shares the ticker
   // does not count, so the typed text can still be taken as it is.
-  const typedIsListed = hasSymbol(journal, trimmedQuery);
+  const canUseTyped = offersFreeText(journal, trimmedQuery);
 
   // The search for this text has not answered yet while the debounce runs,
   // before `isPending` turns on, so "No matches" would flash per keystroke.
@@ -171,7 +173,7 @@ const CommodityCombobox = ({
             ))}
           </CommandGroup>
         )}
-        {onFreeText && trimmedQuery && !typedIsListed && (
+        {onFreeText && canUseTyped && (
           <CommandGroup>
             <CommandItem
               value={`freetext:${trimmedQuery}`}

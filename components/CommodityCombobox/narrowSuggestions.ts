@@ -39,3 +39,15 @@ export const hasSymbol = (
   const needle = query.trim().toUpperCase();
   return suggestions.some(({ symbol }) => symbol.toUpperCase() === needle);
 };
+
+/**
+ * Whether the typed text may be taken as a new commodity. Not until the
+ * journal's own commodities are known (`null` while they load): a `kirt`
+ * taken before then becomes a second commodity beside the journal's `KIRT`.
+ * And not once they hold it in any case: that row is the one to pick.
+ */
+export const offersFreeText = (
+  journal: CommoditySuggestion[] | null,
+  query: string
+): boolean =>
+  journal !== null && query.trim() !== '' && !hasSymbol(journal, query);
