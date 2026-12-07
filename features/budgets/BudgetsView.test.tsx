@@ -132,5 +132,38 @@ describe('BudgetsView', () => {
     ]);
     expect(markup).toContain('for="budget-currency-0"');
     expect(markup).toContain('placeholder="Worked out"');
+    const amountInput = (index: number) =>
+      markup.match(
+        new RegExp(`<input[^>]*id="budget-amount-${index}"[^>]*>`)
+      )?.[0];
+    expect(amountInput(1)).toContain('disabled=""');
+    expect(amountInput(0)).not.toContain('disabled=""');
+  });
+
+  it('lists a budget line saved earlier with two paying lines, with its delete button', () => {
+    const markup = html(
+      <BudgetsView
+        report={emptyReport}
+        lines={[
+          {
+            uid: 'uid-split',
+            fingerprint: 'fp-split',
+            period: 'every 1 month',
+            postings: [
+              { account: 'Expenses:Groceries', amount: '500', currency: 'USD' },
+              { account: 'Assets:Checking', amount: '-300', currency: 'USD' },
+              { account: 'Assets:Cash', amount: '-200', currency: 'USD' },
+            ],
+          },
+        ]}
+        baseCurrency="USD"
+        accounts={[]}
+      />
+    );
+
+    expect(markup).toContain(
+      'Expenses:Groceries USD 500 → Assets:Checking USD -300 → Assets:Cash USD -200'
+    );
+    expect(markup).toContain('Delete budget line uid-split');
   });
 });

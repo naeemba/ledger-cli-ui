@@ -55,17 +55,17 @@ describe('RecurringView', () => {
     expect(paidFrom?.freeTextValue?.('Blubank')).toBe('Assets:Blubank');
   });
 
-  it('takes no amount on the account an income entry is paid into', () => {
+  it('takes no amount or currency on a line whose amount is worked out', () => {
     const line = (amountDerived: boolean) =>
       renderToStaticMarkup(
         <RecurringPostingLine
           index={1}
           posting={{ account: 'Assets:Bank', amount: '40', currency: 'USD' }}
           accounts={[]}
-          // Leaves the amount field the only thing that can be disabled.
-          removable
+          accountPlaceholder="Paid from, e.g. Checking"
           amountDerived={amountDerived}
           onChange={() => {}}
+          // A removable line leaves the amount the only thing disabled.
           onRemove={() => {}}
         />
       );
@@ -79,6 +79,59 @@ describe('RecurringView', () => {
     expect(line(true)).not.toContain('value="40"');
     expect(line(false)).toContain('value="40"');
     expect(line(false)).not.toContain('disabled=""');
+    // The emptied currency column is a gap on a phone, so it goes there.
+    expect(line(true)).toContain('hidden sm:block');
+    expect(line(false)).not.toContain('hidden sm:block');
+  });
+
+  it('creates a name typed on an added line under Expenses, and offers every account', () => {
+    pickers.length = 0;
+    renderToStaticMarkup(
+      <RecurringPostingLine
+        index={2}
+        posting={{ account: '', amount: '', currency: 'USD' }}
+        accounts={['Expenses:Food', 'Assets:Bank', 'Income:Salary']}
+        accountPlaceholder="Deduction, e.g. Tax"
+        onChange={() => {}}
+        onRemove={() => {}}
+      />
+    );
+
+    expect(pickers[0]?.options).toEqual([
+      'Assets:Bank',
+      'Income:Salary',
+      'Expenses:Food',
+    ]);
+    expect(pickers[0]?.freeTextValue?.('Tax')).toBe('Expenses:Tax');
+  });
+
+  it('lists an entry saved earlier with two paying lines, with its delete button', () => {
+    const markup = renderToStaticMarkup(
+      <RecurringView
+        rows={[
+          {
+            uid: 'uid-1',
+            period: 'every 1 months from 2026/01/05',
+            fingerprint: 'fp-1',
+            unsupported: false,
+            postings: [
+              { account: 'Expenses:Rent', amount: '900', currency: 'USD' },
+              { account: 'Assets:Checking', amount: '-700', currency: 'USD' },
+              { account: 'Assets:Cash', amount: '-200', currency: 'USD' },
+            ],
+          },
+        ]}
+        baseCurrency="USD"
+        accounts={[]}
+      />
+    );
+
+    expect(markup).toContain(
+      'Expenses:Rent USD 900 → Assets:Checking USD -700 → Assets:Cash USD -200'
+    );
+    expect(markup).toContain(
+      'aria-label="Delete recurring every 1 months from 2026/01/05"'
+    );
   });
 
   it('saves a currency typed in lowercase as the uppercase commodity', () => {
@@ -89,9 +142,9 @@ describe('RecurringView', () => {
         index={0}
         posting={{ account: 'Expenses:Rent', amount: '5000', currency: 'USD' }}
         accounts={[]}
-        removable={false}
+        accountPlaceholder="e.g. Netflix or Salary"
         onChange={onChange}
-        onRemove={() => {}}
+        onRemove={null}
       />
     );
 

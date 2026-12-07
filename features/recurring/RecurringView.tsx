@@ -7,15 +7,18 @@ import { createRecurringAction } from './actions/createRecurring';
 import { deleteRecurringAction } from './actions/deleteRecurring';
 import type { RecurringActionState } from './actions/types';
 import {
-  buildRecurringDraft,
-  isAmountDerived,
+  accountPlaceholder,
+  entryHint,
   entryKind,
+  isAmountDerived,
   type PostingRow,
 } from './recurringPostings';
+import { useRecurringDraft } from './useRecurringDraft';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { TableScroll } from '@/components/ui/table';
+import type { ScheduleUnit } from '@/lib/journal/schedule';
 
 export type RecurringRowView = {
   uid?: string;
@@ -33,15 +36,6 @@ type Props = {
   accounts: string[];
 };
 
-const ENTRY_HINT = {
-  expense:
-    'Type the amount: it is paid from the account below. A line added after it is one more thing paid for.',
-  income:
-    'Type the income: it lands in the account below, less any line added after it.',
-  other:
-    'Leave one amount blank to auto-balance, just like a normal transaction.',
-};
-
 const emptyPosting = (currency: string): PostingRow => ({
   id: crypto.randomUUID(),
   account: '',
@@ -55,7 +49,7 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
     FormData
   >(createRecurringAction, null);
 
-  const [unit, setUnit] = useState<'day' | 'week' | 'month' | 'year'>('month');
+  const [unit, setUnit] = useState<ScheduleUnit>('month');
   const [count, setCount] = useState('1');
   const [anchor, setAnchor] = useState(() =>
     new Date().toISOString().slice(0, 10)
@@ -69,8 +63,6 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
   const [isDeleting, startDelete] = useTransition();
   const [deletingUid, setDeletingUid] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  // Why the last save was stopped, until the lines change.
-  const [saveError, setSaveError] = useState<string | null>(null);
 
   const handleDelete = (uid: string, fingerprint: string) => {
     setDeleteError(null);
@@ -82,8 +74,15 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
     });
   };
 
-  const changePostings = (change: (ps: PostingRow[]) => PostingRow[]) => {
-    setSaveError(null);
+  const { draft, saveError, clearSaveError, onSubmit } = useRecurringDraft(
+    { unit, count, anchor },
+    note,
+    postings
+  );
+  const kind = entryKind(postings);
+
+  const changePostings = (change: (current: PostingRow[]) => PostingRow[]) => {
+    clearSaveError();
     setPostings(change);
   };
   const updatePosting = (i: number, patch: Partial<PostingRow>) =>
@@ -95,20 +94,11 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
   const removePosting = (i: number) =>
     changePostings((ps) => (ps.length > 2 ? ps.filter((_, j) => j !== i) : ps));
 
-  const { draft, error } = buildRecurringDraft(
-    { unit, count, anchor },
-    note,
-    postings
-  );
-
   return (
     <div className="space-y-8">
       <form
         action={formAction}
-        onSubmit={(event) => {
-          setSaveError(error);
-          if (error) event.preventDefault();
-        }}
+        onSubmit={onSubmit}
         className="space-y-4 rounded-lg border p-4"
       >
         <input type="hidden" name="draft" value={draft} />
@@ -130,9 +120,7 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
               <select
                 id="recurring-unit"
                 value={unit}
-                onChange={(e) =>
-                  setUnit(e.target.value as 'day' | 'week' | 'month' | 'year')
-                }
+                onChange={(e) => setUnit(e.target.value as ScheduleUnit)}
                 className="border-input bg-background rounded-md border px-3 py-2 text-sm"
               >
                 <option value="day">Day(s)</option>
@@ -171,10 +159,10 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
               index={i}
               posting={p}
               accounts={accounts}
-              removable={postings.length > 2}
+              accountPlaceholder={accountPlaceholder(kind, i)}
               amountDerived={isAmountDerived(postings, i)}
               onChange={(patch) => updatePosting(i, patch)}
-              onRemove={() => removePosting(i)}
+              onRemove={postings.length > 2 ? () => removePosting(i) : null}
             />
           ))}
           <Button
@@ -185,9 +173,7 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
           >
             Add posting
           </Button>
-          <p className="text-muted-foreground text-xs">
-            {ENTRY_HINT[entryKind(postings) ?? 'other']}
-          </p>
+          <p className="text-muted-foreground text-xs">{entryHint(kind)}</p>
         </div>
 
         {saveError && (
@@ -205,7 +191,9 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
               {field}: {message}
             </p>
           ))}
-        {state?.ok && (
+        {/* A stopped save never reaches the server, so the last save's
+            note would otherwise sit beside the refusal. */}
+        {state?.ok && !saveError && (
           <p className="text-sm text-green-600">Recurring saved.</p>
         )}
 

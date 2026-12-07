@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildDueList } from './dueList';
+import { buildDueList, occurrenceAmount } from './dueList';
 import { parseRecurringFile } from '@/lib/journal/recurring';
 
 const rules = parseRecurringFile(
@@ -63,5 +63,59 @@ describe('buildDueList', () => {
     expect(list.due).toEqual([]);
     expect(list.upcoming).toEqual([]);
     expect(list.unsupported).toEqual([]);
+  });
+
+  it('keeps every posting of an entry saved with two paying lines', () => {
+    const [rule] = parseRecurringFile(
+      'main.ledger',
+      [
+        '~ every 1 months from 2026/01/05',
+        '    ; :uid: 01HZX5G5KJDS9HQRYK8E5T0DJC',
+        '    ; :handled: 2026-06-05',
+        '    Expenses:Rent                               USD 900',
+        '    Assets:Checking                             USD -700',
+        '    Assets:Cash                                 USD -200',
+        '',
+      ].join('\n')
+    );
+    const { due } = buildDueList([rule], '2026-07-16', '2026-08-15');
+    expect(due[0].label).toBe('Expenses:Rent');
+    expect(due[0].postings).toEqual([
+      { account: 'Expenses:Rent', amount: '900', currency: 'USD' },
+      { account: 'Assets:Checking', amount: '-700', currency: 'USD' },
+      { account: 'Assets:Cash', amount: '-200', currency: 'USD' },
+    ]);
+    expect(occurrenceAmount(due[0])).toBe('USD 900');
+  });
+});
+
+describe('occurrenceAmount', () => {
+  const posting = (account: string, amount: string) => ({
+    account,
+    amount,
+    currency: 'USD',
+  });
+
+  it('shows a salary as money coming, without the sign it is booked with', () => {
+    expect(
+      occurrenceAmount({
+        postings: [
+          posting('Income:Salary', '-5000'),
+          posting('Assets:Bank', '5000'),
+        ],
+      })
+    ).toBe('USD 5000');
+  });
+
+  it('shows a bill as typed, from the first posting that has an amount', () => {
+    expect(
+      occurrenceAmount({
+        postings: [
+          posting('Expenses:Rent', ''),
+          posting('Assets:Bank', '-900'),
+        ],
+      })
+    ).toBe('USD -900');
+    expect(occurrenceAmount({ postings: [] })).toBe('');
   });
 });

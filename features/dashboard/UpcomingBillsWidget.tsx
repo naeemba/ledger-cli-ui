@@ -3,9 +3,10 @@
 import { useState, useTransition } from 'react';
 import { postOccurrenceAction } from '../recurring/actions/postOccurrence';
 import { skipOccurrenceAction } from '../recurring/actions/skipOccurrence';
-import type {
-  RecurringDueList,
-  RecurringOccurrenceView,
+import {
+  occurrenceAmount,
+  type RecurringDueList,
+  type RecurringOccurrenceView,
 } from '../recurring/dueList';
 import { Button } from '@/components/ui/button';
 import { Card as ShadcnCard } from '@/components/ui/card';
@@ -13,11 +14,6 @@ import { Format, formatDateWithLocale } from '@/utils/formatDateCore';
 import Link from 'next/link';
 
 type Props = { dueList: RecurringDueList };
-
-const occurrenceAmount = (occurrence: RecurringOccurrenceView): string => {
-  const posting = occurrence.postings.find((p) => p.amount.trim() !== '');
-  return posting ? `${posting.currency} ${posting.amount}` : '';
-};
 
 const UpcomingBillsWidget = ({ dueList }: Props) => {
   const { due, upcoming, unsupported } = dueList;

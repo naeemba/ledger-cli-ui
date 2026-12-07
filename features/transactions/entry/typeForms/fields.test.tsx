@@ -79,6 +79,10 @@ describe('fields primitives', () => {
     expect(placeholderForRole('asset')).toBe('Account, e.g. Checking');
     expect(placeholderForRole('income')).toBe('Account, e.g. Salary');
     expect(placeholderForRole('expense')).toBe('Account, e.g. Food');
+    expect(placeholderForRole('liability')).toBe('Account, e.g. CreditCard');
+    expect(placeholderForRole('equity')).toBe('Account, e.g. Opening Balances');
+    // No role to create under, so the name is kept as typed.
+    expect(placeholderForRole('unknown')).toBe('Account, e.g. Assets:Checking');
     // A field that cannot tell what a new name is keeps it as typed, so its
     // example shows the whole account.
     expect(placeholderForRole(['asset', 'expense'])).toBe(

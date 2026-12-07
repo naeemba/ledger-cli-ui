@@ -17,17 +17,23 @@ import {
 import { cn } from '@/lib/utils';
 
 type Props = {
+  /** Starts each field's id: the budget form has lines of its own. */
+  idPrefix?: string;
   index: number;
   posting: PostingRow;
   accounts: string[];
-  removable: boolean;
+  /** What the first line may be: a bill or a salary, or only spending. */
+  entryRoles?: AccountRole[];
+  accountPlaceholder: string;
+  amountPlaceholder?: string;
   /**
    * The line's amount is worked out, not typed: the other side of a bill or
    * a salary takes what the entry line leaves.
    */
   amountDerived?: boolean;
   onChange: (patch: Partial<PostingRow>) => void;
-  onRemove: () => void;
+  /** Absent on a form whose lines cannot be removed; null on a line that cannot. */
+  onRemove?: (() => void) | null;
 };
 
 // The first line is what the entry is for: a bill, or the income a salary
@@ -35,24 +41,25 @@ type Props = {
 // salary is paid into. A line added after those can be any account the
 // journal has.
 const ENTRY_ROLES: AccountRole[] = ['expense', 'income'];
-const roleOfLine = (index: number): AccountRole | AccountRole[] =>
-  index === 0 ? ENTRY_ROLES : index === 1 ? MONEY_ROLES : ALL_ROLES;
 
 const RecurringPostingLine = ({
+  idPrefix = 'recurring',
   index,
   posting,
   accounts,
-  removable,
+  entryRoles = ENTRY_ROLES,
+  accountPlaceholder,
+  amountPlaceholder = '15.00',
   amountDerived = false,
   onChange,
   onRemove,
 }: Props) => (
   <div className="flex flex-col gap-2 rounded-lg border p-2 sm:flex-row sm:items-end sm:rounded-none sm:border-0 sm:p-0">
     <div className="flex-2 space-y-1 sm:flex-1">
-      {index === 0 && <Label htmlFor="recurring-account-0">Account</Label>}
+      {index === 0 && <Label htmlFor={`${idPrefix}-account-0`}>Account</Label>}
       <AccountCombobox
-        id={`recurring-account-${index}`}
-        role={roleOfLine(index)}
+        id={`${idPrefix}-account-${index}`}
+        role={index === 0 ? entryRoles : index === 1 ? MONEY_ROLES : ALL_ROLES}
         // A bare name on the entry line is a bill, not income; one on a line
         // added after the first two is one more thing paid for, or a
         // deduction. Neither is left as a top-level account.
@@ -60,19 +67,19 @@ const RecurringPostingLine = ({
         accounts={accounts}
         value={posting.account}
         onChange={(account) => onChange({ account })}
-        placeholder={index === 0 ? 'Netflix' : index === 1 ? 'Checking' : 'Tax'}
+        placeholder={accountPlaceholder}
       />
     </div>
     <div className="flex items-end gap-2 sm:contents">
       <div className="w-32 space-y-1">
         {index === 0 && (
-          <Label htmlFor={`recurring-amount-${index}`}>Amount</Label>
+          <Label htmlFor={`${idPrefix}-amount-${index}`}>Amount</Label>
         )}
         <AmountInput
-          id={`recurring-amount-${index}`}
+          id={`${idPrefix}-amount-${index}`}
           value={amountDerived ? '' : posting.amount}
           onChange={(amount) => onChange({ amount })}
-          placeholder={amountDerived ? 'Worked out' : '15.00'}
+          placeholder={amountDerived ? 'Worked out' : amountPlaceholder}
           disabled={amountDerived}
         />
       </div>
@@ -80,29 +87,31 @@ const RecurringPostingLine = ({
             column, and dropped on a phone, where it is only a gap. */}
       <div className={cn('w-24 space-y-1', amountDerived && 'hidden sm:block')}>
         {index === 0 && (
-          <Label htmlFor={`recurring-currency-${index}`}>Currency</Label>
+          <Label htmlFor={`${idPrefix}-currency-${index}`}>Currency</Label>
         )}
         {/* The picker uppercases a typed code: ledger reads `usd` and
               `USD` as two commodities. A worked-out amount is in the
               entry's currency, so there is none to pick. */}
         {!amountDerived && (
           <CurrencyCombobox
-            id={`recurring-currency-${index}`}
+            id={`${idPrefix}-currency-${index}`}
             value={posting.currency}
             onChange={(currency) => onChange({ currency })}
           />
         )}
       </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-label="Remove posting"
-        onClick={onRemove}
-        disabled={!removable}
-      >
-        <Trash2 className="h-4 w-4" />
-      </Button>
+      {onRemove !== undefined && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Remove posting"
+          onClick={onRemove ?? undefined}
+          disabled={onRemove === null}
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      )}
     </div>
   </div>
 );

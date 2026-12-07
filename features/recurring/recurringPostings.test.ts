@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   type PostingRow,
+  accountPlaceholder,
   buildRecurringDraft,
   compileRecurringPostings,
+  entryHint,
   isAmountDerived,
 } from './recurringPostings';
+import { formatRecurring } from '@/lib/journal/recurring';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 import { SEVERAL_COMMODITIES_JOURNAL } from '@/lib/test-utils/severalCommoditiesJournal';
 import { formatPosting } from '@/lib/transactions/schema';
@@ -14,6 +17,9 @@ const row = (account: string, amount = '', currency = 'USD') => ({
   amount,
   currency,
 });
+
+const ONE_PAYING_ACCOUNT =
+  'One paying account per bill; use Add transaction for a split.';
 
 describe('compileRecurringPostings', () => {
   it('books a salary typed as 5000 out of Income and into the account', () => {
@@ -62,45 +68,42 @@ describe('compileRecurringPostings', () => {
     });
   });
 
-  it.each(['-5000', '0', '', 'abc', '+5000', '5000.'])(
-    'refuses an income amount of "%s"',
-    (amount) => {
-      expect(
-        compileRecurringPostings([
-          row('Income:Salary', amount),
-          row('Assets:Bank'),
-        ])
-      ).toEqual({ ok: false, error: 'Enter the income as a positive amount.' });
-    }
-  );
-
-  it('refuses an income entry with no account to be paid into', () => {
-    expect(
-      compileRecurringPostings([row('Income:Salary', '5000'), row('')])
-    ).toEqual({ ok: false, error: 'Pick the account it is paid into.' });
+  it('lets part of a salary go to a second account', () => {
+    const compiled = compileRecurringPostings([
+      row('Income:Salary', '5000'),
+      row('Assets:Bank'),
+      row('Assets:Savings', '1000'),
+    ]);
+    expect(compiled.ok && compiled.postings).toEqual([
+      { account: 'Income:Salary', amount: '-5000', currency: 'USD' },
+      { account: 'Assets:Bank', amount: '', currency: '' },
+      { account: 'Assets:Savings', amount: '1000', currency: 'USD' },
+    ]);
   });
 
-  it('refuses a deduction left where the account paid into was', () => {
-    // What removing the Assets:Bank line of a three-line salary leaves.
-    expect(
-      compileRecurringPostings([
-        row('Income:Salary', '5000'),
-        row('Expenses:Tax', '1000'),
-      ])
-    ).toEqual({ ok: false, error: 'Pick the account it is paid into.' });
+  it('saves no paid-into line when the deductions take the whole income', () => {
+    const compiled = compileRecurringPostings([
+      row('Income:Salary', '5000'),
+      row('Assets:Bank'),
+      row('Expenses:Tax', '5000'),
+    ]);
+    expect(compiled.ok && compiled.postings).toEqual([
+      { account: 'Income:Salary', amount: '-5000', currency: 'USD' },
+      { account: 'Expenses:Tax', amount: '5000', currency: 'USD' },
+    ]);
   });
 
-  it.each(['', '-1000'])('refuses a deduction of "%s", by name', (amount) => {
-    expect(
-      compileRecurringPostings([
-        row('Income:Salary', '5000'),
-        row('Assets:Bank'),
-        row('Expenses:Tax', amount),
-      ])
-    ).toEqual({
-      ok: false,
-      error: 'Enter a positive amount for Expenses:Tax, or remove the line.',
-    });
+  it('leaves ledger one balancing line for a deduction in another currency', () => {
+    const compiled = compileRecurringPostings([
+      row('Income:Salary', '5000'),
+      row('Assets:Bank'),
+      row('Expenses:Tax', '100', 'EUR'),
+    ]);
+    expect(compiled.ok && compiled.postings).toEqual([
+      { account: 'Income:Salary', amount: '-5000', currency: 'USD' },
+      { account: 'Assets:Bank', amount: '', currency: '' },
+      { account: 'Expenses:Tax', amount: '100', currency: 'EUR' },
+    ]);
   });
 
   it('books the income in its own currency', () => {
@@ -119,7 +122,7 @@ describe('compileRecurringPostings', () => {
       compileRecurringPostings([
         row(' Expenses:Rent ', ' 900 '),
         row('Assets:Bank', '', ''),
-        row('', '5'),
+        row('', ''),
       ])
     ).toEqual({
       ok: true,
@@ -147,34 +150,123 @@ describe('compileRecurringPostings', () => {
     });
   });
 
-  it.each(['-900', '0', ''])('refuses a bill amount of "%s"', (amount) => {
-    expect(
-      compileRecurringPostings([
-        row('Expenses:Rent', amount),
-        row('Assets:Bank'),
-      ])
-    ).toEqual({ ok: false, error: 'Enter the amount as a positive number.' });
+  // Both kinds share the check, so one table holds every amount it refuses.
+  describe.each([
+    [
+      'Income:Salary',
+      'Enter the income as a number like 5000 or 5000.00, with no sign.',
+    ],
+    [
+      'Expenses:Rent',
+      'Enter the amount as a number like 500 or 500.00, with no sign.',
+    ],
+  ])('an amount on %s', (account, error) => {
+    it.each(['-900', '0', '', 'abc', '+900', '900.', '.5'])(
+      'is refused as "%s"',
+      (amount) => {
+        expect(
+          compileRecurringPostings([row(account, amount), row('Assets:Bank')])
+        ).toEqual({ ok: false, error });
+      }
+    );
   });
 
-  it('refuses a negative amount on a line added to a bill', () => {
-    // A bill split across two paying accounts is not typed with a minus.
+  it('refuses an income entry with no account to be paid into', () => {
     expect(
-      compileRecurringPostings([
-        row('Expenses:Rent', '900'),
-        row('Assets:Bank'),
-        row('Assets:Cash', '-200'),
-      ])
+      compileRecurringPostings([row('Income:Salary', '5000'), row('')])
     ).toEqual({
       ok: false,
-      error: 'Enter a positive amount for Assets:Cash, or remove the line.',
+      error: 'Pick the account it is paid into, on the second line.',
     });
   });
 
   it('refuses a bill with nothing to pay it', () => {
     expect(
       compileRecurringPostings([row('Expenses:Rent', '900'), row('')])
-    ).toEqual({ ok: false, error: 'Pick the account it is paid from.' });
+    ).toEqual({
+      ok: false,
+      error: 'Pick the account it is paid from, on the second line.',
+    });
   });
+
+  it('refuses a deduction left where the account paid into was', () => {
+    // What removing the Assets:Bank line of a three-line salary leaves.
+    expect(
+      compileRecurringPostings([
+        row('Income:Salary', '5000'),
+        row('Expenses:Tax', '1000'),
+      ])
+    ).toEqual({
+      ok: false,
+      error: 'Pick the account it is paid into, on the second line.',
+    });
+  });
+
+  // A second paying account, however it is typed: under Assets or
+  // Liabilities, or with a minus on an account the form cannot classify.
+  it.each([
+    ['Assets:Cash', '-200'],
+    ['Assets:Cash', '200'],
+    ['Liabilities:Card', '200'],
+    ['Wallet:Cash', '-200'],
+  ])(
+    'tells a bill split with %s %s where a split can be entered',
+    (account, amount) => {
+      expect(
+        compileRecurringPostings([
+          row('Expenses:Rent', '900'),
+          row('Assets:Bank'),
+          row(account, amount),
+        ])
+      ).toEqual({ ok: false, error: ONE_PAYING_ACCOUNT });
+    }
+  );
+
+  it.each(['', '-1000'])('refuses a deduction of "%s", by name', (amount) => {
+    expect(
+      compileRecurringPostings([
+        row('Income:Salary', '5000'),
+        row('Assets:Bank'),
+        row('Expenses:Tax', amount),
+      ])
+    ).toEqual({
+      ok: false,
+      error:
+        'Enter an amount for Expenses:Tax as a number like 500, with no sign, or remove the line.',
+    });
+  });
+
+  it('refuses an amount on an added line that has no account', () => {
+    // A name typed into the picker and not picked leaves the line like this.
+    expect(
+      compileRecurringPostings([
+        row('Income:Salary', '5000'),
+        row('Assets:Bank'),
+        row('', '1000'),
+      ])
+    ).toEqual({
+      ok: false,
+      error:
+        'Pick an account for the 1000 on the added line, or remove the line.',
+    });
+  });
+
+  it.each(['Income:Salary', 'Expenses:Rent'])(
+    'refuses an income account on a line added to %s',
+    (account) => {
+      expect(
+        compileRecurringPostings([
+          row(account, '900'),
+          row('Assets:Bank'),
+          row('Income:Bonus', '500'),
+        ])
+      ).toEqual({
+        ok: false,
+        error:
+          'Income:Bonus is an income account: save it as a recurring entry of its own.',
+      });
+    }
+  );
 
   it('saves an entry under any other account as typed', () => {
     expect(
@@ -215,6 +307,25 @@ describe('isAmountDerived', () => {
   });
 });
 
+describe('what the form says about its lines', () => {
+  it('names the second line by its side and marks every example as one', () => {
+    expect(accountPlaceholder(null, 0)).toBe('e.g. Netflix or Salary');
+    expect(accountPlaceholder('expense', 1)).toBe('Paid from, e.g. Checking');
+    expect(accountPlaceholder('income', 1)).toBe('Paid into, e.g. Checking');
+    expect(accountPlaceholder(null, 1)).toBe('Paid from, e.g. Checking');
+    expect(accountPlaceholder('expense', 2)).toBe(
+      'Also paid for, e.g. Parking'
+    );
+    expect(accountPlaceholder('income', 3)).toBe('Deduction, e.g. Tax');
+  });
+
+  it('asks for a blank amount only where the form does not work one out', () => {
+    expect(entryHint('expense')).toContain('paid from the second account');
+    expect(entryHint('income')).toContain('lands in the second account');
+    expect(entryHint(null)).toContain('Leave one amount blank');
+  });
+});
+
 describe('buildRecurringDraft', () => {
   const schedule = { unit: 'month', count: '2', anchor: '2026-01-05' } as const;
 
@@ -239,65 +350,133 @@ describe('buildRecurringDraft', () => {
       row('Income:Salary', '-5000'),
       row('Assets:Bank'),
     ]);
-    expect(error).toBe('Enter the income as a positive amount.');
+    expect(error).toBe(
+      'Enter the income as a number like 5000 or 5000.00, with no sign.'
+    );
     expect(JSON.parse(draft).postings).toEqual([]);
+  });
+
+  it('refuses a budget for anything but spending, in its own words', () => {
+    const lines = [row('Income:Salary', '500'), row('Assets:Bank')];
+    expect(buildRecurringDraft(schedule, '', lines).error).toBeNull();
+    const budget = buildRecurringDraft(schedule, '', lines, { budget: true });
+    expect(budget.error).toBe(
+      'A budget is for spending: pick an account under Expenses.'
+    );
+    expect(JSON.parse(budget.draft).postings).toEqual([]);
+    // Nothing picked yet is not a wrong pick.
+    expect(
+      buildRecurringDraft(schedule, '', [row(''), row('Assets:Bank')], {
+        budget: true,
+      }).error
+    ).toBeNull();
   });
 });
 
-// What ledger makes of an entry the form compiled, once it is in a journal
-// that already has several commodities and an aliased one.
+// What ledger makes of what the form saves, in a journal that already has
+// several commodities and an aliased one. Each entry is written as the app
+// writes it: the `~` block through formatRecurring, and beside it the
+// occurrence the app posts from that block, the same postings under a date.
 describe('compiled entries in a journal with several commodities', () => {
-  const booked = async (date: string, rows: PostingRow[]) => {
+  const compiledPostings = (rows: PostingRow[]) => {
     const compiled = compileRecurringPostings(rows);
     if (!compiled.ok) throw new Error(compiled.error);
-    const transaction = [
+    return compiled.postings;
+  };
+  const written = (date: string, rows: PostingRow[], budget = false) => {
+    const postings = compiledPostings(rows);
+    return [
+      formatRecurring({ period: 'Monthly', budget, postings }),
+      '',
       `${date} Recurring`,
-      // As the app writes a posting to the journal.
-      ...compiled.postings.map(formatPosting),
+      ...postings.map(formatPosting),
+      '',
     ].join('\n');
-    const stdout = await withLedgerJournal(
-      `${SEVERAL_COMMODITIES_JOURNAL}\n${transaction}\n`,
-      (run) =>
-        run([
-          'register',
-          '--begin',
-          date,
-          '--format',
-          '%(account) %(quantity(scrub(amount))) %(commodity(scrub(amount)))\n',
-        ])
-    );
-    return stdout.trim().split('\n');
   };
 
-  it('books a salary of 5000 typed in Kirt as KIRT, out of Income and into the bank', async () => {
-    expect(
-      await booked('2026-02-01', [
-        row('Income:Salary', '5000', 'Kirt'),
+  it('books a salary, a salary with tax and a bill as typed, signs worked out', async () => {
+    const journal = [
+      SEVERAL_COMMODITIES_JOURNAL,
+      written('2026-02-01', [
+        row('Income:Salary', '5000', 'KIRT'),
         row('Assets:Bank', '', ''),
-      ])
-    ).toEqual(['Income:Salary -5000 KIRT', 'Assets:Bank 5000 KIRT']);
-  });
-
-  it('lets ledger work out what a salary leaves after tax, in EUR', async () => {
-    expect(
-      await booked('2026-02-01', [
+      ]),
+      written('2026-02-02', [
         row('Income:Salary', '5000', 'EUR'),
         row('Assets:Bank'),
         row('Expenses:Tax', '1000', 'EUR'),
+      ]),
+      written('2026-02-03', [
+        row('Expenses:Rent', '900'),
+        row('Assets:Bank', '', ''),
+      ]),
+    ].join('\n');
+
+    const [register, bank] = await withLedgerJournal(journal, (run) =>
+      Promise.all([
+        run([
+          'register',
+          '--begin',
+          '2026-02-01',
+          '--format',
+          '%(account) %(quantity(scrub(amount))) %(commodity(scrub(amount)))\n',
+        ]),
+        // The journal's own postings take part here: 10000 KIRT to open, a
+        // lunch of 5 booked under the alias `Kirt`, and the salary.
+        run([
+          'balance',
+          'Assets:Bank',
+          '--limit',
+          'commodity == "KIRT"',
+          '--format',
+          '%(quantity(scrub(display_total))) %(commodity(scrub(display_total)))\n',
+        ]),
       ])
-    ).toEqual([
+    );
+
+    expect(register.trim().split('\n')).toEqual([
+      'Income:Salary -5000 KIRT',
+      'Assets:Bank 5000 KIRT',
       'Income:Salary -5000 EUR',
       'Assets:Bank 4000 EUR',
       'Expenses:Tax 1000 EUR',
+      'Expenses:Rent 900 USD',
+      'Assets:Bank -900 USD',
     ]);
+    expect(bank.trim().split('\n')[0]).toBe('14995 KIRT');
   });
 
-  it('books a bill of 900 USD out of the account that pays', async () => {
-    expect(
-      await booked('2026-02-01', [
-        row('Expenses:Rent', '900'),
-        row('Assets:Bank', '', ''),
-      ])
-    ).toEqual(['Expenses:Rent 900 USD', 'Assets:Bank -900 USD']);
+  it('budgets against a line saved with its paying side worked out', async () => {
+    const journal = [
+      SEVERAL_COMMODITIES_JOURNAL,
+      formatRecurring({
+        period: 'Monthly',
+        budget: true,
+        postings: compiledPostings([
+          row('Expenses:Food', '500'),
+          row('Assets:Bank', '', ''),
+        ]),
+      }),
+      '',
+      '2026-02-10 Groceries',
+      '    Expenses:Food    120 USD',
+      '    Assets:Bank',
+      '',
+    ].join('\n');
+
+    const stdout = await withLedgerJournal(journal, (run) =>
+      run(['budget', '^Expenses', '--period', '2026/02', '--flat'])
+    );
+
+    expect(stdout.trim().split(/\s+/)).toEqual([
+      '120',
+      'USD',
+      '500',
+      'USD',
+      '-380',
+      'USD',
+      '24%',
+      'Expenses:Food',
+    ]);
   });
 });

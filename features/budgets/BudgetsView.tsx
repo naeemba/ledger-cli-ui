@@ -10,17 +10,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { TableScroll } from '@/components/ui/table';
+import RecurringPostingLine from '@/features/recurring/RecurringPostingLine';
 import {
-  buildRecurringDraft,
+  accountPlaceholder,
   type PostingRow,
 } from '@/features/recurring/recurringPostings';
-import AmountInput from '@/features/transactions/AmountInput';
-import {
-  AccountCombobox,
-  CurrencyCombobox,
-} from '@/features/transactions/entry/typeForms/fields';
-import { MONEY_ROLES } from '@/features/transactions/entry/types/accountRole';
-import { cn } from '@/lib/utils';
+import { useRecurringDraft } from '@/features/recurring/useRecurringDraft';
+import type { AccountRole } from '@/features/transactions/entry/types/accountRole';
+import type { ScheduleUnit } from '@/lib/journal/schedule';
 
 export type BudgetLineView = {
   uid?: string;
@@ -36,6 +33,8 @@ type Props = {
   baseCurrency: string;
   accounts: string[];
 };
+
+const BUDGET_ROLES: AccountRole[] = ['expense'];
 
 const emptyPosting = (currency: string): PostingRow => ({
   id: crypto.randomUUID(),
@@ -57,7 +56,7 @@ const BudgetsView = ({ report, lines, baseCurrency, accounts }: Props) => {
     FormData
   >(createBudgetAction, null);
 
-  const [unit, setUnit] = useState<'day' | 'week' | 'month' | 'year'>('month');
+  const [unit, setUnit] = useState<ScheduleUnit>('month');
   const [count, setCount] = useState('1');
   const [anchor, setAnchor] = useState(() =>
     new Date().toISOString().slice(0, 10)
@@ -87,20 +86,18 @@ const BudgetsView = ({ report, lines, baseCurrency, accounts }: Props) => {
     });
   };
 
-  // Why the last save was stopped, until the lines change.
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const updatePosting = (i: number, patch: Partial<PostingRow>) => {
-    setSaveError(null);
-    setPostings((ps) => ps.map((p, j) => (j === i ? { ...p, ...patch } : p)));
-  };
-
   // A budget line is a recurring bill: the allowance is typed positive and
   // the account that pays takes the other side.
-  const { draft, error } = buildRecurringDraft(
+  const { draft, saveError, clearSaveError, onSubmit } = useRecurringDraft(
     { unit, count, anchor },
     note,
-    postings
+    postings,
+    { budget: true }
   );
+  const updatePosting = (i: number, patch: Partial<PostingRow>) => {
+    clearSaveError();
+    setPostings((ps) => ps.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+  };
 
   const accountsWithBudgetLines = new Set(
     lines.map((line) => line.postings[0]?.account)
@@ -112,10 +109,7 @@ const BudgetsView = ({ report, lines, baseCurrency, accounts }: Props) => {
   const form = (
     <form
       action={formAction}
-      onSubmit={(event) => {
-        setSaveError(error);
-        if (error) event.preventDefault();
-      }}
+      onSubmit={onSubmit}
       className="space-y-4 rounded-lg border p-4"
     >
       <input type="hidden" name="draft" value={draft} />
@@ -137,9 +131,7 @@ const BudgetsView = ({ report, lines, baseCurrency, accounts }: Props) => {
             <select
               id="budget-unit"
               value={unit}
-              onChange={(e) =>
-                setUnit(e.target.value as 'day' | 'week' | 'month' | 'year')
-              }
+              onChange={(e) => setUnit(e.target.value as ScheduleUnit)}
               className="border-input bg-background rounded-md border px-3 py-2 text-sm"
             >
               <option value="day">Day(s)</option>
@@ -173,66 +165,24 @@ const BudgetsView = ({ report, lines, baseCurrency, accounts }: Props) => {
       </div>
 
       <div className="space-y-2">
-        {postings.map((p, i) => {
-          // The allowance is the first line; the second is what pays, and
-          // its amount is worked out.
-          const amountDerived = i === 1;
-          return (
-            <div
-              key={p.id ?? i}
-              className="flex flex-col gap-2 rounded-lg border p-2 sm:flex-row sm:items-end sm:rounded-none sm:border-0 sm:p-0"
-            >
-              <div className="flex-2 space-y-1 sm:flex-1">
-                {i === 0 && <Label htmlFor="budget-account-0">Account</Label>}
-                {/* The allowance is for spending; the other line is what pays. */}
-                <AccountCombobox
-                  id={`budget-account-${i}`}
-                  role={i === 0 ? 'expense' : MONEY_ROLES}
-                  accounts={accounts}
-                  value={p.account}
-                  onChange={(account) => updatePosting(i, { account })}
-                  placeholder={i === 0 ? 'Groceries' : 'Checking'}
-                />
-              </div>
-              <div className="flex items-end gap-2 sm:contents">
-                <div className="w-32 space-y-1">
-                  {i === 0 && (
-                    <Label htmlFor={`budget-amount-${i}`}>Amount</Label>
-                  )}
-                  <AmountInput
-                    id={`budget-amount-${i}`}
-                    value={amountDerived ? '' : p.amount}
-                    onChange={(amount) => updatePosting(i, { amount })}
-                    placeholder={amountDerived ? 'Worked out' : '500.00'}
-                    disabled={amountDerived}
-                  />
-                </div>
-                {/* Empty on a worked-out line: kept from `sm` up, where it
-                  holds the column, and dropped on a phone. */}
-                <div
-                  className={cn(
-                    'w-24 space-y-1',
-                    amountDerived && 'hidden sm:block'
-                  )}
-                >
-                  {i === 0 && (
-                    <Label htmlFor={`budget-currency-${i}`}>Currency</Label>
-                  )}
-                  {/* The picker uppercases a typed code: ledger reads `usd`
-                    and `USD` as two commodities. A worked-out amount is in
-                    the allowance's currency, so there is none to pick. */}
-                  {!amountDerived && (
-                    <CurrencyCombobox
-                      id={`budget-currency-${i}`}
-                      value={p.currency}
-                      onChange={(currency) => updatePosting(i, { currency })}
-                    />
-                  )}
-                </div>
-              </div>
-            </div>
-          );
-        })}
+        {/* The allowance is for spending; the second line is what pays,
+            and its amount is worked out. */}
+        {postings.map((p, i) => (
+          <RecurringPostingLine
+            key={p.id ?? i}
+            idPrefix="budget"
+            index={i}
+            posting={p}
+            accounts={accounts}
+            entryRoles={BUDGET_ROLES}
+            accountPlaceholder={
+              i === 0 ? 'e.g. Groceries' : accountPlaceholder('expense', i)
+            }
+            amountPlaceholder="500.00"
+            amountDerived={i === 1}
+            onChange={(patch) => updatePosting(i, patch)}
+          />
+        ))}
         <p className="text-muted-foreground text-xs">
           Type the allowance: the second account is what pays for it.
         </p>
@@ -253,7 +203,9 @@ const BudgetsView = ({ report, lines, baseCurrency, accounts }: Props) => {
             {field}: {message}
           </p>
         ))}
-      {state?.ok && <p className="text-sm text-green-600">Budget saved.</p>}
+      {state?.ok && !saveError && (
+        <p className="text-sm text-green-600">Budget saved.</p>
+      )}
 
       <Button type="submit" disabled={isPending}>
         {isPending ? 'Saving…' : 'Save budget'}

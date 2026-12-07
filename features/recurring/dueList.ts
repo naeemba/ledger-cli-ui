@@ -1,3 +1,5 @@
+import { classifyAccount } from '@/features/transactions/entry/types/accountRole';
+import { absAmount } from '@/features/transactions/entry/types/amount';
 import type { ParsedRecurring } from '@/lib/journal/recurring';
 import {
   parseSchedule,
@@ -65,4 +67,21 @@ export const buildDueList = (
   upcoming.sort((a, b) => a.date.localeCompare(b.date));
 
   return { due, upcoming, unsupported };
+};
+
+/**
+ * The amount an occurrence is listed with: its first posting that has one,
+ * which is what the entry is for. An income is booked negative; in a list it
+ * is money coming, so it is shown without the sign the form never asked for.
+ */
+export const occurrenceAmount = (
+  occurrence: Pick<RecurringOccurrenceView, 'postings'>
+): string => {
+  const posting = occurrence.postings.find((p) => p.amount.trim() !== '');
+  if (!posting) return '';
+  const amount =
+    classifyAccount(posting.account) === 'income'
+      ? absAmount(posting.amount)
+      : posting.amount;
+  return `${posting.currency} ${amount}`;
 };
