@@ -2,6 +2,7 @@
 
 import { ChevronsUpDown } from 'lucide-react';
 import * as React from 'react';
+import { hasOption } from './hasOption';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -54,7 +55,7 @@ const Combobox = ({
   };
 
   const trimmed = search.trim();
-  const hasExactMatch = options.some((o) => o === trimmed);
+  const hasExactMatch = hasOption(options, trimmed);
 
   const trigger = (
     <Button

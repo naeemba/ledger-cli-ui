@@ -179,15 +179,28 @@ describe('notebook ledger queries', () => {
         'Expenses:Food:Groceries',
         'Expenses:Fees',
       ]);
-      expect(lastPaidFrom(await run(expenseHistoryArgs(true)))).toBe(
-        'Liabilities:Card'
-      );
+      expect(lastPaidFrom(await run(expenseHistoryArgs(true)))).toEqual({
+        account: 'Liabilities:Card',
+        // The groceries were written in IRR with the card's amount left out.
+        commodity: 'IRR',
+      });
     }));
 
   it('never defaults to a debt account someone else paid from', () => {
     const history = ['Assets:Bank', 'Liabilities:Payable:Sara'].join('\n');
-    expect(lastPaidFrom(history)).toBe('Assets:Bank');
+    expect(lastPaidFrom(history).account).toBe('Assets:Bank');
   });
+
+  it('reads a quoted commodity without its quotes', () =>
+    withLedgerJournal(
+      '2026/12/01 bazaar\n    Expenses:Food   10 "KIRT2"\n    Assets:Cash\n',
+      async (run) => {
+        expect(lastPaidFrom(await run(expenseHistoryArgs(true)))).toEqual({
+          account: 'Assets:Cash',
+          commodity: 'KIRT2',
+        });
+      }
+    ));
 
   describe('chips', () => {
     const eight = Array.from({ length: 8 }, (_, index) => `Expenses:C${index}`);
@@ -213,7 +226,7 @@ describe('notebook ledger queries', () => {
   });
 
   it('reads no last account from a journal with no expenses', () => {
-    expect(lastPaidFrom('')).toBe('');
+    expect(lastPaidFrom('')).toEqual({ account: '', commodity: '' });
     expect(recentCategories('', 8)).toEqual([]);
   });
 });

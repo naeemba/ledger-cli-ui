@@ -1,3 +1,4 @@
+import { symbolMatches } from './symbolMatches';
 import type { CommoditySuggestion } from './types';
 import { classifyCommodity } from '@/lib/prices/classify';
 import type { CoinSearchHit } from '@/lib/prices/coingecko/coinCache';
@@ -45,7 +46,7 @@ export const buildCommoditySuggestions = ({
   // so selecting one never clobbers a hand-set kind.
   for (const symbol of journal) {
     const key = symbol.toUpperCase();
-    if (trimmed && !key.includes(upper)) continue;
+    if (!symbolMatches(symbol, trimmed)) continue;
     if (seen.has(key)) continue;
     seen.add(key);
     const mapping = mappings.get(symbol);
