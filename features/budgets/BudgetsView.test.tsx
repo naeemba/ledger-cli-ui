@@ -115,7 +115,7 @@ describe('BudgetsView', () => {
     expect(paidFrom?.freeTextValue?.('Blubank')).toBe('Assets:Blubank');
   });
 
-  it('labels each currency picker by its line', () => {
+  it('takes an amount and a currency on the allowance line only', () => {
     currencyPickers.length = 0;
     const markup = html(
       <BudgetsView
@@ -126,10 +126,11 @@ describe('BudgetsView', () => {
       />
     );
 
+    // The paying line's amount is worked out, in the allowance's currency.
     expect(currencyPickers.map((picker) => picker.id)).toEqual([
       'budget-currency-0',
-      'budget-currency-1',
     ]);
     expect(markup).toContain('for="budget-currency-0"');
+    expect(markup).toContain('placeholder="Worked out"');
   });
 });

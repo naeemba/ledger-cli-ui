@@ -22,8 +22,8 @@ type Props = {
   accounts: string[];
   removable: boolean;
   /**
-   * The line's amount is worked out, not typed: the account an income entry
-   * is paid into takes what the income leaves.
+   * The line's amount is worked out, not typed: the other side of a bill or
+   * a salary takes what the entry line leaves.
    */
   amountDerived?: boolean;
   onChange: (patch: Partial<PostingRow>) => void;
@@ -32,8 +32,8 @@ type Props = {
 
 // The first line is what the entry is for: a bill, or the income a salary
 // lands under. The second is the other side: what pays the bill, or what the
-// salary is paid into. A line added after those can be anything, so a name
-// typed there is kept as typed.
+// salary is paid into. A line added after those can be any account the
+// journal has.
 const ENTRY_ROLES: AccountRole[] = ['expense', 'income'];
 const roleOfLine = (index: number): AccountRole | AccountRole[] =>
   index === 0 ? ENTRY_ROLES : index === 1 ? MONEY_ROLES : ALL_ROLES;
@@ -53,14 +53,14 @@ const RecurringPostingLine = ({
       <AccountCombobox
         id={`recurring-account-${index}`}
         role={roleOfLine(index)}
-        // A bare name on the entry line is a bill, not income.
-        createUnder={index === 0 ? 'expense' : undefined}
+        // A bare name on the entry line is a bill, not income; one on a line
+        // added after the first two is one more thing paid for, or a
+        // deduction. Neither is left as a top-level account.
+        createUnder={index === 1 ? undefined : 'expense'}
         accounts={accounts}
         value={posting.account}
         onChange={(account) => onChange({ account })}
-        placeholder={
-          index === 0 ? 'Expenses:Subscriptions:Netflix' : 'Assets:Checking'
-        }
+        placeholder={index === 0 ? 'Netflix' : index === 1 ? 'Checking' : 'Tax'}
       />
     </div>
     <div className="flex items-end gap-2 sm:contents">
@@ -84,7 +84,7 @@ const RecurringPostingLine = ({
         )}
         {/* The picker uppercases a typed code: ledger reads `usd` and
               `USD` as two commodities. A worked-out amount is in the
-              income's currency, so there is none to pick. */}
+              entry's currency, so there is none to pick. */}
         {!amountDerived && (
           <CurrencyCombobox
             id={`recurring-currency-${index}`}

@@ -10,6 +10,7 @@ import { symbolMatches } from '@/features/currencies/actions/symbolMatches';
 import type { CommoditySuggestion } from '@/features/currencies/actions/types';
 import { parseCommodityList } from '@/lib/settings/parseCommodityList';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { SEVERAL_COMMODITIES_JOURNAL } from '@/lib/test-utils/severalCommoditiesJournal';
 
 const journal: CommoditySuggestion[] = ['USD', 'BTC', 'KIRT', 'USDT'].map(
   (symbol) => ({
@@ -86,24 +87,13 @@ describe('offersFreeText', () => {
     expect(offersFreeText(journal, '  ')).toBe(false);
   });
 
-  it('never offers kirt or Kirt as new beside a journal KIRT aliased to Kirt', async () => {
-    const stdout = await withLedgerJournal(
-      `commodity KIRT
-    alias Kirt
-
-2026-01-01 Opening
-    Assets:Bank    100 KIRT
-    Equity:Opening
-
-2026-01-02 Lunch
-    Expenses:Food    5 Kirt
-    Assets:Bank
-`,
-      (run) => run(['commodities'])
+  it('never offers a currency the journal has as new, an aliased one included', async () => {
+    const stdout = await withLedgerJournal(SEVERAL_COMMODITIES_JOURNAL, (run) =>
+      run(['commodities'])
     );
     // ledger folds the alias into the commodity it names. Without the alias
     // it lists `Kirt` beside `KIRT`.
-    expect(stdout.trim()).toBe('KIRT');
+    expect(stdout.trim().split('\n')).toEqual(['BTC', 'EUR', 'KIRT', 'USD']);
     // What the picker holds once it has opened: the journal's own rows.
     const rows = buildCommoditySuggestions({
       query: '',
@@ -114,10 +104,13 @@ describe('offersFreeText', () => {
       coinHits: [],
     });
 
-    expect(symbols(rows)).toEqual(['USD', 'KIRT']);
+    expect(symbols(rows)).toEqual(['USD', 'BTC', 'EUR', 'KIRT']);
     for (const typed of ['kirt', 'Kirt', 'KIRT']) {
       expect(offersFreeText(rows, typed)).toBe(false);
       expect(symbols(narrowSuggestions(rows, typed))).toEqual(['KIRT']);
     }
+    expect(offersFreeText(rows, 'eur')).toBe(false);
+    expect(offersFreeText(rows, 'Btc')).toBe(false);
+    expect(offersFreeText(rows, 'gbp')).toBe(true);
   });
 });

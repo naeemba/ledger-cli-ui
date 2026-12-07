@@ -10,19 +10,17 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { TableScroll } from '@/components/ui/table';
+import {
+  buildRecurringDraft,
+  type PostingRow,
+} from '@/features/recurring/recurringPostings';
 import AmountInput from '@/features/transactions/AmountInput';
 import {
   AccountCombobox,
   CurrencyCombobox,
 } from '@/features/transactions/entry/typeForms/fields';
 import { MONEY_ROLES } from '@/features/transactions/entry/types/accountRole';
-
-type PostingRow = {
-  id?: string;
-  account: string;
-  amount: string;
-  currency: string;
-};
+import { cn } from '@/lib/utils';
 
 export type BudgetLineView = {
   uid?: string;
@@ -89,20 +87,20 @@ const BudgetsView = ({ report, lines, baseCurrency, accounts }: Props) => {
     });
   };
 
-  const updatePosting = (i: number, patch: Partial<PostingRow>) =>
+  // Why the last save was stopped, until the lines change.
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const updatePosting = (i: number, patch: Partial<PostingRow>) => {
+    setSaveError(null);
     setPostings((ps) => ps.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+  };
 
-  const draft = JSON.stringify({
-    schedule: { unit, count: Number(count), anchor },
-    note: note.trim() || undefined,
-    postings: postings
-      .filter((p) => p.account.trim())
-      .map((p) => ({
-        account: p.account.trim(),
-        amount: p.amount.trim(),
-        currency: p.amount.trim() ? p.currency.trim() : '',
-      })),
-  });
+  // A budget line is a recurring bill: the allowance is typed positive and
+  // the account that pays takes the other side.
+  const { draft, error } = buildRecurringDraft(
+    { unit, count, anchor },
+    note,
+    postings
+  );
 
   const accountsWithBudgetLines = new Set(
     lines.map((line) => line.postings[0]?.account)
@@ -112,7 +110,14 @@ const BudgetsView = ({ report, lines, baseCurrency, accounts }: Props) => {
   );
 
   const form = (
-    <form action={formAction} className="space-y-4 rounded-lg border p-4">
+    <form
+      action={formAction}
+      onSubmit={(event) => {
+        setSaveError(error);
+        if (error) event.preventDefault();
+      }}
+      className="space-y-4 rounded-lg border p-4"
+    >
       <input type="hidden" name="draft" value={draft} />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -168,55 +173,76 @@ const BudgetsView = ({ report, lines, baseCurrency, accounts }: Props) => {
       </div>
 
       <div className="space-y-2">
-        {postings.map((p, i) => (
-          <div
-            key={p.id ?? i}
-            className="flex flex-col gap-2 rounded-lg border p-2 sm:flex-row sm:items-end sm:rounded-none sm:border-0 sm:p-0"
-          >
-            <div className="flex-2 space-y-1 sm:flex-1">
-              {i === 0 && <Label htmlFor="budget-account-0">Account</Label>}
-              {/* The allowance is for spending; the other line is what pays. */}
-              <AccountCombobox
-                id={`budget-account-${i}`}
-                role={i === 0 ? 'expense' : MONEY_ROLES}
-                accounts={accounts}
-                value={p.account}
-                onChange={(account) => updatePosting(i, { account })}
-                placeholder={i === 0 ? 'Expenses:Groceries' : 'Assets:Checking'}
-              />
-            </div>
-            <div className="flex items-end gap-2 sm:contents">
-              <div className="w-32 space-y-1">
-                {i === 0 && (
-                  <Label htmlFor={`budget-amount-${i}`}>Amount</Label>
-                )}
-                <AmountInput
-                  id={`budget-amount-${i}`}
-                  value={p.amount}
-                  onChange={(amount) => updatePosting(i, { amount })}
-                  placeholder="500.00"
+        {postings.map((p, i) => {
+          // The allowance is the first line; the second is what pays, and
+          // its amount is worked out.
+          const amountDerived = i === 1;
+          return (
+            <div
+              key={p.id ?? i}
+              className="flex flex-col gap-2 rounded-lg border p-2 sm:flex-row sm:items-end sm:rounded-none sm:border-0 sm:p-0"
+            >
+              <div className="flex-2 space-y-1 sm:flex-1">
+                {i === 0 && <Label htmlFor="budget-account-0">Account</Label>}
+                {/* The allowance is for spending; the other line is what pays. */}
+                <AccountCombobox
+                  id={`budget-account-${i}`}
+                  role={i === 0 ? 'expense' : MONEY_ROLES}
+                  accounts={accounts}
+                  value={p.account}
+                  onChange={(account) => updatePosting(i, { account })}
+                  placeholder={i === 0 ? 'Groceries' : 'Checking'}
                 />
               </div>
-              <div className="w-24 space-y-1">
-                {i === 0 && (
-                  <Label htmlFor={`budget-currency-${i}`}>Currency</Label>
-                )}
-                {/* The picker uppercases a typed code: ledger reads `usd`
-                    and `USD` as two commodities. */}
-                <CurrencyCombobox
-                  id={`budget-currency-${i}`}
-                  value={p.currency}
-                  onChange={(currency) => updatePosting(i, { currency })}
-                />
+              <div className="flex items-end gap-2 sm:contents">
+                <div className="w-32 space-y-1">
+                  {i === 0 && (
+                    <Label htmlFor={`budget-amount-${i}`}>Amount</Label>
+                  )}
+                  <AmountInput
+                    id={`budget-amount-${i}`}
+                    value={amountDerived ? '' : p.amount}
+                    onChange={(amount) => updatePosting(i, { amount })}
+                    placeholder={amountDerived ? 'Worked out' : '500.00'}
+                    disabled={amountDerived}
+                  />
+                </div>
+                {/* Empty on a worked-out line: kept from `sm` up, where it
+                  holds the column, and dropped on a phone. */}
+                <div
+                  className={cn(
+                    'w-24 space-y-1',
+                    amountDerived && 'hidden sm:block'
+                  )}
+                >
+                  {i === 0 && (
+                    <Label htmlFor={`budget-currency-${i}`}>Currency</Label>
+                  )}
+                  {/* The picker uppercases a typed code: ledger reads `usd`
+                    and `USD` as two commodities. A worked-out amount is in
+                    the allowance's currency, so there is none to pick. */}
+                  {!amountDerived && (
+                    <CurrencyCombobox
+                      id={`budget-currency-${i}`}
+                      value={p.currency}
+                      onChange={(currency) => updatePosting(i, { currency })}
+                    />
+                  )}
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
         <p className="text-muted-foreground text-xs">
-          Leave the second amount blank to auto-balance, just like a normal
-          transaction.
+          Type the allowance: the second account is what pays for it.
         </p>
       </div>
+
+      {saveError && (
+        <p role="alert" className="text-destructive text-sm">
+          {saveError}
+        </p>
+      )}
 
       {state?.formError && (
         <p className="text-destructive text-sm">{state.formError}</p>

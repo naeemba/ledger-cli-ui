@@ -9,7 +9,7 @@ import type { RecurringActionState } from './actions/types';
 import {
   buildRecurringDraft,
   isAmountDerived,
-  isIncomeEntry,
+  entryKind,
   type PostingRow,
 } from './recurringPostings';
 import { Button } from '@/components/ui/button';
@@ -31,6 +31,15 @@ type Props = {
   rows: RecurringRowView[];
   baseCurrency: string;
   accounts: string[];
+};
+
+const ENTRY_HINT = {
+  expense:
+    'Type the amount: it is paid from the account below. A line added after it is one more thing paid for.',
+  income:
+    'Type the income: it lands in the account below, less any line added after it.',
+  other:
+    'Leave one amount blank to auto-balance, just like a normal transaction.',
 };
 
 const emptyPosting = (currency: string): PostingRow => ({
@@ -177,9 +186,7 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
             Add posting
           </Button>
           <p className="text-muted-foreground text-xs">
-            {isIncomeEntry(postings)
-              ? 'Type the income as a positive amount: it lands in the account below, less any line added after it.'
-              : 'Leave one amount blank to auto-balance, just like a normal transaction.'}
+            {ENTRY_HINT[entryKind(postings) ?? 'other']}
           </p>
         </div>
 
