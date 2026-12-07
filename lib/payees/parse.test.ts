@@ -111,7 +111,7 @@ P 2026/12/06 17:10:00 EUR 1.20 USD
 P 2026/12/07 EUR 2 USD
 
 2026/01/05 Baker
-    Expenses:Food   EUR 5
+    Expenses:Food   EUR 20
     Assets:Cash
 
 2026/12/06 Grocer
@@ -127,11 +127,11 @@ P 2026/12/07 EUR 2 USD
       ])
     );
     expect(parsePayeeRows(rows)).toEqual([
+      { payee: 'Baker', total: 24 },
       { payee: 'Grocer', total: 12 },
-      { payee: 'Baker', total: 6 },
     ]);
     // No posting is in USD, so ledger prints it with no space.
-    expect(extractPeriodicTotal(periodic)).toBe('USD18');
+    expect(extractPeriodicTotal(periodic)).toBe('USD36');
   });
 
   it('counts a rate fetched later today when To is today', async () => {
