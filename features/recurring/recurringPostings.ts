@@ -82,6 +82,14 @@ export const entryHint = (rows: PostingRow[]): string => {
   return 'Leave one amount blank to auto-balance, just like a normal transaction.';
 };
 
+/** A line with nothing typed on it yet. */
+export const blankPosting = (currency: string): PostingRow => ({
+  id: crypto.randomUUID(),
+  account: '',
+  amount: '',
+  currency,
+});
+
 /** A saved entry's lines as its table row reads them. */
 export const postingsText = (postings: PostingRow[]): string =>
   postings
@@ -115,17 +123,10 @@ export const openingPostings = (
   accounts: string[],
   baseCurrency: string
 ): PostingRow[] => [
+  blankPosting(paidFrom.commodity || baseCurrency),
   {
-    id: crypto.randomUUID(),
-    account: '',
-    amount: '',
-    currency: paidFrom.commodity || baseCurrency,
-  },
-  {
-    id: crypto.randomUUID(),
+    ...blankPosting(''),
     account: paidFrom.account || firstMoneyAccount(accounts),
-    amount: '',
-    currency: '',
   },
 ];
 

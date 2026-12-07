@@ -8,6 +8,7 @@ import { deleteRecurringAction } from './actions/deleteRecurring';
 import type { RecurringActionState } from './actions/types';
 import {
   accountPlaceholder,
+  blankPosting,
   entryHint,
   entryKind,
   isAmountDerived,
@@ -42,13 +43,6 @@ type Props = {
   /** The account the newest expense was paid from, and its commodity. */
   paidFrom: PaidFrom;
 };
-
-const emptyPosting = (currency: string): PostingRow => ({
-  id: crypto.randomUUID(),
-  account: '',
-  amount: '',
-  currency,
-});
 
 const RecurringView = ({ rows, baseCurrency, accounts, paidFrom }: Props) => {
   const [state, formAction, isPending] = useActionState<
@@ -99,7 +93,7 @@ const RecurringView = ({ rows, baseCurrency, accounts, paidFrom }: Props) => {
       ps.map((p, j) => (j === i ? { ...p, ...patch } : p))
     );
   const addPosting = () =>
-    changePostings((ps) => [...ps, emptyPosting(baseCurrency)]);
+    changePostings((ps) => [...ps, blankPosting(baseCurrency)]);
   const removePosting = (i: number) =>
     changePostings((ps) => (ps.length > 2 ? ps.filter((_, j) => j !== i) : ps));
 
