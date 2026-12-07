@@ -7,7 +7,7 @@ import {
   BookmarkPlus,
   Copy,
 } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { toast } from 'sonner';
 import { deleteTransactionByUid } from './actions';
 import {
@@ -27,9 +27,19 @@ import { SaveAsTemplateDialog } from '@/features/templates/SaveAsTemplateButton'
 import type { TemplateDraft } from '@/lib/templates/schema';
 import { useRouter } from 'next/navigation';
 
-type Props = { uid: string; templateDraft?: TemplateDraft };
+type Props = {
+  uid: string;
+  /** Names the menu for a screen reader, beside every other row's. */
+  payee: string;
+  /**
+   * The row as it reads in the list, so the delete is confirmed against the
+   * entry and not only a payee several rows can share.
+   */
+  summary: ReactNode;
+  templateDraft?: TemplateDraft;
+};
 
-const RowActions = ({ uid, templateDraft }: Props) => {
+const RowActions = ({ uid, payee, summary, templateDraft }: Props) => {
   const router = useRouter();
   const [saveOpen, setSaveOpen] = useState(false);
 
@@ -45,7 +55,11 @@ const RowActions = ({ uid, templateDraft }: Props) => {
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <Button variant="ghost" size="icon-sm">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Actions for ${payee}`}
+            >
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           }
@@ -68,7 +82,14 @@ const RowActions = ({ uid, templateDraft }: Props) => {
           <DropdownMenuSeparator />
           <ConfirmDialog
             title="Delete transaction?"
-            description="This will permanently remove the transaction from the journal."
+            description={
+              <>
+                {summary}
+                <span className="mt-2 block">
+                  This will permanently remove it from the journal.
+                </span>
+              </>
+            }
             confirmLabel="Delete"
             variant="destructive"
             onConfirm={onDelete}

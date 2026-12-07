@@ -4,6 +4,7 @@ import { ArrowLeftRight, Trash2 } from 'lucide-react';
 import { useActionState, useState, useTransition } from 'react';
 import Combobox from '@/components/Combobox/Combobox';
 import CommodityCombobox from '@/components/CommodityCombobox';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -245,16 +246,22 @@ export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
                       1 {p.symbol} = {rateFormatter.format(p.price)} {p.quote}
                     </td>
                     <td className="text-right">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Delete ${p.symbol} rate`}
-                        disabled={isDeleting && deletingId === p.id}
-                        onClick={() => handleDelete(p.id)}
+                      <ConfirmDialog
+                        title="Delete this rate?"
+                        description={`1 ${p.symbol} = ${rateFormatter.format(p.price)} ${p.quote}, set ${formatWhen(new Date(p.pricedAt))}. Any value worked out with it will change.`}
+                        confirmLabel="Delete"
+                        onConfirm={() => handleDelete(p.id)}
                       >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Delete ${p.symbol} rate`}
+                          disabled={isDeleting && deletingId === p.id}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </ConfirmDialog>
                     </td>
                   </tr>
                 ))}

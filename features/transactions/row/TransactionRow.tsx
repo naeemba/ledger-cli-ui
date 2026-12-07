@@ -28,9 +28,26 @@ const payeeNode = (view: TransactionRowView) =>
     <span>{view.payee}</span>
   );
 
+// What a delete confirms against: the payee, date and amount the row shows.
+const summary = (view: TransactionRowView) => (
+  <>
+    <span className="block font-medium text-foreground">
+      {view.payee} · {formatDateWithLocale(view.date, Format.DATE)}
+    </span>
+    {money(view.amount)}
+  </>
+);
+
 const actionsNode = (view: TransactionRowView) => {
   if (view.uid)
-    return <RowActions uid={view.uid} templateDraft={view.templateDraft} />;
+    return (
+      <RowActions
+        uid={view.uid}
+        payee={view.payee}
+        summary={summary(view)}
+        templateDraft={view.templateDraft}
+      />
+    );
   // Only the main list supplies templateDraft, so restore its legacy "no uid"
   // hint there — a not-yet-backfilled transaction shows why it can't be edited.
   // Bare register/dashboard/reconcile rows stay silent.

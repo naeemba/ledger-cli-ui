@@ -11,13 +11,19 @@ import {
   entryHint,
   entryKind,
   isAmountDerived,
+  openingPostings,
+  postingsText,
+  removalText,
+  withAddedPosting,
   type PostingRow,
 } from './recurringPostings';
-import { useRecurringDraft } from './useRecurringDraft';
+import { useRecurringDraft, useResetAfterSave } from './useRecurringDraft';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { TableScroll } from '@/components/ui/table';
+import type { PaidFrom } from '@/features/notebook/notebookLedger';
 import type { ScheduleUnit } from '@/lib/journal/schedule';
 
 export type RecurringRowView = {
@@ -34,16 +40,11 @@ type Props = {
   rows: RecurringRowView[];
   baseCurrency: string;
   accounts: string[];
+  /** The account the newest expense was paid from, and its commodity. */
+  paidFrom: PaidFrom;
 };
 
-const emptyPosting = (currency: string): PostingRow => ({
-  id: crypto.randomUUID(),
-  account: '',
-  amount: '',
-  currency,
-});
-
-const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
+const RecurringView = ({ rows, baseCurrency, accounts, paidFrom }: Props) => {
   const [state, formAction, isPending] = useActionState<
     RecurringActionState | null,
     FormData
@@ -55,10 +56,12 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
     new Date().toISOString().slice(0, 10)
   );
   const [note, setNote] = useState('');
-  const [postings, setPostings] = useState<PostingRow[]>([
-    emptyPosting(baseCurrency),
-    emptyPosting(''),
-  ]);
+  const opening = () => openingPostings(paidFrom, accounts, baseCurrency);
+  const [postings, setPostings] = useState<PostingRow[]>(opening);
+  useResetAfterSave(state, () => {
+    setNote('');
+    setPostings(opening());
+  });
 
   const [isDeleting, startDelete] = useTransition();
   const [deletingUid, setDeletingUid] = useState<string | null>(null);
@@ -90,7 +93,7 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
       ps.map((p, j) => (j === i ? { ...p, ...patch } : p))
     );
   const addPosting = () =>
-    changePostings((ps) => [...ps, emptyPosting(baseCurrency)]);
+    changePostings((ps) => withAddedPosting(ps, baseCurrency));
   const removePosting = (i: number) =>
     changePostings((ps) => (ps.length > 2 ? ps.filter((_, j) => j !== i) : ps));
 
@@ -173,7 +176,7 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
           >
             Add posting
           </Button>
-          <p className="text-muted-foreground text-xs">{entryHint(kind)}</p>
+          <p className="text-muted-foreground text-xs">{entryHint(postings)}</p>
         </div>
 
         {saveError && (
@@ -229,15 +232,7 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
                   <tr key={row.uid ?? `nouid:${i}`} className="border-t">
                     <td className="py-1 whitespace-nowrap">{row.period}</td>
                     <td>{row.note ?? ''}</td>
-                    <td>
-                      {row.postings
-                        .map((p) =>
-                          p.amount
-                            ? `${p.account} ${p.currency} ${p.amount}`
-                            : p.account
-                        )
-                        .join(' → ')}
-                    </td>
+                    <td>{postingsText(row.postings)}</td>
                     <td className="whitespace-nowrap">
                       {row.unsupported ? (
                         <span className="text-muted-foreground text-xs">
@@ -249,18 +244,24 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
                     </td>
                     <td className="text-right">
                       {row.uid ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Delete recurring ${row.period}`}
-                          disabled={isDeleting && deletingUid === row.uid}
-                          onClick={() =>
+                        <ConfirmDialog
+                          title="Delete this recurring transaction?"
+                          description={removalText(row)}
+                          confirmLabel="Delete"
+                          onConfirm={() =>
                             handleDelete(row.uid!, row.fingerprint)
                           }
                         >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Delete recurring ${row.period}`}
+                            disabled={isDeleting && deletingUid === row.uid}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </ConfirmDialog>
                       ) : (
                         <span className="text-muted-foreground text-xs">
                           no uid

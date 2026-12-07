@@ -14,6 +14,7 @@ vi.mock('./actions/deleteBudget', () => ({
 const { pickers } = vi.hoisted(() => ({
   pickers: [] as {
     id?: string;
+    value?: string;
     options: string[];
     freeTextValue?: (typed: string) => string;
   }[],
@@ -26,7 +27,7 @@ vi.mock('@/components/Combobox', () => ({
 }));
 // The currency picker's props, for the same reason.
 const { currencyPickers } = vi.hoisted(() => ({
-  currencyPickers: [] as { id?: string }[],
+  currencyPickers: [] as { id?: string; value?: string }[],
 }));
 vi.mock('@/components/CommodityCombobox', () => ({
   default: (props: (typeof currencyPickers)[number]) => {
@@ -38,6 +39,8 @@ vi.mock('@/components/CommodityCombobox', () => ({
 const html = (node: React.ReactNode) => renderToStaticMarkup(node);
 
 const emptyReport = { month: [], yearToDate: [], unbudgeted: [] };
+
+const NO_EXPENSE_YET = { account: '', commodity: '' };
 
 describe('BudgetsView', () => {
   it('renders one delete button per uid even when two lines share an account', () => {
@@ -81,6 +84,7 @@ describe('BudgetsView', () => {
         report={report as any}
         lines={lines}
         baseCurrency="USD"
+        paidFrom={NO_EXPENSE_YET}
         accounts={[]}
       />
     );
@@ -101,6 +105,7 @@ describe('BudgetsView', () => {
         report={emptyReport}
         lines={[]}
         baseCurrency="USD"
+        paidFrom={NO_EXPENSE_YET}
         accounts={accounts}
       />
     );
@@ -115,6 +120,41 @@ describe('BudgetsView', () => {
     expect(paidFrom?.freeTextValue?.('Blubank')).toBe('Assets:Blubank');
   });
 
+  it('opens on the account the last expense was paid from and its commodity', () => {
+    pickers.length = 0;
+    currencyPickers.length = 0;
+    html(
+      <BudgetsView
+        report={emptyReport}
+        lines={[]}
+        baseCurrency="USD"
+        paidFrom={{ account: 'Assets:Bank:Blubank', commodity: 'KIRT' }}
+        accounts={['Expenses:Food', 'Assets:Bank:Blubank']}
+      />
+    );
+
+    expect(pickers.map((picker) => picker.value)).toEqual([
+      '',
+      'Assets:Bank:Blubank',
+    ]);
+    expect(currencyPickers[0]?.value).toBe('KIRT');
+  });
+
+  it('opens on an account the journal has, not one it lacks', () => {
+    pickers.length = 0;
+    html(
+      <BudgetsView
+        report={emptyReport}
+        lines={[]}
+        baseCurrency="USD"
+        paidFrom={NO_EXPENSE_YET}
+        accounts={['Expenses:Food', 'Assets:Bank:Blubank']}
+      />
+    );
+
+    expect(pickers[1]?.value).toBe('Assets:Bank:Blubank');
+  });
+
   it('takes an amount and a currency on the allowance line only', () => {
     currencyPickers.length = 0;
     const markup = html(
@@ -122,6 +162,7 @@ describe('BudgetsView', () => {
         report={emptyReport}
         lines={[]}
         baseCurrency="USD"
+        paidFrom={NO_EXPENSE_YET}
         accounts={[]}
       />
     );
@@ -157,6 +198,7 @@ describe('BudgetsView', () => {
           },
         ]}
         baseCurrency="USD"
+        paidFrom={NO_EXPENSE_YET}
         accounts={[]}
       />
     );

@@ -4,8 +4,17 @@ import TransactionRow from './TransactionRow';
 import { transactionRowToView } from './rowView';
 import type { TransactionRow as TransactionRowData } from '@/lib/transactions/model';
 
-// RowActions pulls in next/navigation + dialogs; stub it for a pure render.
-vi.mock('../RowActions', () => ({ default: () => null }));
+// RowActions pulls in next/navigation + dialogs; stub it for a pure render,
+// keeping what each row hands it.
+const { actionProps } = vi.hoisted(() => ({
+  actionProps: [] as { payee: string; summary: React.ReactNode }[],
+}));
+vi.mock('../RowActions', () => ({
+  default: (props: (typeof actionProps)[number]) => {
+    actionProps.push(props);
+    return null;
+  },
+}));
 
 const row: TransactionRowData = {
   uid: 'U1',
@@ -30,6 +39,17 @@ describe('TransactionRow', () => {
     const view = transactionRowToView(row);
     const out = html(view);
     expect(out).toContain('Coffee Shop');
+  });
+
+  it('names the entry a delete confirms against by payee, date and amount', () => {
+    actionProps.length = 0;
+    html(transactionRowToView({ ...row, amount: '$ 5.00' }));
+
+    expect(actionProps[0]?.payee).toBe('Coffee Shop');
+    const summary = renderToStaticMarkup(<>{actionProps[0]?.summary}</>);
+    expect(summary).toContain('Coffee Shop');
+    expect(summary).toMatch(/2026|Jan/);
+    expect(summary).toContain('5.00');
   });
 
   it('renders the account summary in the descriptor', () => {

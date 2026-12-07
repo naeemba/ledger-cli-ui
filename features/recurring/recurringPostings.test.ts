@@ -6,7 +6,14 @@ import {
   compileRecurringPostings,
   entryHint,
   isAmountDerived,
+  openingPostings,
+  removalText,
+  withAddedPosting,
 } from './recurringPostings';
+import {
+  expenseHistoryArgs,
+  lastPaidFrom,
+} from '@/features/notebook/notebookLedger';
 import { formatRecurring } from '@/lib/journal/recurring';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 import { SEVERAL_COMMODITIES_JOURNAL } from '@/lib/test-utils/severalCommoditiesJournal';
@@ -348,9 +355,93 @@ describe('what the form says about its lines', () => {
   });
 
   it('asks for a blank amount only where the form does not work one out', () => {
-    expect(entryHint('expense')).toContain('paid from the second account');
-    expect(entryHint('income')).toContain('lands in the second account');
-    expect(entryHint(null)).toContain('Leave one amount blank');
+    const second = row('Assets:Bank', '', '');
+    expect(entryHint([row('Expenses:Rent'), second])).toContain(
+      'paid from the second account'
+    );
+    expect(entryHint([row('Income:Salary'), second])).toContain(
+      'lands in the second account'
+    );
+    expect(entryHint([row('Assets:Savings'), second])).toContain(
+      'Leave one amount blank'
+    );
+    // An empty form works out the second line as soon as the first is picked.
+    const empty = entryHint([row(''), second]);
+    expect(empty).not.toContain('Leave one amount blank');
+    expect(empty).toContain('its amount is worked out');
+  });
+
+  it('names the entry a delete removes by its note, lines and schedule', () => {
+    expect(
+      removalText({
+        note: 'Netflix',
+        period: 'every 1 months from 2026/01/05',
+        postings: [row('Expenses:Netflix', '15'), row('Assets:Bank', '', '')],
+      })
+    ).toBe(
+      '"Netflix": Expenses:Netflix USD 15 → Assets:Bank, every 1 months from 2026/01/05. It is removed from the journal.'
+    );
+  });
+});
+
+describe('withAddedPosting', () => {
+  it("opens an added line in the entry line's currency, picked by hand or not", () => {
+    const opened = openingPostings(
+      { account: 'Assets:Bank', commodity: 'KIRT' },
+      ['Assets:Bank'],
+      'USD'
+    );
+    expect(withAddedPosting(opened, 'USD')[2]).toMatchObject({
+      account: '',
+      amount: '',
+      currency: 'KIRT',
+    });
+    const repicked = [{ ...opened[0]!, currency: 'EUR' }, opened[1]!];
+    expect(withAddedPosting(repicked, 'USD')[2]?.currency).toBe('EUR');
+  });
+
+  it('falls back to the base currency when the entry line has none', () => {
+    const opened = openingPostings({ account: '', commodity: '' }, [], 'USD');
+    const cleared = [{ ...opened[0]!, currency: '' }, opened[1]!];
+    expect(withAddedPosting(cleared, 'USD')[2]?.currency).toBe('USD');
+  });
+});
+
+describe('openingPostings', () => {
+  const ACCOUNTS = ['Expenses:Food', 'Assets:Bank', 'Assets:Wallet'];
+
+  it('opens on the account the last expense was paid from, in the commodity it was paid in', () =>
+    withLedgerJournal(SEVERAL_COMMODITIES_JOURNAL, async (run) => {
+      // The lunch was written in Kirt, which ledger reads as KIRT.
+      const paidFrom = lastPaidFrom(await run(expenseHistoryArgs(true)));
+      const [entry, payer] = openingPostings(paidFrom, ACCOUNTS, 'USD');
+      expect(entry).toMatchObject({
+        account: '',
+        amount: '',
+        currency: 'KIRT',
+      });
+      expect(payer).toMatchObject({ account: 'Assets:Bank', amount: '' });
+    }));
+
+  it('opens on the first money account the journal has, in the base currency, before any expense', () => {
+    const [entry, payer] = openingPostings(
+      { account: '', commodity: '' },
+      ['Expenses:Food', 'Assets:Wallet', 'Assets:Bank'],
+      'USD'
+    );
+    expect(entry?.currency).toBe('USD');
+    // The first the paying picker lists, never an account the journal lacks,
+    // which ledger --strict refuses.
+    expect(payer?.account).toBe('Assets:Wallet');
+  });
+
+  it('leaves the paying line empty when the journal has no money account', () => {
+    const [, payer] = openingPostings(
+      { account: '', commodity: '' },
+      ['Expenses:Food'],
+      'USD'
+    );
+    expect(payer?.account).toBe('');
   });
 });
 

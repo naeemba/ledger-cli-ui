@@ -1,5 +1,6 @@
 import Help from '@/components/Help';
 import PageContainer from '@/components/PageContainer';
+import { loadLastPaidFrom } from '@/features/notebook/loadNotebook';
 import RecurringView from '@/features/recurring/RecurringView';
 import { buildDueList } from '@/features/recurring/dueList';
 import { requireUser } from '@/lib/auth/require-user';
@@ -12,10 +13,11 @@ const HORIZON_DAYS = 30;
 
 const RecurringPage = async () => {
   const user = await requireUser();
-  const [recurring, baseCurrency, accounts] = await Promise.all([
+  const [recurring, baseCurrency, accounts, paidFrom] = await Promise.all([
     journalService.listRecurring(user.id),
     getBaseCurrency(),
     getAccountSuggestions(),
+    loadLastPaidFrom(),
   ]);
 
   const now = new Date();
@@ -56,6 +58,7 @@ const RecurringPage = async () => {
       <RecurringView
         baseCurrency={baseCurrency}
         accounts={accounts}
+        paidFrom={paidFrom}
         rows={recurring
           .filter((rule) => !rule.budget)
           .map(({ uid, period, note, fingerprint, postings }) => ({

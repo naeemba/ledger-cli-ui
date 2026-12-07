@@ -36,11 +36,18 @@ vi.mock('@/components/CommodityCombobox', () => ({
   },
 }));
 
+const NO_EXPENSE_YET = { account: '', commodity: '' };
+
 describe('RecurringView', () => {
   it('creates a typed entry account under Expenses and a typed payer under Assets', () => {
     const accounts = ['Expenses:Food', 'Assets:Bank', 'Income:Salary'];
     const markup = renderToStaticMarkup(
-      <RecurringView rows={[]} baseCurrency="USD" accounts={accounts} />
+      <RecurringView
+        rows={[]}
+        baseCurrency="USD"
+        accounts={accounts}
+        paidFrom={NO_EXPENSE_YET}
+      />
     );
 
     const [spentOn, paidFrom] = pickers;
@@ -122,6 +129,7 @@ describe('RecurringView', () => {
           },
         ]}
         baseCurrency="USD"
+        paidFrom={NO_EXPENSE_YET}
         accounts={[]}
       />
     );

@@ -33,6 +33,13 @@ const orNull = <T>(what: string, promise: Promise<T>): Promise<T | null> =>
     return null;
   });
 
+/**
+ * The account the newest expense was paid from and its commodity: the
+ * Notebook's entry line, and the recurring and budget forms, open on both.
+ */
+export const loadLastPaidFrom = () =>
+  unsorted(expenseHistoryArgs(true)).then(lastPaidFrom);
+
 export const loadNotebook = async () => {
   // Whatever needs the base currency waits for it; nothing else does.
   const basePromise = getBaseCurrency();
@@ -42,7 +49,7 @@ export const loadNotebook = async () => {
     base,
     accounts,
     categoryHistory,
-    paidFromHistory,
+    paidFrom,
     entries,
     spent,
     fees,
@@ -52,7 +59,7 @@ export const loadNotebook = async () => {
     basePromise,
     getAccountSuggestions(),
     unsorted(expenseHistoryArgs()),
-    unsorted(expenseHistoryArgs(true)),
+    loadLastPaidFrom(),
     unsorted(monthEntriesArgs()),
     orNull(
       'spending',
@@ -75,7 +82,7 @@ export const loadNotebook = async () => {
     base,
     accounts,
     chips: chipsFrom(categoryHistory, accounts),
-    paidFrom: lastPaidFrom(paidFromHistory),
+    paidFrom,
     entries: monthViews(entries),
     spent,
     fees,
