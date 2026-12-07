@@ -27,6 +27,8 @@ type Props = {
   placeholder?: string;
   emptyMessage?: string;
   allowFreeText?: boolean;
+  /** What typed text becomes when picked as a new value; itself by default. */
+  freeTextValue?: (typed: string) => string;
   triggerClassName?: string;
 };
 
@@ -37,6 +39,7 @@ const Combobox = ({
   placeholder = 'Select…',
   emptyMessage = 'No matches',
   allowFreeText = true,
+  freeTextValue = (typed) => typed,
   triggerClassName,
 }: Props) => {
   const isMobile = useIsMobile();
@@ -54,7 +57,8 @@ const Combobox = ({
   };
 
   const trimmed = search.trim();
-  const hasExactMatch = options.some((o) => o === trimmed);
+  const freeText = freeTextValue(trimmed);
+  const hasExactMatch = options.includes(freeText);
 
   const trigger = (
     <Button
@@ -86,8 +90,8 @@ const Combobox = ({
         <CommandEmpty>{emptyMessage}</CommandEmpty>
         {allowFreeText && trimmed && !hasExactMatch && (
           <CommandGroup>
-            <CommandItem value={trimmed} onSelect={() => commit(trimmed)}>
-              Use &quot;{trimmed}&quot;
+            <CommandItem value={trimmed} onSelect={() => commit(freeText)}>
+              Use &quot;{freeText}&quot;
             </CommandItem>
           </CommandGroup>
         )}

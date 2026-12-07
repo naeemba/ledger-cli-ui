@@ -4,7 +4,11 @@ import React, { useTransition } from 'react';
 import AmountInput from '../../AmountInput';
 import DecimalsHint from '../../DecimalsHint';
 import type { DraftStatus } from '../draftReducer';
-import { accountsForRole, type AccountRole } from '../types/accountRole';
+import {
+  accountsForRole,
+  accountUnderRole,
+  type AccountRole,
+} from '../types/accountRole';
 import Combobox from '@/components/Combobox';
 import CommodityCombobox from '@/components/CommodityCombobox';
 import { Label } from '@/components/ui/label';
@@ -55,17 +59,16 @@ const ROLE_EXAMPLE: Record<AccountRole, string> = {
   unknown: 'Assets:Checking',
 };
 
+const primaryRole = (role: AccountRole | AccountRole[]): AccountRole =>
+  (Array.isArray(role) ? role[0] : role) ?? 'unknown';
+
 /**
  * Builds a placeholder whose example matches the account role of the field, so
  * an asset picker doesn't suggest "Expenses:Food". For multi-role fields the
  * first role wins (it's the primary one — e.g. "asset" for "Paid from").
  */
-export const placeholderForRole = (
-  role: AccountRole | AccountRole[]
-): string => {
-  const first = (Array.isArray(role) ? role[0] : role) ?? 'unknown';
-  return `Account, e.g. ${ROLE_EXAMPLE[first]}`;
-};
+export const placeholderForRole = (role: AccountRole | AccountRole[]): string =>
+  `Account, e.g. ${ROLE_EXAMPLE[primaryRole(role)]}`;
 
 export const AccountField = ({
   label,
@@ -91,6 +94,11 @@ export const AccountField = ({
         value={value}
         onChange={onChange}
         options={options}
+        // A new name lands under the field's primary role, as the placeholder
+        // shows; "Use …" spells out the account before it is picked.
+        freeTextValue={(typed) =>
+          accountUnderRole(typed, primaryRole(role), accounts)
+        }
         placeholder={placeholder ?? placeholderForRole(role)}
       />
     </Field>

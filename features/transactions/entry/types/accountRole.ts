@@ -18,3 +18,30 @@ export const accountsForRole = (
   accounts: string[],
   role: AccountRole
 ): string[] => accounts.filter((a) => classifyAccount(a) === role);
+
+/**
+ * The account a name typed into a role's picker creates. A name under no root
+ * the journal already has goes under the role's own: a bare "Entertainment"
+ * typed as an expense would otherwise become a top-level account that no
+ * spending total counts. A root the journal keeps accounts under is left
+ * alone, whatever it is called, so a journal with its own roots can still
+ * grow them.
+ */
+export const accountUnderRole = (
+  typed: string,
+  role: AccountRole,
+  accounts: string[]
+): string => {
+  const [root, ...rest] = typed.split(':');
+  // Only a root with accounts under it: a stray top-level `Entertainment`,
+  // saved by mistake once, must not keep the next one out of Expenses.
+  if (accounts.some((account) => account.startsWith(`${root}:`))) return typed;
+  const roots = Object.keys(ROOT_TO_ROLE);
+  // ledger tells `expenses:Fun` from `Expenses:Fun`; a phone keyboard does not.
+  const known = roots.find(
+    (name) => name.toLowerCase() === root.trim().toLowerCase()
+  );
+  if (known) return [known, ...rest].join(':');
+  const roleRoot = roots.find((name) => ROOT_TO_ROLE[name] === role);
+  return roleRoot ? `${roleRoot}:${typed}` : typed;
+};
