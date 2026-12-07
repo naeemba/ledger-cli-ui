@@ -49,30 +49,34 @@ describe('RecurringView', () => {
     expect(spentOn?.id).toBe('recurring-account-0');
     // The picker is mocked away, so this `for` is the label's.
     expect(markup).toContain('for="recurring-account-0"');
-    expect(markup).not.toContain('negative amount');
     expect(spentOn?.freeTextValue?.('Groceries')).toBe('Expenses:Groceries');
     expect(spentOn?.freeTextValue?.('Income:Bonus')).toBe('Income:Bonus');
     expect(paidFrom?.options).toEqual(['Assets:Bank']);
     expect(paidFrom?.freeTextValue?.('Blubank')).toBe('Assets:Blubank');
   });
 
-  it('says income is entered negative once the entry line is an income account', () => {
-    const line = (index: number, account: string) =>
+  it('takes no amount on the account an income entry is paid into', () => {
+    const line = (amountDerived: boolean) =>
       renderToStaticMarkup(
         <RecurringPostingLine
-          index={index}
-          posting={{ account, amount: '', currency: 'USD' }}
+          index={1}
+          posting={{ account: 'Assets:Bank', amount: '40', currency: 'USD' }}
           accounts={[]}
-          removable={false}
+          // Leaves the amount field the only thing that can be disabled.
+          removable
+          amountDerived={amountDerived}
           onChange={() => {}}
           onRemove={() => {}}
         />
       );
 
-    const income = line(0, 'Income:Salary');
-    expect(income).toContain('Income is entered as a negative amount');
-    expect(income).toContain('placeholder="-5000.00"');
-    expect(line(0, 'Expenses:Rent')).not.toContain('negative amount');
+    currencyPickers.length = 0;
+    expect(line(true)).toContain('disabled=""');
+    // Nor a currency: the amount is in the income's.
+    expect(currencyPickers).toHaveLength(0);
+    expect(line(true)).not.toContain('value="40"');
+    expect(line(false)).toContain('value="40"');
+    expect(line(false)).not.toContain('disabled=""');
   });
 
   it('saves a currency typed in lowercase as the uppercase commodity', () => {
@@ -81,7 +85,7 @@ describe('RecurringView', () => {
     const markup = renderToStaticMarkup(
       <RecurringPostingLine
         index={0}
-        posting={{ account: 'Expenses:Rent', amount: '-5000', currency: 'USD' }}
+        posting={{ account: 'Expenses:Rent', amount: '5000', currency: 'USD' }}
         accounts={[]}
         removable={false}
         onChange={onChange}
@@ -93,7 +97,5 @@ describe('RecurringView', () => {
     expect(markup).toContain('for="recurring-currency-0"');
     currencyPickers[0]?.onFreeText?.('usd');
     expect(onChange).toHaveBeenCalledWith({ currency: 'USD' });
-    // The amount field keeps the minus an income line is typed with.
-    expect(markup).toContain('value="-5,000"');
   });
 });

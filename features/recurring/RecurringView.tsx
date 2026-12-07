@@ -6,6 +6,7 @@ import RecurringPostingLine, { type PostingRow } from './RecurringPostingLine';
 import { createRecurringAction } from './actions/createRecurring';
 import { deleteRecurringAction } from './actions/deleteRecurring';
 import type { RecurringActionState } from './actions/types';
+import { compileRecurringPostings, isIncomeEntry } from './recurringPostings';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -72,21 +73,26 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
   const removePosting = (i: number) =>
     setPostings((ps) => (ps.length > 2 ? ps.filter((_, j) => j !== i) : ps));
 
+  const compiled = compileRecurringPostings(postings);
+  // Shown once a save is tried, as the guided forms do.
+  const [triedSave, setTriedSave] = useState(false);
   const draft = JSON.stringify({
     schedule: { unit, count: Number(count), anchor },
     note: note.trim() || undefined,
-    postings: postings
-      .filter((p) => p.account.trim())
-      .map((p) => ({
-        account: p.account.trim(),
-        amount: p.amount.trim(),
-        currency: p.amount.trim() ? p.currency.trim() : '',
-      })),
+    postings: compiled.ok ? compiled.postings : [],
   });
+  const incomeEntry = isIncomeEntry(postings);
 
   return (
     <div className="space-y-8">
-      <form action={formAction} className="space-y-4 rounded-lg border p-4">
+      <form
+        action={formAction}
+        onSubmit={(event) => {
+          setTriedSave(true);
+          if (!compiled.ok) event.preventDefault();
+        }}
+        className="space-y-4 rounded-lg border p-4"
+      >
         <input type="hidden" name="draft" value={draft} />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -148,6 +154,7 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
               posting={p}
               accounts={accounts}
               removable={postings.length > 2}
+              amountDerived={incomeEntry && i === 1}
               onChange={(patch) => updatePosting(i, patch)}
               onRemove={() => removePosting(i)}
             />
@@ -161,10 +168,15 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
             Add posting
           </Button>
           <p className="text-muted-foreground text-xs">
-            Leave one amount blank to auto-balance, just like a normal
-            transaction.
+            {incomeEntry
+              ? 'Type the income as a positive amount: it lands in the account below, less any line added after it.'
+              : 'Leave one amount blank to auto-balance, just like a normal transaction.'}
           </p>
         </div>
+
+        {triedSave && !compiled.ok && (
+          <p className="text-destructive text-sm">{compiled.error}</p>
+        )}
 
         {state?.formError && (
           <p className="text-destructive text-sm">{state.formError}</p>
