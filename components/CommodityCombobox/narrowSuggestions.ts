@@ -42,12 +42,14 @@ export const hasSymbol = (
 
 /**
  * Whether the typed text may be taken as a new commodity. Not until the
- * journal's own commodities are known (`null` while they load): a `kirt`
- * taken before then becomes a second commodity beside the journal's `KIRT`.
- * And not once they hold it in any case: that row is the one to pick.
+ * journal's own commodities are known: a `kirt` taken before then becomes a
+ * second commodity beside the journal's `KIRT`. A list that was read always
+ * holds the base currency, so an empty one has not arrived yet, or was not
+ * answered (the lookup is rate-limited). And not once the list holds the text
+ * in any case: that row is the one to pick.
  */
 export const offersFreeText = (
-  journal: CommoditySuggestion[] | null,
+  journal: CommoditySuggestion[],
   query: string
 ): boolean =>
-  journal !== null && query.trim() !== '' && !hasSymbol(journal, query);
+  journal.length > 0 && query.trim() !== '' && !hasSymbol(journal, query);

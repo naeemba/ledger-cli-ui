@@ -81,7 +81,7 @@ describe('symbolMatches', () => {
 
 describe('offersFreeText', () => {
   it('takes new text only once the journal is known not to hold it', () => {
-    expect(offersFreeText(null, 'eur')).toBe(false);
+    expect(offersFreeText([], 'eur')).toBe(false);
     expect(offersFreeText(journal, 'eur')).toBe(true);
     expect(offersFreeText(journal, '  ')).toBe(false);
   });
@@ -101,17 +101,20 @@ describe('offersFreeText', () => {
 `,
       (run) => run(['commodities'])
     );
+    // ledger folds the alias into the commodity it names. Without the alias
+    // it lists `Kirt` beside `KIRT`.
+    expect(stdout.trim()).toBe('KIRT');
     // What the picker holds once it has opened: the journal's own rows.
     const rows = buildCommoditySuggestions({
       query: '',
-      journal: parseCommodityList(stdout, 'KIRT'),
+      journal: parseCommodityList(stdout, 'USD'),
       mappings: new Map(),
       coinMap: new Map(),
       fiatCodes: [],
       coinHits: [],
     });
 
-    expect(symbols(rows)).toEqual(['KIRT']);
+    expect(symbols(rows)).toEqual(['USD', 'KIRT']);
     for (const typed of ['kirt', 'Kirt', 'KIRT']) {
       expect(offersFreeText(rows, typed)).toBe(false);
       expect(symbols(narrowSuggestions(rows, typed))).toEqual(['KIRT']);
