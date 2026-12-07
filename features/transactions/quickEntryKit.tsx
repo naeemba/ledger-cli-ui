@@ -3,7 +3,7 @@
 import React from 'react';
 import type { DraftState } from './entry/draftReducer';
 import { optionsForRoles } from './entry/typeForms/fields';
-import type { AccountRole } from './entry/types/accountRole';
+import { MONEY_ROLES } from './entry/types/accountRole';
 import type {
   HeaderFields,
   TransactionTypeAdapter,
@@ -46,9 +46,7 @@ export const resolvedPayee = <F extends HeaderFields>(
 export const todayLocal = () => new Date().toLocaleDateString('en-CA');
 export const leafOf = (account: string) =>
   account.split(':').pop()?.trim() ?? '';
-// The accounts money actually sits in — what a picker offers when the entry
-// moves cash rather than booking it against income or an expense.
-export const MONEY_ROLES: AccountRole[] = ['asset', 'liability'];
+export { MONEY_ROLES };
 export const firstMoneyAccount = (accounts: string[]) =>
   optionsForRoles(accounts, MONEY_ROLES)[0] ?? '';
 export const isPositive = (raw: string) => Number(raw) > 0;

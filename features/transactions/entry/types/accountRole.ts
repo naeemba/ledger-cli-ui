@@ -9,6 +9,13 @@ const ROOT_TO_ROLE: Record<string, AccountRole> = {
   Equity: 'equity',
 };
 
+// The accounts money actually sits in — what a picker offers when the entry
+// moves cash rather than booking it against income or an expense.
+export const MONEY_ROLES: AccountRole[] = ['asset', 'liability'];
+
+export const isMoneyRole = (role: AccountRole): boolean =>
+  MONEY_ROLES.includes(role);
+
 export const classifyAccount = (account: string): AccountRole => {
   const root = account.split(':')[0]?.trim() ?? '';
   return ROOT_TO_ROLE[root] ?? 'unknown';
