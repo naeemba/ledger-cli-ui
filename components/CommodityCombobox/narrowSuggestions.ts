@@ -1,6 +1,9 @@
 import { symbolMatches } from '@/features/currencies/actions/symbolMatches';
 import type { CommoditySuggestion } from '@/features/currencies/actions/types';
 
+/** The search's answer and the text it answered. */
+export type Found = { results: CommoditySuggestion[]; query: string };
+
 /**
  * The journal's own rows that fit what is typed. The search is debounced and
  * slow, so until it answers the list would otherwise still show the rows for
@@ -18,7 +21,7 @@ export const narrowSuggestions = (
  * picks.
  */
 export const rowsToShow = (
-  found: { results: CommoditySuggestion[]; query: string },
+  found: Found,
   journal: CommoditySuggestion[],
   query: string
 ): CommoditySuggestion[] => {

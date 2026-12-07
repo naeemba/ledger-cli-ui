@@ -2,7 +2,7 @@
 
 import { ChevronsUpDown } from 'lucide-react';
 import * as React from 'react';
-import { hasSymbol, rowsToShow } from './narrowSuggestions';
+import { type Found, hasSymbol, rowsToShow } from './narrowSuggestions';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -34,8 +34,6 @@ import {
 } from '@/features/currencies/actions';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
-
-type Found = { results: CommoditySuggestion[]; query: string };
 
 const NOTHING_FOUND: Found = { results: [], query: '' };
 
