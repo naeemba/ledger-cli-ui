@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { TableScroll } from '@/components/ui/table';
 import { AccountCombobox } from '@/features/transactions/entry/typeForms/fields';
 import {
+  ALL_ROLES,
   MONEY_ROLES,
   type AccountRole,
 } from '@/features/transactions/entry/types/accountRole';
@@ -38,18 +39,10 @@ type Props = {
   accounts: string[];
 };
 
-const ANY_ROLE: AccountRole[] = [
-  'expense',
-  'income',
-  'asset',
-  'liability',
-  'equity',
-];
-
 // The first line is what the entry is for, the second what pays it; a line
 // added after those can be anything, so a name typed there is kept as typed.
 const roleOfLine = (i: number): AccountRole | AccountRole[] =>
-  i === 0 ? 'expense' : i === 1 ? MONEY_ROLES : ANY_ROLE;
+  i === 0 ? 'expense' : i === 1 ? MONEY_ROLES : ALL_ROLES;
 
 const emptyPosting = (currency: string): PostingRow => ({
   id: crypto.randomUUID(),
