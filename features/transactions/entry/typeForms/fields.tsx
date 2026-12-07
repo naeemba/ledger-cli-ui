@@ -4,7 +4,12 @@ import React, { useTransition } from 'react';
 import AmountInput from '../../AmountInput';
 import DecimalsHint from '../../DecimalsHint';
 import type { DraftStatus } from '../draftReducer';
-import { accountsForRole, type AccountRole } from '../types/accountRole';
+import {
+  accountsForRole,
+  accountUnderRole,
+  isMoneyRole,
+  type AccountRole,
+} from '../types/accountRole';
 import Combobox from '@/components/Combobox';
 import CommodityCombobox from '@/components/CommodityCombobox';
 import { Label } from '@/components/ui/label';
@@ -55,16 +60,30 @@ const ROLE_EXAMPLE: Record<AccountRole, string> = {
   unknown: 'Assets:Checking',
 };
 
+const primaryRole = (role: AccountRole | AccountRole[]): AccountRole =>
+  (Array.isArray(role) ? role[0] : role) ?? 'unknown';
+
 /**
  * Builds a placeholder whose example matches the account role of the field, so
  * an asset picker doesn't suggest "Expenses:Food". For multi-role fields the
  * first role wins (it's the primary one — e.g. "asset" for "Paid from").
  */
-export const placeholderForRole = (
+export const placeholderForRole = (role: AccountRole | AccountRole[]): string =>
+  `Account, e.g. ${ROLE_EXAMPLE[primaryRole(role)]}`;
+
+/**
+ * The role a name typed into the field is created under. A field mixing money
+ * with categories ("Received into or spent on") cannot tell whether `Dinner` is
+ * an account or a spending category, so it keeps the name as typed rather than
+ * turn a category into an asset.
+ */
+export const newAccountRole = (
   role: AccountRole | AccountRole[]
-): string => {
-  const first = (Array.isArray(role) ? role[0] : role) ?? 'unknown';
-  return `Account, e.g. ${ROLE_EXAMPLE[first]}`;
+): AccountRole => {
+  const roles = Array.isArray(role) ? role : [role];
+  return roles.length > 1 && !roles.every(isMoneyRole)
+    ? 'unknown'
+    : primaryRole(role);
 };
 
 export const AccountField = ({
@@ -91,6 +110,10 @@ export const AccountField = ({
         value={value}
         onChange={onChange}
         options={options}
+        // "Use …" spells out the account a new name becomes before it is picked.
+        freeTextValue={(typed) =>
+          accountUnderRole(typed, newAccountRole(role), accounts)
+        }
         placeholder={placeholder ?? placeholderForRole(role)}
       />
     </Field>

@@ -3,6 +3,7 @@
 import React from 'react';
 import AmountInput from '../../AmountInput';
 import DecimalsHint from '../../DecimalsHint';
+import { accountUnderRole } from '../types/accountRole';
 import type { ExtraItem } from '../types/extraItems';
 import { CurrencyCombobox, optionsForRoles, SectionLabel } from './fields';
 import Combobox from '@/components/Combobox';
@@ -91,6 +92,9 @@ export function ExtraItemsField({
             value={item.account}
             onChange={(account) => setItem(index, { account })}
             options={expenseAccounts}
+            freeTextValue={(typed) =>
+              accountUnderRole(typed, 'expense', accounts)
+            }
             placeholder="Account, e.g. Expenses:Fees"
           />
           <div className="flex items-center gap-2 @sm:contents">

@@ -2,7 +2,7 @@
 
 import { ChevronsUpDown } from 'lucide-react';
 import * as React from 'react';
-import { hasOption } from './hasOption';
+import { freeTextOption } from './freeTextOption';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -28,6 +28,8 @@ type Props = {
   placeholder?: string;
   emptyMessage?: string;
   allowFreeText?: boolean;
+  /** What typed text becomes when picked as a new value; itself by default. */
+  freeTextValue?: (typed: string) => string;
   triggerClassName?: string;
 };
 
@@ -38,6 +40,7 @@ const Combobox = ({
   placeholder = 'Select…',
   emptyMessage = 'No matches',
   allowFreeText = true,
+  freeTextValue = (typed) => typed,
   triggerClassName,
 }: Props) => {
   const isMobile = useIsMobile();
@@ -55,7 +58,9 @@ const Combobox = ({
   };
 
   const trimmed = search.trim();
-  const hasExactMatch = hasOption(options, trimmed);
+  const freeText = allowFreeText
+    ? freeTextOption(trimmed, options, freeTextValue)
+    : null;
 
   const trigger = (
     <Button
@@ -85,10 +90,10 @@ const Combobox = ({
       />
       <CommandList>
         <CommandEmpty>{emptyMessage}</CommandEmpty>
-        {allowFreeText && trimmed && !hasExactMatch && (
+        {freeText && (
           <CommandGroup>
-            <CommandItem value={trimmed} onSelect={() => commit(trimmed)}>
-              Use &quot;{trimmed}&quot;
+            <CommandItem value={trimmed} onSelect={() => commit(freeText)}>
+              Use &quot;{freeText}&quot;
             </CommandItem>
           </CommandGroup>
         )}

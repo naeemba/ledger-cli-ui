@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   Field,
   SectionLabel,
@@ -7,6 +7,24 @@ import {
   optionsForRoles,
   placeholderForRole,
 } from './fields';
+
+// The real Combobox, with the props of the last one rendered kept: its
+// "Use …" row only exists once the popup is open and typed into.
+const { combobox } = vi.hoisted(() => ({
+  combobox: {
+    freeTextValue: undefined as ((typed: string) => string) | undefined,
+  },
+}));
+vi.mock('@/components/Combobox', async (importOriginal) => {
+  const { default: Combobox } =
+    await importOriginal<typeof import('@/components/Combobox')>();
+  return {
+    default: (props: React.ComponentProps<typeof Combobox>) => {
+      combobox.freeTextValue = props.freeTextValue;
+      return <Combobox {...props} />;
+    },
+  };
+});
 
 const html = (node: React.ReactNode) => renderToStaticMarkup(node);
 
@@ -77,5 +95,33 @@ describe('fields primitives', () => {
     );
     expect(out).toContain('Assets:Checking');
     expect(out).not.toContain('Expenses:Food');
+  });
+
+  it('AccountField creates a typed name under its primary role', () => {
+    html(
+      <AccountField
+        label="Paid from"
+        role={['asset', 'liability']}
+        accounts={['Assets:Bank']}
+        value=""
+        onChange={() => {}}
+      />
+    );
+    expect(combobox.freeTextValue?.('Blubank')).toBe('Assets:Blubank');
+  });
+
+  it('AccountField keeps a typed name as is when its roles mix money and spending', () => {
+    html(
+      <AccountField
+        label="Received into or spent on"
+        role={['asset', 'liability', 'expense']}
+        accounts={['Assets:Bank', 'Expenses:Groceries']}
+        value=""
+        onChange={() => {}}
+      />
+    );
+    expect(combobox.freeTextValue?.('Dinner')).toBe('Dinner');
+    expect(combobox.freeTextValue?.('groceries')).toBe('groceries');
+    expect(combobox.freeTextValue?.('Expenses:Dinner')).toBe('Expenses:Dinner');
   });
 });
