@@ -130,6 +130,18 @@ export const openingPostings = (
   },
 ];
 
+/**
+ * The lines with a blank one added, in the entry line's currency: a bill in
+ * KIRT takes its fee in KIRT, not in a base currency nobody picked.
+ */
+export const withAddedPosting = (
+  postings: PostingRow[],
+  baseCurrency: string
+): PostingRow[] => [
+  ...postings,
+  blankPosting(postings[0]?.currency || baseCurrency),
+];
+
 // The server's amount pattern (`amountSchema` in lib/transactions/schema.ts)
 // without its sign, and it must follow that one: `+5000` and `5000.` read as
 // numbers here and are refused there, against a line the form shows no

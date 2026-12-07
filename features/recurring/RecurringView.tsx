@@ -8,7 +8,7 @@ import { deleteRecurringAction } from './actions/deleteRecurring';
 import type { RecurringActionState } from './actions/types';
 import {
   accountPlaceholder,
-  blankPosting,
+  withAddedPosting,
   entryHint,
   entryKind,
   isAmountDerived,
@@ -93,7 +93,7 @@ const RecurringView = ({ rows, baseCurrency, accounts, paidFrom }: Props) => {
       ps.map((p, j) => (j === i ? { ...p, ...patch } : p))
     );
   const addPosting = () =>
-    changePostings((ps) => [...ps, blankPosting(baseCurrency)]);
+    changePostings((ps) => withAddedPosting(ps, baseCurrency));
   const removePosting = (i: number) =>
     changePostings((ps) => (ps.length > 2 ? ps.filter((_, j) => j !== i) : ps));
 

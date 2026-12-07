@@ -8,6 +8,7 @@ import {
   isAmountDerived,
   openingPostings,
   removalText,
+  withAddedPosting,
 } from './recurringPostings';
 import {
   expenseHistoryArgs,
@@ -380,6 +381,29 @@ describe('what the form says about its lines', () => {
     ).toBe(
       '"Netflix": Expenses:Netflix USD 15 → Assets:Bank, every 1 months from 2026/01/05. It is removed from the journal.'
     );
+  });
+});
+
+describe('withAddedPosting', () => {
+  it("opens an added line in the entry line's currency, picked by hand or not", () => {
+    const opened = openingPostings(
+      { account: 'Assets:Bank', commodity: 'KIRT' },
+      ['Assets:Bank'],
+      'USD'
+    );
+    expect(withAddedPosting(opened, 'USD')[2]).toMatchObject({
+      account: '',
+      amount: '',
+      currency: 'KIRT',
+    });
+    const repicked = [{ ...opened[0]!, currency: 'EUR' }, opened[1]!];
+    expect(withAddedPosting(repicked, 'USD')[2]?.currency).toBe('EUR');
+  });
+
+  it('falls back to the base currency when the entry line has none', () => {
+    const opened = openingPostings({ account: '', commodity: '' }, [], 'USD');
+    const cleared = [{ ...opened[0]!, currency: '' }, opened[1]!];
+    expect(withAddedPosting(cleared, 'USD')[2]?.currency).toBe('USD');
   });
 });
 
