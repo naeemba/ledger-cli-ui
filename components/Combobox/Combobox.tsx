@@ -2,6 +2,7 @@
 
 import { ChevronsUpDown } from 'lucide-react';
 import * as React from 'react';
+import { freeTextOption } from './freeTextOption';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -57,8 +58,9 @@ const Combobox = ({
   };
 
   const trimmed = search.trim();
-  const freeText = freeTextValue(trimmed);
-  const hasExactMatch = options.includes(freeText);
+  const freeText = allowFreeText
+    ? freeTextOption(trimmed, options, freeTextValue)
+    : null;
 
   const trigger = (
     <Button
@@ -88,7 +90,7 @@ const Combobox = ({
       />
       <CommandList>
         <CommandEmpty>{emptyMessage}</CommandEmpty>
-        {allowFreeText && trimmed && !hasExactMatch && (
+        {freeText && (
           <CommandGroup>
             <CommandItem value={trimmed} onSelect={() => commit(freeText)}>
               Use &quot;{freeText}&quot;

@@ -12,9 +12,11 @@ const splitLines = (stdout: string): string[] =>
     .map((line) => line.trim())
     .filter(Boolean);
 
-// A column-0 `account Expenses:Fun` line. The name stops at two spaces or a
-// tab, where a posting's account name stops too.
-const ACCOUNT_DIRECTIVE = /^account\s+(\S+(?: \S+)*)/;
+// A column-0 `account Expenses:Fun` line, `@account` and `!account` too. ledger
+// declares the whole rest of the line, trailing comment included; this ends
+// the name at two spaces or a tab, where a posting's name ends, so
+// `account Expenses:Fun  ; movies` offers `Expenses:Fun`.
+const ACCOUNT_DIRECTIVE = /^[!@]?account\s+(\S+(?: \S+)*)/;
 
 /**
  * The accounts a journal file declares with `account` directives.
@@ -66,7 +68,7 @@ const getDeclaredAccounts = async (): Promise<string[]> => {
 
 /**
  * Accounts to offer in a picker: the ones postings use, in ledger's order,
- * then the ones only declared. Used ones stay first so a form's default (the
+ * then the ones only declared, sorted. Used ones stay first so a form's default (the
  * first money account) is one the owner actually uses.
  */
 export const getAccountSuggestions = async (): Promise<string[]> => {
@@ -75,7 +77,7 @@ export const getAccountSuggestions = async (): Promise<string[]> => {
       runLedger(['accounts']).then(splitLines),
       getDeclaredAccounts(),
     ]);
-    return [...new Set([...used, ...declared])];
+    return [...new Set([...used, ...[...declared].sort()])];
   } catch {
     return [];
   }

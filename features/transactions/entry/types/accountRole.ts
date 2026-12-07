@@ -25,9 +25,22 @@ export const accountsForRole = (
  * typed as an expense would otherwise become a top-level account that no
  * spending total counts. A root the journal keeps accounts under is left
  * alone, whatever it is called, so a journal with its own roots can still
- * grow them.
+ * grow them. A name an existing account already has, in any case, is that
+ * account: a phone keyboard's `food` must not start a second `Expenses:Food`.
  */
 export const accountUnderRole = (
+  typed: string,
+  role: AccountRole,
+  accounts: string[]
+): string => {
+  const built = buildUnderRole(typed, role, accounts);
+  return (
+    accounts.find((account) => account.toLowerCase() === built.toLowerCase()) ??
+    built
+  );
+};
+
+const buildUnderRole = (
   typed: string,
   role: AccountRole,
   accounts: string[]

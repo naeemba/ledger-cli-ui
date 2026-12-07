@@ -109,4 +109,19 @@ describe('fields primitives', () => {
     );
     expect(combobox.freeTextValue?.('Blubank')).toBe('Assets:Blubank');
   });
+
+  it('AccountField keeps a typed name as is when its roles mix money and spending', () => {
+    html(
+      <AccountField
+        label="Received into or spent on"
+        role={['asset', 'liability', 'expense']}
+        accounts={['Assets:Bank', 'Expenses:Groceries']}
+        value=""
+        onChange={() => {}}
+      />
+    );
+    expect(combobox.freeTextValue?.('Dinner')).toBe('Dinner');
+    expect(combobox.freeTextValue?.('groceries')).toBe('groceries');
+    expect(combobox.freeTextValue?.('Expenses:Dinner')).toBe('Expenses:Dinner');
+  });
 });

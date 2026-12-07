@@ -33,12 +33,19 @@ describe('declaredAccounts', () => {
           'account Expenses:Eating Out',
           '    note restaurants',
           'account   Expenses:Fun  ; movies',
+          '@account Expenses:At',
+          '!account Expenses:Bang',
           '  account Expenses:Indented',
           '2026/12/01 account book',
           '    Expenses:Food    1 USD',
         ].join('\r\n')
       )
-    ).toEqual(['Expenses:Eating Out', 'Expenses:Fun']);
+    ).toEqual([
+      'Expenses:Eating Out',
+      'Expenses:Fun',
+      'Expenses:At',
+      'Expenses:Bang',
+    ]);
   });
 });
 
@@ -51,12 +58,13 @@ describe('getAccountSuggestions', () => {
     '    Assets:Bank:Blubank',
   ].join('\n');
   const files = {
-    'definitions.ledger': 'account Expenses:Travel\naccount Expenses:Food\n',
+    'definitions.ledger':
+      'account Expenses:Travel\naccount Expenses:Food\naccount Expenses:Books\n',
     'price-db.ledger':
       'account Expenses:Entertainment\nP 2026/01/01 KIRT 0.01 USD\n',
   };
 
-  it('offers accounts only declared, in any file ledger reads, after the used ones', async () => {
+  it('offers accounts only declared, in any file ledger reads, after the used ones and sorted', async () => {
     await withLedgerJournal(
       journal,
       async (run, mainPath) => {
@@ -76,6 +84,7 @@ describe('getAccountSuggestions', () => {
           'Assets:Bank:Blubank',
           'Expenses:Food',
           'Assets:Savings',
+          'Expenses:Books',
           'Expenses:Entertainment',
           'Expenses:Travel',
         ]);

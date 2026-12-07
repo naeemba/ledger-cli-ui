@@ -236,8 +236,11 @@ query. Verified by attempting (and failing) the candidate replacements.
   Expenses:Entertainment` with no posting yet is in none of them.
   `getAccountSuggestions` therefore reads the `account` lines out of the
   journal, the owner's `price-db.ledger` and every file those include
-  (`declaredAccounts`), and offers them after the used ones. The name is the rest of a column-0 `account` line: an
-  indented one is not a directive, `apply account Personal` prefixes it
+  (`declaredAccounts`), and offers them, sorted, after the used ones.
+  ledger declares the rest of a column-0 `account`, `@account` or
+  `!account` line, a trailing `; comment` included; `declaredAccounts`
+  ends the name at two spaces, as a posting's name ends. An indented line
+  is not a directive, `apply account Personal` prefixes it
   (`Personal:Expenses:Fun`), and one inside a `comment` block is not
   declared. Verified on 3.4.1-20251025 (card 853648c8).
 

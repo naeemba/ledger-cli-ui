@@ -84,6 +84,13 @@ describe('accountUnderRole', () => {
     ).toBe('Expenses:Entertainment');
   });
 
+  it('picks the existing account a name matches in another case', () => {
+    expect(accountUnderRole('food', 'expense', accounts)).toBe('Expenses:Food');
+    expect(accountUnderRole('expenses:FOOD', 'expense', accounts)).toBe(
+      'Expenses:Food'
+    );
+  });
+
   it('leaves a name alone when the role has no root', () => {
     expect(accountUnderRole('Wallet', 'unknown', accounts)).toBe('Wallet');
   });

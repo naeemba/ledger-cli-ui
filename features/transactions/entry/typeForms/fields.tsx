@@ -70,6 +70,22 @@ const primaryRole = (role: AccountRole | AccountRole[]): AccountRole =>
 export const placeholderForRole = (role: AccountRole | AccountRole[]): string =>
   `Account, e.g. ${ROLE_EXAMPLE[primaryRole(role)]}`;
 
+/**
+ * The role a name typed into the field is created under. A field mixing money
+ * with categories ("Received into or spent on") cannot tell whether `Dinner` is
+ * an account or a spending category, so it keeps the name as typed rather than
+ * turn a category into an asset.
+ */
+export const newAccountRole = (
+  role: AccountRole | AccountRole[]
+): AccountRole => {
+  const roles = Array.isArray(role) ? role : [role];
+  const allMoney = roles.every(
+    (each) => each === 'asset' || each === 'liability'
+  );
+  return roles.length > 1 && !allMoney ? 'unknown' : primaryRole(role);
+};
+
 export const AccountField = ({
   label,
   role,
@@ -94,10 +110,9 @@ export const AccountField = ({
         value={value}
         onChange={onChange}
         options={options}
-        // A new name lands under the field's primary role, as the placeholder
-        // shows; "Use …" spells out the account before it is picked.
+        // "Use …" spells out the account a new name becomes before it is picked.
         freeTextValue={(typed) =>
-          accountUnderRole(typed, primaryRole(role), accounts)
+          accountUnderRole(typed, newAccountRole(role), accounts)
         }
         placeholder={placeholder ?? placeholderForRole(role)}
       />

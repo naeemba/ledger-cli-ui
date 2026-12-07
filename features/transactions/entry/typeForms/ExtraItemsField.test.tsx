@@ -1,6 +1,23 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { ExtraItemsField } from './ExtraItemsField';
+
+// The real Combobox, with the props of the last one rendered kept.
+const { combobox } = vi.hoisted(() => ({
+  combobox: {
+    freeTextValue: undefined as ((typed: string) => string) | undefined,
+  },
+}));
+vi.mock('@/components/Combobox', async (importOriginal) => {
+  const { default: Combobox } =
+    await importOriginal<typeof import('@/components/Combobox')>();
+  return {
+    default: (props: React.ComponentProps<typeof Combobox>) => {
+      combobox.freeTextValue = props.freeTextValue;
+      return <Combobox {...props} />;
+    },
+  };
+});
 
 const html = (node: React.ReactNode) => renderToStaticMarkup(node);
 
@@ -54,5 +71,18 @@ describe('ExtraItemsField', () => {
     );
     expect(out).toContain('disabled');
     expect(out).toContain('limit');
+  });
+
+  it('creates a typed account name under Expenses', () => {
+    html(
+      <ExtraItemsField
+        items={[{ account: '', amount: '', currency: 'USD' }]}
+        accounts={['Expenses:Tips']}
+        defaultCurrency="USD"
+        baseCount={2}
+        onChange={() => {}}
+      />
+    );
+    expect(combobox.freeTextValue?.('Fees')).toBe('Expenses:Fees');
   });
 });
