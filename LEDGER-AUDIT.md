@@ -72,7 +72,7 @@ check the authority for submit/save.
 | # | Location | What JS computes | Verified ledger replacement | Risk |
 |---|----------|------------------|-----------------------------|------|
 | 4 ✅ | `features/portfolio/parsePortfolio.ts:65` `extractTotal` | Grand total = last non-empty output line | `balance <prefix> -X CCY --depth 1 --format '%A\|%T\n'`, take the prefix-anchored row | Reproduced live: one unpriced commodity makes the Portfolio header show `100 XYZ` as the Total (USD) figure |
-| 5 ✅ | `lib/payees/parse.ts:16` `parsePayeeRows` (+ `app/api/payees/export/route.ts:23`, `features/payees/Payees.tsx:50` grandTotal) | Per-payee sums via float Map, filter > 0, sort descending | `reg ^Expenses --by-payee --collapse -X <base> --sort '-display_amount'` — verified: one converted row per payee, correct descending order, no adjustment contamination. **Do not use `-P` without `--collapse`: it segfaults (see gotchas)** | Float drift; `parseAmount`'s token-guessing coerces unexpected shapes to 0. Bonus bug: the `Commodities revalued` pseudo-payee is rendered as a real payee on the page and in the CSV export |
+| 5 ✅ | `lib/payees/parse.ts:16` `parsePayeeRows` (+ `app/api/payees/export/route.ts:23`, `features/payees/Payees.tsx:50` grandTotal) | Per-payee sums via float Map, filter > 0, sort descending | `reg ^Expenses --by-payee --collapse --sort '-display_amount'` valued with `valuedAtEndOf` (`lib/ledger/valuation.ts`), not `-X <base>` — `-X` in a register prices each posting on its own date (see the ranged-report gotcha) and adds `<Adjustment>` rows that `parsePayeeRows` must drop with `total > 0`. Verified: one converted row per payee, correct descending order. **Do not use `-P` without `--collapse`: it segfaults (see gotchas)** | Float drift; `parseAmount`'s token-guessing coerces unexpected shapes to 0. Bonus bug: the `Commodities revalued` pseudo-payee is rendered as a real payee on the page and in the CSV export |
 | 6 ✅ | `features/dashboard/Dashboard.tsx:95` | Month/year expense totals = `lastNonEmptyLine` of a periodic register's `%T` column | `bal ^Expenses -p 'this month' -X <ccy> --collapse --format '%T\n'` (single-line output, verified; same for 'this year') | `%T` accumulates in processing order; `<Revalued>` rows plus the default `--sort -date` make last-row-position fragile |
 | 7 ✅ | `lib/monthly/csv.ts:22` `cashFlowRowsToCsv` + `features/monthlyComparison/MonthlyComparison.tsx:66` | `net = income − expenses` float subtraction over two separate ledger runs | A single register can emit per-month net, but it needs `--collapse` plus format-level negation — bare `--invert` emits per-account rows, and `--invert --collapse` double-counts on 3.4.1 | Cent-level float drift; a month whose amount fails to parse defaults to 0 silently; CSV and table code paths can diverge |
 | 8 ✅ | `lib/portfolio/csv.ts:16` `splitNative` | Regex re-decomposes a rendered amount string into (quantity, commodity) | `--format '%A\|%(quantity(scrub(display_total)))\|%(commodity(scrub(display_total)))\n'` (verified: emits `2335\|$`, `0.09\|BTC`, `5\|AAPL`) | The misparse reproduces on real production data — the price-db forces commodity-prefix rendering for BTC and KIRT |
@@ -150,9 +150,17 @@ query. Verified by attempting (and failing) the candidate replacements.
   shown to the user as "From .. To" passes the day after To (`dayAfter` in
   `utils/date.ts`), or everything dated on the To day is dropped.
 - A `bal -X` is valued at its `-e` date, so the day after To also moves the
-  valuation: a price dated that day converts the whole range. Pass
-  `--now <To>` beside it to keep the rate of the last day shown. A register
-  is not affected.
+  valuation: a price dated that day converts the whole range. `--now <To>`
+  is no fix: `--now` takes a whole date and prices at its midnight, so a rate
+  fetched during the To day is left out. A register under `-X` prices each
+  posting on its own date, so a by-payee total misses every later rate, even
+  with To = today. Ranged reports value at the last second of the To day
+  instead, with the two expressions `-X` sets and an explicit moment:
+  `--display-amount 'market(display_amount, to_datetime([<day after To>]) - 1, "<ccy>")'`
+  and the same for `--display-total` (`valuedAtEndOf` in
+  `lib/ledger/valuation.ts`). A literal like `[2026/12/06 23:59:59]` is
+  refused (`Invalid char ':'`), and `--amount 'market(amount, ...)'` breaks
+  `%t` in a `bal` (`Could not find scope`).
 - `reg --monthly` is not one row per month, and it stops at the last month
   with a posting. It prints a row per account posted to in the month, plus an
   `<Adjustment>` row when `-X` revalues what was already held, all with the

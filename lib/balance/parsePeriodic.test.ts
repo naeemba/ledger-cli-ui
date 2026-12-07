@@ -36,9 +36,10 @@ describe('extractPeriodicTotal', () => {
 });
 
 describe('periodicBalanceArgs', () => {
-  // The 2027/01/01 price is dated the day after the To date, where -e
-  // points: the range must still convert at the rate of its last day.
+  // The range converts at the end of its To day: the rate fetched that
+  // evening counts, the 2027/01/01 one, dated where -e points, does not.
   const JOURNAL = `P 2026/01/01 EUR 1.10 USD
+P 2026/12/31 18:00:00 EUR 1.20 USD
 P 2027/01/01 EUR 2 USD
 
 2026/11/30 before
@@ -64,8 +65,8 @@ P 2027/01/01 EUR 2 USD
     );
     expect(parsePeriodicBalanceRows(stdout)).toEqual([
       { account: 'Expenses:Food', amount: 'USD 5' },
-      { account: 'Expenses:Rent', amount: 'USD 11' },
+      { account: 'Expenses:Rent', amount: 'USD 12' },
     ]);
-    expect(extractPeriodicTotal(stdout)).toBe('USD 16');
+    expect(extractPeriodicTotal(stdout)).toBe('USD 17');
   });
 });

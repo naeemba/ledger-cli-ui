@@ -3,6 +3,7 @@ import {
   RECORD_SEPARATOR,
   isPseudoPayee,
 } from '@/features/transactions/row/registerRows';
+import { valuedAtEndOf } from '@/lib/ledger/valuation';
 import { dayAfter } from '@/utils/date';
 import parseAmountColumn from '@/utils/parseAmountColumn';
 
@@ -19,7 +20,9 @@ const PAYEE_REGISTER_FORMAT = `${RECORD_SEPARATOR}%P${FIELD_SEPARATOR}%t\n`;
  * `--sort '-display_amount'` ranks them descending by converted value, so
  * there is no JS summing or sorting, and no plain register, which segfaults
  * ledger 3.4.1 under `-X` (LEDGER-AUDIT.md #5). `start` and `end` are the
- * range as shown, both inclusive.
+ * range as shown, both inclusive. Every posting is valued at the end of the
+ * To day, as the balance reports are: `-X` in a register would price each
+ * one on its own date and leave later rates out.
  */
 export const payeeRegisterArgs = (
   currency: string,
@@ -29,8 +32,7 @@ export const payeeRegisterArgs = (
   const args = [
     'reg',
     '^Expenses',
-    '-X',
-    currency,
+    ...valuedAtEndOf(currency, end),
     '--by-payee',
     '--collapse',
     '--sort',
@@ -44,8 +46,7 @@ export const payeeRegisterArgs = (
 };
 
 /**
- * Parse `ledger reg ^Expenses --by-payee --collapse -X <base>
- * --sort '-display_amount' --format PAYEE_REGISTER_FORMAT` output. Ledger
+ * Parse the output of the {@link payeeRegisterArgs} command. Ledger
  * already collapses to one converted row per payee and sorts them descending,
  * so this only maps each `<payee><FIELD_SEPARATOR><amount>` record to a typed
  * row, drops the revaluation pseudo-payee, and keeps positive spend — no JS

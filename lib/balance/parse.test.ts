@@ -42,10 +42,11 @@ Assets:Brokerage|5,000.00
 });
 
 describe('balanceArgs', () => {
-  // The 2027/01/01 price is dated the day after `end`, where -e points: the
-  // balance must still be valued at the rate of its last day (USD11, not
-  // USD20; ledger prints a commodity it only met in a price with no space).
+  // Valued at the end of `end`: the rate fetched that evening counts (USD12),
+  // the 2027/01/01 one, dated where -e points, does not (USD20). ledger
+  // prints a commodity it only met in a price with no space.
   const JOURNAL = `P 2026/01/01 EUR USD 1.10
+P 2026/12/31 18:00:00 EUR USD 1.20
 P 2027/01/01 EUR USD 2
 
 2026/12/31 last day
@@ -57,12 +58,12 @@ P 2027/01/01 EUR USD 2
     Equity:Opening
 `;
 
-  it('counts the end date and values it on that day', async () => {
+  it('counts the end date and values it at the end of that day', async () => {
     const stdout = await withLedgerJournal(JOURNAL, (run) =>
       run(balanceArgs('USD', undefined, '2026-12-31'))
     );
     expect(parseBalanceRows(stdout)).toEqual([
-      { account: 'Assets:Cash', amount: 'USD11' },
+      { account: 'Assets:Cash', amount: 'USD12' },
     ]);
   });
 });
