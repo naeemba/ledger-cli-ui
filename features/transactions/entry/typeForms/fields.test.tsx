@@ -68,6 +68,10 @@ describe('fields primitives', () => {
         onChange={() => {}}
       />
     );
+    // Clicking the label focuses the picker only while the two ids match.
+    const labelFor = out.match(/<label[^>]*\sfor="([^"]+)"/)?.[1];
+    expect(labelFor).toBeTruthy();
+    expect(out).toContain(`id="${labelFor}"`);
     expect(out).toContain('Spent on');
   });
 

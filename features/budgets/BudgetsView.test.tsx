@@ -13,6 +13,7 @@ vi.mock('./actions/deleteBudget', () => ({
 // once the popup is open and typed into.
 const { pickers } = vi.hoisted(() => ({
   pickers: [] as {
+    id?: string;
     options: string[];
     freeTextValue?: (typed: string) => string;
   }[],
@@ -85,7 +86,7 @@ describe('BudgetsView', () => {
   it('creates a typed budget account under Expenses and a typed payer under Assets', () => {
     pickers.length = 0;
     const accounts = ['Expenses:Food', 'Assets:Bank', 'Expenses:Rent'];
-    html(
+    const markup = html(
       <BudgetsView
         report={emptyReport}
         lines={[]}
@@ -96,6 +97,9 @@ describe('BudgetsView', () => {
 
     const [spentOn, paidFrom] = pickers;
     expect(spentOn?.options).toEqual(['Expenses:Food', 'Expenses:Rent']);
+    // The picker is mocked away, so this `for` is the label's.
+    expect(spentOn?.id).toBe('budget-account-0');
+    expect(markup).toContain('for="budget-account-0"');
     expect(spentOn?.freeTextValue?.('Groceries')).toBe('Expenses:Groceries');
     expect(paidFrom?.options).toEqual(['Assets:Bank']);
     expect(paidFrom?.freeTextValue?.('Blubank')).toBe('Assets:Blubank');

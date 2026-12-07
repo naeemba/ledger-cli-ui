@@ -2,6 +2,7 @@
 
 import { Trash2 } from 'lucide-react';
 import { useActionState, useState, useTransition } from 'react';
+import RecurringPostingLine, { type PostingRow } from './RecurringPostingLine';
 import { createRecurringAction } from './actions/createRecurring';
 import { deleteRecurringAction } from './actions/deleteRecurring';
 import type { RecurringActionState } from './actions/types';
@@ -9,19 +10,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { TableScroll } from '@/components/ui/table';
-import { AccountCombobox } from '@/features/transactions/entry/typeForms/fields';
-import {
-  ALL_ROLES,
-  MONEY_ROLES,
-  type AccountRole,
-} from '@/features/transactions/entry/types/accountRole';
-
-type PostingRow = {
-  id?: string;
-  account: string;
-  amount: string;
-  currency: string;
-};
 
 export type RecurringRowView = {
   uid?: string;
@@ -38,13 +26,6 @@ type Props = {
   baseCurrency: string;
   accounts: string[];
 };
-
-// The first line is what the entry is for: a bill, or the income a salary
-// lands under. The second is what pays it; a line added after those can be
-// anything, so a name typed there is kept as typed.
-const ENTRY_ROLES: AccountRole[] = ['expense', 'income'];
-const roleOfLine = (i: number): AccountRole | AccountRole[] =>
-  i === 0 ? ENTRY_ROLES : i === 1 ? MONEY_ROLES : ALL_ROLES;
 
 const emptyPosting = (currency: string): PostingRow => ({
   id: crypto.randomUUID(),
@@ -161,71 +142,16 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
 
         <div className="space-y-2">
           {postings.map((p, i) => (
-            <div
+            <RecurringPostingLine
               key={p.id ?? i}
-              className="flex flex-col gap-2 rounded-lg border p-2 sm:flex-row sm:items-end sm:rounded-none sm:border-0 sm:p-0"
-            >
-              <div className="flex-2 space-y-1 sm:flex-1">
-                {i === 0 && (
-                  <Label htmlFor="recurring-account-0">Account</Label>
-                )}
-                <AccountCombobox
-                  id={`recurring-account-${i}`}
-                  role={roleOfLine(i)}
-                  // A bare name on the entry line is a bill, not income.
-                  createUnder={i === 0 ? 'expense' : undefined}
-                  accounts={accounts}
-                  value={p.account}
-                  onChange={(account) => updatePosting(i, { account })}
-                  placeholder={
-                    i === 0
-                      ? 'Expenses:Subscriptions:Netflix'
-                      : 'Assets:Checking'
-                  }
-                />
-              </div>
-              <div className="flex items-end gap-2 sm:contents">
-                <div className="w-32 space-y-1">
-                  {i === 0 && (
-                    <Label htmlFor={`recurring-amount-${i}`}>Amount</Label>
-                  )}
-                  <Input
-                    id={`recurring-amount-${i}`}
-                    type="number"
-                    step="any"
-                    inputMode="decimal"
-                    value={p.amount}
-                    onChange={(e) =>
-                      updatePosting(i, { amount: e.target.value })
-                    }
-                    placeholder="15.00"
-                  />
-                </div>
-                <div className="w-24 space-y-1">
-                  {i === 0 && (
-                    <Label htmlFor={`recurring-currency-${i}`}>Currency</Label>
-                  )}
-                  <Input
-                    id={`recurring-currency-${i}`}
-                    value={p.currency}
-                    onChange={(e) =>
-                      updatePosting(i, { currency: e.target.value })
-                    }
-                    placeholder={baseCurrency}
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Remove posting"
-                  onClick={() => removePosting(i)}
-                  disabled={postings.length === 2}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
+              index={i}
+              posting={p}
+              accounts={accounts}
+              baseCurrency={baseCurrency}
+              removable={postings.length > 2}
+              onChange={(patch) => updatePosting(i, patch)}
+              onRemove={() => removePosting(i)}
+            />
           ))}
           <Button
             type="button"
