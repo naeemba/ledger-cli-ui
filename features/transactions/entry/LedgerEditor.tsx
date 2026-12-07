@@ -55,6 +55,27 @@ const smartTab: KeyBinding = {
   shift: indentLess,
 };
 
+// An Escape the editor itself used (closing the completion list, the search
+// panel or the go-to-line prompt, collapsing a selection) stops at the editor.
+// CodeMirror marks a key it handled with preventDefault but lets it bubble, and
+// an enclosing dialog would take it as a dismiss too and, with edits typed, ask
+// to discard them. An Escape the editor had no use for bubbles as usual.
+export const stopEscapeTheEditorUsed = (event: {
+  key: string;
+  defaultPrevented: boolean;
+  stopPropagation: () => void;
+}): void => {
+  if (event.key === 'Escape' && event.defaultPrevented) event.stopPropagation();
+};
+
+// A native listener, not onKeyDown: closing the search panel removes the field
+// the key was pressed in, and React drops an event whose target has left the
+// page, while the native one still bubbles on to the dialog.
+const listenForEscapeTheEditorUsed = (node: HTMLDivElement | null) => {
+  node?.addEventListener('keydown', stopEscapeTheEditorUsed);
+  return () => node?.removeEventListener('keydown', stopEscapeTheEditorUsed);
+};
+
 export function LedgerEditor({
   value,
   onChange,
@@ -176,7 +197,10 @@ export function LedgerEditor({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="rounded-md border border-input overflow-hidden">
+      <div
+        className="rounded-md border border-input overflow-hidden"
+        ref={listenForEscapeTheEditorUsed}
+      >
         <CodeMirror
           value={value}
           onChange={onChange}
