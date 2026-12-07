@@ -53,3 +53,18 @@ export const offersFreeText = (
   query: string
 ): boolean =>
   journal.length > 0 && query.trim() !== '' && !hasSymbol(journal, query);
+
+/**
+ * What the list says when it has no rows. An empty journal list is one that
+ * was not answered (see `offersFreeText`), and with it no typed text can be
+ * taken as new, so the reason is said rather than "no matches".
+ */
+export const emptyListMessage = (
+  journal: CommoditySuggestion[],
+  isSearching: boolean
+): string =>
+  isSearching
+    ? 'Searching…'
+    : journal.length === 0
+      ? 'Your currencies could not be read. Close this and try again in a moment.'
+      : 'No matches';

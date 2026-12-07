@@ -2,7 +2,12 @@
 
 import { ChevronsUpDown } from 'lucide-react';
 import * as React from 'react';
-import { type Found, offersFreeText, rowsToShow } from './narrowSuggestions';
+import {
+  type Found,
+  emptyListMessage,
+  offersFreeText,
+  rowsToShow,
+} from './narrowSuggestions';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -119,12 +124,10 @@ const CommodityCombobox = ({
 
   // The search for this text has not answered yet while the debounce runs,
   // before `isPending` turns on, so "No matches" would flash per keystroke.
-  const emptyMessage =
+  const emptyMessage = emptyListMessage(
+    journal,
     isPending || found.query !== trimmedQuery
-      ? 'Searching…'
-      : trimmedQuery
-        ? 'No matches'
-        : 'No commodities in your journal yet';
+  );
 
   const trigger = (
     <Button

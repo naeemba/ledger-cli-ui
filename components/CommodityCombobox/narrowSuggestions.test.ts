@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  emptyListMessage,
   hasSymbol,
   narrowSuggestions,
   offersFreeText,
@@ -112,5 +113,13 @@ describe('offersFreeText', () => {
     expect(offersFreeText(rows, 'eur')).toBe(false);
     expect(offersFreeText(rows, 'Btc')).toBe(false);
     expect(offersFreeText(rows, 'gbp')).toBe(true);
+  });
+});
+
+describe('emptyListMessage', () => {
+  it('says the currencies could not be read when the lookup was not answered', () => {
+    expect(emptyListMessage([], true)).toBe('Searching…');
+    expect(emptyListMessage([], false)).toContain('could not be read');
+    expect(emptyListMessage(journal, false)).toBe('No matches');
   });
 });
