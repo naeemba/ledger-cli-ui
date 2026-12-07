@@ -8,13 +8,13 @@ import { deleteRecurringAction } from './actions/deleteRecurring';
 import type { RecurringActionState } from './actions/types';
 import {
   accountPlaceholder,
-  withAddedPosting,
   entryHint,
   entryKind,
   isAmountDerived,
   openingPostings,
   postingsText,
   removalText,
+  withAddedPosting,
   type PostingRow,
 } from './recurringPostings';
 import { useRecurringDraft, useResetAfterSave } from './useRecurringDraft';
