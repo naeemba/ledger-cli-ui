@@ -39,10 +39,12 @@ type Props = {
   accounts: string[];
 };
 
-// The first line is what the entry is for, the second what pays it; a line
-// added after those can be anything, so a name typed there is kept as typed.
+// The first line is what the entry is for: a bill, or the income a salary
+// lands under. The second is what pays it; a line added after those can be
+// anything, so a name typed there is kept as typed.
+const ENTRY_ROLES: AccountRole[] = ['expense', 'income'];
 const roleOfLine = (i: number): AccountRole | AccountRole[] =>
-  i === 0 ? 'expense' : i === 1 ? MONEY_ROLES : ALL_ROLES;
+  i === 0 ? ENTRY_ROLES : i === 1 ? MONEY_ROLES : ALL_ROLES;
 
 const emptyPosting = (currency: string): PostingRow => ({
   id: crypto.randomUUID(),
@@ -164,9 +166,14 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
               className="flex flex-col gap-2 rounded-lg border p-2 sm:flex-row sm:items-end sm:rounded-none sm:border-0 sm:p-0"
             >
               <div className="flex-2 space-y-1 sm:flex-1">
-                {i === 0 && <Label>Account</Label>}
+                {i === 0 && (
+                  <Label htmlFor="recurring-account-0">Account</Label>
+                )}
                 <AccountCombobox
+                  id={`recurring-account-${i}`}
                   role={roleOfLine(i)}
+                  // A bare name on the entry line is a bill, not income.
+                  createUnder={i === 0 ? 'expense' : undefined}
                   accounts={accounts}
                   value={p.account}
                   onChange={(account) => updatePosting(i, { account })}

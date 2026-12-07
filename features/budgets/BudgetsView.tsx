@@ -170,9 +170,10 @@ const BudgetsView = ({ report, lines, baseCurrency, accounts }: Props) => {
             className="flex flex-col gap-2 rounded-lg border p-2 sm:flex-row sm:items-end sm:rounded-none sm:border-0 sm:p-0"
           >
             <div className="flex-2 space-y-1 sm:flex-1">
-              {i === 0 && <Label>Account</Label>}
+              {i === 0 && <Label htmlFor="budget-account-0">Account</Label>}
               {/* The allowance is for spending; the other line is what pays. */}
               <AccountCombobox
+                id={`budget-account-${i}`}
                 role={i === 0 ? 'expense' : MONEY_ROLES}
                 accounts={accounts}
                 value={p.account}

@@ -13,6 +13,7 @@ vi.mock('./actions/deleteRecurring', () => ({
 // once the popup is open and typed into.
 const { pickers } = vi.hoisted(() => ({
   pickers: [] as {
+    id?: string;
     options: string[];
     freeTextValue?: (typed: string) => string;
   }[],
@@ -32,7 +33,9 @@ describe('RecurringView', () => {
     );
 
     const [spentOn, paidFrom] = pickers;
-    expect(spentOn?.options).toEqual(['Expenses:Food']);
+    // A salary recurs too, so the entry line lists income beside expenses.
+    expect(spentOn?.options).toEqual(['Expenses:Food', 'Income:Salary']);
+    expect(spentOn?.id).toBe('recurring-account-0');
     expect(spentOn?.freeTextValue?.('Groceries')).toBe('Expenses:Groceries');
     expect(spentOn?.freeTextValue?.('Income:Bonus')).toBe('Income:Bonus');
     expect(paidFrom?.options).toEqual(['Assets:Bank']);

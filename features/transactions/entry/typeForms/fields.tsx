@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useTransition } from 'react';
+import React, { useId, useTransition } from 'react';
 import AmountInput from '../../AmountInput';
 import DecimalsHint from '../../DecimalsHint';
 import type { DraftStatus } from '../draftReducer';
@@ -87,7 +87,15 @@ export const newAccountRole = (
 };
 
 type AccountPickerProps = {
+  /** Ties the picker to a `<label htmlFor>`. */
+  id?: string;
   role: AccountRole | AccountRole[];
+  /**
+   * The role a typed name is created under, when the field offers more roles
+   * than it creates in: a recurring entry lists income accounts, but a bare
+   * name typed there is still an expense.
+   */
+  createUnder?: AccountRole;
   accounts: string[];
   value: string;
   onChange: (value: string) => void;
@@ -96,19 +104,22 @@ type AccountPickerProps = {
 
 /** The account picker on its own, for a form that lays out its own label. */
 export const AccountCombobox = ({
+  id,
   role,
+  createUnder,
   accounts,
   value,
   onChange,
   placeholder,
 }: AccountPickerProps) => (
   <Combobox
+    id={id}
     value={value}
     onChange={onChange}
     options={optionsForRoles(accounts, role)}
     // "Use …" spells out the account a new name becomes before it is picked.
     freeTextValue={(typed) =>
-      accountUnderRole(typed, newAccountRole(role), accounts)
+      accountUnderRole(typed, createUnder ?? newAccountRole(role), accounts)
     }
     placeholder={placeholder ?? placeholderForRole(role)}
   />
@@ -118,11 +129,14 @@ export const AccountField = ({
   label,
   error,
   ...picker
-}: AccountPickerProps & { label: string; error?: string }) => (
-  <Field label={label} error={error}>
-    <AccountCombobox {...picker} />
-  </Field>
-);
+}: Omit<AccountPickerProps, 'id'> & { label: string; error?: string }) => {
+  const id = useId();
+  return (
+    <Field label={label} htmlFor={id} error={error}>
+      <AccountCombobox {...picker} id={id} />
+    </Field>
+  );
+};
 
 /**
  * Inline currency picker used alongside an amount input. Searches the commodity
