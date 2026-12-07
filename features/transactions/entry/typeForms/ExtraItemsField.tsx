@@ -90,6 +90,8 @@ export function ExtraItemsField({
             accounts={accounts}
             value={item.account}
             onChange={(account) => setItem(index, { account })}
+            // An extra item is a fee or a tip more often than food.
+            placeholder="Account, e.g. Fees"
           />
           <div className="flex items-center gap-2 @sm:contents">
             <AmountInput

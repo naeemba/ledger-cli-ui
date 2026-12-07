@@ -101,19 +101,25 @@ const ONE_PAYING_ACCOUNT =
 
 type Line = Pick<PostingRow, 'account' | 'amount' | 'currency'>;
 
+// A name typed into the picker and not picked leaves a line like this, and
+// saving the entry without it would drop the amount without a word.
+const refuseAmountAlone = (line: Line): string | null =>
+  !line.account && line.amount
+    ? `Pick an account for the ${line.amount} on the added line, or remove the line.`
+    : null;
+
 /**
  * Why a line added after the first two cannot be saved, or null. The
  * adapters book such a line as typed and drop one that is half filled, so
  * each of these would otherwise save an entry that is not what was typed.
  */
 const refuseItem = (kind: EntryKind, line: Line): string | null => {
-  if (!line.account)
-    return line.amount
-      ? `Pick an account for the ${line.amount} on the added line, or remove the line.`
-      : null;
+  if (!line.account) return refuseAmountAlone(line);
   const role = classifyAccount(line.account);
-  if (kind === 'expense' && (isMoneyRole(role) || line.amount.startsWith('-')))
-    return ONE_PAYING_ACCOUNT;
+  // A minus on an expense account is a wrong amount, not a second payer.
+  const isSecondPayer =
+    isMoneyRole(role) || (role !== 'expense' && line.amount.startsWith('-'));
+  if (kind === 'expense' && isSecondPayer) return ONE_PAYING_ACCOUNT;
   if (role === 'income')
     return `${line.account} is an income account: save it as a recurring entry of its own.`;
   if (!isPositiveAmount(line.amount))
@@ -145,7 +151,12 @@ export const compileRecurringPostings = (
     currency: row.currency.trim(),
   }));
   const kind = entryKind(rows);
-  if (!kind) return { ok: true, postings: toSavedPostings(lines) };
+  if (!kind) {
+    const error = lines.slice(2).map(refuseAmountAlone).find(Boolean);
+    return error
+      ? { ok: false, error }
+      : { ok: true, postings: toSavedPostings(lines) };
+  }
 
   const [entry, otherSide, ...items] = lines;
   if (!isPositiveAmount(entry.amount))

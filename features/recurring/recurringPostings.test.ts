@@ -207,6 +207,7 @@ describe('compileRecurringPostings', () => {
   it.each([
     ['Assets:Cash', '-200'],
     ['Assets:Cash', '200'],
+    ['Assets:Cash', ''],
     ['Liabilities:Card', '200'],
     ['Wallet:Cash', '-200'],
   ])(
@@ -268,12 +269,39 @@ describe('compileRecurringPostings', () => {
     }
   );
 
-  it('saves an entry under any other account as typed', () => {
+  it('refuses an amount with no account on a line added to any entry', () => {
     expect(
       compileRecurringPostings([
         row('Assets:Savings', '100'),
         row('Assets:Bank', '-100'),
         row('', '5'),
+      ])
+    ).toEqual({
+      ok: false,
+      error: 'Pick an account for the 5 on the added line, or remove the line.',
+    });
+  });
+
+  it('calls a minus on an expense line of a bill a wrong amount, not a split', () => {
+    expect(
+      compileRecurringPostings([
+        row('Expenses:Rent', '900'),
+        row('Assets:Bank'),
+        row('Expenses:Coupon', '-5'),
+      ])
+    ).toEqual({
+      ok: false,
+      error:
+        'Enter an amount for Expenses:Coupon as a number like 500, with no sign, or remove the line.',
+    });
+  });
+
+  it('saves an entry under any other account as typed', () => {
+    expect(
+      compileRecurringPostings([
+        row('Assets:Savings', '100'),
+        row('Assets:Bank', '-100'),
+        row('', ''),
       ])
     ).toEqual({
       ok: true,
