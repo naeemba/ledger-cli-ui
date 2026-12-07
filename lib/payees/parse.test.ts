@@ -4,6 +4,10 @@ import {
   FIELD_SEPARATOR,
   RECORD_SEPARATOR,
 } from '@/features/transactions/row/registerRows';
+import {
+  extractPeriodicTotal,
+  periodicBalanceArgs,
+} from '@/lib/balance/parsePeriodic';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 
 const row = (payee: string, amount: string) =>
@@ -96,5 +100,57 @@ describe('payeeRegisterArgs', () => {
       'Before',
       'Grocer',
     ]);
+  });
+});
+
+describe('payeeRegisterArgs valuation', () => {
+  // Baker spent at the start of the range, Grocer on the To day; a rate was
+  // fetched that afternoon and another is dated the day after.
+  const JOURNAL = `P 2026/01/01 EUR 1.10 USD
+P 2026/12/06 17:10:00 EUR 1.20 USD
+P 2026/12/07 EUR 2 USD
+
+2026/01/05 Baker
+    Expenses:Food   EUR 5
+    Assets:Cash
+
+2026/12/06 Grocer
+    Expenses:Home   EUR 10
+    Assets:Cash
+`;
+
+  it('values every entry at the end of the To day, as Periodic Balance does', async () => {
+    const [rows, periodic] = await withLedgerJournal(JOURNAL, (run) =>
+      Promise.all([
+        run(payeeRegisterArgs('USD', '2026-01-01', '2026-12-06')),
+        run(periodicBalanceArgs('USD', '2026-01-01', '2026-12-06')),
+      ])
+    );
+    expect(parsePayeeRows(rows)).toEqual([
+      { payee: 'Grocer', total: 12 },
+      { payee: 'Baker', total: 6 },
+    ]);
+    // No posting is in USD, so ledger prints it with no space.
+    expect(extractPeriodicTotal(periodic)).toBe('USD18');
+  });
+
+  it('counts a rate fetched later today when To is today', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const ledgerDay = today.replaceAll('-', '/');
+    const journal = `P 2026/01/01 EUR 1.10 USD
+P ${ledgerDay} 00:00:01 EUR 1.20 USD
+
+${ledgerDay} Grocer
+    Expenses:Food   EUR 10
+    Assets:Cash
+`;
+    const [ranged, open] = await withLedgerJournal(journal, (run) =>
+      Promise.all([
+        run(payeeRegisterArgs('USD', '2026-01-01', today)),
+        run(payeeRegisterArgs('USD')),
+      ])
+    );
+    expect(parsePayeeRows(ranged)).toEqual([{ payee: 'Grocer', total: 12 }]);
+    expect(parsePayeeRows(open)).toEqual([{ payee: 'Grocer', total: 12 }]);
   });
 });

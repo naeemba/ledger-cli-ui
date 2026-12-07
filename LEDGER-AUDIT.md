@@ -150,9 +150,17 @@ query. Verified by attempting (and failing) the candidate replacements.
   shown to the user as "From .. To" passes the day after To (`dayAfter` in
   `utils/date.ts`), or everything dated on the To day is dropped.
 - A `bal -X` is valued at its `-e` date, so the day after To also moves the
-  valuation: a price dated that day converts the whole range. Pass
-  `--now <To>` beside it to keep the rate of the last day shown. A register
-  is not affected.
+  valuation: a price dated that day converts the whole range. `--now <To>`
+  is no fix: `--now` takes a whole date and prices at its midnight, so a rate
+  fetched during the To day is left out. A register under `-X` prices each
+  posting on its own date, so a by-payee total misses every later rate, even
+  with To = today. Ranged reports value at the last second of the To day
+  instead, with the two expressions `-X` sets and an explicit moment:
+  `--display-amount 'market(display_amount, to_datetime([<day after To>]) - 1, "<ccy>")'`
+  and the same for `--display-total` (`valuedAtEndOf` in
+  `lib/ledger/valuation.ts`). A literal like `[2026/12/06 23:59:59]` is
+  refused (`Invalid char ':'`), and `--amount 'market(amount, ...)'` breaks
+  `%t` in a `bal` (`Could not find scope`).
 - `reg --monthly` is not one row per month, and it stops at the last month
   with a posting. It prints a row per account posted to in the month, plus an
   `<Adjustment>` row when `-X` revalues what was already held, all with the
