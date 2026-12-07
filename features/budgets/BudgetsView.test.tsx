@@ -26,7 +26,7 @@ vi.mock('@/components/Combobox', () => ({
 }));
 // The currency picker's props, for the same reason.
 const { currencyPickers } = vi.hoisted(() => ({
-  currencyPickers: [] as { id?: string; onFreeText?: (raw: string) => void }[],
+  currencyPickers: [] as { id?: string }[],
 }));
 vi.mock('@/components/CommodityCombobox', () => ({
   default: (props: (typeof currencyPickers)[number]) => {
@@ -115,7 +115,7 @@ describe('BudgetsView', () => {
     expect(paidFrom?.freeTextValue?.('Blubank')).toBe('Assets:Blubank');
   });
 
-  it('labels the shared currency picker, which uppercases a typed code', () => {
+  it('labels each currency picker by its line', () => {
     currencyPickers.length = 0;
     const markup = html(
       <BudgetsView
