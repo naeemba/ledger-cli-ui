@@ -15,7 +15,7 @@ import { dayAfter } from '@/utils/date';
 export const valuedAtEndOf = (currency: string, end?: string): string[] => {
   const moment = end ? `to_datetime([${dayAfter(end)}]) - 1` : 'now';
   const market = (expression: string) =>
-    `market(${expression}, ${moment}, "${currency}")`;
+    `market(${expression}, ${moment}, "${currency.replace(/[\\"]/g, '\\$&')}")`;
   return [
     '--display-amount',
     market('display_amount'),
