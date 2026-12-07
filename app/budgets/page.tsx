@@ -5,14 +5,16 @@ import { getBudgetReport } from '@/features/budgets/report';
 import { requireUser } from '@/lib/auth/require-user';
 import { journalService } from '@/lib/journal';
 import { getBaseCurrency } from '@/lib/settings';
+import { getAccountSuggestions } from '@/lib/transactions/suggestions';
 
 const BudgetsPage = async () => {
   const user = await requireUser();
   const baseCurrency = await getBaseCurrency();
   const todayIso = new Date().toISOString().slice(0, 10);
-  const [lines, report] = await Promise.all([
+  const [lines, report, accounts] = await Promise.all([
     journalService.listBudgets(user.id),
     getBudgetReport(baseCurrency, todayIso),
+    getAccountSuggestions(),
   ]);
 
   return (
@@ -33,6 +35,7 @@ const BudgetsPage = async () => {
       </div>
       <BudgetsView
         baseCurrency={baseCurrency}
+        accounts={accounts}
         report={report}
         lines={lines.map(({ uid, fingerprint, period, note, postings }) => ({
           uid,

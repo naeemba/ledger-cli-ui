@@ -9,7 +9,24 @@ vi.mock('./actions/deleteBudget', () => ({
   deleteBudgetAction: async () => ({ ok: true }) as never,
 }));
 
+// Each account picker's props, in render order: its "Use …" row only exists
+// once the popup is open and typed into.
+const { pickers } = vi.hoisted(() => ({
+  pickers: [] as {
+    options: string[];
+    freeTextValue?: (typed: string) => string;
+  }[],
+}));
+vi.mock('@/components/Combobox', () => ({
+  default: (props: (typeof pickers)[number]) => {
+    pickers.push(props);
+    return null;
+  },
+}));
+
 const html = (node: React.ReactNode) => renderToStaticMarkup(node);
+
+const emptyReport = { month: [], yearToDate: [], unbudgeted: [] };
 
 describe('BudgetsView', () => {
   it('renders one delete button per uid even when two lines share an account', () => {
@@ -49,7 +66,12 @@ describe('BudgetsView', () => {
     ];
 
     const out = html(
-      <BudgetsView report={report as any} lines={lines} baseCurrency="USD" />
+      <BudgetsView
+        report={report as any}
+        lines={lines}
+        baseCurrency="USD"
+        accounts={[]}
+      />
     );
 
     const deleteButtonCount = (
@@ -58,5 +80,24 @@ describe('BudgetsView', () => {
     expect(deleteButtonCount).toBe(2);
     expect(out).toContain('Delete budget line uid-1');
     expect(out).toContain('Delete budget line uid-2');
+  });
+
+  it('creates a typed budget account under Expenses and a typed payer under Assets', () => {
+    pickers.length = 0;
+    const accounts = ['Expenses:Food', 'Assets:Bank', 'Expenses:Rent'];
+    html(
+      <BudgetsView
+        report={emptyReport}
+        lines={[]}
+        baseCurrency="USD"
+        accounts={accounts}
+      />
+    );
+
+    const [spentOn, paidFrom] = pickers;
+    expect(spentOn?.options).toEqual(['Expenses:Food', 'Expenses:Rent']);
+    expect(spentOn?.freeTextValue?.('Groceries')).toBe('Expenses:Groceries');
+    expect(paidFrom?.options).toEqual(['Assets:Bank']);
+    expect(paidFrom?.freeTextValue?.('Blubank')).toBe('Assets:Blubank');
   });
 });

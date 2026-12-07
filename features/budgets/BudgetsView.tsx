@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { TableScroll } from '@/components/ui/table';
+import { AccountCombobox } from '@/features/transactions/entry/typeForms/fields';
+import { MONEY_ROLES } from '@/features/transactions/entry/types/accountRole';
 
 type PostingRow = {
   id?: string;
@@ -30,6 +32,7 @@ type Props = {
   report: BudgetReport;
   lines: BudgetLineView[];
   baseCurrency: string;
+  accounts: string[];
 };
 
 const emptyPosting = (currency: string): PostingRow => ({
@@ -46,7 +49,7 @@ const barColor = (usedRatio: number | null): string => {
   return 'bg-primary';
 };
 
-const BudgetsView = ({ report, lines, baseCurrency }: Props) => {
+const BudgetsView = ({ report, lines, baseCurrency, accounts }: Props) => {
   const [state, formAction, isPending] = useActionState<
     BudgetActionState | null,
     FormData
@@ -167,13 +170,13 @@ const BudgetsView = ({ report, lines, baseCurrency }: Props) => {
             className="flex flex-col gap-2 rounded-lg border p-2 sm:flex-row sm:items-end sm:rounded-none sm:border-0 sm:p-0"
           >
             <div className="flex-2 space-y-1 sm:flex-1">
-              {i === 0 && (
-                <Label htmlFor={`budget-account-${i}`}>Account</Label>
-              )}
-              <Input
-                id={`budget-account-${i}`}
+              {i === 0 && <Label>Account</Label>}
+              {/* The allowance is for spending; the other line is what pays. */}
+              <AccountCombobox
+                role={i === 0 ? 'expense' : MONEY_ROLES}
+                accounts={accounts}
                 value={p.account}
-                onChange={(e) => updatePosting(i, { account: e.target.value })}
+                onChange={(account) => updatePosting(i, { account })}
                 placeholder={i === 0 ? 'Expenses:Groceries' : 'Assets:Checking'}
               />
             </div>

@@ -9,6 +9,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { TableScroll } from '@/components/ui/table';
+import { AccountCombobox } from '@/features/transactions/entry/typeForms/fields';
+import {
+  MONEY_ROLES,
+  type AccountRole,
+} from '@/features/transactions/entry/types/accountRole';
 
 type PostingRow = {
   id?: string;
@@ -27,7 +32,24 @@ export type RecurringRowView = {
   unsupported: boolean;
 };
 
-type Props = { rows: RecurringRowView[]; baseCurrency: string };
+type Props = {
+  rows: RecurringRowView[];
+  baseCurrency: string;
+  accounts: string[];
+};
+
+const ANY_ROLE: AccountRole[] = [
+  'expense',
+  'income',
+  'asset',
+  'liability',
+  'equity',
+];
+
+// The first line is what the entry is for, the second what pays it; a line
+// added after those can be anything, so a name typed there is kept as typed.
+const roleOfLine = (i: number): AccountRole | AccountRole[] =>
+  i === 0 ? 'expense' : i === 1 ? MONEY_ROLES : ANY_ROLE;
 
 const emptyPosting = (currency: string): PostingRow => ({
   id: crypto.randomUUID(),
@@ -36,7 +58,7 @@ const emptyPosting = (currency: string): PostingRow => ({
   currency,
 });
 
-const RecurringView = ({ rows, baseCurrency }: Props) => {
+const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
   const [state, formAction, isPending] = useActionState<
     RecurringActionState | null,
     FormData
@@ -149,15 +171,12 @@ const RecurringView = ({ rows, baseCurrency }: Props) => {
               className="flex flex-col gap-2 rounded-lg border p-2 sm:flex-row sm:items-end sm:rounded-none sm:border-0 sm:p-0"
             >
               <div className="flex-2 space-y-1 sm:flex-1">
-                {i === 0 && (
-                  <Label htmlFor={`recurring-account-${i}`}>Account</Label>
-                )}
-                <Input
-                  id={`recurring-account-${i}`}
+                {i === 0 && <Label>Account</Label>}
+                <AccountCombobox
+                  role={roleOfLine(i)}
+                  accounts={accounts}
                   value={p.account}
-                  onChange={(e) =>
-                    updatePosting(i, { account: e.target.value })
-                  }
+                  onChange={(account) => updatePosting(i, { account })}
                   placeholder={
                     i === 0
                       ? 'Expenses:Subscriptions:Netflix'
