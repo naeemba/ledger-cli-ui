@@ -1,5 +1,5 @@
+import { symbolMatches } from './symbolMatches';
 import type { CommoditySuggestion } from './types';
-import { symbolMatches } from '@/components/CommodityCombobox/narrowSuggestions';
 import { classifyCommodity } from '@/lib/prices/classify';
 import type { CoinSearchHit } from '@/lib/prices/coingecko/coinCache';
 

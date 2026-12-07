@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  hasSymbol,
-  narrowSuggestions,
-  rowsToShow,
-  symbolMatches,
-} from './narrowSuggestions';
+import { hasSymbol, narrowSuggestions, rowsToShow } from './narrowSuggestions';
+import { symbolMatches } from '@/features/currencies/actions/symbolMatches';
 import type { CommoditySuggestion } from '@/features/currencies/actions/types';
 
 const journal: CommoditySuggestion[] = ['USD', 'BTC', 'KIRT', 'USDT'].map(

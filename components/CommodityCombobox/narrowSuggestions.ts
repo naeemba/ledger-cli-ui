@@ -1,12 +1,5 @@
+import { symbolMatches } from '@/features/currencies/actions/symbolMatches';
 import type { CommoditySuggestion } from '@/features/currencies/actions/types';
-
-/**
- * Whether a journal symbol fits what is typed. The server search and the
- * picker's own narrowing both use this, so the rows shown before the search
- * answers are the rows it will answer with.
- */
-export const symbolMatches = (symbol: string, query: string): boolean =>
-  symbol.toUpperCase().includes(query.trim().toUpperCase());
 
 /**
  * The journal's own rows that fit what is typed. The search is debounced and
