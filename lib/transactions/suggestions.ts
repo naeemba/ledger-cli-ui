@@ -68,8 +68,8 @@ const getDeclaredAccounts = async (): Promise<string[]> => {
 
 /**
  * Accounts to offer in a picker: the ones postings use, in ledger's order,
- * then the ones only declared, sorted. Used ones stay first so a form's default (the
- * first money account) is one the owner actually uses.
+ * then the ones only declared, sorted. Used ones stay first so a form's
+ * default (the first money account) is one the owner actually uses.
  */
 export const getAccountSuggestions = async (): Promise<string[]> => {
   try {
