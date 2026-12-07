@@ -147,7 +147,6 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
               index={i}
               posting={p}
               accounts={accounts}
-              baseCurrency={baseCurrency}
               removable={postings.length > 2}
               onChange={(patch) => updatePosting(i, patch)}
               onRemove={() => removePosting(i)}

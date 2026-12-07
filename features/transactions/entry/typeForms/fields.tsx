@@ -145,10 +145,13 @@ export const AccountField = ({
  * classifier covers them at fetch time).
  */
 export const CurrencyCombobox = ({
+  id,
   value,
   onChange,
   className,
 }: {
+  /** Ties the picker to a `<label htmlFor>`. */
+  id?: string;
   value: string;
   onChange: (value: string) => void;
   className?: string;
@@ -156,6 +159,7 @@ export const CurrencyCombobox = ({
   const [, startPersist] = useTransition();
   return (
     <CommodityCombobox
+      id={id}
       value={value}
       placeholder="Currency"
       triggerClassName={className}

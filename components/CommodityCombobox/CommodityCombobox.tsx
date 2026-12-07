@@ -38,6 +38,8 @@ import { cn } from '@/lib/utils';
 const NOTHING_FOUND: Found = { results: [], query: '' };
 
 type Props = {
+  /** Goes on the trigger, so a `<label htmlFor>` can name the picker. */
+  id?: string;
   value: string;
   onSelect: (suggestion: CommoditySuggestion) => void;
   onFreeText?: (raw: string) => void;
@@ -46,6 +48,7 @@ type Props = {
 };
 
 const CommodityCombobox = ({
+  id,
   value,
   onSelect,
   onFreeText,
@@ -123,6 +126,7 @@ const CommodityCombobox = ({
 
   const trigger = (
     <Button
+      id={id}
       type="button"
       variant="outline"
       role="combobox"

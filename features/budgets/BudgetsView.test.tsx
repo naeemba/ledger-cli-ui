@@ -24,6 +24,16 @@ vi.mock('@/components/Combobox', () => ({
     return null;
   },
 }));
+// The currency picker's props, for the same reason.
+const { currencyPickers } = vi.hoisted(() => ({
+  currencyPickers: [] as { id?: string; onFreeText?: (raw: string) => void }[],
+}));
+vi.mock('@/components/CommodityCombobox', () => ({
+  default: (props: (typeof currencyPickers)[number]) => {
+    currencyPickers.push(props);
+    return null;
+  },
+}));
 
 const html = (node: React.ReactNode) => renderToStaticMarkup(node);
 
@@ -103,5 +113,23 @@ describe('BudgetsView', () => {
     expect(spentOn?.freeTextValue?.('Groceries')).toBe('Expenses:Groceries');
     expect(paidFrom?.options).toEqual(['Assets:Bank']);
     expect(paidFrom?.freeTextValue?.('Blubank')).toBe('Assets:Blubank');
+  });
+
+  it('labels the shared currency picker, which uppercases a typed code', () => {
+    currencyPickers.length = 0;
+    const markup = html(
+      <BudgetsView
+        report={emptyReport}
+        lines={[]}
+        baseCurrency="USD"
+        accounts={[]}
+      />
+    );
+
+    expect(currencyPickers.map((picker) => picker.id)).toEqual([
+      'budget-currency-0',
+      'budget-currency-1',
+    ]);
+    expect(markup).toContain('for="budget-currency-0"');
   });
 });

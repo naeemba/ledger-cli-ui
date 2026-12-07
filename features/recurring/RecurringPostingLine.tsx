@@ -2,9 +2,12 @@
 
 import { Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { AccountCombobox } from '@/features/transactions/entry/typeForms/fields';
+import AmountInput from '@/features/transactions/AmountInput';
+import {
+  AccountCombobox,
+  CurrencyCombobox,
+} from '@/features/transactions/entry/typeForms/fields';
 import {
   ALL_ROLES,
   MONEY_ROLES,
@@ -23,7 +26,6 @@ type Props = {
   index: number;
   posting: PostingRow;
   accounts: string[];
-  baseCurrency: string;
   removable: boolean;
   onChange: (patch: Partial<PostingRow>) => void;
   onRemove: () => void;
@@ -41,7 +43,6 @@ const RecurringPostingLine = ({
   index,
   posting,
   accounts,
-  baseCurrency,
   removable,
   onChange,
   onRemove,
@@ -75,13 +76,10 @@ const RecurringPostingLine = ({
             {index === 0 && (
               <Label htmlFor={`recurring-amount-${index}`}>Amount</Label>
             )}
-            <Input
+            <AmountInput
               id={`recurring-amount-${index}`}
-              type="number"
-              step="any"
-              inputMode="decimal"
               value={posting.amount}
-              onChange={(e) => onChange({ amount: e.target.value })}
+              onChange={(amount) => onChange({ amount })}
               placeholder={isIncome ? '-5000.00' : '15.00'}
               aria-describedby={isIncome ? hintId : undefined}
             />
@@ -90,11 +88,12 @@ const RecurringPostingLine = ({
             {index === 0 && (
               <Label htmlFor={`recurring-currency-${index}`}>Currency</Label>
             )}
-            <Input
+            {/* The picker uppercases a typed code: ledger reads `usd` and
+                `USD` as two commodities. */}
+            <CurrencyCombobox
               id={`recurring-currency-${index}`}
               value={posting.currency}
-              onChange={(e) => onChange({ currency: e.target.value })}
-              placeholder={baseCurrency}
+              onChange={(currency) => onChange({ currency })}
             />
           </div>
           <Button

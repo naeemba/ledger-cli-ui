@@ -10,7 +10,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { TableScroll } from '@/components/ui/table';
-import { AccountCombobox } from '@/features/transactions/entry/typeForms/fields';
+import AmountInput from '@/features/transactions/AmountInput';
+import {
+  AccountCombobox,
+  CurrencyCombobox,
+} from '@/features/transactions/entry/typeForms/fields';
 import { MONEY_ROLES } from '@/features/transactions/entry/types/accountRole';
 
 type PostingRow = {
@@ -186,13 +190,10 @@ const BudgetsView = ({ report, lines, baseCurrency, accounts }: Props) => {
                 {i === 0 && (
                   <Label htmlFor={`budget-amount-${i}`}>Amount</Label>
                 )}
-                <Input
+                <AmountInput
                   id={`budget-amount-${i}`}
-                  type="number"
-                  step="any"
-                  inputMode="decimal"
                   value={p.amount}
-                  onChange={(e) => updatePosting(i, { amount: e.target.value })}
+                  onChange={(amount) => updatePosting(i, { amount })}
                   placeholder="500.00"
                 />
               </div>
@@ -200,13 +201,12 @@ const BudgetsView = ({ report, lines, baseCurrency, accounts }: Props) => {
                 {i === 0 && (
                   <Label htmlFor={`budget-currency-${i}`}>Currency</Label>
                 )}
-                <Input
+                {/* The picker uppercases a typed code: ledger reads `usd`
+                    and `USD` as two commodities. */}
+                <CurrencyCombobox
                   id={`budget-currency-${i}`}
                   value={p.currency}
-                  onChange={(e) =>
-                    updatePosting(i, { currency: e.target.value })
-                  }
-                  placeholder={baseCurrency}
+                  onChange={(currency) => updatePosting(i, { currency })}
                 />
               </div>
             </div>

@@ -25,6 +25,16 @@ vi.mock('@/components/Combobox', () => ({
     return null;
   },
 }));
+// The currency picker's props, for the same reason.
+const { currencyPickers } = vi.hoisted(() => ({
+  currencyPickers: [] as { id?: string; onFreeText?: (raw: string) => void }[],
+}));
+vi.mock('@/components/CommodityCombobox', () => ({
+  default: (props: (typeof currencyPickers)[number]) => {
+    currencyPickers.push(props);
+    return null;
+  },
+}));
 
 describe('RecurringView', () => {
   it('creates a typed entry account under Expenses and a typed payer under Assets', () => {
@@ -53,7 +63,6 @@ describe('RecurringView', () => {
           index={index}
           posting={{ account, amount: '', currency: 'USD' }}
           accounts={[]}
-          baseCurrency="USD"
           removable={false}
           onChange={() => {}}
           onRemove={() => {}}
@@ -64,5 +73,27 @@ describe('RecurringView', () => {
     expect(income).toContain('Income is entered as a negative amount');
     expect(income).toContain('placeholder="-5000.00"');
     expect(line(0, 'Expenses:Rent')).not.toContain('negative amount');
+  });
+
+  it('saves a currency typed in lowercase as the uppercase commodity', () => {
+    currencyPickers.length = 0;
+    const onChange = vi.fn();
+    const markup = renderToStaticMarkup(
+      <RecurringPostingLine
+        index={0}
+        posting={{ account: 'Expenses:Rent', amount: '-5000', currency: 'USD' }}
+        accounts={[]}
+        removable={false}
+        onChange={onChange}
+        onRemove={() => {}}
+      />
+    );
+
+    expect(currencyPickers[0]?.id).toBe('recurring-currency-0');
+    expect(markup).toContain('for="recurring-currency-0"');
+    currencyPickers[0]?.onFreeText?.('usd');
+    expect(onChange).toHaveBeenCalledWith({ currency: 'USD' });
+    // The amount field keeps the minus an income line is typed with.
+    expect(markup).toContain('value="-5,000"');
   });
 });
