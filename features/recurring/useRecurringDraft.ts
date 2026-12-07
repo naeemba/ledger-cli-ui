@@ -21,3 +21,18 @@ export const useRecurringDraft = (
     },
   };
 };
+
+/**
+ * Runs `reset` once for each save the server reports as made. A form left
+ * filled after its save is saved again by a second press of Save, and a
+ * recurring entry saved twice is forecast twice.
+ */
+export const useResetAfterSave = (
+  state: { ok: boolean } | null,
+  reset: () => void
+) => {
+  const [handled, setHandled] = useState(state);
+  if (state === handled) return;
+  setHandled(state);
+  if (state?.ok) reset();
+};

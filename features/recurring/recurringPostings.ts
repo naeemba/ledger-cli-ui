@@ -1,3 +1,4 @@
+import type { PaidFrom } from '@/features/notebook/notebookLedger';
 import {
   type AccountRole,
   classifyAccount,
@@ -5,6 +6,7 @@ import {
 } from '@/features/transactions/entry/types/accountRole';
 import { expenseAdapter } from '@/features/transactions/entry/types/expense';
 import { incomeAdapter } from '@/features/transactions/entry/types/income';
+import { firstMoneyAccount } from '@/features/transactions/quickEntryKit';
 import type { ScheduleUnit } from '@/lib/journal/schedule';
 import type { Posting } from '@/lib/transactions/posting';
 
@@ -64,13 +66,68 @@ export const accountPlaceholder = (
     : 'Also paid for, e.g. Parking';
 };
 
-/** What the form says under its lines about how they are read. */
-export const entryHint = (kind: EntryKind | null): string =>
-  kind === 'expense'
-    ? 'Type the amount: it is paid from the second account, in the same currency. A line added after it is one more thing paid for.'
-    : kind === 'income'
-      ? 'Type the income: it lands in the second account, less any line added after it.'
-      : 'Leave one amount blank to auto-balance, just like a normal transaction.';
+/**
+ * What the form says under its lines about how they are read. Until the first
+ * line names an account the form does not know which way the entry runs, so
+ * it says what to pick there.
+ */
+export const entryHint = (rows: PostingRow[]): string => {
+  const kind = entryKind(rows);
+  if (kind === 'expense')
+    return 'Type the amount: it is paid from the second account, in the same currency. A line added after it is one more thing paid for.';
+  if (kind === 'income')
+    return 'Type the income: it lands in the second account, less any line added after it.';
+  if (!rows[0]?.account.trim())
+    return 'Pick what it is for on the first line, a bill under Expenses or a salary under Income: the second line is the account that pays or is paid into, and its amount is worked out.';
+  return 'Leave one amount blank to auto-balance, just like a normal transaction.';
+};
+
+/** A saved entry's lines as its table row reads them. */
+export const postingsText = (postings: PostingRow[]): string =>
+  postings
+    .map((p) =>
+      p.amount ? `${p.account} ${p.currency} ${p.amount}` : p.account
+    )
+    .join(' → ');
+
+/**
+ * What a delete's confirmation names: the note, the lines and the schedule,
+ * so that of two entries with the same schedule the one going is the one
+ * read.
+ */
+export const removalText = (entry: {
+  note?: string;
+  period: string;
+  postings: PostingRow[];
+}): string =>
+  `${entry.note ? `"${entry.note}": ` : ''}${postingsText(entry.postings)}, ${entry.period}. It is removed from the journal.`;
+
+/**
+ * The lines an empty form opens on, and goes back to after a save: the entry
+ * line blank in the currency the account it is paid from was last paid in,
+ * and that account on the second line, as the Notebook's entry line opens.
+ * With no expense paid yet, the first money account the journal has and the
+ * base currency; never an account the journal does not have, which ledger
+ * refuses under --strict.
+ */
+export const openingPostings = (
+  paidFrom: PaidFrom,
+  accounts: string[],
+  baseCurrency: string
+): PostingRow[] => [
+  {
+    id: crypto.randomUUID(),
+    account: '',
+    amount: '',
+    currency: paidFrom.commodity || baseCurrency,
+  },
+  {
+    id: crypto.randomUUID(),
+    account: paidFrom.account || firstMoneyAccount(accounts),
+    amount: '',
+    currency: '',
+  },
+];
 
 // The server's amount pattern (`amountSchema` in lib/transactions/schema.ts)
 // without its sign, and it must follow that one: `+5000` and `5000.` read as

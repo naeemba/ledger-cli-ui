@@ -6,16 +6,24 @@ import { createBudgetAction } from './actions/createBudget';
 import { deleteBudgetAction } from './actions/deleteBudget';
 import type { BudgetActionState } from './actions/types';
 import type { BudgetReport } from './report';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { TableScroll } from '@/components/ui/table';
+import type { PaidFrom } from '@/features/notebook/notebookLedger';
 import RecurringPostingLine from '@/features/recurring/RecurringPostingLine';
 import {
   accountPlaceholder,
+  openingPostings,
+  postingsText,
+  removalText,
   type PostingRow,
 } from '@/features/recurring/recurringPostings';
-import { useRecurringDraft } from '@/features/recurring/useRecurringDraft';
+import {
+  useRecurringDraft,
+  useResetAfterSave,
+} from '@/features/recurring/useRecurringDraft';
 import type { AccountRole } from '@/features/transactions/entry/types/accountRole';
 import type { ScheduleUnit } from '@/lib/journal/schedule';
 
@@ -32,16 +40,11 @@ type Props = {
   lines: BudgetLineView[];
   baseCurrency: string;
   accounts: string[];
+  /** The account the newest expense was paid from, and its commodity. */
+  paidFrom: PaidFrom;
 };
 
 const BUDGET_ROLES: AccountRole[] = ['expense'];
-
-const emptyPosting = (currency: string): PostingRow => ({
-  id: crypto.randomUUID(),
-  account: '',
-  amount: '',
-  currency,
-});
 
 const barColor = (usedRatio: number | null): string => {
   if (usedRatio === null) return 'bg-muted-foreground/40';
@@ -50,7 +53,13 @@ const barColor = (usedRatio: number | null): string => {
   return 'bg-primary';
 };
 
-const BudgetsView = ({ report, lines, baseCurrency, accounts }: Props) => {
+const BudgetsView = ({
+  report,
+  lines,
+  baseCurrency,
+  accounts,
+  paidFrom,
+}: Props) => {
   const [state, formAction, isPending] = useActionState<
     BudgetActionState | null,
     FormData
@@ -62,15 +71,12 @@ const BudgetsView = ({ report, lines, baseCurrency, accounts }: Props) => {
     new Date().toISOString().slice(0, 10)
   );
   const [note, setNote] = useState('');
-  const [postings, setPostings] = useState<PostingRow[]>([
-    emptyPosting(baseCurrency),
-    {
-      id: crypto.randomUUID(),
-      account: 'Assets:Checking',
-      amount: '',
-      currency: '',
-    },
-  ]);
+  const opening = () => openingPostings(paidFrom, accounts, baseCurrency);
+  const [postings, setPostings] = useState<PostingRow[]>(opening);
+  useResetAfterSave(state, () => {
+    setNote('');
+    setPostings(opening());
+  });
 
   const [isDeleting, startDelete] = useTransition();
   const [deletingUid, setDeletingUid] = useState<string | null>(null);
@@ -237,29 +243,27 @@ const BudgetsView = ({ report, lines, baseCurrency, accounts }: Props) => {
                 <tr key={line.uid ?? `nouid:${i}`} className="border-t">
                   <td className="py-1 whitespace-nowrap">{line.period}</td>
                   <td>{line.note ?? ''}</td>
-                  <td>
-                    {line.postings
-                      .map((p) =>
-                        p.amount
-                          ? `${p.account} ${p.currency} ${p.amount}`
-                          : p.account
-                      )
-                      .join(' → ')}
-                  </td>
+                  <td>{postingsText(line.postings)}</td>
                   <td className="text-right">
                     {line.uid ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Delete budget line ${line.uid}`}
-                        disabled={isDeleting && deletingUid === line.uid}
-                        onClick={() =>
+                      <ConfirmDialog
+                        title="Delete this budget line?"
+                        description={removalText(line)}
+                        confirmLabel="Delete"
+                        onConfirm={() =>
                           handleDelete(line.uid!, line.fingerprint)
                         }
                       >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Delete budget line ${line.uid}`}
+                          disabled={isDeleting && deletingUid === line.uid}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </ConfirmDialog>
                     ) : (
                       <span className="text-muted-foreground text-xs">
                         no uid
