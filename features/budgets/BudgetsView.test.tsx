@@ -9,7 +9,35 @@ vi.mock('./actions/deleteBudget', () => ({
   deleteBudgetAction: async () => ({ ok: true }) as never,
 }));
 
+// Each account picker's props, in render order: its "Use …" row only exists
+// once the popup is open and typed into.
+const { pickers } = vi.hoisted(() => ({
+  pickers: [] as {
+    id?: string;
+    options: string[];
+    freeTextValue?: (typed: string) => string;
+  }[],
+}));
+vi.mock('@/components/Combobox', () => ({
+  default: (props: (typeof pickers)[number]) => {
+    pickers.push(props);
+    return null;
+  },
+}));
+// The currency picker's props, for the same reason.
+const { currencyPickers } = vi.hoisted(() => ({
+  currencyPickers: [] as { id?: string }[],
+}));
+vi.mock('@/components/CommodityCombobox', () => ({
+  default: (props: (typeof currencyPickers)[number]) => {
+    currencyPickers.push(props);
+    return null;
+  },
+}));
+
 const html = (node: React.ReactNode) => renderToStaticMarkup(node);
+
+const emptyReport = { month: [], yearToDate: [], unbudgeted: [] };
 
 describe('BudgetsView', () => {
   it('renders one delete button per uid even when two lines share an account', () => {
@@ -49,7 +77,12 @@ describe('BudgetsView', () => {
     ];
 
     const out = html(
-      <BudgetsView report={report as any} lines={lines} baseCurrency="USD" />
+      <BudgetsView
+        report={report as any}
+        lines={lines}
+        baseCurrency="USD"
+        accounts={[]}
+      />
     );
 
     const deleteButtonCount = (
@@ -58,5 +91,79 @@ describe('BudgetsView', () => {
     expect(deleteButtonCount).toBe(2);
     expect(out).toContain('Delete budget line uid-1');
     expect(out).toContain('Delete budget line uid-2');
+  });
+
+  it('creates a typed budget account under Expenses and a typed payer under Assets', () => {
+    pickers.length = 0;
+    const accounts = ['Expenses:Food', 'Assets:Bank', 'Expenses:Rent'];
+    const markup = html(
+      <BudgetsView
+        report={emptyReport}
+        lines={[]}
+        baseCurrency="USD"
+        accounts={accounts}
+      />
+    );
+
+    const [spentOn, paidFrom] = pickers;
+    expect(spentOn?.options).toEqual(['Expenses:Food', 'Expenses:Rent']);
+    // The picker is mocked away, so this `for` is the label's.
+    expect(spentOn?.id).toBe('budget-account-0');
+    expect(markup).toContain('for="budget-account-0"');
+    expect(spentOn?.freeTextValue?.('Groceries')).toBe('Expenses:Groceries');
+    expect(paidFrom?.options).toEqual(['Assets:Bank']);
+    expect(paidFrom?.freeTextValue?.('Blubank')).toBe('Assets:Blubank');
+  });
+
+  it('takes an amount and a currency on the allowance line only', () => {
+    currencyPickers.length = 0;
+    const markup = html(
+      <BudgetsView
+        report={emptyReport}
+        lines={[]}
+        baseCurrency="USD"
+        accounts={[]}
+      />
+    );
+
+    // The paying line's amount is worked out, in the allowance's currency.
+    expect(currencyPickers.map((picker) => picker.id)).toEqual([
+      'budget-currency-0',
+    ]);
+    expect(markup).toContain('for="budget-currency-0"');
+    expect(markup).toContain('placeholder="Worked out"');
+    const amountInput = (index: number) =>
+      markup.match(
+        new RegExp(`<input[^>]*id="budget-amount-${index}"[^>]*>`)
+      )?.[0];
+    expect(amountInput(1)).toContain('disabled=""');
+    expect(amountInput(0)).not.toContain('disabled=""');
+  });
+
+  it('lists a budget line saved earlier with two paying lines, with its delete button', () => {
+    const markup = html(
+      <BudgetsView
+        report={emptyReport}
+        lines={[
+          {
+            uid: 'uid-split',
+            fingerprint: 'fp-split',
+            period: 'every 1 month',
+            postings: [
+              { account: 'Expenses:Groceries', amount: '500', currency: 'USD' },
+              { account: 'Assets:Checking', amount: '-300', currency: 'USD' },
+              { account: 'Assets:Cash', amount: '-200', currency: 'USD' },
+            ],
+          },
+        ]}
+        baseCurrency="USD"
+        accounts={[]}
+      />
+    );
+
+    expect(markup).toContain(
+      'Expenses:Groceries USD 500 → Assets:Checking USD -300 → Assets:Cash USD -200'
+    );
+    expect(markup).toContain('Delete budget line uid-split');
   });
 });

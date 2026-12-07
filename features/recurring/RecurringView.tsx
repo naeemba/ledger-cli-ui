@@ -2,20 +2,23 @@
 
 import { Trash2 } from 'lucide-react';
 import { useActionState, useState, useTransition } from 'react';
+import RecurringPostingLine from './RecurringPostingLine';
 import { createRecurringAction } from './actions/createRecurring';
 import { deleteRecurringAction } from './actions/deleteRecurring';
 import type { RecurringActionState } from './actions/types';
+import {
+  accountPlaceholder,
+  entryHint,
+  entryKind,
+  isAmountDerived,
+  type PostingRow,
+} from './recurringPostings';
+import { useRecurringDraft } from './useRecurringDraft';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { TableScroll } from '@/components/ui/table';
-
-type PostingRow = {
-  id?: string;
-  account: string;
-  amount: string;
-  currency: string;
-};
+import type { ScheduleUnit } from '@/lib/journal/schedule';
 
 export type RecurringRowView = {
   uid?: string;
@@ -27,7 +30,11 @@ export type RecurringRowView = {
   unsupported: boolean;
 };
 
-type Props = { rows: RecurringRowView[]; baseCurrency: string };
+type Props = {
+  rows: RecurringRowView[];
+  baseCurrency: string;
+  accounts: string[];
+};
 
 const emptyPosting = (currency: string): PostingRow => ({
   id: crypto.randomUUID(),
@@ -36,13 +43,13 @@ const emptyPosting = (currency: string): PostingRow => ({
   currency,
 });
 
-const RecurringView = ({ rows, baseCurrency }: Props) => {
+const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
   const [state, formAction, isPending] = useActionState<
     RecurringActionState | null,
     FormData
   >(createRecurringAction, null);
 
-  const [unit, setUnit] = useState<'day' | 'week' | 'month' | 'year'>('month');
+  const [unit, setUnit] = useState<ScheduleUnit>('month');
   const [count, setCount] = useState('1');
   const [anchor, setAnchor] = useState(() =>
     new Date().toISOString().slice(0, 10)
@@ -67,28 +74,33 @@ const RecurringView = ({ rows, baseCurrency }: Props) => {
     });
   };
 
-  const updatePosting = (i: number, patch: Partial<PostingRow>) =>
-    setPostings((ps) => ps.map((p, j) => (j === i ? { ...p, ...patch } : p)));
-  const addPosting = () =>
-    setPostings((ps) => [...ps, emptyPosting(baseCurrency)]);
-  const removePosting = (i: number) =>
-    setPostings((ps) => (ps.length > 2 ? ps.filter((_, j) => j !== i) : ps));
+  const { draft, saveError, clearSaveError, onSubmit } = useRecurringDraft(
+    { unit, count, anchor },
+    note,
+    postings
+  );
+  const kind = entryKind(postings);
 
-  const draft = JSON.stringify({
-    schedule: { unit, count: Number(count), anchor },
-    note: note.trim() || undefined,
-    postings: postings
-      .filter((p) => p.account.trim())
-      .map((p) => ({
-        account: p.account.trim(),
-        amount: p.amount.trim(),
-        currency: p.amount.trim() ? p.currency.trim() : '',
-      })),
-  });
+  const changePostings = (change: (current: PostingRow[]) => PostingRow[]) => {
+    clearSaveError();
+    setPostings(change);
+  };
+  const updatePosting = (i: number, patch: Partial<PostingRow>) =>
+    changePostings((ps) =>
+      ps.map((p, j) => (j === i ? { ...p, ...patch } : p))
+    );
+  const addPosting = () =>
+    changePostings((ps) => [...ps, emptyPosting(baseCurrency)]);
+  const removePosting = (i: number) =>
+    changePostings((ps) => (ps.length > 2 ? ps.filter((_, j) => j !== i) : ps));
 
   return (
     <div className="space-y-8">
-      <form action={formAction} className="space-y-4 rounded-lg border p-4">
+      <form
+        action={formAction}
+        onSubmit={onSubmit}
+        className="space-y-4 rounded-lg border p-4"
+      >
         <input type="hidden" name="draft" value={draft} />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -108,9 +120,7 @@ const RecurringView = ({ rows, baseCurrency }: Props) => {
               <select
                 id="recurring-unit"
                 value={unit}
-                onChange={(e) =>
-                  setUnit(e.target.value as 'day' | 'week' | 'month' | 'year')
-                }
+                onChange={(e) => setUnit(e.target.value as ScheduleUnit)}
                 className="border-input bg-background rounded-md border px-3 py-2 text-sm"
               >
                 <option value="day">Day(s)</option>
@@ -144,69 +154,16 @@ const RecurringView = ({ rows, baseCurrency }: Props) => {
 
         <div className="space-y-2">
           {postings.map((p, i) => (
-            <div
+            <RecurringPostingLine
               key={p.id ?? i}
-              className="flex flex-col gap-2 rounded-lg border p-2 sm:flex-row sm:items-end sm:rounded-none sm:border-0 sm:p-0"
-            >
-              <div className="flex-2 space-y-1 sm:flex-1">
-                {i === 0 && (
-                  <Label htmlFor={`recurring-account-${i}`}>Account</Label>
-                )}
-                <Input
-                  id={`recurring-account-${i}`}
-                  value={p.account}
-                  onChange={(e) =>
-                    updatePosting(i, { account: e.target.value })
-                  }
-                  placeholder={
-                    i === 0
-                      ? 'Expenses:Subscriptions:Netflix'
-                      : 'Assets:Checking'
-                  }
-                />
-              </div>
-              <div className="flex items-end gap-2 sm:contents">
-                <div className="w-32 space-y-1">
-                  {i === 0 && (
-                    <Label htmlFor={`recurring-amount-${i}`}>Amount</Label>
-                  )}
-                  <Input
-                    id={`recurring-amount-${i}`}
-                    type="number"
-                    step="any"
-                    inputMode="decimal"
-                    value={p.amount}
-                    onChange={(e) =>
-                      updatePosting(i, { amount: e.target.value })
-                    }
-                    placeholder="15.00"
-                  />
-                </div>
-                <div className="w-24 space-y-1">
-                  {i === 0 && (
-                    <Label htmlFor={`recurring-currency-${i}`}>Currency</Label>
-                  )}
-                  <Input
-                    id={`recurring-currency-${i}`}
-                    value={p.currency}
-                    onChange={(e) =>
-                      updatePosting(i, { currency: e.target.value })
-                    }
-                    placeholder={baseCurrency}
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Remove posting"
-                  onClick={() => removePosting(i)}
-                  disabled={postings.length === 2}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
+              index={i}
+              posting={p}
+              accounts={accounts}
+              accountPlaceholder={accountPlaceholder(kind, i)}
+              amountDerived={isAmountDerived(postings, i)}
+              onChange={(patch) => updatePosting(i, patch)}
+              onRemove={postings.length > 2 ? () => removePosting(i) : null}
+            />
           ))}
           <Button
             type="button"
@@ -216,11 +173,14 @@ const RecurringView = ({ rows, baseCurrency }: Props) => {
           >
             Add posting
           </Button>
-          <p className="text-muted-foreground text-xs">
-            Leave one amount blank to auto-balance, just like a normal
-            transaction.
-          </p>
+          <p className="text-muted-foreground text-xs">{entryHint(kind)}</p>
         </div>
+
+        {saveError && (
+          <p role="alert" className="text-destructive text-sm">
+            {saveError}
+          </p>
+        )}
 
         {state?.formError && (
           <p className="text-destructive text-sm">{state.formError}</p>
@@ -231,7 +191,9 @@ const RecurringView = ({ rows, baseCurrency }: Props) => {
               {field}: {message}
             </p>
           ))}
-        {state?.ok && (
+        {/* A stopped save never reaches the server, so the last save's
+            note would otherwise sit beside the refusal. */}
+        {state?.ok && !saveError && (
           <p className="text-sm text-green-600">Recurring saved.</p>
         )}
 

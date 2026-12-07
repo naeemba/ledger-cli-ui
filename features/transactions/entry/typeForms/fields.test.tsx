@@ -68,18 +68,36 @@ describe('fields primitives', () => {
         onChange={() => {}}
       />
     );
+    // Clicking the label focuses the picker only while the two ids match.
+    const labelFor = out.match(/<label[^>]*\sfor="([^"]+)"/)?.[1];
+    expect(labelFor).toBeTruthy();
+    expect(out).toContain(`id="${labelFor}"`);
     expect(out).toContain('Spent on');
   });
 
   it('placeholderForRole derives a role-appropriate example', () => {
-    expect(placeholderForRole('asset')).toBe('Account, e.g. Assets:Checking');
-    expect(placeholderForRole('income')).toBe('Account, e.g. Income:Salary');
-    expect(placeholderForRole('expense')).toBe('Account, e.g. Expenses:Food');
+    expect(placeholderForRole('asset')).toBe('Account, e.g. Checking');
+    expect(placeholderForRole('income')).toBe('Account, e.g. Salary');
+    expect(placeholderForRole('expense')).toBe('Account, e.g. Food');
+    expect(placeholderForRole('liability')).toBe('Account, e.g. CreditCard');
+    expect(placeholderForRole('equity')).toBe('Account, e.g. Opening Balances');
+    // A field offering more roles than it creates in shows the one it
+    // creates in.
+    expect(placeholderForRole(['expense', 'income'], 'expense')).toBe(
+      'Account, e.g. Food'
+    );
+    // No role to create under, so the name is kept as typed.
+    expect(placeholderForRole('unknown')).toBe('Account, e.g. Assets:Checking');
+    // A field that cannot tell what a new name is keeps it as typed, so its
+    // example shows the whole account.
+    expect(placeholderForRole(['asset', 'expense'])).toBe(
+      'Account, e.g. Assets:Checking'
+    );
   });
 
   it('placeholderForRole uses the first (primary) role for multi-role fields', () => {
     expect(placeholderForRole(['asset', 'liability'])).toBe(
-      'Account, e.g. Assets:Checking'
+      'Account, e.g. Checking'
     );
   });
 
@@ -93,8 +111,8 @@ describe('fields primitives', () => {
         onChange={() => {}}
       />
     );
-    expect(out).toContain('Assets:Checking');
-    expect(out).not.toContain('Expenses:Food');
+    expect(out).toContain('Account, e.g. Checking');
+    expect(out).not.toContain('e.g. Food');
   });
 
   it('AccountField creates a typed name under its primary role', () => {

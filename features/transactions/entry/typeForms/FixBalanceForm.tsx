@@ -3,6 +3,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { groupAmountInput, decimalPlaces } from '../../AmountInput.util';
+import { ALL_ROLES } from '../types/accountRole';
 import { headerOf } from '../types/adapter';
 import { fixBalanceAdapter, type FixBalanceFields } from '../types/fixBalance';
 import { HeaderFieldsEditor } from './HeaderFields';
@@ -80,7 +81,7 @@ export function FixBalanceForm({
 
         <AccountField
           label="Account"
-          role={['asset', 'liability', 'income', 'expense', 'equity']}
+          role={ALL_ROLES}
           accounts={accounts}
           value={fields.account}
           onChange={(account) => update({ ...fields, account })}

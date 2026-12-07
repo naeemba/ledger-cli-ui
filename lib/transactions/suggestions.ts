@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import 'server-only';
 import { requireUser } from '@/lib/auth/require-user';
 import { journalRepository } from '@/lib/journal';
@@ -71,7 +72,9 @@ const getDeclaredAccounts = async (): Promise<string[]> => {
  * then the ones only declared, sorted. Used ones stay first so a form's
  * default (the first money account) is one the owner actually uses.
  */
-export const getAccountSuggestions = async (): Promise<string[]> => {
+// Once a request: the header's Add transaction button asks on every page, and
+// a page with its own account pickers asks again.
+export const getAccountSuggestions = cache(async (): Promise<string[]> => {
   try {
     const [used, declared] = await Promise.all([
       runLedger(['accounts']).then(splitLines),
@@ -81,7 +84,7 @@ export const getAccountSuggestions = async (): Promise<string[]> => {
   } catch {
     return [];
   }
-};
+});
 
 export const getPayeeSuggestions = async (): Promise<string[]> => {
   try {

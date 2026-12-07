@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useTransition } from 'react';
+import React, { useId, useTransition } from 'react';
 import AmountInput from '../../AmountInput';
 import DecimalsHint from '../../DecimalsHint';
 import type { DraftStatus } from '../draftReducer';
@@ -64,14 +64,6 @@ const primaryRole = (role: AccountRole | AccountRole[]): AccountRole =>
   (Array.isArray(role) ? role[0] : role) ?? 'unknown';
 
 /**
- * Builds a placeholder whose example matches the account role of the field, so
- * an asset picker doesn't suggest "Expenses:Food". For multi-role fields the
- * first role wins (it's the primary one — e.g. "asset" for "Paid from").
- */
-export const placeholderForRole = (role: AccountRole | AccountRole[]): string =>
-  `Account, e.g. ${ROLE_EXAMPLE[primaryRole(role)]}`;
-
-/**
  * The role a name typed into the field is created under. A field mixing money
  * with categories ("Received into or spent on") cannot tell whether `Dinner` is
  * an account or a spending category, so it keeps the name as typed rather than
@@ -86,36 +78,74 @@ export const newAccountRole = (
     : primaryRole(role);
 };
 
-export const AccountField = ({
-  label,
-  role,
-  accounts,
-  value,
-  onChange,
-  placeholder,
-  error,
-}: {
-  label: string;
+/**
+ * Builds a placeholder whose example matches the account role of the field, so
+ * an asset picker doesn't suggest "Food". The example is a bare name where
+ * the picker puts a new one under the field's role, so the root is never
+ * typed, and the full account where it cannot tell the role and keeps the
+ * name as typed. For multi-role fields the first role wins (it's the primary
+ * one — e.g. "asset" for "Paid from").
+ */
+export const placeholderForRole = (
+  role: AccountRole | AccountRole[],
+  createUnder?: AccountRole
+): string => {
+  // The role a new name goes under is the one the example is of.
+  const created = createUnder ?? newAccountRole(role);
+  const example = ROLE_EXAMPLE[createUnder ?? primaryRole(role)];
+  const shown =
+    created === 'unknown' ? example : example.slice(example.indexOf(':') + 1);
+  return `Account, e.g. ${shown}`;
+};
+
+type AccountPickerProps = {
+  /** Ties the picker to a `<label htmlFor>`. */
+  id?: string;
   role: AccountRole | AccountRole[];
+  /**
+   * The role a typed name is created under, when the field offers more roles
+   * than it creates in: a recurring entry lists income accounts, but a bare
+   * name typed there is still an expense.
+   */
+  createUnder?: AccountRole;
   accounts: string[];
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
-  error?: string;
-}) => {
-  const options = optionsForRoles(accounts, role);
+};
+
+/** The account picker on its own, for a form that lays out its own label. */
+export const AccountCombobox = ({
+  id,
+  role,
+  createUnder,
+  accounts,
+  value,
+  onChange,
+  placeholder,
+}: AccountPickerProps) => (
+  <Combobox
+    id={id}
+    value={value}
+    onChange={onChange}
+    options={optionsForRoles(accounts, role)}
+    // "Use …" spells out the account a new name becomes before it is picked.
+    freeTextValue={(typed) =>
+      accountUnderRole(typed, createUnder ?? newAccountRole(role), accounts)
+    }
+    placeholder={placeholder ?? placeholderForRole(role, createUnder)}
+  />
+);
+
+export const AccountField = ({
+  label,
+  error,
+  ...picker
+}: Omit<AccountPickerProps, 'id'> & { label: string; error?: string }) => {
+  const id = useId();
   return (
-    <Field label={label} error={error}>
-      <Combobox
-        value={value}
-        onChange={onChange}
-        options={options}
-        // "Use …" spells out the account a new name becomes before it is picked.
-        freeTextValue={(typed) =>
-          accountUnderRole(typed, newAccountRole(role), accounts)
-        }
-        placeholder={placeholder ?? placeholderForRole(role)}
-      />
+    <Field label={label} htmlFor={id} error={error}>
+      <AccountCombobox {...picker} id={id} />
     </Field>
   );
 };
@@ -127,10 +157,13 @@ export const AccountField = ({
  * classifier covers them at fetch time).
  */
 export const CurrencyCombobox = ({
+  id,
   value,
   onChange,
   className,
 }: {
+  /** Ties the picker to a `<label htmlFor>`. */
+  id?: string;
   value: string;
   onChange: (value: string) => void;
   className?: string;
@@ -138,6 +171,7 @@ export const CurrencyCombobox = ({
   const [, startPersist] = useTransition();
   return (
     <CommodityCombobox
+      id={id}
       value={value}
       placeholder="Currency"
       triggerClassName={className}

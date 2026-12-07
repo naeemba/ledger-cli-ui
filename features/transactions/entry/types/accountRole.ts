@@ -9,6 +9,10 @@ const ROOT_TO_ROLE: Record<string, AccountRole> = {
   Equity: 'equity',
 };
 
+// Every role an account can have. A picker offering all of them cannot tell
+// what a new name is, so it keeps one as typed.
+export const ALL_ROLES: AccountRole[] = Object.values(ROOT_TO_ROLE);
+
 // The accounts money actually sits in — what a picker offers when the entry
 // moves cash rather than booking it against income or an expense.
 export const MONEY_ROLES: AccountRole[] = ['asset', 'liability'];

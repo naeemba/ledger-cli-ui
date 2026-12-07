@@ -39,3 +39,32 @@ export const hasSymbol = (
   const needle = query.trim().toUpperCase();
   return suggestions.some(({ symbol }) => symbol.toUpperCase() === needle);
 };
+
+/**
+ * Whether the typed text may be taken as a new commodity. Not until the
+ * journal's own commodities are known: a `kirt` taken before then becomes a
+ * second commodity beside the journal's `KIRT`. A list that was read always
+ * holds the base currency, so an empty one has not arrived yet, or was not
+ * answered (the lookup is rate-limited). And not once the list holds the text
+ * in any case: that row is the one to pick.
+ */
+export const offersFreeText = (
+  journal: CommoditySuggestion[],
+  query: string
+): boolean =>
+  journal.length > 0 && query.trim() !== '' && !hasSymbol(journal, query);
+
+/**
+ * What the list says when it has no rows. An empty journal list is one that
+ * was not answered (see `offersFreeText`), and with it no typed text can be
+ * taken as new, so the reason is said rather than "no matches".
+ */
+export const emptyListMessage = (
+  journal: CommoditySuggestion[],
+  isSearching: boolean
+): string =>
+  isSearching
+    ? 'Searching…'
+    : journal.length === 0
+      ? 'Your currencies could not be read. Close this and try again in a moment.'
+      : 'No matches';

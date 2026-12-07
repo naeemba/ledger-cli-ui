@@ -3,10 +3,8 @@
 import React from 'react';
 import AmountInput from '../../AmountInput';
 import DecimalsHint from '../../DecimalsHint';
-import { accountUnderRole } from '../types/accountRole';
 import type { ExtraItem } from '../types/extraItems';
-import { CurrencyCombobox, optionsForRoles, SectionLabel } from './fields';
-import Combobox from '@/components/Combobox';
+import { AccountCombobox, CurrencyCombobox, SectionLabel } from './fields';
 import { Button } from '@/components/ui/button';
 
 const MAX_POSTINGS = 50;
@@ -42,7 +40,6 @@ export function ExtraItemsField({
   ]).size;
   const atCap =
     baseCount - 1 + items.length + residualCurrencies >= MAX_POSTINGS;
-  const expenseAccounts = optionsForRoles(accounts, 'expense');
 
   // `Combobox` keeps uncontrolled internal state (open/search) that is not
   // derived from `value`, so keying rows by array index would misassociate that
@@ -88,14 +85,13 @@ export function ExtraItemsField({
           key={ids[index]}
           className="grid grid-cols-1 items-center gap-2 rounded-lg border border-border p-2 @sm:grid-cols-[minmax(0,1fr)_140px_90px_auto] @sm:rounded-none @sm:border-0 @sm:p-0"
         >
-          <Combobox
+          <AccountCombobox
+            role="expense"
+            accounts={accounts}
             value={item.account}
             onChange={(account) => setItem(index, { account })}
-            options={expenseAccounts}
-            freeTextValue={(typed) =>
-              accountUnderRole(typed, 'expense', accounts)
-            }
-            placeholder="Account, e.g. Expenses:Fees"
+            // An extra item is a fee or a tip more often than food.
+            placeholder="Account, e.g. Fees"
           />
           <div className="flex items-center gap-2 @sm:contents">
             <AmountInput

@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { getJournalDir } from './layout';
 import { JournalRepository } from './repository';
 import { JournalService } from './service';
-import { resetObjectStore } from '@/lib/storage';
+import { push, resetObjectStore } from '@/lib/storage';
 import {
   setupTestDb,
   teardownTestDb,
@@ -160,5 +160,30 @@ describe('JournalService.addBudget / listBudgets', () => {
     });
     expect(result.ok).toBe(false);
     expect(await service.listBudgets('test-user')).toHaveLength(1);
+  });
+
+  it('still lists a budget line saved earlier with two paying lines, as written', async () => {
+    // The form now takes one paying account per budget line. A line from
+    // before that is never read back into the form.
+    const file = path.join(getJournalDir('test-user'), 'main.ledger');
+    const block = [
+      '~ every 1 months from 2026/01/01',
+      '    ; :uid: 01HZX5G5KJDS9HQRYK8E5T0DJC',
+      '    ; :budget:',
+      '    Expenses:Groceries                          USD 500',
+      '    Assets:Checking                             USD -300',
+      '    Assets:Cash                                 USD -200',
+      '',
+    ].join('\n');
+    await fs.writeFile(file, block);
+    await push('test-user');
+
+    const [line] = await service.listBudgets('test-user');
+    expect(line.postings).toMatchObject([
+      { account: 'Expenses:Groceries', amount: '500', currency: 'USD' },
+      { account: 'Assets:Checking', amount: '-300', currency: 'USD' },
+      { account: 'Assets:Cash', amount: '-200', currency: 'USD' },
+    ]);
+    expect(await fs.readFile(file, 'utf-8')).toBe(block);
   });
 });

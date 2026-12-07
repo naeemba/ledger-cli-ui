@@ -10,6 +10,7 @@ import {
   teardownTestDb,
   type TestDbContext,
 } from '@/lib/test-utils/db';
+import { formatPosting } from '@/lib/transactions/schema';
 
 describe('JournalService.addRecurring (structured schedule)', () => {
   let ctx: TestDbContext;
@@ -132,6 +133,49 @@ describe('JournalService.postRecurringOccurrence / skipRecurringOccurrence', () 
       expect(text).toContain('; :recurring: 01HZX5G5KJDS9HQRYK8E5T0DJC');
       expect(text).toContain('; :handled: 2026-07-05');
       expect(text).not.toContain('; :handled: 2026-06-05');
+    });
+
+    it('posts an entry saved earlier with two paying lines as it was written', async () => {
+      // The form now takes one paying account per bill. An entry from
+      // before that is never read back into the form, so it must keep
+      // running untouched.
+      const postings = [
+        { account: 'Expenses:Rent', amount: '900', currency: 'USD' },
+        { account: 'Assets:Checking', amount: '-700', currency: 'USD' },
+        { account: 'Assets:Cash', amount: '-200', currency: 'USD' },
+      ];
+      const postingLines = postings.map(formatPosting);
+      const file = path.join(getJournalDir('test-user'), 'main.ledger');
+      await fs.writeFile(
+        file,
+        [
+          '~ every 1 months from 2026/01/05',
+          '    ; :uid: 01HZX5G5KJDS9HQRYK8E5T0DJC',
+          '    ; :handled: 2026-06-05',
+          '    ; Rent',
+          ...postingLines,
+          '',
+        ].join('\n')
+      );
+      await push('test-user');
+
+      const [rule] = await service.listRecurring('test-user');
+      expect(rule.postings).toMatchObject(postings);
+      const result = await service.postRecurringOccurrence('test-user', {
+        uid: rule.uid!,
+        expectedFingerprint: rule.fingerprint,
+        dueDate: '2026-07-05',
+        today: '2026-07-16',
+      });
+      expect(result.ok).toBe(true);
+
+      const text = await fs.readFile(file, 'utf-8');
+      expect(text).toContain('2026-07-05 Rent');
+      // Each line is there twice: still in the rule, and in the transaction
+      // posted from it.
+      for (const line of postingLines) expect(text.split(line)).toHaveLength(3);
+      const [after] = await service.listRecurring('test-user');
+      expect(after.postings).toMatchObject(postings);
     });
 
     it('rejects a replay: the first post changed the fingerprint', async () => {

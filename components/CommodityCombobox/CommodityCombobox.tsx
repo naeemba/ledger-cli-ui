@@ -2,7 +2,12 @@
 
 import { ChevronsUpDown } from 'lucide-react';
 import * as React from 'react';
-import { type Found, hasSymbol, rowsToShow } from './narrowSuggestions';
+import {
+  type Found,
+  emptyListMessage,
+  offersFreeText,
+  rowsToShow,
+} from './narrowSuggestions';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -38,6 +43,8 @@ import { cn } from '@/lib/utils';
 const NOTHING_FOUND: Found = { results: [], query: '' };
 
 type Props = {
+  /** Goes on the trigger, so a `<label htmlFor>` can name the picker. */
+  id?: string;
   value: string;
   onSelect: (suggestion: CommoditySuggestion) => void;
   onFreeText?: (raw: string) => void;
@@ -46,6 +53,7 @@ type Props = {
 };
 
 const CommodityCombobox = ({
+  id,
   value,
   onSelect,
   onFreeText,
@@ -58,7 +66,7 @@ const CommodityCombobox = ({
   // What the last search returned and the text it answered.
   const [found, setFound] = React.useState<Found>(NOTHING_FOUND);
   // The journal's own commodities: what the search on open, with nothing
-  // typed, answers.
+  // typed, answers. Empty until it has.
   const [journal, setJournal] = React.useState<CommoditySuggestion[]>([]);
   const [isPending, startSearch] = React.useTransition();
   // Journal commodities + mappings are invariant while the picker is open, so
@@ -109,20 +117,21 @@ const CommodityCombobox = ({
   const displayedResults = rowsToShow(found, journal, trimmedQuery);
   // A currency the journal already has, typed in any case, is offered as that
   // row alone, with no "Use" row beside it. A coin that only shares the ticker
-  // does not count, so the typed text can still be taken as it is.
-  const typedIsListed = hasSymbol(journal, trimmedQuery);
+  // does not count, so the typed text can still be taken as it is. Until the
+  // journal's list has arrived there is no "Use" row at all: the text cannot
+  // be told from a currency the journal has.
+  const canUseTyped = offersFreeText(journal, trimmedQuery);
 
   // The search for this text has not answered yet while the debounce runs,
   // before `isPending` turns on, so "No matches" would flash per keystroke.
-  const emptyMessage =
+  const emptyMessage = emptyListMessage(
+    journal,
     isPending || found.query !== trimmedQuery
-      ? 'Searching…'
-      : trimmedQuery
-        ? 'No matches'
-        : 'No commodities in your journal yet';
+  );
 
   const trigger = (
     <Button
+      id={id}
       type="button"
       variant="outline"
       role="combobox"
@@ -167,7 +176,7 @@ const CommodityCombobox = ({
             ))}
           </CommandGroup>
         )}
-        {onFreeText && trimmedQuery && !typedIsListed && (
+        {onFreeText && canUseTyped && (
           <CommandGroup>
             <CommandItem
               value={`freetext:${trimmedQuery}`}

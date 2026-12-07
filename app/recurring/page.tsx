@@ -5,15 +5,17 @@ import { buildDueList } from '@/features/recurring/dueList';
 import { requireUser } from '@/lib/auth/require-user';
 import { journalService } from '@/lib/journal';
 import { getBaseCurrency } from '@/lib/settings';
+import { getAccountSuggestions } from '@/lib/transactions/suggestions';
 import { toISODate } from '@/utils/date';
 
 const HORIZON_DAYS = 30;
 
 const RecurringPage = async () => {
   const user = await requireUser();
-  const [recurring, baseCurrency] = await Promise.all([
+  const [recurring, baseCurrency, accounts] = await Promise.all([
     journalService.listRecurring(user.id),
     getBaseCurrency(),
+    getAccountSuggestions(),
   ]);
 
   const now = new Date();
@@ -53,6 +55,7 @@ const RecurringPage = async () => {
       </div>
       <RecurringView
         baseCurrency={baseCurrency}
+        accounts={accounts}
         rows={recurring
           .filter((rule) => !rule.budget)
           .map(({ uid, period, note, fingerprint, postings }) => ({

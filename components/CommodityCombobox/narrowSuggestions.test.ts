@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { hasSymbol, narrowSuggestions, rowsToShow } from './narrowSuggestions';
+import {
+  emptyListMessage,
+  hasSymbol,
+  narrowSuggestions,
+  offersFreeText,
+  rowsToShow,
+} from './narrowSuggestions';
+import { buildCommoditySuggestions } from '@/features/currencies/actions/buildCommoditySuggestions';
 import { symbolMatches } from '@/features/currencies/actions/symbolMatches';
 import type { CommoditySuggestion } from '@/features/currencies/actions/types';
+import { parseCommodityList } from '@/lib/settings/parseCommodityList';
+import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { SEVERAL_COMMODITIES_JOURNAL } from '@/lib/test-utils/severalCommoditiesJournal';
 
 const journal: CommoditySuggestion[] = ['USD', 'BTC', 'KIRT', 'USDT'].map(
   (symbol) => ({
@@ -68,5 +78,48 @@ describe('symbolMatches', () => {
     expect(symbolMatches('USDT', ' us ')).toBe(true);
     expect(symbolMatches('BTC', 'eur')).toBe(false);
     expect(symbolMatches('BTC', '  ')).toBe(true);
+  });
+});
+
+describe('offersFreeText', () => {
+  it('takes new text only once the journal is known not to hold it', () => {
+    expect(offersFreeText([], 'eur')).toBe(false);
+    expect(offersFreeText(journal, 'eur')).toBe(true);
+    expect(offersFreeText(journal, '  ')).toBe(false);
+  });
+
+  it('never offers a currency the journal has as new, an aliased one included', async () => {
+    const stdout = await withLedgerJournal(SEVERAL_COMMODITIES_JOURNAL, (run) =>
+      run(['commodities'])
+    );
+    // ledger folds the alias into the commodity it names. Without the alias
+    // it lists `Kirt` beside `KIRT`.
+    expect(stdout.trim().split('\n')).toEqual(['BTC', 'EUR', 'KIRT', 'USD']);
+    // What the picker holds once it has opened: the journal's own rows.
+    const rows = buildCommoditySuggestions({
+      query: '',
+      journal: parseCommodityList(stdout, 'USD'),
+      mappings: new Map(),
+      coinMap: new Map(),
+      fiatCodes: [],
+      coinHits: [],
+    });
+
+    expect(symbols(rows)).toEqual(['USD', 'BTC', 'EUR', 'KIRT']);
+    for (const typed of ['kirt', 'Kirt', 'KIRT']) {
+      expect(offersFreeText(rows, typed)).toBe(false);
+      expect(symbols(narrowSuggestions(rows, typed))).toEqual(['KIRT']);
+    }
+    expect(offersFreeText(rows, 'eur')).toBe(false);
+    expect(offersFreeText(rows, 'Btc')).toBe(false);
+    expect(offersFreeText(rows, 'gbp')).toBe(true);
+  });
+});
+
+describe('emptyListMessage', () => {
+  it('says the currencies could not be read when the lookup was not answered', () => {
+    expect(emptyListMessage([], true)).toBe('Searching…');
+    expect(emptyListMessage([], false)).toContain('could not be read');
+    expect(emptyListMessage(journal, false)).toBe('No matches');
   });
 });

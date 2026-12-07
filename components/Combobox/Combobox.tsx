@@ -22,6 +22,8 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 
 type Props = {
+  /** Goes on the trigger, so a `<label htmlFor>` can name the picker. */
+  id?: string;
   value: string;
   onChange: (value: string) => void;
   options: string[];
@@ -34,6 +36,7 @@ type Props = {
 };
 
 const Combobox = ({
+  id,
   value,
   onChange,
   options,
@@ -64,6 +67,7 @@ const Combobox = ({
 
   const trigger = (
     <Button
+      id={id}
       type="button"
       variant="outline"
       role="combobox"
