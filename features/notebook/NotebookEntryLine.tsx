@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import type { PaidFrom } from './notebookLedger';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AmountInput from '@/features/transactions/AmountInput';
@@ -26,7 +27,7 @@ type Props = {
   accounts: string[];
   base: string;
   chips: string[];
-  paidFrom: string;
+  paidFrom: PaidFrom;
 };
 
 /**
@@ -42,8 +43,13 @@ export default function NotebookEntryLine({
 }: Props) {
   const router = useRouter();
   const [fields, setFields] = useState<ExpenseFields>(() => ({
-    ...expenseSpec.makeEmpty({ accounts, defaultCurrency: base }),
-    ...(paidFrom ? { paidFrom } : {}),
+    // Open on what the last expense was paid in: an account that only holds
+    // KIRT should not start the line in the base currency.
+    ...expenseSpec.makeEmpty({
+      accounts,
+      defaultCurrency: paidFrom.commodity || base,
+    }),
+    ...(paidFrom.account ? { paidFrom: paidFrom.account } : {}),
   }));
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string>();
