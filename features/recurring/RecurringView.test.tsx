@@ -74,6 +74,8 @@ describe('RecurringView', () => {
     expect(line(true)).toContain('disabled=""');
     // Nor a currency: the amount is in the income's.
     expect(currencyPickers).toHaveLength(0);
+    line(false);
+    expect(currencyPickers).toHaveLength(1);
     expect(line(true)).not.toContain('value="40"');
     expect(line(false)).toContain('value="40"');
     expect(line(false)).not.toContain('disabled=""');

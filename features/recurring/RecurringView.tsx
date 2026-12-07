@@ -2,11 +2,16 @@
 
 import { Trash2 } from 'lucide-react';
 import { useActionState, useState, useTransition } from 'react';
-import RecurringPostingLine, { type PostingRow } from './RecurringPostingLine';
+import RecurringPostingLine from './RecurringPostingLine';
 import { createRecurringAction } from './actions/createRecurring';
 import { deleteRecurringAction } from './actions/deleteRecurring';
 import type { RecurringActionState } from './actions/types';
-import { compileRecurringPostings, isIncomeEntry } from './recurringPostings';
+import {
+  buildRecurringDraft,
+  isAmountDerived,
+  isIncomeEntry,
+  type PostingRow,
+} from './recurringPostings';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -55,6 +60,8 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
   const [isDeleting, startDelete] = useTransition();
   const [deletingUid, setDeletingUid] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  // Why the last save was stopped, until the lines change.
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const handleDelete = (uid: string, fingerprint: string) => {
     setDeleteError(null);
@@ -66,30 +73,32 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
     });
   };
 
+  const changePostings = (change: (ps: PostingRow[]) => PostingRow[]) => {
+    setSaveError(null);
+    setPostings(change);
+  };
   const updatePosting = (i: number, patch: Partial<PostingRow>) =>
-    setPostings((ps) => ps.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+    changePostings((ps) =>
+      ps.map((p, j) => (j === i ? { ...p, ...patch } : p))
+    );
   const addPosting = () =>
-    setPostings((ps) => [...ps, emptyPosting(baseCurrency)]);
+    changePostings((ps) => [...ps, emptyPosting(baseCurrency)]);
   const removePosting = (i: number) =>
-    setPostings((ps) => (ps.length > 2 ? ps.filter((_, j) => j !== i) : ps));
+    changePostings((ps) => (ps.length > 2 ? ps.filter((_, j) => j !== i) : ps));
 
-  const compiled = compileRecurringPostings(postings);
-  // Shown once a save is tried, as the guided forms do.
-  const [triedSave, setTriedSave] = useState(false);
-  const draft = JSON.stringify({
-    schedule: { unit, count: Number(count), anchor },
-    note: note.trim() || undefined,
-    postings: compiled.ok ? compiled.postings : [],
-  });
-  const incomeEntry = isIncomeEntry(postings);
+  const { draft, error } = buildRecurringDraft(
+    { unit, count, anchor },
+    note,
+    postings
+  );
 
   return (
     <div className="space-y-8">
       <form
         action={formAction}
         onSubmit={(event) => {
-          setTriedSave(true);
-          if (!compiled.ok) event.preventDefault();
+          setSaveError(error);
+          if (error) event.preventDefault();
         }}
         className="space-y-4 rounded-lg border p-4"
       >
@@ -154,7 +163,7 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
               posting={p}
               accounts={accounts}
               removable={postings.length > 2}
-              amountDerived={incomeEntry && i === 1}
+              amountDerived={isAmountDerived(postings, i)}
               onChange={(patch) => updatePosting(i, patch)}
               onRemove={() => removePosting(i)}
             />
@@ -168,14 +177,16 @@ const RecurringView = ({ rows, baseCurrency, accounts }: Props) => {
             Add posting
           </Button>
           <p className="text-muted-foreground text-xs">
-            {incomeEntry
+            {isIncomeEntry(postings)
               ? 'Type the income as a positive amount: it lands in the account below, less any line added after it.'
               : 'Leave one amount blank to auto-balance, just like a normal transaction.'}
           </p>
         </div>
 
-        {triedSave && !compiled.ok && (
-          <p className="text-destructive text-sm">{compiled.error}</p>
+        {saveError && (
+          <p role="alert" className="text-destructive text-sm">
+            {saveError}
+          </p>
         )}
 
         {state?.formError && (

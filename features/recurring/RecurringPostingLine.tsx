@@ -1,6 +1,7 @@
 'use client';
 
 import { Trash2 } from 'lucide-react';
+import type { PostingRow } from './recurringPostings';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import AmountInput from '@/features/transactions/AmountInput';
@@ -13,13 +14,7 @@ import {
   MONEY_ROLES,
   type AccountRole,
 } from '@/features/transactions/entry/types/accountRole';
-
-export type PostingRow = {
-  id?: string;
-  account: string;
-  amount: string;
-  currency: string;
-};
+import { cn } from '@/lib/utils';
 
 type Props = {
   index: number;
@@ -51,65 +46,65 @@ const RecurringPostingLine = ({
   amountDerived = false,
   onChange,
   onRemove,
-}: Props) => {
-  return (
-    <div className="flex flex-col gap-2 rounded-lg border p-2 sm:flex-row sm:items-end sm:rounded-none sm:border-0 sm:p-0">
-      <div className="flex-2 space-y-1 sm:flex-1">
-        {index === 0 && <Label htmlFor="recurring-account-0">Account</Label>}
-        <AccountCombobox
-          id={`recurring-account-${index}`}
-          role={roleOfLine(index)}
-          // A bare name on the entry line is a bill, not income.
-          createUnder={index === 0 ? 'expense' : undefined}
-          accounts={accounts}
-          value={posting.account}
-          onChange={(account) => onChange({ account })}
-          placeholder={
-            index === 0 ? 'Expenses:Subscriptions:Netflix' : 'Assets:Checking'
-          }
+}: Props) => (
+  <div className="flex flex-col gap-2 rounded-lg border p-2 sm:flex-row sm:items-end sm:rounded-none sm:border-0 sm:p-0">
+    <div className="flex-2 space-y-1 sm:flex-1">
+      {index === 0 && <Label htmlFor="recurring-account-0">Account</Label>}
+      <AccountCombobox
+        id={`recurring-account-${index}`}
+        role={roleOfLine(index)}
+        // A bare name on the entry line is a bill, not income.
+        createUnder={index === 0 ? 'expense' : undefined}
+        accounts={accounts}
+        value={posting.account}
+        onChange={(account) => onChange({ account })}
+        placeholder={
+          index === 0 ? 'Expenses:Subscriptions:Netflix' : 'Assets:Checking'
+        }
+      />
+    </div>
+    <div className="flex items-end gap-2 sm:contents">
+      <div className="w-32 space-y-1">
+        {index === 0 && (
+          <Label htmlFor={`recurring-amount-${index}`}>Amount</Label>
+        )}
+        <AmountInput
+          id={`recurring-amount-${index}`}
+          value={amountDerived ? '' : posting.amount}
+          onChange={(amount) => onChange({ amount })}
+          placeholder={amountDerived ? 'Worked out' : '15.00'}
+          disabled={amountDerived}
         />
       </div>
-      <div className="flex items-end gap-2 sm:contents">
-        <div className="w-32 space-y-1">
-          {index === 0 && (
-            <Label htmlFor={`recurring-amount-${index}`}>Amount</Label>
-          )}
-          <AmountInput
-            id={`recurring-amount-${index}`}
-            value={amountDerived ? '' : posting.amount}
-            onChange={(amount) => onChange({ amount })}
-            placeholder={amountDerived ? 'Worked out' : '15.00'}
-            disabled={amountDerived}
-          />
-        </div>
-        <div className="w-24 space-y-1">
-          {index === 0 && (
-            <Label htmlFor={`recurring-currency-${index}`}>Currency</Label>
-          )}
-          {/* The picker uppercases a typed code: ledger reads `usd` and
+      {/* Empty on a worked-out line: kept from `sm` up, where it holds the
+            column, and dropped on a phone, where it is only a gap. */}
+      <div className={cn('w-24 space-y-1', amountDerived && 'hidden sm:block')}>
+        {index === 0 && (
+          <Label htmlFor={`recurring-currency-${index}`}>Currency</Label>
+        )}
+        {/* The picker uppercases a typed code: ledger reads `usd` and
               `USD` as two commodities. A worked-out amount is in the
               income's currency, so there is none to pick. */}
-          {!amountDerived && (
-            <CurrencyCombobox
-              id={`recurring-currency-${index}`}
-              value={posting.currency}
-              onChange={(currency) => onChange({ currency })}
-            />
-          )}
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Remove posting"
-          onClick={onRemove}
-          disabled={!removable}
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
+        {!amountDerived && (
+          <CurrencyCombobox
+            id={`recurring-currency-${index}`}
+            value={posting.currency}
+            onChange={(currency) => onChange({ currency })}
+          />
+        )}
       </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label="Remove posting"
+        onClick={onRemove}
+        disabled={!removable}
+      >
+        <Trash2 className="h-4 w-4" />
+      </Button>
     </div>
-  );
-};
+  </div>
+);
 
 export default RecurringPostingLine;
