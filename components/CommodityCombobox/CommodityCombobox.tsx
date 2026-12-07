@@ -2,7 +2,7 @@
 
 import { ChevronsUpDown } from 'lucide-react';
 import * as React from 'react';
-import { hasSymbol, narrowSuggestions } from './narrowSuggestions';
+import { hasSymbol, rowsToShow } from './narrowSuggestions';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -108,20 +108,20 @@ const CommodityCombobox = ({
   // Until the search for this text answers, show the journal's commodities
   // that fit it rather than the rows for the old text: the highlighted first
   // row is what Enter picks.
-  const displayedResults =
-    found.query === trimmedQuery
-      ? found.results
-      : narrowSuggestions(journal, trimmedQuery);
+  const displayedResults = rowsToShow(found, journal, trimmedQuery);
   // A currency the journal already has, typed in any case, is offered as that
   // row alone, with no "Use" row beside it. A coin that only shares the ticker
   // does not count, so the typed text can still be taken as it is.
   const typedIsListed = hasSymbol(journal, trimmedQuery);
 
-  const emptyMessage = isPending
-    ? 'Searching…'
-    : trimmedQuery
-      ? 'No matches'
-      : 'No commodities in your journal yet';
+  // The search for this text has not answered yet while the debounce runs,
+  // before `isPending` turns on, so "No matches" would flash per keystroke.
+  const emptyMessage =
+    isPending || found.query !== trimmedQuery
+      ? 'Searching…'
+      : trimmedQuery
+        ? 'No matches'
+        : 'No commodities in your journal yet';
 
   const trigger = (
     <Button

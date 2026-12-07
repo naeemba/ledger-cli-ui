@@ -2,6 +2,7 @@
 
 import { ChevronsUpDown } from 'lucide-react';
 import * as React from 'react';
+import { hasOption } from './hasOption';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -54,11 +55,7 @@ const Combobox = ({
   };
 
   const trimmed = search.trim();
-  // Ignoring case: "Kirt" typed over a KIRT option is that option, not a new
-  // value, and with no "Use" row above it Enter picks the option.
-  const hasExactMatch = options.some(
-    (option) => option.toLowerCase() === trimmed.toLowerCase()
-  );
+  const hasExactMatch = hasOption(options, trimmed);
 
   const trigger = (
     <Button
