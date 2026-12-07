@@ -54,7 +54,11 @@ const Combobox = ({
   };
 
   const trimmed = search.trim();
-  const hasExactMatch = options.some((o) => o === trimmed);
+  // Ignoring case: "Kirt" typed over a KIRT option is that option, not a new
+  // value, and with no "Use" row above it Enter picks the option.
+  const hasExactMatch = options.some(
+    (option) => option.toLowerCase() === trimmed.toLowerCase()
+  );
 
   const trigger = (
     <Button
