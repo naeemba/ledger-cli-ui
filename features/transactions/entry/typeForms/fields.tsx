@@ -64,25 +64,6 @@ const primaryRole = (role: AccountRole | AccountRole[]): AccountRole =>
   (Array.isArray(role) ? role[0] : role) ?? 'unknown';
 
 /**
- * Builds a placeholder whose example matches the account role of the field, so
- * an asset picker doesn't suggest "Food". The example is a bare name where
- * the picker puts a new one under the field's role, so the root is never
- * typed, and the full account where it cannot tell the role and keeps the
- * name as typed. For multi-role fields the first role wins (it's the primary
- * one — e.g. "asset" for "Paid from").
- */
-export const placeholderForRole = (
-  role: AccountRole | AccountRole[]
-): string => {
-  const example = ROLE_EXAMPLE[primaryRole(role)];
-  const shown =
-    newAccountRole(role) === 'unknown'
-      ? example
-      : example.slice(example.indexOf(':') + 1);
-  return `Account, e.g. ${shown}`;
-};
-
-/**
  * The role a name typed into the field is created under. A field mixing money
  * with categories ("Received into or spent on") cannot tell whether `Dinner` is
  * an account or a spending category, so it keeps the name as typed rather than
@@ -95,6 +76,26 @@ export const newAccountRole = (
   return roles.length > 1 && !roles.every(isMoneyRole)
     ? 'unknown'
     : primaryRole(role);
+};
+
+/**
+ * Builds a placeholder whose example matches the account role of the field, so
+ * an asset picker doesn't suggest "Food". The example is a bare name where
+ * the picker puts a new one under the field's role, so the root is never
+ * typed, and the full account where it cannot tell the role and keeps the
+ * name as typed. For multi-role fields the first role wins (it's the primary
+ * one — e.g. "asset" for "Paid from").
+ */
+export const placeholderForRole = (
+  role: AccountRole | AccountRole[],
+  createUnder?: AccountRole
+): string => {
+  // The role a new name goes under is the one the example is of.
+  const created = createUnder ?? newAccountRole(role);
+  const example = ROLE_EXAMPLE[createUnder ?? primaryRole(role)];
+  const shown =
+    created === 'unknown' ? example : example.slice(example.indexOf(':') + 1);
+  return `Account, e.g. ${shown}`;
 };
 
 type AccountPickerProps = {
@@ -132,7 +133,7 @@ export const AccountCombobox = ({
     freeTextValue={(typed) =>
       accountUnderRole(typed, createUnder ?? newAccountRole(role), accounts)
     }
-    placeholder={placeholder ?? placeholderForRole(role)}
+    placeholder={placeholder ?? placeholderForRole(role, createUnder)}
   />
 );
 

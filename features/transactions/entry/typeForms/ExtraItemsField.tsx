@@ -90,7 +90,6 @@ export function ExtraItemsField({
             accounts={accounts}
             value={item.account}
             onChange={(account) => setItem(index, { account })}
-            placeholder="Account, e.g. Fees"
           />
           <div className="flex items-center gap-2 @sm:contents">
             <AmountInput
