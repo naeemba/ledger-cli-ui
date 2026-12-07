@@ -86,39 +86,43 @@ export const newAccountRole = (
     : primaryRole(role);
 };
 
-export const AccountField = ({
-  label,
-  role,
-  accounts,
-  value,
-  onChange,
-  placeholder,
-  error,
-}: {
-  label: string;
+type AccountPickerProps = {
   role: AccountRole | AccountRole[];
   accounts: string[];
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
-  error?: string;
-}) => {
-  const options = optionsForRoles(accounts, role);
-  return (
-    <Field label={label} error={error}>
-      <Combobox
-        value={value}
-        onChange={onChange}
-        options={options}
-        // "Use …" spells out the account a new name becomes before it is picked.
-        freeTextValue={(typed) =>
-          accountUnderRole(typed, newAccountRole(role), accounts)
-        }
-        placeholder={placeholder ?? placeholderForRole(role)}
-      />
-    </Field>
-  );
 };
+
+/** The account picker on its own, for a form that lays out its own label. */
+export const AccountCombobox = ({
+  role,
+  accounts,
+  value,
+  onChange,
+  placeholder,
+}: AccountPickerProps) => (
+  <Combobox
+    value={value}
+    onChange={onChange}
+    options={optionsForRoles(accounts, role)}
+    // "Use …" spells out the account a new name becomes before it is picked.
+    freeTextValue={(typed) =>
+      accountUnderRole(typed, newAccountRole(role), accounts)
+    }
+    placeholder={placeholder ?? placeholderForRole(role)}
+  />
+);
+
+export const AccountField = ({
+  label,
+  error,
+  ...picker
+}: AccountPickerProps & { label: string; error?: string }) => (
+  <Field label={label} error={error}>
+    <AccountCombobox {...picker} />
+  </Field>
+);
 
 /**
  * Inline currency picker used alongside an amount input. Searches the commodity
