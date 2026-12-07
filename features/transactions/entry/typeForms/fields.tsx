@@ -65,11 +65,22 @@ const primaryRole = (role: AccountRole | AccountRole[]): AccountRole =>
 
 /**
  * Builds a placeholder whose example matches the account role of the field, so
- * an asset picker doesn't suggest "Expenses:Food". For multi-role fields the
- * first role wins (it's the primary one — e.g. "asset" for "Paid from").
+ * an asset picker doesn't suggest "Food". The example is a bare name where
+ * the picker puts a new one under the field's role, so the root is never
+ * typed, and the full account where it cannot tell the role and keeps the
+ * name as typed. For multi-role fields the first role wins (it's the primary
+ * one — e.g. "asset" for "Paid from").
  */
-export const placeholderForRole = (role: AccountRole | AccountRole[]): string =>
-  `Account, e.g. ${ROLE_EXAMPLE[primaryRole(role)]}`;
+export const placeholderForRole = (
+  role: AccountRole | AccountRole[]
+): string => {
+  const example = ROLE_EXAMPLE[primaryRole(role)];
+  const shown =
+    newAccountRole(role) === 'unknown'
+      ? example
+      : example.slice(example.indexOf(':') + 1);
+  return `Account, e.g. ${shown}`;
+};
 
 /**
  * The role a name typed into the field is created under. A field mixing money

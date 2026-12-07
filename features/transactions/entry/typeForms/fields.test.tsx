@@ -76,14 +76,19 @@ describe('fields primitives', () => {
   });
 
   it('placeholderForRole derives a role-appropriate example', () => {
-    expect(placeholderForRole('asset')).toBe('Account, e.g. Assets:Checking');
-    expect(placeholderForRole('income')).toBe('Account, e.g. Income:Salary');
-    expect(placeholderForRole('expense')).toBe('Account, e.g. Expenses:Food');
+    expect(placeholderForRole('asset')).toBe('Account, e.g. Checking');
+    expect(placeholderForRole('income')).toBe('Account, e.g. Salary');
+    expect(placeholderForRole('expense')).toBe('Account, e.g. Food');
+    // A field that cannot tell what a new name is keeps it as typed, so its
+    // example shows the whole account.
+    expect(placeholderForRole(['asset', 'expense'])).toBe(
+      'Account, e.g. Assets:Checking'
+    );
   });
 
   it('placeholderForRole uses the first (primary) role for multi-role fields', () => {
     expect(placeholderForRole(['asset', 'liability'])).toBe(
-      'Account, e.g. Assets:Checking'
+      'Account, e.g. Checking'
     );
   });
 
@@ -97,8 +102,8 @@ describe('fields primitives', () => {
         onChange={() => {}}
       />
     );
-    expect(out).toContain('Assets:Checking');
-    expect(out).not.toContain('Expenses:Food');
+    expect(out).toContain('Account, e.g. Checking');
+    expect(out).not.toContain('e.g. Food');
   });
 
   it('AccountField creates a typed name under its primary role', () => {
