@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseHeader, parsePostingLine, parseBlock } from './parser';
+import { expectLinearTime, longRunOfSpaces } from '@/lib/test-utils/linearTime';
 
 describe('parseHeader', () => {
   it('parses YYYY-MM-DD with no status', () => {
@@ -231,5 +232,35 @@ describe('parsePostingLine — cost and assertion', () => {
     expect(
       parsePostingLine('    Assets:EUR-Wallet   EUR 92 @@ garbage')
     ).toBeNull();
+  });
+});
+
+describe('parsePostingLine on a long run of spaces', () => {
+  it.each([
+    ['a carriage return after it', `  a${longRunOfSpaces}x\ry`],
+    ['a semicolon before it', `  a;b${longRunOfSpaces}x`],
+  ])('runs in linear time with %s', (_, line) =>
+    expectLinearTime(() => parsePostingLine(line))
+  );
+});
+
+describe('parsePostingLine with trailing whitespace', () => {
+  it.each([
+    ['trailing spaces', '  Assets:Cash  10 USD   '],
+    ['a CRLF line ending', '  Assets:Cash  10 USD\r'],
+  ])('reads a posting with %s', (_, line) => {
+    expect(parsePostingLine(line)).toEqual({
+      account: 'Assets:Cash',
+      amount: '10',
+      currency: 'USD',
+    });
+  });
+
+  it('reads a bare posting with a CRLF line ending', () => {
+    expect(parsePostingLine('  Assets:Cash\r')).toEqual({
+      account: 'Assets:Cash',
+      amount: '',
+      currency: '',
+    });
   });
 });

@@ -8,6 +8,7 @@ import {
 } from './confinement';
 import { resolveIncludes } from './loader';
 import { verifyJournalParseable } from './verify';
+import { expectLinearTime, longRunOfSpaces } from '@/lib/test-utils/linearTime';
 
 // verifyJournalParseable runs the guard and then the real ledger binary, so an
 // accepted journal here is one ledger itself parsed, and a refused one is one
@@ -300,5 +301,44 @@ describe('assertJournalConfined, before ledger runs', () => {
       ok: false,
       message: expect.stringContaining('File to include was not found'),
     });
+  });
+});
+
+describe('a line with a long run of spaces', () => {
+  it('is refused by the guard in linear time', async () => {
+    await write('journal/main.ledger', `python${longRunOfSpaces}x\ry\n`);
+    await expectLinearTime(() =>
+      expect(assertJournalConfined(main)).rejects.toBeInstanceOf(
+        RefusedJournalDirectiveError
+      )
+    );
+  });
+
+  it('is read as an include in linear time', async () => {
+    await write('journal/main.ledger', `  include a${longRunOfSpaces}x\n`);
+    await expectLinearTime(() =>
+      expect(resolveIncludes(main)).rejects.toThrow()
+    );
+  });
+});
+
+describe('an include line with a CRLF line ending', () => {
+  it('is still refused when it leaves the folder', async () => {
+    await write('journal/main.ledger', 'include ../other/main.ledger\r\n');
+    await expect(assertJournalConfined(main)).rejects.toBeInstanceOf(
+      RefusedJournalDirectiveError
+    );
+  });
+
+  it('is still followed', async () => {
+    await write('journal/a.ledger', transaction('Mine'));
+    await write('journal/main.ledger', 'include a.ledger\r\n');
+    expect(await resolveIncludes(main)).toEqual([
+      main,
+      path.join(journal, 'a.ledger'),
+    ]);
+    expect(await assertJournalConfined(main)).toContain(
+      path.join(journal, 'a.ledger')
+    );
   });
 });

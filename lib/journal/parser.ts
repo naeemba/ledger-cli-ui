@@ -27,7 +27,11 @@ export type { Annotation } from '@/lib/transactions/posting';
 /** Alias for the canonical `Posting` type; kept for backward compatibility. */
 export type ParsedPosting = Posting;
 
-const POSTING_BARE_REGEX = /^\s+([^;\s][^\t]*?)\s*$/;
+// Both posting regexes run on the line's trimEnd(): a lazy capture before
+// `\s*$` retries the trailing run at every step, quadratic on a long run of
+// spaces. The amount part takes any character, `\r` included, so it cannot
+// fail after a run and send the account part on to retry it.
+const POSTING_BARE_REGEX = /^\s+([^;\s][^\t]*)$/;
 
 const stripCommas = (s: string): string => s.replace(/,/g, '');
 const isAmount = (s: string): boolean => /^-?\d[\d,]*(?:\.\d+)?$/.test(s);
@@ -35,9 +39,9 @@ const isAmount = (s: string): boolean => /^-?\d[\d,]*(?:\.\d+)?$/.test(s);
 const splitAccountRest = (
   line: string
 ): { account: string; rest: string } | null => {
-  const m = line.match(/^\s+(\S[^\t;]*?)(?:\s{2,}|\t+)(\S.*?)\s*$/);
-  if (!m) return null;
-  return { account: m[1].trim(), rest: m[2].trim() };
+  const postingMatch = line.match(/^\s+(\S[^\t;]*?)(?:\s{2,}|\t+)(\S[\s\S]*)$/);
+  if (!postingMatch) return null;
+  return { account: postingMatch[1].trim(), rest: postingMatch[2] };
 };
 
 const parseAmtCur = (
@@ -55,7 +59,8 @@ const parseAmtCur = (
   return null;
 };
 
-export const parsePostingLine = (line: string): ParsedPosting | null => {
+export const parsePostingLine = (rawLine: string): ParsedPosting | null => {
+  const line = rawLine.trimEnd();
   const split = splitAccountRest(line);
   if (split) {
     const { account, rest } = split;
@@ -85,7 +90,7 @@ export const parsePostingLine = (line: string): ParsedPosting | null => {
 
   const bareMatch = line.match(POSTING_BARE_REGEX);
   if (bareMatch) {
-    return { account: bareMatch[1].trim(), amount: '', currency: '' };
+    return { account: bareMatch[1], amount: '', currency: '' };
   }
   return null;
 };
