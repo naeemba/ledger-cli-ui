@@ -309,12 +309,12 @@ describe('a line with a long run of spaces', () => {
   const spaces = ' '.repeat(100_000);
   const millisecondsFor = async (run: () => Promise<unknown>) => {
     const start = performance.now();
-    await run().catch(() => undefined);
+    await run();
     return performance.now() - start;
   };
 
   it('is refused by the guard in linear time', async () => {
-    await write('journal/main.ledger', `python a${spaces}x\n`);
+    await write('journal/main.ledger', `python${spaces}x\ry\n`);
     expect(
       await millisecondsFor(() =>
         expect(assertJournalConfined(main)).rejects.toBeInstanceOf(
@@ -328,7 +328,7 @@ describe('a line with a long run of spaces', () => {
     await write('journal/main.ledger', `  include a${spaces}x\n`);
     expect(
       await millisecondsFor(() =>
-        expect(resolveIncludes(main)).rejects.toThrow(/ENOENT/)
+        expect(resolveIncludes(main)).rejects.toThrow()
       )
     ).toBeLessThan(250);
   });

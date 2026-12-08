@@ -172,3 +172,11 @@ describe('withDecimalPlaces', () => {
     );
   });
 });
+
+describe('parseCommodityBlocks on a long run of spaces', () => {
+  it('reads a directive with a carriage return after it in linear time', () => {
+    const start = performance.now();
+    parseCommodityBlocks(`commodity USD\n    note${' '.repeat(100_000)}x\ry\n`);
+    expect(performance.now() - start).toBeLessThan(250);
+  });
+});

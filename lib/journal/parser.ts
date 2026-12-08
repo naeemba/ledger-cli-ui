@@ -41,7 +41,7 @@ const splitAccountRest = (
 ): { account: string; rest: string } | null => {
   const m = line.match(/^\s+(\S[^\t;]*?)(?:\s{2,}|\t+)(\S[\s\S]*)$/);
   if (!m) return null;
-  return { account: m[1].trim(), rest: m[2].trim() };
+  return { account: m[1].trim(), rest: m[2] };
 };
 
 const parseAmtCur = (
@@ -90,7 +90,7 @@ export const parsePostingLine = (rawLine: string): ParsedPosting | null => {
 
   const bareMatch = line.match(POSTING_BARE_REGEX);
   if (bareMatch) {
-    return { account: bareMatch[1].trim(), amount: '', currency: '' };
+    return { account: bareMatch[1], amount: '', currency: '' };
   }
   return null;
 };

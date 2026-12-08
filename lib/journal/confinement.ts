@@ -9,8 +9,10 @@ import { ledgerNameMatcher } from './ledgerNameMatcher';
 // file; `python` runs the block below it and `import` loads a Python module,
 // both on the server, whenever ledger is built with Python.
 // Matched against the line's trimEnd(): a lazy capture before `\s*$` retries
-// the trailing run at every step, quadratic on a crafted line of spaces.
-const DIRECTIVE_LINE_REGEX = /^[!@]?(include|python|import)(?:\s+(.*))?$/;
+// the trailing run at every step, quadratic on a crafted line of spaces. The
+// target takes any character, so a mid-line `\r` cannot fail it and send
+// `\s+` back over the run one space at a time.
+const DIRECTIVE_LINE_REGEX = /^[!@]?(include|python|import)(?:\s+([\s\S]*))?$/;
 
 // ledger 3.4.1 applies any line starting with `-` as an option while parsing,
 // naming it from the third character on (`-xoutput` is `--output`). Some act on

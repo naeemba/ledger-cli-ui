@@ -95,7 +95,10 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
     current.endLine = index;
     if (trimmed === '') return;
 
-    const directive = /^(\S+)(?:\s+(.*))?$/.exec(trimmed);
+    // The argument takes any character: `.` stops at a mid-line `\r`, and the
+    // failed `$` then hands back one space of a long run at a time, rescanning
+    // the rest of the line each time.
+    const directive = /^(\S+)(?:\s+([\s\S]*))?$/.exec(trimmed);
     const keyword = directive?.[1];
     const argument = directive?.[2]?.trim() ?? '';
     if (keyword === 'note') {
