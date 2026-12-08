@@ -37,9 +37,9 @@ export const resolveIncludes = async (mainPath: string): Promise<string[]> => {
     order.push(abs);
     const text = await fs.readFile(abs, 'utf-8');
     for (const line of text.split('\n')) {
-      const m = line.trimEnd().match(INCLUDE_LINE_REGEX);
-      if (m) {
-        const target = path.resolve(path.dirname(abs), m[1]);
+      const includeMatch = line.trimEnd().match(INCLUDE_LINE_REGEX);
+      if (includeMatch) {
+        const target = path.resolve(path.dirname(abs), includeMatch[1]);
         await visit(target, [...stack, abs]);
       }
     }

@@ -67,7 +67,8 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
 
   lines.forEach((line, index) => {
     const trimmed = line.trim();
-    const commodityMatch = /^commodity\s+(.+)$/.exec(trimmed);
+    // `[\s\S]`, not `.`: see the directive regex below.
+    const commodityMatch = /^commodity\s+([\s\S]+)$/.exec(trimmed);
     // A non-indented, non-blank line closes the open block.
     if (current && trimmed && !/^\s/.test(line) && !commodityMatch) close();
     if (commodityMatch && !/^\s/.test(line)) {

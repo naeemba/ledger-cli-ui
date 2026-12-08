@@ -5,6 +5,7 @@ import {
   withDecimalPlaces,
   type CommodityDefinition,
 } from './blocks';
+import { expectLinearTime, longRunOfSpaces } from '@/lib/test-utils/linearTime';
 
 const SAMPLE = [
   '; user comment outside blocks',
@@ -174,9 +175,10 @@ describe('withDecimalPlaces', () => {
 });
 
 describe('parseCommodityBlocks on a long run of spaces', () => {
-  it('reads a directive with a carriage return after it in linear time', () => {
-    const start = performance.now();
-    parseCommodityBlocks(`commodity USD\n    note${' '.repeat(100_000)}x\ry\n`);
-    expect(performance.now() - start).toBeLessThan(250);
-  });
+  it.each([
+    ['a sub-directive', `commodity USD\n    note${longRunOfSpaces}x\ry\n`],
+    ['a commodity line', `commodity${longRunOfSpaces}x\ry\n`],
+  ])('reads %s with a carriage return after it in linear time', (_, text) =>
+    expectLinearTime(() => parseCommodityBlocks(text))
+  );
 });

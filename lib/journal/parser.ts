@@ -39,9 +39,9 @@ const isAmount = (s: string): boolean => /^-?\d[\d,]*(?:\.\d+)?$/.test(s);
 const splitAccountRest = (
   line: string
 ): { account: string; rest: string } | null => {
-  const m = line.match(/^\s+(\S[^\t;]*?)(?:\s{2,}|\t+)(\S[\s\S]*)$/);
-  if (!m) return null;
-  return { account: m[1].trim(), rest: m[2] };
+  const postingMatch = line.match(/^\s+(\S[^\t;]*?)(?:\s{2,}|\t+)(\S[\s\S]*)$/);
+  if (!postingMatch) return null;
+  return { account: postingMatch[1].trim(), rest: postingMatch[2] };
 };
 
 const parseAmtCur = (
