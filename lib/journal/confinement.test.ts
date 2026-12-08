@@ -337,5 +337,8 @@ describe('an include line with a CRLF line ending', () => {
       main,
       path.join(journal, 'a.ledger'),
     ]);
+    expect(await assertJournalConfined(main)).toContain(
+      path.join(journal, 'a.ledger')
+    );
   });
 });
