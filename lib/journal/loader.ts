@@ -7,7 +7,9 @@ import {
 import { parseJournalFile, type ParsedJournal } from './parser';
 import type { ParsedTransaction } from '@/lib/transactions/model';
 
-const INCLUDE_LINE_REGEX = /^\s*include\s+(\S.*?)\s*$/;
+// Matched against the line's trimEnd(), linear on a long run of spaces (see
+// DIRECTIVE_LINE_REGEX in ./confinement).
+const INCLUDE_LINE_REGEX = /^\s*include\s+(\S.*)$/;
 
 /** {@link resolveIncludes}, or no files when the journal is refused. */
 export const resolveIncludesUnlessRefused = (
@@ -35,7 +37,7 @@ export const resolveIncludes = async (mainPath: string): Promise<string[]> => {
     order.push(abs);
     const text = await fs.readFile(abs, 'utf-8');
     for (const line of text.split('\n')) {
-      const m = line.match(INCLUDE_LINE_REGEX);
+      const m = line.trimEnd().match(INCLUDE_LINE_REGEX);
       if (m) {
         const target = path.resolve(path.dirname(abs), m[1]);
         await visit(target, [...stack, abs]);

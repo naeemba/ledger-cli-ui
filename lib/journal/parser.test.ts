@@ -233,3 +233,16 @@ describe('parsePostingLine — cost and assertion', () => {
     ).toBeNull();
   });
 });
+
+describe('parsePostingLine on a long run of spaces', () => {
+  const spaces = ' '.repeat(100_000);
+
+  it.each([
+    ['a carriage return after it', `  a${spaces}x\ry`],
+    ['a semicolon before it', `  a;b${spaces}x`],
+  ])('runs in linear time with %s', (_, line) => {
+    const start = performance.now();
+    parsePostingLine(line);
+    expect(performance.now() - start).toBeLessThan(250);
+  });
+});

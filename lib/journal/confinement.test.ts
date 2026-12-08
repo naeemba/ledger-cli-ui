@@ -302,3 +302,34 @@ describe('assertJournalConfined, before ledger runs', () => {
     });
   });
 });
+
+describe('a line with a long run of spaces', () => {
+  // Quadratic regexes took about 1 s on 50,000 spaces; linear ones take
+  // well under a millisecond on 100,000.
+  const spaces = ' '.repeat(100_000);
+  const millisecondsFor = async (run: () => Promise<unknown>) => {
+    const start = performance.now();
+    await run().catch(() => undefined);
+    return performance.now() - start;
+  };
+
+  it('is refused by the guard in linear time', async () => {
+    await write('journal/main.ledger', `python a${spaces}x\n`);
+    expect(
+      await millisecondsFor(() =>
+        expect(assertJournalConfined(main)).rejects.toBeInstanceOf(
+          RefusedJournalDirectiveError
+        )
+      )
+    ).toBeLessThan(250);
+  });
+
+  it('is read as an include in linear time', async () => {
+    await write('journal/main.ledger', `  include a${spaces}x\n`);
+    expect(
+      await millisecondsFor(() =>
+        expect(resolveIncludes(main)).rejects.toThrow(/ENOENT/)
+      )
+    ).toBeLessThan(250);
+  });
+});

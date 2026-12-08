@@ -8,7 +8,9 @@ import { ledgerNameMatcher } from './ledgerNameMatcher';
 // `@`, the word ending at whitespace or the line's end. `include` reads a
 // file; `python` runs the block below it and `import` loads a Python module,
 // both on the server, whenever ledger is built with Python.
-const DIRECTIVE_LINE_REGEX = /^[!@]?(include|python|import)(?:\s+(.*?))?\s*$/;
+// Matched against the line's trimEnd(): a lazy capture before `\s*$` retries
+// the trailing run at every step, quadratic on a crafted line of spaces.
+const DIRECTIVE_LINE_REGEX = /^[!@]?(include|python|import)(?:\s+(.*))?$/;
 
 // ledger 3.4.1 applies any line starting with `-` as an option while parsing,
 // naming it from the third character on (`-xoutput` is `--output`). Some act on
@@ -154,7 +156,7 @@ export const assertJournalConfined = async (
     includeEdges.set((await realpathOrNull(file)) ?? file, edges);
     const lines = (await fs.readFile(file, 'utf-8')).split('\n');
     for (const [index, line] of lines.entries()) {
-      const match = line.match(DIRECTIVE_LINE_REGEX);
+      const match = line.trimEnd().match(DIRECTIVE_LINE_REGEX);
       const actingOption = line.startsWith('-') && !isParsingOption(line);
       if (!match && !actingOption) continue;
       const refuse = (why: string) =>
