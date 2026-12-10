@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import AmountList from './AmountList';
 import type { HighestExpense as HighestExpenseData } from './Dashboard.utils';
 import { rowAmounts } from '@/lib/balance/parse';
 import formatAmount from '@/utils/formatAmount';
@@ -31,13 +31,7 @@ const HighestExpense = ({ top, unconverted }: HighestExpenseData) => {
           <span>Not ranked, no price to convert:</span>
           {unconverted.map((row) => (
             <span key={row.account} className="tabular-nums">
-              {row.account}{' '}
-              {rowAmounts(row).map((line, index) => (
-                <Fragment key={line}>
-                  {index > 0 && ', '}
-                  {formatAmount(line, true)}
-                </Fragment>
-              ))}
+              {row.account} <AmountList lines={rowAmounts(row)} />
             </span>
           ))}
         </span>

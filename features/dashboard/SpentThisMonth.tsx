@@ -1,6 +1,5 @@
-import { Fragment } from 'react';
+import AmountList from './AmountList';
 import LedgerTotal from '@/components/LedgerTotal';
-import formatAmount from '@/utils/formatAmount';
 
 /**
  * The "Spent This Month" card's value: ledger's spent total, one line per
@@ -18,14 +17,7 @@ const SpentThisMonth = ({
     <LedgerTotal lines={spent} />
     {fees.length > 0 && (
       <span className="text-xs font-normal text-muted-foreground">
-        plus{' '}
-        {fees.map((line, index) => (
-          <Fragment key={line}>
-            {index > 0 && ', '}
-            {formatAmount(line, true)}
-          </Fragment>
-        ))}{' '}
-        cost of moving money
+        plus <AmountList lines={fees} /> cost of moving money
       </span>
     )}
   </span>
