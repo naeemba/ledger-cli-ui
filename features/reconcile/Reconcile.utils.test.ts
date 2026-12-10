@@ -55,6 +55,18 @@ describe('parseReconcileRows', () => {
     expect(rows.every((r) => r.date)).toBe(true);
   });
 
+  it('unquotes a commodity ledger prints quoted', () => {
+    const stdout = row(
+      '2026-05-01',
+      'Fund',
+      'Assets:Broker',
+      '10 "VANGUARD 500"',
+      '"VANGUARD 500"'
+    );
+    const [r] = parseReconcileRows(stdout, NOW);
+    expect(r.commodity).toBe('VANGUARD 500');
+  });
+
   it('trims whitespace from columns', () => {
     const stdout = row(
       ' 2026-05-01 ',
@@ -112,25 +124,36 @@ describe('parseReconcileRows', () => {
 });
 
 describe('the reconcile register, run through ledger', () => {
-  // A BTC price in KIRT, which an `-X KIRT` register would value the BTC
-  // postings at, moving with the price and adding `<Adjustment>` rows.
+  // The BTC bought on 2026-01-01 is paid from a cleared posting, so the
+  // uncleared register's running total holds BTC when its price moves. An
+  // `-X KIRT` register would show it at 1000000 KIRT and then add a
+  // `Commodities revalued` row on 2026-01-02.
   const journal = `P 2026-01-01 BTC 1000000 KIRT
 P 2026-01-02 BTC 1300000 KIRT
-${SEVERAL_COMMODITIES_JOURNAL}`;
+${SEVERAL_COMMODITIES_JOURNAL}
+2026-01-01 Buy
+    Assets:Wallet           1 BTC
+    * Assets:Bank    -1000000 KIRT
+
+2026-01-03 Fund
+    Assets:Broker          10 "VANGUARD 500"
+    Equity:Opening
+`;
 
   it('shows each posting in its own commodity, with no rows ledger made up', async () => {
     const rows = await withLedgerJournal(journal, async (run) =>
       parseReconcileRows(await run(RECONCILE_REGISTER_ARGS), NOW)
     );
 
-    const wallet = rows.find((r) => r.account === 'Assets:Wallet');
-    expect(wallet).toMatchObject({ amount: '2 BTC', commodity: 'BTC' });
+    const bought = rows.find((r) => r.payee === 'Buy');
+    expect(bought).toMatchObject({ amount: '1 BTC', commodity: 'BTC' });
     // The aliases resolve to the declared names.
     const lunch = rows.find(
       (r) => r.payee === 'Lunch' && r.amount.startsWith('5')
     );
     expect(lunch).toMatchObject({ amount: '5 KIRT', commodity: 'KIRT' });
     expect(rows.map((r) => r.commodity)).toContain('AU$');
+    expect(rows.map((r) => r.commodity)).toContain('VANGUARD 500');
     expect(rows.some((r) => isPseudoPayee(r.payee))).toBe(false);
   });
 });

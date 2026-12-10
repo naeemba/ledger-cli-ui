@@ -2,6 +2,7 @@ import {
   registerFormat,
   splitRegisterRows,
 } from '@/features/transactions/row/registerRows';
+import { unquote } from '@/lib/commodities/blocks';
 
 export type ReconcileRow = {
   date: string;
@@ -9,7 +10,7 @@ export type ReconcileRow = {
   account: string;
   /** As the journal holds it, in its own commodity: `1.02845454 BTC`. */
   amount: string;
-  /** The amount's commodity, from ledger: `BTC`. */
+  /** The amount's commodity, from ledger, unquoted: `BTC`, `VANGUARD 500`. */
   commodity: string;
   /** Days since `date`, inclusive of today. */
   days: number;
@@ -46,5 +47,13 @@ export const parseReconcileRows = (
   splitRegisterRows(stdout, LEADING_FIELDS.length).map(({ cols, uid }) => {
     const [date, payee, account, amount, commodity] = cols;
     const days = Math.floor((now - new Date(date).getTime()) / 86_400_000);
-    return { date, payee, account, amount, commodity, days, uid };
+    return {
+      date,
+      payee,
+      account,
+      amount,
+      commodity: unquote(commodity),
+      days,
+      uid,
+    };
   });
