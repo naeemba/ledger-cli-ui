@@ -88,4 +88,13 @@ P 2027/01/01 EUR USD 2
       { account: 'Assets:Cash', amount: 'USD12', inBaseCurrency: true },
     ]);
   });
+
+  it('runs with a base currency that holds a quote', async () => {
+    const stdout = await withLedgerJournal(JOURNAL, (run) =>
+      run(balanceArgs('U"SD', undefined, '2026-12-31'))
+    );
+    expect(parseBalanceRows(stdout)).toEqual([
+      { account: 'Assets:Cash', amount: 'EUR 10', inBaseCurrency: false },
+    ]);
+  });
 });

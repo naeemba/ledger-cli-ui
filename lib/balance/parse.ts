@@ -1,4 +1,4 @@
-import { valuedAtEndOf } from '@/lib/ledger/valuation';
+import { quotedCommodity, valuedAtEndOf } from '@/lib/ledger/valuation';
 import { dayAfter } from '@/utils/date';
 
 export type BalanceRow = {
@@ -27,7 +27,7 @@ export type BalanceRow = {
  * `to_amount()` it leaves the commodity's print style alone.
  */
 export const balanceFormat = (base: string): string =>
-  `%A|%(to_string(display_total) =~ /\\n/ ? false : !display_total or commodity(scrub(display_total)) == commodity({1 "${base}"}))|%T\n`;
+  `%A|%(to_string(display_total) =~ /\\n/ ? false : !display_total or commodity(scrub(display_total)) == commodity({1 ${quotedCommodity(base)}}))|%T\n`;
 
 /**
  * Parse `ledger balance --format '%A|%T\n'` output, or `balanceFormat`'s.
