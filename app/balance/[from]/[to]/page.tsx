@@ -2,6 +2,7 @@ import Chart from '@/components/Chart';
 import DateFilter from '@/components/DateFilter';
 import ExportButton from '@/components/ExportButton';
 import Help from '@/components/Help';
+import LedgerTotal from '@/components/LedgerTotal';
 import PageContainer from '@/components/PageContainer';
 import { Card, CardContent } from '@/components/ui/card';
 import SaveViewButton from '@/features/savedViews/SaveViewButton';
@@ -10,13 +11,11 @@ import { rowAmounts } from '@/lib/balance/parse';
 import {
   parsePeriodicBalance,
   periodicBalanceArgs,
-  type PeriodicBalanceRow,
 } from '@/lib/balance/parsePeriodic';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency } from '@/lib/settings';
 import { parseAmountParts } from '@/utils/amountParts';
 import { parseISODate, toISODate } from '@/utils/date';
-import formatAmount from '@/utils/formatAmount';
 import formatDate, { Format } from '@/utils/formatDate';
 import runLedger from '@/utils/runLedger';
 import Link from 'next/link';
@@ -37,16 +36,6 @@ const PeriodBalance = async ({
     periodicBalanceArgs(defaultCurrency, toISODate(from), toISODate(to))
   );
   const { rows: results, total } = parsePeriodicBalance(stdout);
-  // Every commodity of an amount, each on its own line. One ledger found no
-  // price for keeps its unit, so it is never read as the base currency.
-  const amounts = (row: PeriodicBalanceRow | null, withUnit = false) =>
-    row
-      ? rowAmounts(row).map((amount) => (
-          <div key={amount}>
-            {formatAmount(amount, withUnit || !row.inBaseCurrency)}
-          </div>
-        ))
-      : formatAmount('', withUnit);
   const charted = results.filter((row) => row.inBaseCurrency);
 
   return (
@@ -87,7 +76,7 @@ const PeriodBalance = async ({
               Total
             </div>
             <div className="text-2xl font-semibold tracking-tight">
-              {amounts(total, true)}
+              <LedgerTotal lines={total ? rowAmounts(total) : []} />
             </div>
             {total && !total.inBaseCurrency && (
               <div className="text-xs text-muted-foreground">
@@ -133,7 +122,14 @@ const PeriodBalance = async ({
                       {row.account}
                     </Link>
                   </td>
-                  <td className="text-right">{amounts(row)}</td>
+                  <td className="text-right">
+                    {/* An amount ledger found no price for keeps its unit,
+                        so it is never read as the base currency. */}
+                    <LedgerTotal
+                      lines={rowAmounts(row)}
+                      withUnit={!row.inBaseCurrency}
+                    />
+                  </td>
                 </tr>
               ))
             )}

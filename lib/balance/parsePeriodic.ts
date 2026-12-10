@@ -63,22 +63,16 @@ const periodicRow = (
  */
 export const parsePeriodicBalance = (stdout: string): PeriodicBalance => {
   const rows: PeriodicBalanceRow[] = [];
-  let total: PeriodicBalanceRow | null = null;
-  let first: PeriodicBalanceRow | null = null;
+  // `[in base, %T]` of the footer, else of the first line.
+  let total: [string, string] | null = null;
   for (const chunk of stdout.split('NNN')) {
     const [name, ownInBase, totalInBase, own, running] = chunk.split('|');
     if (running === undefined) continue;
     const account = name.trim();
-    const runningRow = periodicRow(account || 'Total', totalInBase, running);
-    if (!account) {
-      total = runningRow;
-      continue;
+    if (!account || !total) total = [totalInBase, running];
+    if (account && own.trim() !== '0') {
+      rows.push(periodicRow(account, ownInBase, own));
     }
-    first ??= runningRow;
-    if (own.trim() !== '0') rows.push(periodicRow(account, ownInBase, own));
   }
-  return {
-    rows,
-    total: total ?? (first && { ...first, account: 'Total' }),
-  };
+  return { rows, total: total && periodicRow('Total', ...total) };
 };

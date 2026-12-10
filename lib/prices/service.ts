@@ -166,7 +166,7 @@ export class PriceService {
       aliasMap.get(symbol) ?? symbol;
 
     const userSymbols = new Set(
-      await this.pricedSymbols(userId, displayCurrency)
+      await this.pricedSymbols(userId, displayCurrency, aliasMap)
     );
     // Match on the symbol the commodity is priced under (pricingSymbol): a
     // stored alias-symbol row still belongs to a journal that only ever names
@@ -483,13 +483,14 @@ export class PriceService {
    */
   private async pricedSymbols(
     userId: string,
-    displayCurrency?: string
+    displayCurrency?: string,
+    knownAliasMap?: Map<string, string>
   ): Promise<string[]> {
-    const [held, mappings, setting, aliasMap] = await Promise.all([
-      this.listNormalizedSymbolsForUser(userId),
+    const aliasMap = knownAliasMap ?? (await this.aliasMapFor(userId));
+    const [held, mappings, setting] = await Promise.all([
+      this.listNormalizedSymbolsForUser(userId, aliasMap),
       this.deps.mappingRepo.mapForUser(userId),
       this.deps.settingRepo.get(userId),
-      this.aliasMapFor(userId),
     ]);
     const display = [
       setting?.baseCurrency ?? env.DEFAULT_CURRENCY,
@@ -646,7 +647,10 @@ export class PriceService {
     }
   }
 
-  async listNormalizedSymbolsForUser(userId: string): Promise<string[]> {
+  async listNormalizedSymbolsForUser(
+    userId: string,
+    knownAliasMap?: Map<string, string>
+  ): Promise<string[]> {
     let stdout: string;
     let aliasMap: Map<string, string>;
     try {
@@ -655,11 +659,7 @@ export class PriceService {
         runLedgerForUser(userId, ['commodities'], this.deps.journalRepo, {
           includePriceDb: false,
         }),
-        this.deps.journalRepo
-          .ensureLayout(userId)
-          .then((layout) =>
-            readCommodityAliasMap(this.deps.journalRepo, layout)
-          ),
+        knownAliasMap ?? this.aliasMapFor(userId),
       ]);
     } catch {
       return [];
