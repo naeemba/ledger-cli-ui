@@ -23,7 +23,7 @@ const Portfolio = async () => {
   ]);
 
   const { rows, total } = await loadPortfolio(
-    (args) => runLedger(args),
+    runLedger,
     holdings,
     defaultCurrency
   );
