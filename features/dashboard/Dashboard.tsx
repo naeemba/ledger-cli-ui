@@ -21,9 +21,8 @@ import { Card as ShadcnCard } from '@/components/ui/card';
 import BudgetsWidget from '@/features/budgets/BudgetsWidget';
 import { getBudgetReport } from '@/features/budgets/report';
 import { getCashFlow } from '@/features/monthlyComparison/MonthlyComparison.utils';
-import NetWorthClose, {
-  UnchartedMonthsNote,
-} from '@/features/netWorth/NetWorthClose';
+import NetWorthClose from '@/features/netWorth/NetWorthClose';
+import UnchartedMonthsNote from '@/features/netWorth/UnchartedMonthsNote';
 import {
   FEES_QUERY,
   SPENT_QUERY,

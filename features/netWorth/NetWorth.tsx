@@ -1,4 +1,5 @@
-import NetWorthClose, { UnchartedMonthsNote } from './NetWorthClose';
+import NetWorthClose from './NetWorthClose';
+import UnchartedMonthsNote from './UnchartedMonthsNote';
 import Chart from '@/components/Chart';
 import ExportButton from '@/components/ExportButton';
 import Help from '@/components/Help';
