@@ -1,15 +1,25 @@
+import { inBaseField, type BalanceRow } from './parse';
 import { valuedAtEndOf } from '@/lib/ledger/valuation';
 import { dayAfter } from '@/utils/date';
+import { totalLines } from '@/utils/totalLines';
 
-export type PeriodicBalanceRow = {
-  account: string;
-  /** Per-account spend in the period, as ledger emitted it (e.g. "USD 1234.50"). */
-  amount: string;
+/**
+ * One account's spend in the period, or the period's total, as ledger
+ * emitted it (e.g. "USD 1234.50"). A spend in a commodity ledger had no
+ * price for keeps it in `otherAmounts`, and `inBaseCurrency` is false.
+ */
+export type PeriodicBalanceRow = BalanceRow & { inBaseCurrency: boolean };
+
+export type PeriodicBalance = {
+  rows: PeriodicBalanceRow[];
+  total: PeriodicBalanceRow | null;
 };
 
 /**
  * The Periodic Balance command, page and CSV export alike. `start` and `end`
  * are the range as shown, both inclusive, valued at the end of the To day.
+ * Each chunk is `<account>|<own in base>|<total in base>|%t|%T`; the two
+ * amounts go last because one in several commodities spans several lines.
  */
 export const periodicBalanceArgs = (
   currency: string,
@@ -24,40 +34,43 @@ export const periodicBalanceArgs = (
   dayAfter(end),
   ...valuedAtEndOf(currency, end),
   '--format',
-  'NNN%A|%t|%T\n',
+  `NNN%A|${inBaseField(currency, 'display_amount')}|${inBaseField(currency, 'display_total')}|%t|%T\n`,
 ];
 
-/**
- * Parse `ledger bal <query> --format 'NNN%A|%t|%T\n'` output. Each NNN-split
- * chunk is `<account>|<line-amount>|<running-total>`. The chunk where
- * line-amount is "0" is ledger's footer total row — we drop it from the
- * per-account list. (The total is exposed separately via `extractPeriodicTotal`.)
- */
-export const parsePeriodicBalanceRows = (
-  stdout: string
-): PeriodicBalanceRow[] => {
-  const rows: PeriodicBalanceRow[] = [];
-  for (const chunk of stdout.split('NNN')) {
-    if (!chunk) continue;
-    const parts = chunk.split('|');
-    if (parts.length < 2) continue;
-    const account = parts[0].trim();
-    const line = parts[1]?.split('\n')[0]?.trim() ?? '';
-    if (!account) continue;
-    if (line === '0') continue;
-    rows.push({ account, amount: line });
-  }
-  return rows;
+/** A row from one of ledger's amounts, every line of it kept. */
+const periodicRow = (
+  account: string,
+  inBase: string,
+  printed: string
+): PeriodicBalanceRow => {
+  const [amount = '', ...otherAmounts] = totalLines(printed);
+  return {
+    account,
+    amount,
+    ...(otherAmounts.length > 0 && { otherAmounts }),
+    inBaseCurrency: inBase === 'true',
+  };
 };
 
-/** Extract the running-total value from the footer row (where %t === '0'). */
-export const extractPeriodicTotal = (stdout: string): string => {
+/**
+ * Parse `periodicBalanceArgs` output. A row is an account's own spend (`%t`);
+ * a parent with none of its own prints "0" there and is left out. The total
+ * is ledger's footer (`%T` of the chunk with no account), or, when a single
+ * line needed no footer, that line's `%T`. Every commodity of an amount is
+ * kept, so a total never loses one ledger could not convert.
+ */
+export const parsePeriodicBalance = (stdout: string): PeriodicBalance => {
+  const rows: PeriodicBalanceRow[] = [];
+  // `[in base, %T]` of the footer, else of the first line.
+  let total: [string, string] | null = null;
   for (const chunk of stdout.split('NNN')) {
-    if (!chunk) continue;
-    const parts = chunk.split('|');
-    if (parts.length < 3) continue;
-    const line = parts[1]?.split('\n')[0]?.trim() ?? '';
-    if (line === '0') return (parts[2]?.split('\n')[0] ?? '').trim();
+    const [name, ownInBase, totalInBase, own, running] = chunk.split('|');
+    if (running === undefined) continue;
+    const account = name.trim();
+    if (!account || !total) total = [totalInBase, running];
+    if (account && own.trim() !== '0') {
+      rows.push(periodicRow(account, ownInBase, own));
+    }
   }
-  return '';
+  return { rows, total: total && periodicRow('Total', ...total) };
 };

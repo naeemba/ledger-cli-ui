@@ -1,7 +1,7 @@
 import { requireUser } from '@/lib/auth/require-user';
 import { periodicBalanceRowsToCsv } from '@/lib/balance/csvPeriodic';
 import {
-  parsePeriodicBalanceRows,
+  parsePeriodicBalance,
   periodicBalanceArgs,
 } from '@/lib/balance/parsePeriodic';
 import { csvDownload } from '@/lib/csv';
@@ -31,7 +31,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     const base = await getBaseCurrency();
     const stdout = await runLedger(periodicBalanceArgs(base, start, end));
     return csvDownload(
-      periodicBalanceRowsToCsv(parsePeriodicBalanceRows(stdout), base),
+      periodicBalanceRowsToCsv(parsePeriodicBalance(stdout).rows, base),
       'periodic-balance'
     );
   } catch (e) {
