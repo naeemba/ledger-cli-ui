@@ -9,7 +9,11 @@ import { TableScroll } from '@/components/ui/table';
 import SaveViewButton from '@/features/savedViews/SaveViewButton';
 import { requireUser } from '@/lib/auth/require-user';
 import { rowAmounts } from '@/lib/balance/parse';
-import { payeeRegisterArgs, parsePayeeRows } from '@/lib/payees/parse';
+import {
+  payeeRegisterArgs,
+  parsePayeeRows,
+  type PayeeRow,
+} from '@/lib/payees/parse';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency } from '@/lib/settings';
 import { parseAmountParts } from '@/utils/amountParts';
@@ -18,6 +22,16 @@ import formatDate, { Format } from '@/utils/formatDate';
 import runLedger from '@/utils/runLedger';
 
 const TOP_N = 15;
+
+/** An amount ledger could not convert keeps its unit. */
+const payeeRow = (r: PayeeRow) => (
+  <tr key={r.payee}>
+    <td>{r.payee}</td>
+    <td className="text-right whitespace-nowrap">
+      <LedgerTotal lines={rowAmounts(r)} withUnit={!r.inBaseCurrency} />
+    </td>
+  </tr>
+);
 
 type Props = {
   from: string;
@@ -110,14 +124,7 @@ const Payees = async ({ from: fromParam, to: toParam }: Props) => {
                 </tr>
               ) : (
                 <>
-                  {sorted.map((r) => (
-                    <tr key={r.payee}>
-                      <td>{r.payee}</td>
-                      <td className="text-right whitespace-nowrap">
-                        <LedgerTotal lines={rowAmounts(r)} withUnit={false} />
-                      </td>
-                    </tr>
-                  ))}
+                  {sorted.map(payeeRow)}
                   {unconverted.length > 0 && (
                     <tr>
                       <td colSpan={2} className="text-xs text-muted-foreground">
@@ -125,14 +132,7 @@ const Payees = async ({ from: fromParam, to: toParam }: Props) => {
                       </td>
                     </tr>
                   )}
-                  {unconverted.map((r) => (
-                    <tr key={r.payee}>
-                      <td>{r.payee}</td>
-                      <td className="text-right whitespace-nowrap">
-                        <LedgerTotal lines={rowAmounts(r)} />
-                      </td>
-                    </tr>
-                  ))}
+                  {unconverted.map(payeeRow)}
                 </>
               )}
             </tbody>
