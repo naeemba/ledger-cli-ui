@@ -172,9 +172,9 @@ const Dashboard = async () => {
         <Card
           label={`Safe to Spend until ${formatDate(safeToSpend.until, Format.DATE)}`}
           value={
-            safeToSpend.amount ? (
+            safeToSpend.amounts.length > 0 ? (
               <span className="flex flex-col gap-1">
-                <span>{formatAmount(safeToSpend.amount, true)}</span>
+                <LedgerTotal lines={safeToSpend.amounts} />
                 <span className="text-xs font-normal text-muted-foreground">
                   liquid assets after upcoming bills,{' '}
                   {safeToSpend.basedOnIncome

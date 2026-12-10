@@ -22,8 +22,11 @@ export const getHighestExpense = (stdout: string): string => {
 };
 
 export type SafeToSpend = {
-  /** Rendered by ledger in the base currency, e.g. "$ 1,500.00". */
-  amount: string;
+  /**
+   * Rendered by ledger in the base currency, e.g. ["$ 1,500.00"], plus one
+   * line per commodity it had no price for. Empty when there are no assets.
+   */
+  amounts: string[];
   /** ISO date the figure covers up to (exclusive). */
   until: string;
   /** True when `until` is the next forecast income, false when it's the fallback horizon. */
@@ -86,12 +89,11 @@ export const getSafeToSpend = async (
     '--format',
     '%T\n',
   ]);
-  const amount =
-    stdout
-      .split('\n')
-      .map((line) => line.trim())
-      .find(Boolean) ?? '';
-  return { amount, until, basedOnIncome: nextIncome !== null };
+  return {
+    amounts: totalLines(stdout),
+    until,
+    basedOnIncome: nextIncome !== null,
+  };
 };
 
 /**
