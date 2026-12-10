@@ -1,6 +1,7 @@
 'use server';
 
 import { z } from 'zod';
+import { repriceAfterSave } from './repriceAfterSave';
 import { symbolSchema } from './schema';
 import { auditService, auditRequestMeta } from '@/lib/audit';
 import { requireUser } from '@/lib/auth/require-user';
@@ -34,6 +35,9 @@ export async function deleteCommodityAction(
     detail: { symbol: parsed.data.symbol },
     ...(await auditRequestMeta()),
   });
-  if (result.ok) revalidatePath('/currencies');
+  if (result.ok) {
+    await repriceAfterSave(user.id);
+    revalidatePath('/currencies');
+  }
   return result;
 }

@@ -1,5 +1,6 @@
 'use server';
 
+import { repriceAfterSave } from './repriceAfterSave';
 import { commodityDefinitionSchema } from './schema';
 import { auditService, auditRequestMeta } from '@/lib/audit';
 import { requireUser } from '@/lib/auth/require-user';
@@ -28,6 +29,9 @@ export async function createCommodityAction(
     detail: { symbol: parsed.data.symbol },
     ...(await auditRequestMeta()),
   });
-  if (result.ok) revalidatePath('/currencies');
+  if (result.ok) {
+    await repriceAfterSave(user.id);
+    revalidatePath('/currencies');
+  }
   return result;
 }
