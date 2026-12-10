@@ -25,6 +25,18 @@ describe('TypeLens', () => {
     expect(out).toContain('Paid from');
   });
 
+  it('opens an empty draft in the kept type', () => {
+    const out = html(
+      <TypeLens
+        draft={initDraft({ date: '2026-06-29' }, 'USD')}
+        emptyType="transfer"
+        {...base}
+      />
+    );
+    expect(out).not.toContain('Paid from');
+    expect(out).toContain('>From<');
+  });
+
   it('renders the matching form for an expense-shaped draft', () => {
     const draft = initDraft(
       {

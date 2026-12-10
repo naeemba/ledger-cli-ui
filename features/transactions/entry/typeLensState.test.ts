@@ -92,6 +92,14 @@ describe('initialPickForDraft', () => {
     expect(initialPickForDraft(emptyDraft())).toBe('expense');
   });
 
+  it('seeds the kept type for an empty draft after "Save & add another"', () => {
+    expect(initialPickForDraft(emptyDraft(), 'transfer')).toBe('transfer');
+  });
+
+  it('seeds the detected type over a kept one for a filled draft', () => {
+    expect(initialPickForDraft(expenseDraft(), 'transfer')).toBe('expense');
+  });
+
   it('seeds nothing for an unrecognized draft', () => {
     expect(initialPickForDraft(unrecognizedDraft())).toBe(null);
   });
