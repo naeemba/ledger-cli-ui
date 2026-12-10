@@ -32,20 +32,35 @@ export const isCashCommodity = (raw: string, context: CashContext): boolean => {
 };
 
 /**
+ * The `--limit` that keeps only postings in a cash commodity, matched by the
+ * unquoted, alias-resolved name ledger's `commodity` value compares. With
+ * nothing cash, `false` keeps no posting.
+ */
+const cashLimit = (commodities: string[], context: CashContext): string =>
+  commodities
+    .filter((raw) => isCashCommodity(raw, context))
+    .map((raw) => `commodity == "${unquote(raw.trim())}"`)
+    .join(' or ') || 'false';
+
+/**
  * The query and limit that select the portfolio: every asset posting in a
  * commodity that is not cash. ledger applies the limit per posting, so an
- * exchange account holding USDT and USD shows only its USDT. The `commodity`
- * value ledger compares is the unquoted, alias-resolved name.
+ * exchange account holding USDT and USD shows only its USDT.
  */
 export const holdingsArgs = (
   commodities: string[],
   context: CashContext
-): string[] => {
-  const cash = commodities.filter((raw) => isCashCommodity(raw, context));
-  const args = ['^Assets'];
-  if (cash.length > 0) {
-    const limit = cash.map((raw) => `commodity != "${unquote(raw.trim())}"`);
-    args.push('--limit', limit.join(' and '));
-  }
-  return args;
-};
+): string[] => [
+  '^Assets',
+  '--limit',
+  `not (${cashLimit(commodities, context)})`,
+];
+
+/**
+ * The complement of {@link holdingsArgs}: every asset posting in a cash
+ * commodity, so Safe to Spend and Portfolio split the same assets the same way.
+ */
+export const cashArgs = (
+  commodities: string[],
+  context: CashContext
+): string[] => ['^Assets', '--limit', cashLimit(commodities, context)];

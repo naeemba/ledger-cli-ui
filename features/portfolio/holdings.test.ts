@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { holdingsArgs, isCashCommodity, type CashContext } from './holdings';
 import { extractTotal, mergePortfolio } from './parsePortfolio';
+import {
+  cashArgs,
+  holdingsArgs,
+  isCashCommodity,
+  type CashContext,
+} from '@/lib/commodities/cash';
 import { parseAliasMap } from '@/lib/prices/definitions';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 
@@ -121,5 +126,15 @@ describe('isCashCommodity', () => {
 
   it('does not count a crypto as cash', () => {
     expect(isCashCommodity('BTC', context())).toBe(false);
+  });
+});
+
+describe('cashArgs', () => {
+  it('selects no posting when nothing is cash', () => {
+    expect(cashArgs(['BTC'], context())).toEqual([
+      '^Assets',
+      '--limit',
+      'false',
+    ]);
   });
 });

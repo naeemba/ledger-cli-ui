@@ -37,8 +37,8 @@ import { pageTransactions } from '@/features/transactions/pageTransactions';
 import TransactionRow from '@/features/transactions/row/TransactionRow';
 import { transactionRowToView } from '@/features/transactions/row/rowView';
 import { requireUser } from '@/lib/auth/require-user';
+import { getCashArgs } from '@/lib/commodities/assetArgs';
 import { type WidgetId } from '@/lib/dashboard/widgets';
-import { env } from '@/lib/env';
 import { journalService } from '@/lib/journal';
 import { loadNetWorthRows } from '@/lib/netWorth/load';
 import { savedViewService } from '@/lib/savedViews';
@@ -101,12 +101,7 @@ const Dashboard = async () => {
     // Unsorted like the Notebook's calls, so both pages share one cached run.
     runLedger(monthTotalArgs(SPENT_QUERY, currency), { sortByDate: false }),
     runLedger(monthTotalArgs(FEES_QUERY, currency), { sortByDate: false }),
-    getSafeToSpend(
-      currency,
-      tomorrow,
-      upcomingEnd,
-      env.PORTFOLIO_ACCOUNT_PREFIX
-    ),
+    getSafeToSpend(currency, tomorrow, upcomingEnd, getCashArgs()),
     runLedger(highestExpenseArgs(currency)),
     Promise.all([loadJournalTransactions(user.id), loadRowAmounts()]).then(
       ([all, amounts]) =>

@@ -6,10 +6,12 @@ import {
   highestExpenseArgs,
 } from './Dashboard.utils';
 import { rowAmounts } from '@/lib/balance/parse';
+import { cashArgs } from '@/lib/commodities/cash';
 import {
   netWorthRegisterArguments,
   parseNetWorthRows,
 } from '@/lib/netWorth/parse';
+import { parseAliasMap } from '@/lib/prices/definitions';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 import { SEVERAL_COMMODITIES_JOURNAL } from '@/lib/test-utils/severalCommoditiesJournal';
 
@@ -159,18 +161,37 @@ P 2026/11/15 KIRT $3
 });
 
 describe('getSafeToSpend', () => {
-  it('keeps a currency ledger has no price for on its own line', async () => {
-    // EUR, BTC and KIRT are priced in USD; AU$ (typed as AUD) is not. Bank
-    // holds 1000 USD + 500 EUR + 9995 KIRT, Wallet 2 BTC: 1000 + 1000 + 9995
-    // + 60000 = 71995 USD, and the 300 AU$ left as they are.
+  it('counts only cash, by the rule Portfolio uses for holdings', async () => {
+    // EUR, BTC and KIRT are priced in USD; AU$ (typed as AUD) is not. Cash is
+    // Bank's 1000 USD + 500 EUR + 9995 KIRT and Blubank's 2000 KIRT (typed
+    // Kirt): 1000 + 1000 + 9995 + 2000 = 13995 USD, with the 300 AU$ left as
+    // they are. The 3 BTC in Assets:Wallet and Assets:Crypto are holdings.
     const journal = `P 2026/01/01 EUR 2 USD
 P 2026/01/01 BTC 30000 USD
 P 2026/01/01 KIRT 1 USD
-${SEVERAL_COMMODITIES_JOURNAL}`;
+${SEVERAL_COMMODITIES_JOURNAL}
+2026-01-03 Opening balances
+    Assets:Crypto:Binance       1 BTC
+    Assets:Blubank           2000 Kirt
+    Equity:Opening
+`;
     const safeToSpend = await withLedgerJournal(journal, async (run) => {
       ledger.run = run;
-      return getSafeToSpend('USD', '2026-02-01', '2026-03-01', 'Assets:Invest');
+      const commodities = (await run(['commodities']))
+        .split('\n')
+        .filter(Boolean);
+      const cash = cashArgs(commodities, {
+        journalDefault: 'KIRT',
+        aliasMap: parseAliasMap(journal),
+        kinds: new Map(),
+      });
+      return getSafeToSpend(
+        'USD',
+        '2026-02-01',
+        '2026-03-01',
+        Promise.resolve(cash)
+      );
     });
-    expect(safeToSpend.amounts).toEqual(['300 AU$', '71995 USD']);
+    expect(safeToSpend.amounts).toEqual(['300 AU$', '13995 USD']);
   });
 });

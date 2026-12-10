@@ -55,7 +55,6 @@ const envSchema = clientEnvSchema
     DEFAULT_CURRENCY: z.string().default('USD'),
     LEDGER_PRICE_DB: z.string().optional(),
     DATE_LOCALE: z.string().default('en-US'),
-    PORTFOLIO_ACCOUNT_PREFIX: z.string().default('Assets:Investments'),
 
     // Prices
     COINGECKO_API_BASE: z

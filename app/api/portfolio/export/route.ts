@@ -1,9 +1,9 @@
-import { getHoldingsArgs } from '@/features/portfolio/getHoldingsArgs';
 import {
   parseNativeRows,
   parseNativeSplit,
 } from '@/features/portfolio/parsePortfolio';
 import { requireUser } from '@/lib/auth/require-user';
+import { getHoldingsArgs } from '@/lib/commodities/assetArgs';
 import { csvDownload } from '@/lib/csv';
 import { createLogger } from '@/lib/log';
 import { portfolioRowsToCsv } from '@/lib/portfolio/csv';

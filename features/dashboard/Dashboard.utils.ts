@@ -73,8 +73,9 @@ export type SafeToSpend = {
  * Safe to Spend = liquid assets after every bill due before the next income,
  * computed entirely by ledger: with `--forecast -e <cutoff>` the forecast
  * bill postings debit the asset accounts, so `bal ^Assets` at the cutoff IS
- * the projected spendable balance — no JS subtraction. Investment accounts
- * (PORTFOLIO_ACCOUNT_PREFIX) are excluded as not liquid. Forecast gotcha:
+ * the projected spendable balance — no JS subtraction. `cash` (from
+ * getCashArgs) keeps only cash postings, so holdings Portfolio lists, such as
+ * crypto, are not counted as spendable. Forecast gotcha:
  * "Monthly from <date>" directives fire on the 1st under --forecast (the
  * day-of-month anchor is not honored), so the income cutoff is approximate.
  */
@@ -82,7 +83,8 @@ export const getSafeToSpend = async (
   currency: string,
   start: string,
   horizonEnd: string,
-  portfolioPrefix: string
+  // A promise, so the income forecast runs while the cash rule loads.
+  cash: Promise<string[]>
 ): Promise<SafeToSpend> => {
   const incomeStdout = await runLedger(
     [
@@ -111,10 +113,7 @@ export const getSafeToSpend = async (
   const until = nextIncome ?? horizonEnd;
   const stdout = await runLedger([
     'bal',
-    '^Assets',
-    'and',
-    'not',
-    `^${portfolioPrefix}`,
+    ...(await cash),
     '--forecast',
     `d<[${until}]`,
     '-e',
