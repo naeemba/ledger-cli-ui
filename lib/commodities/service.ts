@@ -302,9 +302,13 @@ export class CommodityDefinitionService {
         await ensureIncluded(this.repo, layout.mainPath, filePath);
       }
 
+      // The generated price file is left out: it is rendered through the
+      // journal's aliases, so a new `alias KIRT` collides with the stale
+      // file's `P … KIRT` line until the rebuild that follows every save
+      // renames it. The owner's own price file stays in.
       const verify = await verifyJournalParseable(
         layout.mainPath,
-        layout.priceDbPath,
+        null,
         layout.userPriceDbPath
       );
       if (!verify.ok) {
