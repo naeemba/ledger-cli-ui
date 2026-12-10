@@ -382,13 +382,23 @@ export class PriceService {
    * Fetch one user's prices now instead of at the next daily run, then rebuild
    * their price file: after an import (new commodities) and when the display
    * currency changes. `displayCurrency` names a session-only choice the
-   * settings row does not hold. Never throws: a failed fetch is logged and
-   * the rebuild still runs from the prices already stored; a failed rebuild is
-   * logged too, since the caller's own change (an import, a setting) worked.
+   * settings row does not hold; `knownAliasMap` spares a caller that already
+   * read the journal's aliases a second read. Never throws: a failed fetch is
+   * logged and the rebuild still runs from the prices already stored; a failed
+   * rebuild is logged too, since the caller's own change (an import, a
+   * setting) worked.
    */
-  async refreshUser(userId: string, displayCurrency?: string): Promise<void> {
+  async refreshUser(
+    userId: string,
+    displayCurrency?: string,
+    knownAliasMap?: Map<string, string>
+  ): Promise<void> {
     try {
-      const symbols = await this.pricedSymbols(userId, displayCurrency);
+      const symbols = await this.pricedSymbols(
+        userId,
+        displayCurrency,
+        knownAliasMap
+      );
       const plan: FetchPlan = { crypto: [], fiat: [] };
       await addUserToPlan(this.deps.mappingRepo, userId, symbols, plan);
       await this.storeQuotes((await fetchPricesUsd(plan)).quotes);
@@ -412,14 +422,15 @@ export class PriceService {
    * failed only reaches this user's file through a rebuild.
    */
   async priceDisplayCurrency(userId: string, currency: string): Promise<void> {
-    const symbol = pricingSymbol(currency, await this.aliasMapFor(userId));
+    const aliasMap = await this.aliasMapFor(userId);
+    const symbol = pricingSymbol(currency, aliasMap);
     if (!symbol || symbol === 'USD') return;
     const mappings = await this.deps.mappingRepo.mapForUser(userId);
     if (mappings.has(symbol) && (await this.hasStoredLeg(symbol))) {
       await this.rebuildQuietly(userId, currency);
       return;
     }
-    await this.refreshUser(userId, currency);
+    await this.refreshUser(userId, currency, aliasMap);
   }
 
   /**
