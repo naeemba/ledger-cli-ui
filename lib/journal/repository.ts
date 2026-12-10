@@ -174,12 +174,19 @@ export class JournalRepository {
    * holding `withUserLock`, the mutex is not reentrant. */
   async getFingerprint(userId: string): Promise<string> {
     const { fingerprint } = await cachedPull(userId);
-    await this.ensureLayoutCached(userId);
+    await cachedEnsureLayout(this, userId);
     return fingerprint;
   }
 
-  /** Read-path ensureLayout, deduped per request via React cache(). */
+  /**
+   * Read-path ensureLayout, deduped per request via React cache(). Waits for
+   * the request's pull first: the layout is memoized for the whole request,
+   * and one resolved before the pull lands on a cold local cache finds no
+   * price files, so every ledger run in the request reads the journal alone,
+   * with no aliases, declarations or prices. Same lock rule as getFingerprint.
+   */
   async ensureLayoutCached(userId: string): Promise<JournalLayout> {
+    await cachedPull(userId);
     return cachedEnsureLayout(this, userId);
   }
 

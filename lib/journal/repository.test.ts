@@ -67,6 +67,36 @@ describe('JournalRepository.getFingerprint', () => {
   });
 });
 
+describe('JournalRepository.ensureLayoutCached', () => {
+  let ctx: TestDbContext;
+  let repo: JournalRepository;
+
+  beforeEach(async () => {
+    ctx = await setupTestDb('repo-layout-');
+    await ctx.insertUser('test-user', 'Test', 'test@example.com');
+    repo = new JournalRepository(ctx.db);
+    resetObjectStore();
+    await fs.rm(getJournalDir('test-user'), { recursive: true, force: true });
+  });
+
+  afterEach(async () => {
+    await teardownTestDb(ctx);
+    resetObjectStore();
+    await fs.rm(getJournalDir('test-user'), { recursive: true, force: true });
+  });
+
+  it("pulls first, so a cold local cache still finds the owner's price-db.ledger", async () => {
+    await getObjectStore().put(
+      'journals/test-user/price-db.ledger',
+      Buffer.from('commodity KIRT\n    alias Kirt\n')
+    );
+    const { userPriceDbPath } = await repo.ensureLayoutCached('test-user');
+    expect(userPriceDbPath).toBe(
+      path.join(getJournalDir('test-user'), 'price-db.ledger')
+    );
+  });
+});
+
 describe('JournalRepository.setMainFile', () => {
   let ctx: TestDbContext;
   let repo: JournalRepository;
