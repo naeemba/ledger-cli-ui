@@ -2,7 +2,6 @@ import { Briefcase } from 'lucide-react';
 import 'server-only';
 import PriceStatus from './PriceStatus';
 import RefreshPricesButton from './RefreshPricesButton';
-import { getHoldingsArgs } from './getHoldingsArgs';
 import {
   extractTotal,
   mergePortfolio,
@@ -14,6 +13,7 @@ import PageContainer from '@/components/PageContainer';
 import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { TableScroll } from '@/components/ui/table';
+import { getHoldingsArgs } from '@/lib/commodities/assetArgs';
 import { getBaseCurrency } from '@/lib/settings';
 import { cn } from '@/lib/utils';
 import formatAmount from '@/utils/formatAmount';

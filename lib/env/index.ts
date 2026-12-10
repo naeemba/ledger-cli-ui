@@ -55,6 +55,8 @@ const envSchema = clientEnvSchema
     DEFAULT_CURRENCY: z.string().default('USD'),
     LEDGER_PRICE_DB: z.string().optional(),
     DATE_LOCALE: z.string().default('en-US'),
+    // The account root Safe to Spend leaves out as not liquid, even its cash.
+    // Portfolio no longer reads it; the name stays so existing deployments keep it.
     PORTFOLIO_ACCOUNT_PREFIX: z.string().default('Assets:Investments'),
 
     // Prices

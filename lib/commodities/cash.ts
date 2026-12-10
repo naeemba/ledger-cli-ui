@@ -32,20 +32,46 @@ export const isCashCommodity = (raw: string, context: CashContext): boolean => {
 };
 
 /**
+ * The `--limit` that keeps only postings in a cash commodity, matched by the
+ * unquoted, alias-resolved name ledger's `commodity` value compares. With
+ * nothing cash, `false` keeps no posting.
+ */
+const cashLimit = (commodities: string[], context: CashContext): string =>
+  commodities
+    .filter((raw) => isCashCommodity(raw, context))
+    .map((raw) => `commodity == "${unquote(raw.trim())}"`)
+    .join(' or ') || 'false';
+
+/**
  * The query and limit that select the portfolio: every asset posting in a
  * commodity that is not cash. ledger applies the limit per posting, so an
- * exchange account holding USDT and USD shows only its USDT. The `commodity`
- * value ledger compares is the unquoted, alias-resolved name.
+ * exchange account holding USDT and USD shows only its USDT.
  */
 export const holdingsArgs = (
   commodities: string[],
   context: CashContext
-): string[] => {
-  const cash = commodities.filter((raw) => isCashCommodity(raw, context));
-  const args = ['^Assets'];
-  if (cash.length > 0) {
-    const limit = cash.map((raw) => `commodity != "${unquote(raw.trim())}"`);
-    args.push('--limit', limit.join(' and '));
-  }
-  return args;
-};
+): string[] => [
+  '^Assets',
+  '--limit',
+  `not (${cashLimit(commodities, context)})`,
+];
+
+/**
+ * Every asset posting in a cash commodity outside `illiquidPrefix`, the
+ * account root whose cash cannot be spent (brokerage cash, a pension, a term
+ * deposit). Its cash commodity test is {@link holdingsArgs}' complement, so
+ * Safe to Spend and Portfolio split commodities the same way; cash under the
+ * prefix is in neither.
+ */
+export const cashArgs = (
+  commodities: string[],
+  context: CashContext,
+  illiquidPrefix: string
+): string[] => [
+  '^Assets',
+  'and',
+  'not',
+  `^${illiquidPrefix}`,
+  '--limit',
+  cashLimit(commodities, context),
+];

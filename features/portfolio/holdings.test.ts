@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { holdingsArgs, isCashCommodity, type CashContext } from './holdings';
 import { extractTotal, mergePortfolio } from './parsePortfolio';
+import { holdingsArgs, type CashContext } from '@/lib/commodities/cash';
 import { parseAliasMap } from '@/lib/prices/definitions';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 
@@ -91,35 +91,5 @@ describe('portfolio holdings', () => {
       native: '9995 KIRT',
       converted: '100 USD',
     });
-  });
-});
-
-describe('isCashCommodity', () => {
-  it('reads an aliased fiat by its alias', () => {
-    expect(isCashCommodity('AU$', context())).toBe(true);
-    expect(isCashCommodity('AUD', context())).toBe(true);
-  });
-
-  it('lets a saved mapping override the ISO list', () => {
-    expect(
-      isCashCommodity(
-        'USDT',
-        context({ kinds: new Map([['USDT', { kind: 'fiat' }]]) })
-      )
-    ).toBe(true);
-    expect(
-      isCashCommodity(
-        'AU$',
-        context({ kinds: new Map([['AUD', { kind: 'crypto' }]]) })
-      )
-    ).toBe(false);
-  });
-
-  it('reads a fiat by its symbol', () => {
-    expect(isCashCommodity('$', context())).toBe(true);
-  });
-
-  it('does not count a crypto as cash', () => {
-    expect(isCashCommodity('BTC', context())).toBe(false);
   });
 });

@@ -21,7 +21,7 @@ describe('readCommodityDeclarations', () => {
       await fs.writeFile(
         mainPath,
         `include kirt.ledger\n${SEVERAL_COMMODITIES_JOURNAL.replace(
-          'commodity KIRT\n    alias Kirt\n',
+          'commodity KIRT\n    alias Kirt\n    default\n',
           ''
         )}`
       );
