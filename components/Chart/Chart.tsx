@@ -33,6 +33,7 @@ type Props = {
   data: Array<Record<string, string | number>>;
   xKey: string;
   series: ChartSeries[];
+  /** Defaults to 280, or a 28px row per bar with `horizontalBars`. */
   height?: number;
   className?: string;
   stacked?: boolean;
@@ -40,6 +41,9 @@ type Props = {
   showLegend?: boolean;
   hideXAxis?: boolean;
   hideYAxis?: boolean;
+  /** Bar charts only: one bar per row, with every `xKey` label on the Y axis.
+   * Column labels drop whichever ones would collide; rows never skip one. */
+  horizontalBars?: boolean;
 };
 
 const DEFAULT_PALETTE = [
@@ -55,13 +59,14 @@ const Chart = ({
   data,
   xKey,
   series,
-  height = 280,
+  height,
   className,
   stacked = false,
   valueFormatter,
   showLegend = true,
   hideXAxis = false,
   hideYAxis = false,
+  horizontalBars = false,
 }: Props) => {
   const config = React.useMemo<ChartConfig>(() => {
     return Object.fromEntries(
@@ -102,32 +107,46 @@ const Chart = ({
       <ChartLegend content={<ChartLegendContent />} />
     ) : null;
 
-  const xAxis = !hideXAxis ? (
-    <XAxis
-      dataKey={xKey}
-      tickLine={false}
-      axisLine={false}
-      tickMargin={8}
-      minTickGap={16}
-    />
-  ) : null;
-
-  const yAxis = !hideYAxis ? (
+  // Horizontal bars swap the axes: the categories run down the Y axis, every
+  // label drawn, and the values along the X axis. Bar charts only.
+  const horizontal = horizontalBars && type === 'bar';
+  const axisStyle = { tickLine: false, axisLine: false, tickMargin: 8 };
+  const xAxis = hideXAxis ? null : horizontal ? (
+    <XAxis {...axisStyle} type="number" tickFormatter={valueFormatter} />
+  ) : (
+    <XAxis {...axisStyle} dataKey={xKey} minTickGap={16} />
+  );
+  const yAxis = hideYAxis ? null : horizontal ? (
     <YAxis
-      tickLine={false}
-      axisLine={false}
-      tickMargin={8}
-      width={64}
-      tickFormatter={valueFormatter}
+      {...axisStyle}
+      type="category"
+      dataKey={xKey}
+      interval={0}
+      width="auto"
+      // Auto width has no ceiling, so a long payee would squeeze the bars on a
+      // phone. The tooltip still shows the full name from the row's value.
+      tickFormatter={(value: string) =>
+        value.length > 24
+          ? `${Array.from(value).slice(0, 23).join('')}…`
+          : value
+      }
     />
-  ) : null;
+  ) : (
+    <YAxis {...axisStyle} width={64} tickFormatter={valueFormatter} />
+  );
 
-  const grid = <CartesianGrid vertical={false} strokeDasharray="3 3" />;
+  const grid = (
+    <CartesianGrid
+      vertical={horizontal}
+      horizontal={!horizontal}
+      strokeDasharray="3 3"
+    />
+  );
 
   const containerProps = {
     config,
     className: cn('aspect-auto w-full', className),
-    style: { height },
+    style: { height: height ?? (horizontal ? 40 + data.length * 28 : 280) },
   } as const;
 
   if (type === 'line') {
@@ -215,6 +234,7 @@ const Chart = ({
     <ChartContainer {...containerProps}>
       <BarChart
         accessibilityLayer
+        layout={horizontal ? 'vertical' : 'horizontal'}
         data={data}
         margin={{ left: 4, right: 12, top: 8, bottom: 4 }}
       >
@@ -228,7 +248,7 @@ const Chart = ({
             key={s.key}
             dataKey={s.key}
             fill={`var(--color-${s.key})`}
-            radius={[6, 6, 0, 0]}
+            radius={horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0]}
             stackId={stacked ? 'a' : undefined}
           />
         ))}

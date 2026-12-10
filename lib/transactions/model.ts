@@ -305,8 +305,10 @@ export class Transaction {
    */
   accountsSummary(): string {
     const leaf = (account: string) => account.split(':').pop() || account;
+    // Deduped on the full account: two postings to one account name it once,
+    // not `Restaurant, Restaurant`; two accounts sharing a leaf stay distinct.
     const side = (accounts: string[]) => {
-      const names = accounts.map(leaf);
+      const names = [...new Set(accounts)].map(leaf);
       return names.length > 2
         ? `${names.slice(0, 2).join(', ')} +${names.length - 2}`
         : names.join(', ');
