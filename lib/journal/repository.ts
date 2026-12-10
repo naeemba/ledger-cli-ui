@@ -18,7 +18,10 @@ import { pullLocked, manifestRelName } from '@/lib/storage';
 import type { ParsedTransaction } from '@/lib/transactions/model';
 
 /**
- * Request-scoped dedup of the read-path pull. A single render fires ~8
+ * Request-scoped dedup of the read-path pull. On a user's first read in this
+ * process it also rebuilds their price file (see `rebuildPriceDbOnFirstRead`):
+ * that takes the user lock, runs ledger and uploads to storage. Both steps take
+ * the per-user lock, so never call this while holding `withUserLock`. A single render fires ~8
  * concurrent reads (7× runLedger + recent-tx/stats), each of which needs the
  * canonical journal pulled into the local cache. Without this, the read-path
  * lock serializes them into N back-to-back ListObjectsV2 round-trips that all
@@ -163,7 +166,10 @@ export class JournalRepository {
 
   /** Pulls the canonical journal into the local cache and returns the content
    * fingerprint. Used as the query cache-key input so any change (local or in
-   * Garage) invalidates `unstable_cache`. Also guarantees the local stub exists. */
+   * Garage) invalidates `unstable_cache`. Also guarantees the local stub exists.
+   * The first call per user per process also rebuilds and uploads the price
+   * file (see `cachedPull`). Takes the per-user lock: never call it while
+   * holding `withUserLock`, the mutex is not reentrant. */
   async getFingerprint(userId: string): Promise<string> {
     const { fingerprint } = await cachedPull(userId);
     await this.ensureLayoutCached(userId);
