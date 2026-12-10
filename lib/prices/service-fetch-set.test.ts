@@ -255,6 +255,26 @@ describe('PriceService fetch set', () => {
     expect(priceRequests(spy)).toContain('aud');
   });
 
+  it('prices a display currency picked by a name only its alias makes readable', async () => {
+    // AU$ is no symbol the provider reads; the journal's `alias AUD` is.
+    await seedUser(
+      'rex',
+      'commodity AU$\n    alias AUD\n\n2026/12/01 Open\n  Assets:Wallet  1 BTC\n  Equity\n',
+      'USD'
+    );
+    await seedMapping('rex', [
+      { symbol: 'BTC', kind: 'crypto', providerId: 'bitcoin' },
+    ]);
+    const spy = mockProvider({
+      bitcoin: { usd: 90000 },
+      tether: { usd: 1, aud: 1.5 },
+    });
+
+    await service.priceDisplayCurrency('rex', 'AU$');
+    expect(priceRequests(spy)).toContain('aud');
+    expect(await unconvertedIn('rex', 'AU$')).toEqual([]);
+  });
+
   it('asks the provider again for a mapped currency whose first fetch failed', async () => {
     // A failed first pick leaves the mapping row with no stored leg; a later
     // switch must retry rather than trust the row.

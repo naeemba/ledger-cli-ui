@@ -412,7 +412,7 @@ export class PriceService {
    * failed only reaches this user's file through a rebuild.
    */
   async priceDisplayCurrency(userId: string, currency: string): Promise<void> {
-    const symbol = normalizeCommoditySymbol(currency);
+    const symbol = pricingSymbol(currency, await this.aliasMapFor(userId));
     if (!symbol || symbol === 'USD') return;
     const mappings = await this.deps.mappingRepo.mapForUser(userId);
     if (mappings.has(symbol) && (await this.hasStoredLeg(symbol))) {
@@ -420,6 +420,20 @@ export class PriceService {
       return;
     }
     await this.refreshUser(userId, currency);
+  }
+
+  /**
+   * The aliases the user's journal declares, so a display currency picked by
+   * a name the provider cannot read (`AU$`) prices under its alias (`AUD`).
+   * Empty when the journal cannot be read.
+   */
+  private async aliasMapFor(userId: string): Promise<Map<string, string>> {
+    try {
+      const layout = await this.deps.journalRepo.ensureLayout(userId);
+      return await readCommodityAliasMap(this.deps.journalRepo, layout);
+    } catch {
+      return new Map();
+    }
   }
 
   /** Rebuild a user's price file, logging rather than throwing on failure. */
@@ -471,15 +485,16 @@ export class PriceService {
     userId: string,
     displayCurrency?: string
   ): Promise<string[]> {
-    const [held, mappings, setting] = await Promise.all([
+    const [held, mappings, setting, aliasMap] = await Promise.all([
       this.listNormalizedSymbolsForUser(userId),
       this.deps.mappingRepo.mapForUser(userId),
       this.deps.settingRepo.get(userId),
+      this.aliasMapFor(userId),
     ]);
     const display = [
       setting?.baseCurrency ?? env.DEFAULT_CURRENCY,
       displayCurrency,
-    ].map((currency) => (currency ? normalizeCommoditySymbol(currency) : null));
+    ].map((currency) => (currency ? pricingSymbol(currency, aliasMap) : null));
     const symbols = new Set(
       [...held, ...mappings.keys(), ...display].filter(
         (symbol): symbol is string => symbol !== null && symbol !== 'USD'
