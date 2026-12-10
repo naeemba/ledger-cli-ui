@@ -17,8 +17,11 @@ import {
 import { withUserLock } from '@/lib/journal/mutex';
 import type { JournalRepository } from '@/lib/journal/repository';
 import { verifyJournalParseable } from '@/lib/journal/verify';
+import { createLogger } from '@/lib/log';
 import { DEFINITIONS_BANNER } from '@/lib/prices/formatter';
 import { pull, push, storageFailureMessage } from '@/lib/storage';
+
+const log = createLogger('commodities');
 
 export type CommodityRow = CommodityBlock & {
   file: string;
@@ -84,7 +87,16 @@ const applySplices = (source: string, splices: Splice[]): string => {
  * and rolled back if the resulting file set does not parse.
  */
 export class CommodityDefinitionService {
-  constructor(private readonly repo: JournalRepository) {}
+  /**
+   * `rebuildPriceDb` rewrites the user's generated price file from the
+   * journal as it now stands, without taking the user lock or uploading:
+   * {@link mutate} calls it while holding both. Left out, the file is kept as
+   * it is.
+   */
+  constructor(
+    private readonly repo: JournalRepository,
+    private readonly rebuildPriceDb?: (userId: string) => Promise<void>
+  ) {}
 
   async list(userId: string): Promise<CommodityRow[]> {
     // Storage down → list what's local. A locked session is refused: the
@@ -290,22 +302,46 @@ export class CommodityDefinitionService {
 
       const nextText = applySplices(current, outcome.splices);
 
+      const priceDbPath = path.join(layout.dir, GENERATED_PRICE_DB_NAME);
+      const priceDbOriginal = await this.repo
+        .readFile(priceDbPath)
+        .catch(() => null);
+
+      const restoreFile = async (target: string, text: string | null) => {
+        if (text === null) await fs.rm(target, { force: true });
+        else await this.repo.writeFileAtomic(target, text);
+      };
       const restore = async () => {
-        if (original === null) await fs.rm(filePath, { force: true });
-        else await this.repo.writeFileAtomic(filePath, original);
+        await restoreFile(filePath, original);
         if (mainOriginal !== null) {
           await this.repo.writeFileAtomic(layout.mainPath, mainOriginal);
         }
+        await restoreFile(priceDbPath, priceDbOriginal);
       };
       await this.repo.writeFileAtomic(filePath, nextText);
       if (isDefinitionsFile) {
         await ensureIncluded(this.repo, layout.mainPath, filePath);
       }
 
+      // The generated price file is rendered through the journal's aliases,
+      // so a new `alias KIRT` collides with the old file's `P … KIRT` line
+      // and aborts every read. Rebuild it here, inside the same check and
+      // rollback, so a save never leaves a journal ledger cannot read.
+      try {
+        await this.rebuildPriceDb?.(userId);
+      } catch (error) {
+        log.error({ err: error }, 'price file rebuild during save failed');
+        await restore();
+        return {
+          ok: false,
+          message: 'Could not rebuild the price file, so nothing was saved.',
+        };
+      }
+      const priceFiles = await this.repo.ensureLayout(userId);
       const verify = await verifyJournalParseable(
         layout.mainPath,
-        layout.priceDbPath,
-        layout.userPriceDbPath
+        priceFiles.priceDbPath,
+        priceFiles.userPriceDbPath
       );
       if (!verify.ok) {
         await restore();

@@ -10,6 +10,7 @@ import {
   PriceFetchRunRepository,
 } from './repository';
 import { PriceService } from './service';
+import { CommodityDefinitionService } from '@/lib/commodities/service';
 import { getJournalDir } from '@/lib/journal/layout';
 import { JournalRepository } from '@/lib/journal/repository';
 import { parseUnconverted } from '@/lib/settings/parseUnconverted';
@@ -394,5 +395,79 @@ describe('PriceService fetch set', () => {
     await service.regenerateUserPriceDb('sam');
     expect(await priceFile('sam')).toMatch(/USDT 0\.9\d* EUR/);
     expect(await unconvertedIn('sam', 'EUR')).toEqual([]);
+  });
+
+  describe('saving a commodity alias', () => {
+    // A journal holding AU$ and Kirt, a manual rate quoted in KIRT, and a
+    // price file already built from it. AU$ and Kirt mean nothing to the
+    // provider or to the KIRT rate until `alias AUD` and `alias KIRT` are
+    // declared on the commodities page.
+    const seedRoo = async () => {
+      await seedUser(
+        'roo',
+        '2026/12/01 Open\n  Assets:Bank  100 AU$\n  Assets:Cash  1000000 Kirt\n  Equity\n',
+        'USD'
+      );
+      await new ManualPriceRepository(ctx.db).upsertMany([
+        {
+          userId: 'roo',
+          symbol: 'USDT',
+          quote: 'KIRT',
+          price: 1000000,
+          pricedAt: new Date('2026-12-01T06:00:00Z'),
+        },
+      ]);
+      await service.regenerateUserPriceDb('roo');
+      expect(await unconvertedIn('roo', 'USD')).toHaveLength(2);
+    };
+
+    const declare = (
+      definitions: CommodityDefinitionService,
+      symbol: string,
+      alias: string
+    ) =>
+      definitions.create('roo', {
+        symbol,
+        note: '',
+        aliases: [alias],
+        decimalPlaces: null,
+        nomarket: false,
+        isDefault: false,
+      });
+
+    const rebuildingDefinitions = () =>
+      new CommodityDefinitionService(journalRepo, (userId) =>
+        service.writeUserPriceDb(userId)
+      );
+
+    it('prices the aliased commodities without waiting for the daily run', async () => {
+      mockProvider({ tether: { usd: 1, aud: 1.5 } });
+      await seedRoo();
+      const definitions = rebuildingDefinitions();
+
+      expect(await declare(definitions, 'AU$', 'AUD')).toEqual({ ok: true });
+      expect(await declare(definitions, 'Kirt', 'KIRT')).toEqual({ ok: true });
+      await service.refreshUser('roo');
+
+      expect(await unconvertedIn('roo', 'USD')).toEqual([]);
+    });
+
+    it('keeps the journal readable when the fetch after the save fails', async () => {
+      // The old price file names KIRT; once `alias KIRT` is declared that line
+      // would abort every read unless the save rebuilt the file itself.
+      await seedRoo();
+      vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('timeout'));
+      const definitions = rebuildingDefinitions();
+
+      expect(await declare(definitions, 'Kirt', 'KIRT')).toEqual({ ok: true });
+      expect(await declare(definitions, 'AU$', 'AUD')).toEqual({ ok: true });
+      await service.refreshUser('roo');
+
+      // ledger still reads the journal: the save renamed the KIRT rate to
+      // Kirt. Nothing converts yet, since no USDT → USD price was fetched.
+      expect(await priceFile('roo')).not.toMatch(/KIRT/);
+      expect(await priceFile('roo')).toMatch(/Kirt/);
+      expect(await unconvertedIn('roo', 'USD')).toHaveLength(2);
+    });
   });
 });

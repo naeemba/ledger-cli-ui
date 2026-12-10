@@ -1,11 +1,11 @@
 'use server';
 
+import { afterCommodityChange } from './afterCommodityChange';
 import { updateCommoditySchema } from './schema';
 import { auditService, auditRequestMeta } from '@/lib/audit';
 import { requireUser } from '@/lib/auth/require-user';
 import { commodityDefinitionService } from '@/lib/commodities';
 import { rateLimit, WRITE, RATE_LIMIT_MESSAGE } from '@/lib/rate-limit';
-import { revalidatePath } from 'next/cache';
 
 export async function updateCommodityAction(
   input: unknown
@@ -32,6 +32,6 @@ export async function updateCommodityAction(
     detail: { symbol: parsed.data.symbol },
     ...(await auditRequestMeta()),
   });
-  if (result.ok) revalidatePath('/currencies');
+  if (result.ok) afterCommodityChange(user.id);
   return result;
 }
