@@ -25,8 +25,15 @@ import type { ParsedTransaction } from '@/lib/transactions/model';
  * return identical data. React's `cache()` coalesces same-userId callers in one
  * request to a single pull. Keyed by userId so distinct users don't collide.
  */
-const cachedPull = cache((userId: string): Promise<{ fingerprint: string }> =>
-  pullLocked(userId)
+const cachedPull = cache(
+  async (userId: string): Promise<{ fingerprint: string }> => {
+    // Before the pull, so the fingerprint covers the rebuilt price file.
+    // Imported here: lib/prices depends on this module.
+    const { rebuildPriceDbOnFirstRead } =
+      await import('@/lib/prices/firstRead');
+    await rebuildPriceDbOnFirstRead(userId);
+    return pullLocked(userId);
+  }
 );
 
 /**

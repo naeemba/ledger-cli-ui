@@ -1,6 +1,6 @@
 import { promises as fs } from 'fs';
 import path from 'path';
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { getJournalDir } from './layout';
 import { JournalRepository } from './repository';
 import { resetObjectStore } from '@/lib/storage';
@@ -9,6 +9,11 @@ import {
   teardownTestDb,
   type TestDbContext,
 } from '@/lib/test-utils/db';
+
+// The rebuild reads the app-wide database, which the test database does not share.
+vi.mock('@/lib/prices/firstRead', () => ({
+  rebuildPriceDbOnFirstRead: async () => {},
+}));
 
 describe('JournalRepository.getFingerprint', () => {
   let ctx: TestDbContext;
