@@ -1,6 +1,7 @@
 import { createTransactionAction } from './actions';
 import TransactionEntry from './entry/TransactionEntry';
 import { getAccountBalance } from './entry/actions/getAccountBalance';
+import { getEntryCurrency } from './getEntryCurrency';
 import Help from '@/components/Help';
 import PageContainer from '@/components/PageContainer';
 import TemplatePicker from '@/features/templates/TemplatePicker';
@@ -23,8 +24,9 @@ const NewTransaction = async ({ templateId }: Props) => {
     getPayeeSuggestions(),
     templateRepository.list(user.id),
   ]);
-  const [{ currencies, base: defaultCurrency }, tabOrder] = await Promise.all([
+  const [{ currencies }, defaultCurrency, tabOrder] = await Promise.all([
     getAvailableCurrencies(),
+    getEntryCurrency(),
     getEntryTabOrder(),
   ]);
 

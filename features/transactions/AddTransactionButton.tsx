@@ -1,6 +1,6 @@
 import QuickEntry from './QuickEntry';
+import { getEntryCurrency } from './getEntryCurrency';
 import { requireUser } from '@/lib/auth/require-user';
-import { getAvailableCurrencies } from '@/lib/settings';
 import { templateRepository } from '@/lib/templates';
 import { getAccountSuggestions } from '@/lib/transactions/suggestions';
 
@@ -11,15 +11,15 @@ import { getAccountSuggestions } from '@/lib/transactions/suggestions';
 // shows up in profiling.
 export default async function AddTransactionButton() {
   const user = await requireUser();
-  const [accounts, { base }, templates] = await Promise.all([
+  const [accounts, currency, templates] = await Promise.all([
     getAccountSuggestions(),
-    getAvailableCurrencies(),
+    getEntryCurrency(),
     templateRepository.list(user.id),
   ]);
   return (
     <QuickEntry
       accounts={accounts}
-      defaultCurrency={base}
+      defaultCurrency={currency}
       templates={templates}
     />
   );

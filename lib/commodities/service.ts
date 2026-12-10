@@ -104,6 +104,28 @@ export class CommodityDefinitionService {
     await pull(userId).catch((error: unknown) => {
       if (error instanceof LockedError) throw error;
     });
+    return this.readRows(userId);
+  }
+
+  /**
+   * The commodity the journal marks `default`, or null when none is. ledger
+   * 3.4.1 keeps no trace of `default` anywhere it reports (a bare amount stays
+   * bare), so the flag is read off the blocks; a block named by an alias
+   * (`commodity Kirt` when KIRT has `alias Kirt`) is the commodity ledger folds
+   * it into. Uses the request's cached pull rather than one of its own.
+   */
+  async defaultSymbol(userId: string): Promise<string | null> {
+    await this.repo.getFingerprint(userId);
+    const rows = await this.readRows(userId);
+    const marked = rows.find((row) => row.isDefault);
+    if (!marked) return null;
+    return (
+      rows.find((row) => row.aliases.includes(marked.symbol))?.symbol ??
+      marked.symbol
+    );
+  }
+
+  private async readRows(userId: string): Promise<CommodityRow[]> {
     const layout = await this.repo.ensureLayout(userId);
     const rows: CommodityRow[] = [];
     const entries = await fs.readdir(layout.dir).catch(() => [] as string[]);
