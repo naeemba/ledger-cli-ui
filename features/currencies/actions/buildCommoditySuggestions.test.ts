@@ -127,4 +127,29 @@ describe('buildCommoditySuggestions', () => {
     expect(result.at(-1)?.kind).toBe('manual');
     expect(result.at(-1)?.symbol).toBe('EU');
   });
+
+  it('finds a journal commodity by its alias and offers the alias as nothing else', () => {
+    const result = buildCommoditySuggestions({
+      query: 'aud',
+      journal: ['USD', 'AU$'],
+      aliases: { AU$: ['AUD'] },
+      mappings: noMappings,
+      coinMap: noCoinMap,
+      fiatCodes: ['AUD'],
+      coinHits: [],
+    });
+
+    // No `AUD (fiat)` row and no manual `AUD`: either would book a second
+    // commodity beside the journal's AU$.
+    expect(result).toEqual([
+      {
+        symbol: 'AU$',
+        kind: 'manual',
+        providerId: null,
+        label: 'AU$',
+        detail: 'in your journal, also AUD',
+        aliases: ['AUD'],
+      },
+    ]);
+  });
 });

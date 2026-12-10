@@ -36,3 +36,14 @@ export const parseAliasMap = (text: string): Map<string, string> => {
   }
   return map;
 };
+
+/** The aliases of each commodity: `AUD -> AU$` becomes `AU$: [AUD]`. */
+export const aliasesByCommodity = (
+  aliasMap: Map<string, string>
+): Record<string, string[]> => {
+  const grouped: Record<string, string[]> = {};
+  for (const [alias, commodity] of aliasMap) {
+    (grouped[commodity] ??= []).push(alias);
+  }
+  return grouped;
+};

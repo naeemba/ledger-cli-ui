@@ -1,6 +1,11 @@
+import { defaultFilter } from 'cmdk';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { describe, expect, it, vi } from 'vitest';
+import {
+  classifyAccount,
+  MONEY_ROLES,
+} from '@/features/transactions/entry/types/accountRole';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 
 const { layout, runLedger } = vi.hoisted(() => ({
@@ -91,6 +96,29 @@ describe('getAccountSuggestions', () => {
       },
       files
     );
+  });
+
+  it('offers a declared payable nobody has posted to in "Paid from" when its name is typed', async () => {
+    const declaredOnly = [
+      'account Liabilities:Payable:Bashir',
+      '2026/12/01 groceries',
+      '    Expenses:Food    10 USD',
+      '    Assets:Bank',
+    ].join('\n');
+    await withLedgerJournal(declaredOnly, async (run, mainPath) => {
+      layout.mainPath = mainPath;
+      layout.userPriceDbPath = '';
+      runLedger.mockImplementation((args: string[]) => run(args));
+      // The Notebook's "Paid from" offers asset and liability accounts.
+      const paidFrom = (await getAccountSuggestions()).filter((account) =>
+        MONEY_ROLES.includes(classifyAccount(account))
+      );
+      expect(paidFrom).toEqual(['Assets:Bank', 'Liabilities:Payable:Bashir']);
+      // The picker's search is cmdk's own filter: typing "Bashir" keeps it.
+      expect(
+        paidFrom.filter((account) => defaultFilter(account, 'Bashir') > 0)
+      ).toEqual(['Liabilities:Payable:Bashir']);
+    });
   });
 
   it('offers nothing when ledger cannot read the journal', async () => {

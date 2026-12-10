@@ -5,6 +5,7 @@ import { useState } from 'react';
 import AccountButtons from './AccountButtons';
 import FriendlyBalance from './FriendlyBalance';
 import type { AccountNode } from './accountTree';
+import { rowAmounts } from '@/lib/balance/parse';
 
 const Node = ({
   node,
@@ -36,7 +37,17 @@ const Node = ({
           <span className="inline-block w-[1ch]" aria-hidden="true" />
         )}
         <span className="font-medium text-fg">{node.name}</span>
-        <FriendlyBalance amount={node.amount} role={node.role} />
+        {rowAmounts(node).map((amount, index) => (
+          <span key={amount} className="inline-flex items-center gap-1.5">
+            {index > 0 && <span aria-hidden="true">+</span>}
+            <FriendlyBalance amount={amount} role={node.role} />
+          </span>
+        ))}
+        {node.inBaseCurrency === false && (
+          <span className="rounded-full bg-subtle px-2 py-0.5 text-xs text-muted-foreground">
+            no price to convert all of it
+          </span>
+        )}
         <span className="ml-auto">
           <AccountButtons path={node.path} />
         </span>

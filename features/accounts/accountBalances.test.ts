@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { loadAccountBalances } from './accountBalances';
+import { rowAmounts } from '@/lib/balance/parse';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { SEVERAL_COMMODITIES_JOURNAL } from '@/lib/test-utils/severalCommoditiesJournal';
 
 const JOURNAL = `P 2026/01/01 BTC $46800
 
@@ -73,6 +75,16 @@ describe('loadAccountBalances', () => {
     ]);
   });
 
+  it('counts a zero balance as in the base currency', async () => {
+    const rows = await withLedgerJournal(JOURNAL, (run) =>
+      loadAccountBalances(run, '$')
+    );
+    expect(rows.find((row) => row.account === 'Expenses:Net')).toMatchObject({
+      amount: '0',
+      inBaseCurrency: true,
+    });
+  });
+
   it('gives a folded parent whose total is zero its 0', async () => {
     const byAccount = await balances(`2026/01/03 x
     Liabilities:Card:Visa:A   $5
@@ -103,5 +115,41 @@ describe('loadAccountBalances', () => {
         }, '$')
     );
     expect(calls).toHaveLength(1);
+  });
+
+  it('keeps a currency it has no price for on the parent total', async () => {
+    // The debt a friend paid in AU$ beside lunch in USD, and no AU$ price.
+    const rows = await withLedgerJournal(
+      `${SEVERAL_COMMODITIES_JOURNAL}
+2026-12-10 Claude subscription, paid by Bashir
+    Expenses:Account     367.82 AUD
+    Liabilities:Payable:Bashir
+`,
+      (run) => loadAccountBalances(run, 'USD')
+    );
+    const expenses = rows.find((row) => row.account === 'Expenses');
+    expect(rowAmounts(expenses!)).toEqual(['367.82 AU$', '5 KIRT']);
+    expect(expenses!.inBaseCurrency).toBe(false);
+    const payable = rows.find(
+      (row) => row.account === 'Liabilities:Payable:Bashir'
+    );
+    expect(payable).toMatchObject({
+      amount: '-367.82 AU$',
+      inBaseCurrency: false,
+    });
+  });
+
+  it('tells a balance in the base currency by its alias', async () => {
+    // The owner's base is AUD; ledger prints it as AU$.
+    const rows = await withLedgerJournal(
+      `${SEVERAL_COMMODITIES_JOURNAL}
+2026-01-03 Gift
+    Assets:Cash        50 AUD
+    Income:Gift
+`,
+      (run) => loadAccountBalances(run, 'AUD')
+    );
+    const cash = rows.find((row) => row.account === 'Assets:Cash');
+    expect(cash).toMatchObject({ amount: '50 AU$', inBaseCurrency: true });
   });
 });
