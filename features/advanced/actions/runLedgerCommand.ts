@@ -46,10 +46,7 @@ export const runLedgerCommandAction = async (
 
   if (!rateLimit(CONSOLE, user.id).allowed) return rejected(RATE_LIMIT_MESSAGE);
 
-  // Pulls the canonical journal into the local cache so the CLI can read it,
-  // and must finish before the layout is read: the pull is what puts the
-  // generated price DB on disk for ensureLayout to find.
-  await journalRepository.getFingerprint(user.id);
+  // Pulls the canonical journal into the local cache so the CLI can read it.
   const { dir, mainPath, priceDbPath, userPriceDbPath } =
     await journalRepository.ensureLayoutCached(user.id);
   const refusal = await journalConfinementRefusal(

@@ -1,7 +1,11 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { GENERATED_PRICE_DB_NAME, getJournalDir } from './layout';
+import {
+  GENERATED_PRICE_DB_NAME,
+  PRICE_DB_NAME,
+  getJournalDir,
+} from './layout';
 import { JournalRepository } from './repository';
 import { getObjectStore, resetObjectStore } from '@/lib/storage';
 import {
@@ -16,7 +20,7 @@ const rebuildPriceDbOnFirstRead = vi.hoisted(() =>
 );
 vi.mock('@/lib/prices/firstRead', () => ({ rebuildPriceDbOnFirstRead }));
 
-describe('JournalRepository.getFingerprint', () => {
+describe('JournalRepository read path (pull, then layout)', () => {
   let ctx: TestDbContext;
   let repo: JournalRepository;
 
@@ -64,6 +68,17 @@ describe('JournalRepository.getFingerprint', () => {
     const after = await repo.getFingerprint('test-user');
     expect(rebuildPriceDbOnFirstRead).toHaveBeenCalledWith('test-user');
     expect(after).not.toBe(before);
+  });
+
+  it("pulls first, so a cold local cache still finds the owner's price-db.ledger", async () => {
+    await getObjectStore().put(
+      `journals/test-user/${PRICE_DB_NAME}`,
+      Buffer.from('commodity KIRT\n    alias Kirt\n')
+    );
+    const { userPriceDbPath } = await repo.ensureLayoutCached('test-user');
+    expect(userPriceDbPath).toBe(
+      path.join(getJournalDir('test-user'), PRICE_DB_NAME)
+    );
   });
 });
 

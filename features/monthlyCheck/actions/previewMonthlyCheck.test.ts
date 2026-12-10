@@ -18,7 +18,6 @@ vi.mock('@/lib/rate-limit', () => ({
 
 vi.mock('@/lib/journal', () => ({
   journalRepository: {
-    getFingerprint: async () => '',
     ensureLayoutCached: async () => ({ mainPath }),
   },
 }));

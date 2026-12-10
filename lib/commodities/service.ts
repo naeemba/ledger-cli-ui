@@ -114,11 +114,10 @@ export class CommodityDefinitionService {
    * (`commodity Kirt` when KIRT has `alias Kirt`) is the commodity ledger folds
    * it into. Setting a default on the Commodities page clears the others in
    * `definitions.ledger`, but not a hand-written one in another file, so a
-   * flag in `definitions.ledger` wins over one elsewhere. getFingerprint is
-   * the request's cached pull, so a page that also runs ledger pulls once.
+   * flag in `definitions.ledger` wins over one elsewhere. ensureLayoutCached
+   * is the request's cached pull, so a page that also runs ledger pulls once.
    */
   async defaultSymbol(userId: string): Promise<string | null> {
-    await this.repo.getFingerprint(userId);
     const rows = await this.readRows(
       await this.repo.ensureLayoutCached(userId)
     );
