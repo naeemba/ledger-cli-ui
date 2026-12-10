@@ -83,6 +83,32 @@ commodity Kirt
     expect(await service.defaultSymbol(USER)).toBe('USD');
   });
 
+  it('moves to the one set on the Commodities page off an opaque block', async () => {
+    const definitions = path.join(dir, DEFINITIONS_NAME);
+    // The comment line makes the KIRT block opaque.
+    await fs.writeFile(
+      definitions,
+      'commodity KIRT\n    ; hand note\n    default\n',
+      'utf-8'
+    );
+    await journal(
+      '2026-01-02 Lunch\n    Expenses:Food    5 KIRT\n    Assets:Bank\n'
+    );
+    const result = await service.create(USER, {
+      symbol: 'USD',
+      note: '',
+      aliases: [],
+      decimalPlaces: null,
+      nomarket: false,
+      isDefault: true,
+    });
+    expect(result).toEqual({ ok: true });
+    expect(await service.defaultSymbol(USER)).toBe('USD');
+    expect(await fs.readFile(definitions, 'utf-8')).toContain(
+      'commodity KIRT\n    ; hand note\n'
+    );
+  });
+
   it('is null when no commodity is marked default', async () => {
     await journal('commodity USD\ncommodity KIRT\n');
     expect(await service.defaultSymbol(USER)).toBeNull();

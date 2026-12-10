@@ -112,10 +112,10 @@ export class CommodityDefinitionService {
    * 3.4.1 keeps no trace of `default` anywhere it reports (a bare amount stays
    * bare), so the flag is read off the blocks; a block named by an alias
    * (`commodity Kirt` when KIRT has `alias Kirt`) is the commodity ledger folds
-   * it into. Two flags can coexist (a hand-written one in `main.ledger`, or an
-   * opaque block the page could not clear); the `definitions.ledger` one the
-   * Commodities page last set wins. getFingerprint is the request's cached pull, so a page that also
-   * runs ledger pulls once.
+   * it into. Setting a default on the Commodities page clears the others in
+   * `definitions.ledger`, but not a hand-written one in another file, so a
+   * flag in `definitions.ledger` wins over one elsewhere. getFingerprint is
+   * the request's cached pull, so a page that also runs ledger pulls once.
    */
   async defaultSymbol(userId: string): Promise<string | null> {
     await this.repo.getFingerprint(userId);
@@ -269,22 +269,25 @@ export class CommodityDefinitionService {
     });
   }
 
-  /** Splices that re-serialize other holders of `default` when the incoming
-   * definition claims it. Opaque blocks are left untouched. */
+  /** Splices that take `default` off its other holders when the incoming
+   * definition claims it. An opaque block loses only its `default` line; its
+   * other lines stay as written. */
   private defaultClearedSplices(
     blocks: CommodityBlock[],
     incoming: CommodityDefinition
   ): Splice[] {
     if (!incoming.isDefault) return [];
     return blocks
-      .filter(
-        (block) =>
-          block.isDefault && block.symbol !== incoming.symbol && !block.opaque
-      )
+      .filter((block) => block.isDefault && block.symbol !== incoming.symbol)
       .map((block) => ({
         startLine: block.startLine,
         endLine: block.endLine,
-        text: serializeCommodityBlock({ ...block, isDefault: false }),
+        text: block.opaque
+          ? block.raw
+              .split('\n')
+              .filter((line) => !/^\s+default\s*$/.test(line))
+              .join('\n')
+          : serializeCommodityBlock({ ...block, isDefault: false }),
       }));
   }
 
