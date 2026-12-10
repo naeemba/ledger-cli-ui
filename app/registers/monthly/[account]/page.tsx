@@ -23,16 +23,10 @@ const Monthly = async ({
   const account = decodeURIComponent(accountParam);
   if (!isValidAccount(account)) notFound();
   const user = await requireUser();
-  const existingViewNames = await savedViewService.listNames(user.id);
-
-  const stdout = await runLedger(monthlyRegisterArgs(account, defaultCurrency));
-  const balance = await runLedger([
-    'balance',
-    account,
-    '-X',
-    defaultCurrency,
-    '--format',
-    '%T',
+  const [existingViewNames, stdout, balance] = await Promise.all([
+    savedViewService.listNames(user.id),
+    runLedger(monthlyRegisterArgs(account, defaultCurrency)),
+    runLedger(['balance', account, '-X', defaultCurrency, '--format', '%T']),
   ]);
   return (
     <PageContainer>

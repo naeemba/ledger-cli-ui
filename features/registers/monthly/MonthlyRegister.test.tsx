@@ -28,14 +28,10 @@ const html = (inBaseCurrency: boolean) =>
   );
 
 describe('MonthlyRegister', () => {
-  it('shows every line of a month ledger could not convert, with its unit', () => {
+  it('shows every line of a month ledger had no price for, and leaves it out of the chart', () => {
     const out = html(false);
     expect(out).toContain('AU$');
     expect(out).toContain('11,995');
-  });
-
-  it('leaves a month ledger had no price for out of the chart, and says so', () => {
-    const out = html(false);
     expect(out).toContain('<li>Feb 2026</li>');
     expect(out).not.toContain('<li>Jan 2026</li>');
     expect(out).toContain('not charted');
