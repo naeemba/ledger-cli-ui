@@ -19,6 +19,8 @@ function withSecurityHeaders(req: NextRequest): NextResponse {
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set('x-nonce', nonce);
   requestHeaders.set('x-pathname', req.nextUrl.pathname);
+  // With the pathname, the crypto gate's return path back from unlock.
+  requestHeaders.set('x-search', req.nextUrl.search);
   requestHeaders.set(
     'Content-Security-Policy',
     headers['Content-Security-Policy']

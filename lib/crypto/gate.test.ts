@@ -36,6 +36,11 @@ describe('cryptoStatus', () => {
     unlockTestSession('a', randomBytes(32));
     expect(await cryptoStatus('a')).toBe('ready');
   });
+  it('ready without a database read when the key is held', async () => {
+    unlockTestSession('a', randomBytes(32));
+    expect(await cryptoStatus('a')).toBe('ready');
+    expect(existsMock).not.toHaveBeenCalled();
+  });
   it('locked in another session of a user who unlocked elsewhere', async () => {
     existsMock.mockResolvedValue(true);
     unlockTestSession('a', randomBytes(32), 'browser-a');
