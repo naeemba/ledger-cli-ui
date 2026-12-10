@@ -142,6 +142,10 @@ query. Verified by attempting (and failing) the candidate replacements.
   `--collapse` avoids the crash.
 - `--sort '-amount'` under `-X` compares pre-conversion commodities; use
   `--sort '-display_amount'` to rank by the converted value.
+- `--sort` orders amounts in different commodities by commodity name, so an
+  amount ledger had no price for (`5 ZZZ`) outranks every converted one. Sort
+  on whether the amount is in the base first:
+  `--sort '-(<in base> ? 1 : 0), -display_amount'` (`lib/payees/parse.ts`).
 - `--head` is a no-op under `--monthly` grouping.
 - `-p 'last N months'` ends before the current month: on 2026/12/06,
   `last 36 months` is 2023/12 through 2026/11 and today's postings are left

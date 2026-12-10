@@ -3,26 +3,47 @@ import {
   RECORD_SEPARATOR,
   isPseudoPayee,
 } from '@/features/transactions/row/registerRows';
+import {
+  inBaseExpression,
+  inBaseField,
+  rowAmounts,
+  type BalanceRow,
+} from '@/lib/balance/parse';
 import { valuedAtEndOf } from '@/lib/ledger/valuation';
+import { parseAmountParts } from '@/utils/amountParts';
 import { dayAfter } from '@/utils/date';
-import parseAmountColumn from '@/utils/parseAmountColumn';
+import { totalLines } from '@/utils/totalLines';
 
-export type PayeeRow = { payee: string; total: number };
-
-// Format for the by-payee register surfaces (Payees page + CSV export). A
-// payee is free text, so it uses the shared control-char separators instead of
-// a printable marker that could appear inside a payee.
-const PAYEE_REGISTER_FORMAT = `${RECORD_SEPARATOR}%P${FIELD_SEPARATOR}%t\n`;
+/**
+ * One payee's spend in the period, as ledger rendered it. A spend in a
+ * commodity ledger had no price for keeps it, one line per commodity, and
+ * `inBaseCurrency` is false.
+ */
+export type PayeeRow = Pick<BalanceRow, 'amount' | 'otherAmounts'> & {
+  payee: string;
+  inBaseCurrency: boolean;
+  /**
+   * Ledger's running total through this row. Payees wholly in the base
+   * currency come first, so for one of those it is the total of it and every
+   * such payee ranked above it.
+   */
+  runningTotal: string[];
+};
 
 /**
  * The by-payee register the Payees page and its CSV export both run.
- * `--by-payee --collapse` makes ledger emit one converted row per payee and
- * `--sort '-display_amount'` ranks them descending by converted value, so
- * there is no JS summing or sorting, and no plain register, which segfaults
- * ledger 3.4.1 under `-X` (LEDGER-AUDIT.md #5). `start` and `end` are the
- * range as shown, both inclusive. Every posting is valued at the end of the
- * To day, as the balance reports are: `-X` in a register would price each
- * one on its own date and leave later rates out.
+ * `--by-payee --collapse` makes ledger emit one converted row per payee, and
+ * the sort puts the payees ledger converted whole first, ranked descending,
+ * then the ones it could not: its own order compares commodities by name, so
+ * a payee in an unpriced `ZZZ` would otherwise outrank every converted one.
+ * No JS summing or sorting, and no plain register, which segfaults ledger
+ * 3.4.1 under `-X` (LEDGER-AUDIT.md #5). `start` and `end` are the range as
+ * shown, both inclusive. Every posting is valued at the end of the To day, as
+ * the balance reports are: `-X` in a register would price each one on its own
+ * date and leave later rates out.
+ *
+ * Each record is `<payee>|<in base>|%t|%T`; the amounts go last because one
+ * in several commodities spans several lines.
  */
 export const payeeRegisterArgs = (
   currency: string,
@@ -36,9 +57,14 @@ export const payeeRegisterArgs = (
     '--by-payee',
     '--collapse',
     '--sort',
-    '-display_amount',
+    `-(${inBaseExpression(currency, 'display_amount')} ? 1 : 0), -display_amount`,
     '--format',
-    PAYEE_REGISTER_FORMAT,
+    [
+      `${RECORD_SEPARATOR}%P`,
+      inBaseField(currency, 'display_amount'),
+      '%t',
+      '%T\n',
+    ].join(FIELD_SEPARATOR),
   ];
   if (start) args.push('-b', start);
   if (end) args.push('-e', dayAfter(end));
@@ -46,19 +72,28 @@ export const payeeRegisterArgs = (
 };
 
 /**
- * Parse the output of the {@link payeeRegisterArgs} command. Ledger
- * already collapses to one converted row per payee and sorts them descending,
- * so this only maps each `<payee><FIELD_SEPARATOR><amount>` record to a typed
- * row, drops the revaluation pseudo-payee, and keeps positive spend — no JS
- * re-summing or re-sorting (that was the reimplementation ledger does better).
+ * Parse the output of the {@link payeeRegisterArgs} command, in ledger's
+ * order. Drops the revaluation pseudo-payee and any payee with no positive
+ * spend (a refund); keeps every commodity of an amount, so a spend ledger
+ * could not convert is never read as the base currency.
  */
 export const parsePayeeRows = (stdout: string): PayeeRow[] => {
   const rows: PayeeRow[] = [];
   for (const chunk of stdout.split(RECORD_SEPARATOR)) {
-    const [payee, amount] = chunk.split(FIELD_SEPARATOR).map((s) => s.trim());
-    if (!payee || !amount || isPseudoPayee(payee)) continue;
-    const total = parseAmountColumn(amount);
-    if (total > 0) rows.push({ payee, total });
+    const [name, inBase, own, running] = chunk.split(FIELD_SEPARATOR);
+    const payee = name.trim();
+    if (!payee || running === undefined || isPseudoPayee(payee)) continue;
+    const [amount = '', ...otherAmounts] = totalLines(own);
+    const row: PayeeRow = {
+      payee,
+      amount,
+      ...(otherAmounts.length > 0 && { otherAmounts }),
+      inBaseCurrency: inBase === 'true',
+      runningTotal: totalLines(running),
+    };
+    if (rowAmounts(row).some((line) => parseAmountParts(line).signed > 0)) {
+      rows.push(row);
+    }
   }
   return rows;
 };
