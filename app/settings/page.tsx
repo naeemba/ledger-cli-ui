@@ -4,7 +4,11 @@ import { requireUser } from '@/lib/auth/require-user';
 import { cryptoStatus } from '@/lib/crypto/gate';
 import { parseDashboardWidgets } from '@/lib/dashboard/widgets';
 import { env } from '@/lib/env';
-import { getAvailableCurrencies, userSettingRepository } from '@/lib/settings';
+import {
+  getAvailableCurrencies,
+  userSettingRepository,
+  withDefaultCurrency,
+} from '@/lib/settings';
 import { parseEntryTabOrder } from '@/lib/transactions/entryTabs';
 
 const SettingsPage = async () => {
@@ -20,7 +24,10 @@ const SettingsPage = async () => {
   return (
     <Settings
       base={base}
-      currencies={currencies}
+      currencies={withDefaultCurrency(
+        currencies,
+        row?.baseCurrency ?? env.DEFAULT_CURRENCY
+      )}
       savedDefault={row?.baseCurrency ?? null}
       envFallback={env.DEFAULT_CURRENCY}
       encryptionEnabled={status !== 'unset'}

@@ -8,4 +8,5 @@ export { COOKIE_NAME } from './cookieName';
 export { getEntryTabOrder } from './getEntryTabOrder';
 export { getDashboardWidgets } from './getDashboardWidgets';
 export { getAvailableCurrencies } from './getAvailableCurrencies';
+export { withDefaultCurrency } from './parseCommodityList';
 export { getMissingRateCommodities } from './getMissingRateCommodities';
