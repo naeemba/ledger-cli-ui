@@ -41,7 +41,8 @@ describe('MonthlyRegister', () => {
     const out = html(true);
     expect(out).toContain('<li>Jan 2026</li>');
     expect(out).toContain('<li>Feb 2026</li>');
-    expect(out).toContain('(10)</span>');
+    // Nothing between the span's `>` and the nbsp: no unit in front.
+    expect(out).toContain('> (10)</span>');
     expect(out).not.toContain('not charted');
   });
 });
