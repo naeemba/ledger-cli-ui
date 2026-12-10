@@ -26,14 +26,14 @@ export async function previewMonthlyCheckAction(
   const built = buildMonthlyCheckDrafts(input);
   if (!built.ok) return built;
   // Pulls the canonical journal into the local copy ledger reads.
-  const { mainPath } = await journalRepository.ensureLayoutCached(user.id);
-  const refusal = await journalConfinementRefusal(mainPath);
+  const layout = await journalRepository.ensureLayoutCached(user.id);
+  const refusal = await journalConfinementRefusal(layout.mainPath);
   if (refusal) return { ok: false, message: refusal };
   try {
     return {
       ok: true,
       ...(await previewMonthlyCheck(
-        mainPath,
+        layout,
         built.drafts,
         built.targetAccounts
       )),
@@ -42,7 +42,7 @@ export async function previewMonthlyCheckAction(
     const { stderr } = error as { stderr?: string };
     return {
       ok: false,
-      message: `Ledger rejected the check: ${sanitizeLedgerError(stderr ?? '', path.dirname(mainPath))}`,
+      message: `Ledger rejected the check: ${sanitizeLedgerError(stderr ?? '', path.dirname(layout.mainPath))}`,
     };
   }
 }
