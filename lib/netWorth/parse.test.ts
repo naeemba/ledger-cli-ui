@@ -10,7 +10,7 @@ describe('parseNetWorthRows', () => {
 
   it('keeps the last total per month and carries it through quiet months', () => {
     const stdout =
-      'NNN2024/01/01|true|$100\nNNN2024/01/01|true|$120\nNNN2024/03/01|true|$150\n';
+      'NNN2024/01/01|true|100|$100\nNNN2024/01/01|true|120|$120\nNNN2024/03/01|true|150|$150\n';
     expect(parseNetWorthRows(stdout, new Date(2024, 3, 15))).toEqual([
       { date: '2024/01/01', value: 120, amount: '$120' },
       { date: '2024/02/01', value: 120, amount: '$120' },
@@ -20,23 +20,11 @@ describe('parseNetWorthRows', () => {
   });
 
   it("fills to today's month across a year boundary", () => {
-    const stdout = 'NNN2024/11/01|true|USD 12,000.00\n';
+    const stdout = 'NNN2024/11/01|true|12000|USD 12,000.00\n';
     expect(parseNetWorthRows(stdout, new Date(2025, 0, 2))).toEqual([
-      {
-        date: '2024/11/01',
-        value: 12000,
-        amount: 'USD 12,000.00',
-      },
-      {
-        date: '2024/12/01',
-        value: 12000,
-        amount: 'USD 12,000.00',
-      },
-      {
-        date: '2025/01/01',
-        value: 12000,
-        amount: 'USD 12,000.00',
-      },
+      { date: '2024/11/01', value: 12000, amount: 'USD 12,000.00' },
+      { date: '2024/12/01', value: 12000, amount: 'USD 12,000.00' },
+      { date: '2025/01/01', value: 12000, amount: 'USD 12,000.00' },
     ]);
   });
 
@@ -184,6 +172,31 @@ P 2026/01/01 AU$ 1000 KIRT
     expect(totalLines(rows.at(-1)?.amount ?? '')).toEqual([
       '3 AAA',
       '302000 KIRT',
+    ]);
+  });
+
+  it('reads the quantity from ledger, not the rendered total', async () => {
+    // A base written European style renders `1.234,56 EUR`; a regex over that
+    // reads 1.234. Ledger's own quantity keeps every decimal BTC carries.
+    const journal = `commodity 1.000,00 EUR
+
+2026/10/05 Opening
+    Assets:Bank      1.234,56 EUR
+    Equity:Opening
+
+2026/11/06 Coins
+    Assets:Wallet    0,12345678 BTC
+    Equity:Opening
+
+P 2026/11/01 BTC 1,00 EUR
+`;
+    const today = new Date(2026, 10, 20);
+    const stdout = await withLedgerJournal(journal, (run) =>
+      run(netWorthRegisterArguments('EUR', today))
+    );
+    expect(parseNetWorthRows(stdout, today)).toEqual([
+      { date: '2026/10/01', value: 1234.56, amount: '1.234,56 EUR' },
+      { date: '2026/11/01', value: 1234.68345678, amount: '1.234,68 EUR' },
     ]);
   });
 });
