@@ -21,7 +21,9 @@ import { Card as ShadcnCard } from '@/components/ui/card';
 import BudgetsWidget from '@/features/budgets/BudgetsWidget';
 import { getBudgetReport } from '@/features/budgets/report';
 import { getCashFlow } from '@/features/monthlyComparison/MonthlyComparison.utils';
-import NetWorthClose from '@/features/netWorth/NetWorthClose';
+import NetWorthClose, {
+  UnchartedMonthsNote,
+} from '@/features/netWorth/NetWorthClose';
 import {
   FEES_QUERY,
   SPENT_QUERY,
@@ -214,6 +216,7 @@ const Dashboard = async () => {
               {formatNumber(latestNetWorth.value)} {currency.toUpperCase()}
             </span>
           )}
+          <UnchartedMonthsNote rows={netWorthSeries} currency={currency} />
           {netWorthSeries.length > 1 ? (
             <Chart
               type="area"

@@ -1,4 +1,4 @@
-import NetWorthClose from './NetWorthClose';
+import NetWorthClose, { UnchartedMonthsNote } from './NetWorthClose';
 import Chart from '@/components/Chart';
 import ExportButton from '@/components/ExportButton';
 import Help from '@/components/Help';
@@ -16,7 +16,6 @@ const NetWorth = async () => {
   const rows = (await loadNetWorthRows(currency)).slice(-MONTHS_BACK);
   const labels = rows.map((r) => formatDate(r.date, Format.SHORT_MONTH_YEAR));
   const data = rows.map((r) => r.value);
-  const unconverted = rows.some((row) => row.value === null);
 
   return (
     <PageContainer>
@@ -47,12 +46,7 @@ const NetWorth = async () => {
         </div>
       </div>
 
-      {unconverted && (
-        <p className="text-xs text-muted-foreground">
-          Months holding a currency with no price in {currency.toUpperCase()}{' '}
-          are not charted.
-        </p>
-      )}
+      <UnchartedMonthsNote rows={rows} currency={currency} />
 
       <Card>
         <CardContent>
