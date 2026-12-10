@@ -38,9 +38,9 @@ export const previewMonthlyCheck = async (
       formatTransaction({ ...draft, note: `${PREVIEW_TAG}: ${index}` })
     )
     .join('\n\n');
-  const priceDb = userPriceDbPath ? `include ${userPriceDbPath}\n` : '';
+  const priceDbInclude = userPriceDbPath ? `include ${userPriceDbPath}\n` : '';
   const stdout = await withLedgerJournal(
-    `${priceDb}include ${mainPath}\n\n${candidates}\n`,
+    `${priceDbInclude}include ${mainPath}\n\n${candidates}\n`,
     (run) => run(PREVIEW_ARGS)
   );
   return summarizePreview(stdout, targetAccounts);
