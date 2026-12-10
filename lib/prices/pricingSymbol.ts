@@ -1,3 +1,4 @@
+import { aliasesByCommodity } from './definitions';
 import { normalizeCommoditySymbol } from './symbols';
 
 /**
@@ -16,8 +17,7 @@ export const pricingSymbol = (
   const commodity = aliasMap.get(unquoted) ?? unquoted;
   const own = normalizeCommoditySymbol(commodity);
   if (own) return own;
-  for (const [alias, target] of aliasMap) {
-    if (target !== commodity) continue;
+  for (const alias of aliasesByCommodity(aliasMap)[commodity] ?? []) {
     const normalized = normalizeCommoditySymbol(alias);
     if (normalized) return normalized;
   }

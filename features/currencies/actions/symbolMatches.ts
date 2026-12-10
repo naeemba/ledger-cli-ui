@@ -6,8 +6,18 @@
 export const symbolMatches = (symbol: string, query: string): boolean =>
   symbol.toUpperCase().includes(query.trim().toUpperCase());
 
+/** A journal commodity's own name, then its aliases. */
+export const commodityNames = ({
+  symbol,
+  aliases = [],
+}: {
+  symbol: string;
+  aliases?: string[];
+}): string[] => [symbol, ...aliases];
+
 /** Whether a journal commodity, by its own name or an alias, fits what is typed. */
 export const commodityMatches = (
-  { symbol, aliases = [] }: { symbol: string; aliases?: string[] },
+  commodity: { symbol: string; aliases?: string[] },
   query: string
-): boolean => [symbol, ...aliases].some((name) => symbolMatches(name, query));
+): boolean =>
+  commodityNames(commodity).some((name) => symbolMatches(name, query));

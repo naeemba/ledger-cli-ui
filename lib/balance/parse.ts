@@ -30,7 +30,7 @@ export const parseBalanceRows = (stdout: string): BalanceRow[] => {
     if (!line.includes('|')) {
       const more = line.trim();
       if (more && current) {
-        current.otherAmounts = [...(current.otherAmounts ?? []), more];
+        (current.otherAmounts ??= []).push(more);
       }
       continue;
     }
@@ -44,10 +44,9 @@ export const parseBalanceRows = (stdout: string): BalanceRow[] => {
 };
 
 /** Every amount of a row, the first one first. */
-export const rowAmounts = (row: BalanceRow): string[] => [
-  row.amount,
-  ...(row.otherAmounts ?? []),
-];
+export const rowAmounts = (
+  row: Pick<BalanceRow, 'amount' | 'otherAmounts'>
+): string[] => [row.amount, ...(row.otherAmounts ?? [])];
 
 /**
  * The balance CSV export's command. `end` is the last day counted, and the

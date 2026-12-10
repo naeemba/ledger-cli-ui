@@ -1,4 +1,4 @@
-import type { BalanceRow } from '@/lib/balance/parse';
+import { rowAmounts, type BalanceRow } from '@/lib/balance/parse';
 import { formatRow } from '@/lib/csv';
 
 const COLUMNS = ['account', 'balance', 'currency'] as const;
@@ -9,12 +9,11 @@ export const accountsRowsToCsv = (
 ): string => {
   const lines = [COLUMNS.join(',')];
   for (const r of rows) {
-    lines.push(formatRow([r.account, r.amount, currency]));
-    // A commodity ledger found no price for gets a row of its own; the
-    // amount names its commodity.
-    for (const other of r.otherAmounts ?? []) {
-      lines.push(formatRow([r.account, other, '']));
-    }
+    // A commodity ledger found no price for gets a row of its own, with no
+    // currency beside it: the amount names its commodity.
+    rowAmounts(r).forEach((amount, index) =>
+      lines.push(formatRow([r.account, amount, index ? '' : currency]))
+    );
   }
   return lines.join('\n') + '\n';
 };

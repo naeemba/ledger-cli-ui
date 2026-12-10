@@ -10,6 +10,15 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 
 type DiscardPrompt = { title: string; description: string };
 
+// A popup a form field opens, portaled out of the dialog (components/ui).
+const PICKER_POPUPS = [
+  'popover-content',
+  'select-content',
+  'dropdown-menu-content',
+]
+  .map((slot) => `[data-slot="${slot}"]`)
+  .join(',');
+
 const NEW_ENTRY_PROMPT: DiscardPrompt = {
   title: 'Discard this entry?',
   description: 'What you typed will be lost.',
@@ -30,13 +39,13 @@ export function useDiscardGuard(
     dirty.current = next;
   }, []);
   const [confirming, setConfirming] = useState(false);
-  // Whether a picker's popup (components/ui/popover) was open when the
+  // Whether a picker's popup was open when the
   // current press began: by the click that dismisses, it has already closed.
   const pickerOpenAtPress = useRef(false);
   useEffect(() => {
     const notePicker = () => {
       pickerOpenAtPress.current =
-        document.querySelector('[data-slot="popover-content"]') !== null;
+        document.querySelector(PICKER_POPUPS) !== null;
     };
     document.addEventListener('pointerdown', notePicker, true);
     return () => document.removeEventListener('pointerdown', notePicker, true);

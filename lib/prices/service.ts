@@ -633,21 +633,22 @@ export class PriceService {
 
   async listNormalizedSymbolsForUser(userId: string): Promise<string[]> {
     let stdout: string;
+    let aliasMap: Map<string, string>;
     try {
-      stdout = await runLedgerForUser(
-        userId,
-        ['commodities'],
-        this.deps.journalRepo,
-        {
+      // `commodity AU$` / `alias AUD` is held as AU$ and priced as AUD.
+      [stdout, aliasMap] = await Promise.all([
+        runLedgerForUser(userId, ['commodities'], this.deps.journalRepo, {
           includePriceDb: false,
-        }
-      );
+        }),
+        this.deps.journalRepo
+          .ensureLayout(userId)
+          .then((layout) =>
+            readCommodityAliasMap(this.deps.journalRepo, layout)
+          ),
+      ]);
     } catch {
       return [];
     }
-    // `commodity AU$` / `alias AUD` is held as AU$ and priced as AUD.
-    const layout = await this.deps.journalRepo.ensureLayout(userId);
-    const aliasMap = await readCommodityAliasMap(this.deps.journalRepo, layout);
     const symbols = stdout
       .split('\n')
       .map((line) => pricingSymbol(line, aliasMap));

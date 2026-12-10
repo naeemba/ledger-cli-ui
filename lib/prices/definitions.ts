@@ -10,17 +10,6 @@
  * non-indented line closes the block, and a top-level `alias Old=New` is an
  * account alias, not a commodity one.
  */
-/** The aliases of each commodity: `AUD -> AU$` becomes `AU$: [AUD]`. */
-export const aliasesByCommodity = (
-  aliasMap: Map<string, string>
-): Record<string, string[]> => {
-  const grouped: Record<string, string[]> = {};
-  for (const [alias, commodity] of aliasMap) {
-    (grouped[commodity] ??= []).push(alias);
-  }
-  return grouped;
-};
-
 export const parseAliasMap = (text: string): Map<string, string> => {
   const map = new Map<string, string>();
   let currentCommodity: string | null = null;
@@ -46,4 +35,15 @@ export const parseAliasMap = (text: string): Map<string, string> => {
     if (trimmed && !/^\s/.test(line)) currentCommodity = null;
   }
   return map;
+};
+
+/** The aliases of each commodity: `AUD -> AU$` becomes `AU$: [AUD]`. */
+export const aliasesByCommodity = (
+  aliasMap: Map<string, string>
+): Record<string, string[]> => {
+  const grouped: Record<string, string[]> = {};
+  for (const [alias, commodity] of aliasMap) {
+    (grouped[commodity] ??= []).push(alias);
+  }
+  return grouped;
 };

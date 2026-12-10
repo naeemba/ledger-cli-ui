@@ -1,4 +1,7 @@
-import { commodityMatches } from '@/features/currencies/actions/symbolMatches';
+import {
+  commodityMatches,
+  commodityNames,
+} from '@/features/currencies/actions/symbolMatches';
 import type { CommoditySuggestion } from '@/features/currencies/actions/types';
 
 /** The search's answer and the text it answered. */
@@ -38,8 +41,8 @@ export const hasSymbol = (
   query: string
 ): boolean => {
   const needle = query.trim().toUpperCase();
-  return suggestions.some(({ symbol, aliases = [] }) =>
-    [symbol, ...aliases].some((name) => name.toUpperCase() === needle)
+  return suggestions.some((suggestion) =>
+    commodityNames(suggestion).some((name) => name.toUpperCase() === needle)
   );
 };
 
