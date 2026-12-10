@@ -1,108 +1,139 @@
-// `ledger bal <prefix> [-X CCY] --flat --format '%A|%T\n'` emits one
-// `account|amount` row per leaf account, plus a trailing total. This helper
-// parses that into typed rows and merges native + converted views by account.
+import { parseBalanceRows, rowAmounts } from '@/lib/balance/parse';
+import type { PortfolioCsvRow } from '@/lib/portfolio/csv';
 
-export type NativeRow = {
-  account: string;
-  /** Native amount including unit/commodity, exactly as ledger emitted it. */
-  raw: string;
-};
+// `ledger bal <holdings> [-X CCY] --flat --no-total --format '%A|%T\n'` emits
+// one `account|amount` row per leaf account; an account holding several
+// commodities prints each after the first on a line of its own. This helper
+// parses that into typed rows and merges native + converted views by account.
 
 export type PortfolioRow = {
   account: string;
-  /** e.g. "10 AAPL", "1500 USD", "0.5 BTC" — whatever the source journal uses. */
-  native: string;
-  /** Converted to the user's default currency; empty string if conversion was missing. */
-  converted: string;
+  /** Every commodity the account holds, one amount each, as ledger printed them. */
+  native: string[];
+  /**
+   * The same holdings valued in the user's default currency; a commodity
+   * ledger has no price for stays in its own. Empty when ledger printed none.
+   */
+  converted: string[];
 };
 
-const splitRows = (stdout: string): string[] =>
-  stdout
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
-
-export const parseNativeRows = (stdout: string): NativeRow[] => {
-  const rows: NativeRow[] = [];
-  for (const line of splitRows(stdout)) {
-    const [account, raw] = line.split('|');
-    if (!account || !raw) continue;
-    rows.push({ account: account.trim(), raw: raw.trim() });
-  }
-  return rows;
-};
-
-export type NativeSplitRow = {
-  account: string;
-  quantity: string;
-  commodity: string;
-};
+const BALANCE_FORMAT = ['--format', '%A|%T\n'];
 
 /**
- * Parse `balance <prefix> --flat --no-total --format
- * '%A|%(quantity(scrub(display_total)))|%(commodity(scrub(display_total)))\n'`.
- * Ledger itself decomposes each holding into a bare quantity and its
- * commodity, so the CSV export never re-splits a rendered amount. `--no-total`
- * is required: the multi-commodity rollup row would make `quantity()` throw.
+ * The page's three runs. `--flat` keeps the rollup hierarchy from
+ * interleaving sub-account totals with the leaf rows; `--no-total` drops
+ * ledger's total, which `total` reads instead: `--depth 1` collapses the
+ * holdings to one row, so the grand total comes from ledger's own rollup.
  */
-export const parseNativeSplit = (stdout: string): NativeSplitRow[] => {
-  const rows: NativeSplitRow[] = [];
-  for (const line of splitRows(stdout)) {
-    const [account, quantity, commodity] = line.split('|');
-    if (!account || !quantity || !commodity) continue;
+export const portfolioArgs = (holdings: string[], base: string) => ({
+  native: ['balance', ...holdings, '--flat', '--no-total', ...BALANCE_FORMAT],
+  converted: [
+    'balance',
+    ...holdings,
+    '-X',
+    base,
+    '--flat',
+    '--no-total',
+    ...BALANCE_FORMAT,
+  ],
+  total: [
+    'balance',
+    ...holdings,
+    '-X',
+    base,
+    '--depth',
+    '1',
+    ...BALANCE_FORMAT,
+  ],
+});
+
+/**
+ * The CSV export's run: one row per account and commodity, its quantity and
+ * commodity split by ledger and its value in `base`. `--group-by commodity`
+ * makes ledger report each commodity on its own, so an account holding
+ * several never hands `quantity()` a multi-commodity balance (which it throws
+ * on). `total` is the holding, `%T` its value.
+ */
+export const holdingsCsvArgs = (holdings: string[], base: string): string[] => [
+  'balance',
+  ...holdings,
+  '-X',
+  base,
+  '--flat',
+  '--no-total',
+  '--group-by',
+  'commodity',
+  '--format',
+  '%A|%(quantity(scrub(total)))|%(commodity(scrub(total)))|%T\n',
+];
+
+/** Parse {@link holdingsCsvArgs}' output; its group headings carry no `|`. */
+export const parseHoldingsCsvRows = (stdout: string): PortfolioCsvRow[] => {
+  const rows: PortfolioCsvRow[] = [];
+  for (const line of stdout.split('\n')) {
+    const [account, quantity, commodity, value] = line.split('|');
+    if (!account || !quantity || !commodity || value === undefined) continue;
     rows.push({
       account: account.trim(),
       quantity: quantity.trim(),
       commodity: commodity.trim(),
+      value: value.trim(),
     });
   }
   return rows;
 };
 
 /**
- * Combine a native-balance ledger dump with a converted-balance one. The
- * converted output is grouped by the same accounts; rows are joined on the
- * account key. The final row in each ledger output is the rollup total,
- * which appears with an empty account column — we skip it.
- *
- * Trailing total: ledger emits an empty-account total row at the end of
- * --flat output when there are 2+ accounts. The caller wants per-account
- * rows only; the total is computed separately via the converted call.
+ * Combine a native-balance ledger dump with a converted-balance one, joined
+ * on the account, in native order. Both runs take `--no-total`: the total is
+ * read separately by {@link extractTotal}.
  */
 export const mergePortfolio = (
   nativeStdout: string,
   convertedStdout: string
 ): PortfolioRow[] => {
-  const native = parseNativeRows(nativeStdout);
   const converted = new Map(
-    parseNativeRows(convertedStdout).map((r) => [r.account, r.raw])
+    parseBalanceRows(convertedStdout).map((row) => [
+      row.account,
+      rowAmounts(row),
+    ])
   );
-  return native.map(({ account, raw }) => ({
-    account,
-    native: raw,
-    converted: converted.get(account) ?? '',
+  return parseBalanceRows(nativeStdout).map((row) => ({
+    account: row.account,
+    native: rowAmounts(row),
+    converted: converted.get(row.account) ?? [],
   }));
 };
 
 /**
- * Extract the base-currency grand total from a dedicated
+ * Extract the grand total from a dedicated
  * `balance <prefix> -X CCY --depth 1 --format '%A|%T\n'` run.
  *
  * `--depth 1` collapses the whole prefix subtree into a single account row
- * whose `%T` is the rollup total. Ledger prints the report (base) commodity
- * first, on the account-anchored line; any unconvertible commodities spill
- * onto trailing continuation lines with no account column (and no `|`). We
- * return the amount from the first account-anchored line, so an unpriced
- * holding can never masquerade as the Total (the old "last non-empty line"
- * heuristic returned e.g. `100 XYZ` instead of the converted sum).
+ * whose `%T` is the rollup total. A holding ledger has no price for stays in
+ * its own commodity, and ledger orders the lines by commodity name, not with
+ * the base first: `Assets|5 AAA` then `USD100`. So every line is kept, the
+ * converted sum wherever it falls. Empty when ledger printed no row.
  */
-export const extractTotal = (depthOneStdout: string): string => {
-  for (const line of splitRows(depthOneStdout)) {
-    const pipe = line.indexOf('|');
-    if (pipe === -1) continue; // continuation line for an unpriced commodity
-    const account = line.slice(0, pipe).trim();
-    if (!account) continue;
-    return line.slice(pipe + 1).trim();
-  }
-  return '';
+export const extractTotal = (depthOneStdout: string): string[] => {
+  const row = parseBalanceRows(depthOneStdout)[0];
+  return row ? rowAmounts(row) : [];
+};
+
+/** Run the page's three ledger calls and read the rows and total from them. */
+export const loadPortfolio = async (
+  run: (args: string[]) => Promise<string>,
+  holdings: string[],
+  base: string
+): Promise<{ rows: PortfolioRow[]; total: string[] }> => {
+  const args = portfolioArgs(holdings, base);
+  const [native, converted, total] = await Promise.all([
+    run(args.native),
+    run(args.converted),
+    run(args.total),
+  ]);
+  return {
+    rows: mergePortfolio(native, converted),
+    total: extractTotal(total),
+  };
 };

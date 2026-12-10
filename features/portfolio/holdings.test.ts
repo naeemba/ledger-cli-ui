@@ -1,5 +1,10 @@
+import path from 'path';
 import { describe, expect, it } from 'vitest';
-import { extractTotal, mergePortfolio } from './parsePortfolio';
+import {
+  holdingsCsvArgs,
+  loadPortfolio,
+  parseHoldingsCsvRows,
+} from './parsePortfolio';
 import { holdingsArgs, type CashContext } from '@/lib/commodities/cash';
 import { parseAliasMap } from '@/lib/prices/definitions';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
@@ -42,54 +47,159 @@ const context = (overrides: Partial<CashContext> = {}): CashContext => ({
   ...overrides,
 });
 
-const portfolio = (cash: CashContext) =>
+const cashPortfolio = (cash: CashContext) =>
   withLedgerJournal(JOURNAL, async (run) => {
     const commodities = (await run(['commodities']))
       .split('\n')
       .filter(Boolean);
-    const holdings = holdingsArgs(commodities, cash);
-    const format = ['--format', '%A|%T\n'];
-    const [native, converted, total] = await Promise.all([
-      run(['balance', ...holdings, '--flat', ...format]),
-      run(['balance', ...holdings, '-X', 'USD', '--flat', ...format]),
-      run(['balance', ...holdings, '-X', 'USD', '--depth', '1', ...format]),
-    ]);
-    return {
-      rows: mergePortfolio(native, converted),
-      total: extractTotal(total),
-    };
+    return loadPortfolio(run, holdingsArgs(commodities, cash), 'USD');
   });
 
 describe('portfolio holdings', () => {
   it('lists every non-cash asset wherever it sits, valued by ledger', async () => {
-    const { rows, total } = await portfolio(context());
+    const { rows, total } = await cashPortfolio(context());
     expect(rows).toEqual([
       {
         account: 'Assets:Crypto:Binance',
-        native: '50 USDT',
-        converted: '50 USD',
+        native: ['50 USDT'],
+        converted: ['50 USD'],
       },
       {
         account: 'Assets:Crypto:Wallet',
-        native: '2 BTC',
-        converted: '100000 USD',
+        native: ['2 BTC'],
+        converted: ['100000 USD'],
       },
-      { account: 'Assets:Gold', native: '3 "Sekke 2"', converted: '900 USD' },
+      {
+        account: 'Assets:Gold',
+        native: ['3 "Sekke 2"'],
+        converted: ['900 USD'],
+      },
     ]);
-    expect(total).toBe('100950 USD');
+    expect(total).toEqual(['100950 USD']);
   });
 
   it('counts a case-variant of the journal default as cash', async () => {
-    const { rows } = await portfolio(context({ journalDefault: 'Kirt' }));
+    const { rows } = await cashPortfolio(context({ journalDefault: 'Kirt' }));
     expect(rows.map((row) => row.account)).not.toContain('Assets:Bank');
   });
 
   it('lists a held currency nothing marks as cash', async () => {
-    const { rows } = await portfolio(context({ journalDefault: null }));
+    const { rows } = await cashPortfolio(context({ journalDefault: null }));
     expect(rows).toContainEqual({
       account: 'Assets:Bank',
-      native: '9995 KIRT',
-      converted: '100 USD',
+      native: ['9995 KIRT'],
+      converted: ['100 USD'],
     });
+  });
+});
+
+// The owner's layout: commodities and prices in price-db.ledger, read before
+// the journal as runLedger does, and a wallet holding several coins.
+const PRICE_DB = `commodity KIRT
+    default
+commodity DAI
+commodity POL
+commodity USDT
+commodity XYZ
+
+P 2026-01-01 DAI 100 KIRT
+P 2026-01-01 POL 20 KIRT
+P 2026-01-01 USDT 100 KIRT
+`;
+
+const WALLET_JOURNAL = `2026-01-01 Opening balances
+    Assets:Crypto:First      0.5 DAI
+    Assets:Crypto:First        3 POL
+    Assets:Crypto:First       10 USDT
+    Assets:Crypto:First        2 XYZ
+    Assets:Crypto:Second       1 USDT
+    Equity:Opening
+`;
+
+const wallet = <T>(body: (run: (args: string[]) => Promise<string>) => T) =>
+  withLedgerJournal(
+    WALLET_JOURNAL,
+    async (run, journal) => {
+      const priceDb = path.join(path.dirname(journal), 'price-db.ledger');
+      return body((args) => run(['--file', priceDb, ...args]));
+    },
+    { 'price-db.ledger': PRICE_DB }
+  );
+
+describe('an account holding several commodities', () => {
+  const holdings = ['^Assets'];
+
+  it('shows every commodity in the native and value columns', async () => {
+    const { rows, total } = await wallet((run) =>
+      loadPortfolio(run, holdings, 'KIRT')
+    );
+    expect(total).toEqual(['KIRT1210', '2 XYZ']);
+    expect(rows).toEqual([
+      {
+        account: 'Assets:Crypto:First',
+        native: ['0.5 DAI', '3 POL', '10 USDT', '2 XYZ'],
+        converted: ['KIRT1110', '2 XYZ'],
+      },
+      {
+        account: 'Assets:Crypto:Second',
+        native: ['1 USDT'],
+        converted: ['KIRT100'],
+      },
+    ]);
+  });
+
+  it('exports one CSV row per commodity, each with its own value', async () => {
+    const rows = await wallet(async (run) =>
+      parseHoldingsCsvRows(await run(holdingsCsvArgs(holdings, 'KIRT')))
+    );
+    expect(rows).toEqual([
+      {
+        account: 'Assets:Crypto:First',
+        quantity: '0.5',
+        commodity: 'DAI',
+        value: 'KIRT50',
+      },
+      {
+        account: 'Assets:Crypto:First',
+        quantity: '3',
+        commodity: 'POL',
+        value: 'KIRT60',
+      },
+      {
+        account: 'Assets:Crypto:First',
+        quantity: '10',
+        commodity: 'USDT',
+        value: 'KIRT1000',
+      },
+      {
+        account: 'Assets:Crypto:Second',
+        quantity: '1',
+        commodity: 'USDT',
+        value: 'KIRT100',
+      },
+      {
+        account: 'Assets:Crypto:First',
+        quantity: '2',
+        commodity: 'XYZ',
+        value: '2 XYZ',
+      },
+    ]);
+  });
+});
+
+describe('the portfolio total', () => {
+  it('keeps the converted sum when an unpriced commodity sorts before it', async () => {
+    const journal = `P 2026-01-01 BTC 100 USD
+
+2026-01-01 Opening balances
+    Assets:Crypto:A            2 AAA
+    Assets:Crypto:A            1 BTC
+    Assets:Crypto:B            3 AAA
+    Equity:Opening
+`;
+    const { total } = await withLedgerJournal(journal, (run) =>
+      loadPortfolio(run, ['^Assets'], 'USD')
+    );
+    expect(total).toEqual(['5 AAA', 'USD100']);
   });
 });

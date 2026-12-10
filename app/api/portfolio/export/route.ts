@@ -1,6 +1,6 @@
 import {
-  parseNativeRows,
-  parseNativeSplit,
+  holdingsCsvArgs,
+  parseHoldingsCsvRows,
 } from '@/features/portfolio/parsePortfolio';
 import { requireUser } from '@/lib/auth/require-user';
 import { getHoldingsArgs } from '@/lib/commodities/assetArgs';
@@ -23,36 +23,8 @@ export async function GET(): Promise<Response> {
       getBaseCurrency(),
       getHoldingsArgs(),
     ]);
-    const [nativeSplitStdout, convertedStdout] = await Promise.all([
-      // Let ledger split each holding into quantity + commodity; `--no-total`
-      // drops the multi-commodity rollup row that would break `quantity()`.
-      runLedger([
-        'balance',
-        ...holdings,
-        '--flat',
-        '--no-total',
-        '--format',
-        '%A|%(quantity(scrub(display_total)))|%(commodity(scrub(display_total)))\n',
-      ]),
-      runLedger([
-        'balance',
-        ...holdings,
-        '-X',
-        base,
-        '--flat',
-        '--format',
-        '%A|%T\n',
-      ]),
-    ]);
-    const converted = new Map(
-      parseNativeRows(convertedStdout).map((r) => [r.account, r.raw])
-    );
-    const rows = parseNativeSplit(nativeSplitStdout).map((r) => ({
-      account: r.account,
-      commodity: r.commodity,
-      quantity: r.quantity,
-      value: converted.get(r.account) ?? '',
-    }));
+    const stdout = await runLedger(holdingsCsvArgs(holdings, base));
+    const rows = parseHoldingsCsvRows(stdout);
     return csvDownload(portfolioRowsToCsv(rows, base), 'portfolio');
   } catch (e) {
     log.error({ err: e }, 'portfolio export failed');

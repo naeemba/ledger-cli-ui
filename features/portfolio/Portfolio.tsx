@@ -2,13 +2,10 @@ import { Briefcase } from 'lucide-react';
 import 'server-only';
 import PriceStatus from './PriceStatus';
 import RefreshPricesButton from './RefreshPricesButton';
-import {
-  extractTotal,
-  mergePortfolio,
-  type PortfolioRow,
-} from './parsePortfolio';
+import { loadPortfolio } from './parsePortfolio';
 import ExportButton from '@/components/ExportButton';
 import Help from '@/components/Help';
+import LedgerTotal from '@/components/LedgerTotal';
 import PageContainer from '@/components/PageContainer';
 import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -16,7 +13,6 @@ import { TableScroll } from '@/components/ui/table';
 import { getHoldingsArgs } from '@/lib/commodities/assetArgs';
 import { getBaseCurrency } from '@/lib/settings';
 import { cn } from '@/lib/utils';
-import formatAmount from '@/utils/formatAmount';
 import runLedger from '@/utils/runLedger';
 import Link from 'next/link';
 
@@ -26,36 +22,11 @@ const Portfolio = async () => {
     getHoldingsArgs(),
   ]);
 
-  // `--flat` keeps the rollup hierarchy from interleaving sub-account totals
-  // with the leaf rows we want to display.
-  const [nativeStdout, convertedStdout, totalStdout] = await Promise.all([
-    runLedger(['balance', ...holdings, '--flat', '--format', '%A|%T\n']),
-    runLedger([
-      'balance',
-      ...holdings,
-      '-X',
-      defaultCurrency,
-      '--flat',
-      '--format',
-      '%A|%T\n',
-    ]),
-    // Separate `--depth 1` run: collapses the subtree to one row so the grand
-    // total is read from ledger's own rollup, not guessed from the last line
-    // of the per-account dump (which is an unpriced commodity when one exists).
-    runLedger([
-      'balance',
-      ...holdings,
-      '-X',
-      defaultCurrency,
-      '--depth',
-      '1',
-      '--format',
-      '%A|%T\n',
-    ]),
-  ]);
-
-  const rows: PortfolioRow[] = mergePortfolio(nativeStdout, convertedStdout);
-  const total = extractTotal(totalStdout);
+  const { rows, total } = await loadPortfolio(
+    runLedger,
+    holdings,
+    defaultCurrency
+  );
 
   if (rows.length === 0) {
     return (
@@ -106,8 +77,8 @@ const Portfolio = async () => {
                 currencies and your default currency), in its native commodity,
                 plus the value converted to your default currency. Prices come
                 from your journal, your <code>price-db.ledger</code> if you have
-                one, and the fetched rates; missing prices show a blank
-                converted column.
+                one, and the fetched rates; a holding with no price shows in its
+                own commodity in the Value column.
               </Help>
               <ExportButton href="/api/portfolio/export" />
             </div>
@@ -117,7 +88,7 @@ const Portfolio = async () => {
               Total ({defaultCurrency.toUpperCase()})
             </div>
             <div className="text-2xl font-semibold tracking-tight">
-              {formatAmount(total, true)}
+              <LedgerTotal lines={total} />
             </div>
           </div>
         </div>
@@ -151,11 +122,11 @@ const Portfolio = async () => {
                     </Link>
                   </td>
                   <td className="text-right whitespace-nowrap">
-                    {formatAmount(row.native, true)}
+                    <LedgerTotal lines={row.native} />
                   </td>
                   <td className="text-right whitespace-nowrap">
-                    {row.converted ? (
-                      formatAmount(row.converted, true)
+                    {row.converted.length > 0 ? (
+                      <LedgerTotal lines={row.converted} />
                     ) : (
                       <span className="text-xs text-muted-foreground">—</span>
                     )}
