@@ -108,20 +108,26 @@ const Chart = ({
     ) : null;
 
   // Horizontal bars swap the axes: the categories run down the Y axis, every
-  // label drawn, and the values along the X axis.
+  // label drawn, and the values along the X axis. Bar charts only.
+  const horizontal = horizontalBars && type === 'bar';
   const axisStyle = { tickLine: false, axisLine: false, tickMargin: 8 };
-  const xAxis = hideXAxis ? null : horizontalBars ? (
+  const xAxis = hideXAxis ? null : horizontal ? (
     <XAxis {...axisStyle} type="number" tickFormatter={valueFormatter} />
   ) : (
     <XAxis {...axisStyle} dataKey={xKey} minTickGap={16} />
   );
-  const yAxis = hideYAxis ? null : horizontalBars ? (
+  const yAxis = hideYAxis ? null : horizontal ? (
     <YAxis
       {...axisStyle}
       type="category"
       dataKey={xKey}
       interval={0}
       width="auto"
+      // Auto width has no ceiling, so a long payee would squeeze the bars on a
+      // phone. The tooltip still shows the full name from the row's value.
+      tickFormatter={(value: string) =>
+        value.length > 24 ? `${value.slice(0, 23)}…` : value
+      }
     />
   ) : (
     <YAxis {...axisStyle} width={64} tickFormatter={valueFormatter} />
@@ -129,8 +135,8 @@ const Chart = ({
 
   const grid = (
     <CartesianGrid
-      vertical={horizontalBars}
-      horizontal={!horizontalBars}
+      vertical={horizontal}
+      horizontal={!horizontal}
       strokeDasharray="3 3"
     />
   );
@@ -138,7 +144,7 @@ const Chart = ({
   const containerProps = {
     config,
     className: cn('aspect-auto w-full', className),
-    style: { height: height ?? (horizontalBars ? 40 + data.length * 28 : 280) },
+    style: { height: height ?? (horizontal ? 40 + data.length * 28 : 280) },
   } as const;
 
   if (type === 'line') {
@@ -226,7 +232,7 @@ const Chart = ({
     <ChartContainer {...containerProps}>
       <BarChart
         accessibilityLayer
-        layout={horizontalBars ? 'vertical' : 'horizontal'}
+        layout={horizontal ? 'vertical' : 'horizontal'}
         data={data}
         margin={{ left: 4, right: 12, top: 8, bottom: 4 }}
       >
@@ -240,7 +246,7 @@ const Chart = ({
             key={s.key}
             dataKey={s.key}
             fill={`var(--color-${s.key})`}
-            radius={horizontalBars ? [0, 6, 6, 0] : [6, 6, 0, 0]}
+            radius={horizontal ? [0, 6, 6, 0] : [6, 6, 0, 0]}
             stackId={stacked ? 'a' : undefined}
           />
         ))}
