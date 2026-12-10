@@ -17,7 +17,7 @@ vi.mock('@/lib/auth/require-user', () => ({
 }));
 vi.mock('@/lib/journal', () => ({
   journalRepository: {
-    readJournal: async () => ({ fingerprint: 'fingerprint', layout }),
+    pullAndResolveLayout: async () => ({ fingerprint: 'fingerprint', layout }),
     readFile: (file: string) => fs.readFile(file, 'utf-8'),
   },
 }));

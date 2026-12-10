@@ -61,7 +61,7 @@ const getDeclaredAccounts = async (): Promise<string[]> => {
   const {
     fingerprint,
     layout: { mainPath, userPriceDbPath },
-  } = await journalRepository.readJournal(user.id);
+  } = await journalRepository.pullAndResolveLayout(user.id);
   return buildDeclaredReader(getJournalCacheTag(user.id), fingerprint)(
     mainPath,
     userPriceDbPath

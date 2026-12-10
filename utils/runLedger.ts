@@ -46,7 +46,7 @@ const runLedger = async (
   const {
     fingerprint,
     layout: { mainPath, priceDbPath, userPriceDbPath },
-  } = await journalRepository.readJournal(user.id);
+  } = await journalRepository.pullAndResolveLayout(user.id);
 
   // Same hermetic args/env the command console uses, so a page and the console
   // never report different totals for the same journal.

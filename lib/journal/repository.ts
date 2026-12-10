@@ -193,7 +193,7 @@ export class JournalRepository {
 
   /** getFingerprint and ensureLayoutCached in one call: outside a request,
    * where cache() does not memoize, calling both would pull twice. */
-  readJournal(
+  pullAndResolveLayout(
     userId: string
   ): Promise<{ fingerprint: string; layout: JournalLayout }> {
     return cachedRead(this, userId);
