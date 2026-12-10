@@ -1,6 +1,7 @@
 import { inBaseField, type BalanceRow } from './parse';
 import { valuedAtEndOf } from '@/lib/ledger/valuation';
 import { dayAfter } from '@/utils/date';
+import { totalLines } from '@/utils/totalLines';
 
 /**
  * One account's spend in the period, or the period's total, as ledger
@@ -42,10 +43,7 @@ const periodicRow = (
   inBase: string,
   printed: string
 ): PeriodicBalanceRow => {
-  const [amount = '', ...otherAmounts] = printed
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
+  const [amount = '', ...otherAmounts] = totalLines(printed);
   return {
     account,
     amount,
