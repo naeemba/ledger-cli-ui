@@ -119,5 +119,27 @@ describe('loadAccountBalances', () => {
     );
     const expenses = rows.find((row) => row.account === 'Expenses');
     expect(rowAmounts(expenses!)).toEqual(['367.82 AU$', '5 KIRT']);
+    expect(expenses!.inBaseCurrency).toBe(false);
+    const payable = rows.find(
+      (row) => row.account === 'Liabilities:Payable:Bashir'
+    );
+    expect(payable).toMatchObject({
+      amount: '-367.82 AU$',
+      inBaseCurrency: false,
+    });
+  });
+
+  it('tells a balance in the base currency by its alias', async () => {
+    // The owner's base is AUD; ledger prints it as AU$.
+    const rows = await withLedgerJournal(
+      `${SEVERAL_COMMODITIES_JOURNAL}
+2026-01-03 Gift
+    Assets:Cash        50 AUD
+    Income:Gift
+`,
+      (run) => loadAccountBalances(run, 'AUD')
+    );
+    const cash = rows.find((row) => row.account === 'Assets:Cash');
+    expect(cash).toMatchObject({ amount: '50 AU$', inBaseCurrency: true });
   });
 });

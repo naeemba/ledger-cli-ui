@@ -11,7 +11,12 @@ const html = (rows: Parameters<typeof buildAccountTree>[0]): string =>
 describe('AccountTreeView', () => {
   it('shows every currency of a total and says it is not all converted', () => {
     const out = html([
-      { account: 'Expenses', amount: '29.28 $', otherAmounts: ['367.82 AU$'] },
+      {
+        account: 'Expenses',
+        amount: '29.28 $',
+        otherAmounts: ['367.82 AU$'],
+        inBaseCurrency: false,
+      },
     ]);
     expect(out).toContain('29.28');
     expect(out).toContain('AU$');
@@ -20,8 +25,16 @@ describe('AccountTreeView', () => {
   });
 
   it('says nothing more for a total ledger converted whole', () => {
-    expect(html([{ account: 'Expenses', amount: '271.22 $' }])).not.toContain(
-      'no price'
-    );
+    expect(
+      html([{ account: 'Expenses', amount: '271.22 $', inBaseCurrency: true }])
+    ).not.toContain('no price');
+  });
+
+  it('says a lone commodity ledger had no price for is not converted', () => {
+    expect(
+      html([
+        { account: 'Assets:Cash', amount: '300 AU$', inBaseCurrency: false },
+      ])
+    ).toContain('no price to convert all of it');
   });
 });

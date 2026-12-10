@@ -2,10 +2,10 @@ import { rowAmounts, type BalanceRow } from './parse';
 import { formatRow } from '@/lib/csv';
 
 /**
- * One CSV line per amount of each row. Only a single-amount row gets the
- * `currency` column: ledger orders a mixed balance's commodities by name, so
- * the converted part can come first or last, and each of those amounts names
- * its own commodity anyway.
+ * One CSV line per amount of each row. Only a row ledger found wholly in
+ * `currency` gets the `currency` column; any other amount names its own
+ * commodity, and one amount is no sign it was converted: a lone commodity
+ * with no price prints as one amount too.
  */
 export const balanceRowsCsv = (
   columns: readonly [string, string, string],
@@ -15,7 +15,7 @@ export const balanceRowsCsv = (
   const lines = [columns.join(',')];
   for (const r of rows) {
     const amounts = rowAmounts(r);
-    const rowCurrency = amounts.length === 1 ? currency : '';
+    const rowCurrency = r.inBaseCurrency ? currency : '';
     for (const amount of amounts) {
       lines.push(formatRow([r.account, amount, rowCurrency]));
     }

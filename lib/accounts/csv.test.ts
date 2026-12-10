@@ -10,8 +10,12 @@ describe('accountsRowsToCsv', () => {
     expect(
       accountsRowsToCsv(
         [
-          { account: 'Assets:Checking', amount: '1234.50' },
-          { account: 'Expenses:Food', amount: '420.00' },
+          {
+            account: 'Assets:Checking',
+            amount: '1234.50',
+            inBaseCurrency: true,
+          },
+          { account: 'Expenses:Food', amount: '420.00', inBaseCurrency: true },
         ],
         'USD'
       )

@@ -85,7 +85,7 @@ P 2027/01/01 EUR USD 2
       run(balanceArgs('USD', undefined, '2026-12-31'))
     );
     expect(parseBalanceRows(stdout)).toEqual([
-      { account: 'Assets:Cash', amount: 'USD12' },
+      { account: 'Assets:Cash', amount: 'USD12', inBaseCurrency: true },
     ]);
   });
 });

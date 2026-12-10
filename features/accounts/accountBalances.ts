@@ -1,5 +1,9 @@
 import { ancestorPaths } from './accountTree';
-import { parseBalanceRows, type BalanceRow } from '@/lib/balance/parse';
+import {
+  balanceFormat,
+  parseBalanceRows,
+  type BalanceRow,
+} from '@/lib/balance/parse';
 
 /**
  * Every account's balance in `base`, one row per level of the tree.
@@ -26,7 +30,7 @@ export const loadAccountBalances = async (
         base,
         ...extra,
         '--format',
-        '%A|%T\n',
+        balanceFormat(base),
       ])
     ).filter((row) => row.account !== 'Total');
 

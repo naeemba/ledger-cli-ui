@@ -11,12 +11,29 @@ export type BalanceRow = {
    * converted part can be `amount` or any of these.
    */
   otherAmounts?: string[];
+  /**
+   * Read from a `balanceFormat(base)` run: ledger found the whole balance in
+   * `base` (or zero). False for a commodity it had no price for, alone or
+   * beside others. Unset under a plain `%A|%T` format.
+   */
+  inBaseCurrency?: boolean;
 };
 
 /**
- * Parse `ledger balance --format '%A|%T\n'` output. Each row is
- * `<account>|<amount>`. Ledger's footer total comes through as an empty
- * account; we re-label it "Total" so the CSV export carries it explicitly.
+ * `%A|<in base>|%T`, the in-base flag decided by ledger. A balance in several
+ * commodities prints over several lines, the one thing `commodity()` cannot
+ * take, so that case is caught first and is never all in `base`. `{1 "base"}`
+ * is an amount literal, so ledger resolves an alias (`AUD` is `AU$`); unlike
+ * `to_amount()` it leaves the commodity's print style alone.
+ */
+export const balanceFormat = (base: string): string =>
+  `%A|%(to_string(display_total) =~ /\\n/ ? false : !display_total or commodity(scrub(display_total)) == commodity({1 "${base}"}))|%T\n`;
+
+/**
+ * Parse `ledger balance --format '%A|%T\n'` output, or `balanceFormat`'s.
+ * Each row is `<account>|<amount>`, or `<account>|<in base>|<amount>`.
+ * Ledger's footer total comes through as an empty account; we re-label it
+ * "Total" so the CSV export carries it explicitly.
  *
  * A balance in several commodities prints the first beside the account and
  * each other one on a line of its own, with no `|`: `Expenses|29.28 $` then
@@ -35,10 +52,13 @@ export const parseBalanceRows = (stdout: string): BalanceRow[] => {
       }
       continue;
     }
-    const [accountRaw, amountRaw] = line.split('|');
-    const account = accountRaw.trim();
-    const amount = (amountRaw ?? '').trim();
+    const fields = line.split('|');
+    const account = fields[0].trim();
+    const amount = fields[fields.length - 1].trim();
     current = amount ? { account: account || 'Total', amount } : null;
+    if (current && fields.length === 3) {
+      current.inBaseCurrency = fields[1] === 'true';
+    }
     if (current) rows.push(current);
   }
   return rows;
@@ -64,7 +84,7 @@ export const balanceArgs = (
     'Liabilities',
     ...valuedAtEndOf(currency, end),
     '--format',
-    '%A|%T\n',
+    balanceFormat(currency),
   ];
   if (start) args.push('-b', start);
   if (end) args.push('-e', dayAfter(end));

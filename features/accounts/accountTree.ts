@@ -4,7 +4,10 @@ import {
 } from '@/features/transactions/entry/types/accountRole';
 import type { BalanceRow } from '@/lib/balance/parse';
 
-export type AccountNode = Pick<BalanceRow, 'amount' | 'otherAmounts'> & {
+export type AccountNode = Pick<
+  BalanceRow,
+  'amount' | 'otherAmounts' | 'inBaseCurrency'
+> & {
   name: string;
   path: string;
   role: AccountRole;
@@ -59,6 +62,7 @@ export function buildAccountTree(rows: BalanceRow[]): AccountNode[] {
     Object.assign(ensure(row.account), {
       amount: row.amount,
       otherAmounts: row.otherAmounts,
+      inBaseCurrency: row.inBaseCurrency,
     });
   }
 

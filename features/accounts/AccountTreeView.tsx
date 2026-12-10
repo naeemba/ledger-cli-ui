@@ -43,7 +43,7 @@ const Node = ({
             <FriendlyBalance amount={amount} role={node.role} />
           </span>
         ))}
-        {node.otherAmounts && (
+        {node.inBaseCurrency === false && (
           <span className="rounded-full bg-subtle px-2 py-0.5 text-xs text-muted-foreground">
             no price to convert all of it
           </span>
