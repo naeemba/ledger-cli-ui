@@ -2,6 +2,7 @@ import { Briefcase } from 'lucide-react';
 import 'server-only';
 import PriceStatus from './PriceStatus';
 import RefreshPricesButton from './RefreshPricesButton';
+import { getHoldingsArgs } from './getHoldingsArgs';
 import {
   extractTotal,
   mergePortfolio,
@@ -13,7 +14,6 @@ import PageContainer from '@/components/PageContainer';
 import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { TableScroll } from '@/components/ui/table';
-import { env } from '@/lib/env';
 import { getBaseCurrency } from '@/lib/settings';
 import { cn } from '@/lib/utils';
 import formatAmount from '@/utils/formatAmount';
@@ -21,16 +21,18 @@ import runLedger from '@/utils/runLedger';
 import Link from 'next/link';
 
 const Portfolio = async () => {
-  const defaultCurrency = await getBaseCurrency();
-  const prefix = env.PORTFOLIO_ACCOUNT_PREFIX;
+  const [defaultCurrency, holdings] = await Promise.all([
+    getBaseCurrency(),
+    getHoldingsArgs(),
+  ]);
 
   // `--flat` keeps the rollup hierarchy from interleaving sub-account totals
   // with the leaf rows we want to display.
   const [nativeStdout, convertedStdout, totalStdout] = await Promise.all([
-    runLedger(['balance', prefix, '--flat', '--format', '%A|%T\n']),
+    runLedger(['balance', ...holdings, '--flat', '--format', '%A|%T\n']),
     runLedger([
       'balance',
-      prefix,
+      ...holdings,
       '-X',
       defaultCurrency,
       '--flat',
@@ -42,7 +44,7 @@ const Portfolio = async () => {
     // of the per-account dump (which is an unpriced commodity when one exists).
     runLedger([
       'balance',
-      prefix,
+      ...holdings,
       '-X',
       defaultCurrency,
       '--depth',
@@ -62,8 +64,8 @@ const Portfolio = async () => {
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-semibold">Portfolio</h1>
             <Help label="About portfolio">
-              Per-account holdings under <code>{prefix}</code> in their native
-              commodities, plus the value converted to your default currency.
+              Everything your asset accounts hold besides cash, in its native
+              commodity, plus the value converted to your default currency.
             </Help>
             <ExportButton href="/api/portfolio/export" />
           </div>
@@ -76,9 +78,8 @@ const Portfolio = async () => {
           <Briefcase className="h-6 w-6 opacity-50" />
           <div className="text-base font-medium">No investments tracked</div>
           <p className="max-w-md text-sm text-muted-foreground">
-            Nothing found under <code>{prefix}</code>. Set the{' '}
-            <code>PORTFOLIO_ACCOUNT_PREFIX</code> env var if your journal uses a
-            different account tree.
+            None of your accounts holds anything besides cash. Crypto, stocks or
+            any other commodity you hold shows up here.
           </p>
           <Link
             href="/transactions/new"
@@ -101,17 +102,15 @@ const Portfolio = async () => {
                 Portfolio
               </h1>
               <Help label="About portfolio">
-                Per-account holdings under <code>{prefix}</code> in their native
-                commodities, plus the value converted to your default currency.
-                Prices come from your journal, your <code>price-db.ledger</code>{' '}
-                if you have one, and the fetched rates; missing prices show a
-                blank converted column.
+                Everything your asset accounts hold besides cash (fiat
+                currencies and your default currency), in its native commodity,
+                plus the value converted to your default currency. Prices come
+                from your journal, your <code>price-db.ledger</code> if you have
+                one, and the fetched rates; missing prices show a blank
+                converted column.
               </Help>
               <ExportButton href="/api/portfolio/export" />
             </div>
-            <p className="mt-1 text-sm text-muted-foreground">
-              <code>{prefix}</code>
-            </p>
           </div>
           <div className="text-right">
             <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">

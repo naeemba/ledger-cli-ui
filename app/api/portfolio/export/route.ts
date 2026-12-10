@@ -1,10 +1,10 @@
+import { getHoldingsArgs } from '@/features/portfolio/getHoldingsArgs';
 import {
   parseNativeRows,
   parseNativeSplit,
 } from '@/features/portfolio/parsePortfolio';
 import { requireUser } from '@/lib/auth/require-user';
 import { csvDownload } from '@/lib/csv';
-import { env } from '@/lib/env';
 import { createLogger } from '@/lib/log';
 import { portfolioRowsToCsv } from '@/lib/portfolio/csv';
 import { getBaseCurrency } from '@/lib/settings';
@@ -17,16 +17,18 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(): Promise<Response> {
   await requireUser();
-  const prefix = env.PORTFOLIO_ACCOUNT_PREFIX;
 
   try {
-    const base = await getBaseCurrency();
+    const [base, holdings] = await Promise.all([
+      getBaseCurrency(),
+      getHoldingsArgs(),
+    ]);
     const [nativeSplitStdout, convertedStdout] = await Promise.all([
       // Let ledger split each holding into quantity + commodity; `--no-total`
       // drops the multi-commodity rollup row that would break `quantity()`.
       runLedger([
         'balance',
-        prefix,
+        ...holdings,
         '--flat',
         '--no-total',
         '--format',
@@ -34,7 +36,7 @@ export async function GET(): Promise<Response> {
       ]),
       runLedger([
         'balance',
-        prefix,
+        ...holdings,
         '-X',
         base,
         '--flat',
