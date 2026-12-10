@@ -7,7 +7,8 @@ export type BalanceRow = {
   amount: string;
   /**
    * The rest of a balance in more than one commodity, one per line as ledger
-   * printed them. Under `-X` these are the commodities it found no price for.
+   * printed them. Ledger orders them by commodity name, so under `-X` the
+   * converted part can be `amount` or any of these.
    */
   otherAmounts?: string[];
 };

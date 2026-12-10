@@ -2,11 +2,13 @@ import { aliasesByCommodity } from './definitions';
 import { normalizeCommoditySymbol } from './symbols';
 
 /**
- * The symbol a journal commodity is priced under: its own name when the
- * provider can read it (`$` → USD, `EUR`), else the first of its aliases that
- * it can (`commodity AU$` / `alias AUD` → AUD). An alias resolves to its
+ * The symbol a journal commodity is priced under: its own name when it is a
+ * plain alphanumeric symbol (`$` → USD, `EUR`), else the first of its aliases
+ * that is (`commodity AU$` / `alias AUD` → AUD). An alias resolves to its
  * commodity first, so `AUD` and `AU$` both price as AUD. Null when neither the
- * commodity nor any alias is a symbol the provider knows.
+ * commodity nor any alias normalizes to such a symbol. A word-shaped name the
+ * provider does not list (`commodity Toman` / `alias IRT`) still wins over its
+ * alias.
  */
 export const pricingSymbol = (
   raw: string,

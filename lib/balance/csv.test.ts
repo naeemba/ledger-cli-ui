@@ -26,20 +26,20 @@ describe('balanceRowsToCsv', () => {
     ).toBe('account,amount,currency\nAssets:X,"1,234.50",USD\n');
   });
 
-  it('gives a commodity ledger could not convert a row of its own', () => {
+  it('names no currency on a mixed balance, whatever order ledger prints it in', () => {
     expect(
       balanceRowsToCsv(
         [
           {
-            account: 'Expenses',
-            amount: '29.28 USD',
-            otherAmounts: ['367.82 AU$'],
+            account: 'Assets:Bank',
+            amount: '300 AU$',
+            otherAmounts: ['5 KIRT', '1000 USD'],
           },
         ],
         'USD'
       )
     ).toBe(
-      'account,amount,currency\nExpenses,29.28 USD,USD\nExpenses,367.82 AU$,\n'
+      'account,amount,currency\nAssets:Bank,300 AU$,\nAssets:Bank,5 KIRT,\nAssets:Bank,1000 USD,\n'
     );
   });
 });

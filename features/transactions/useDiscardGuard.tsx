@@ -7,16 +7,20 @@ import {
   shouldAskBeforeClosing,
 } from './shouldAskBeforeClosing';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import { DROPDOWN_MENU_CONTENT_SLOT } from '@/components/ui/dropdown-menu';
+import { POPOVER_CONTENT_SLOT } from '@/components/ui/popover';
+import { SELECT_CONTENT_SLOT } from '@/components/ui/select';
 
 type DiscardPrompt = { title: string; description: string };
 
-// A popup a form field opens, portaled out of the dialog (components/ui).
+// An open popup a form field opens, portaled out of the dialog. One still
+// fading out after a pick does not count, so the next outside click dismisses.
 const PICKER_POPUPS = [
-  'popover-content',
-  'select-content',
-  'dropdown-menu-content',
+  POPOVER_CONTENT_SLOT,
+  SELECT_CONTENT_SLOT,
+  DROPDOWN_MENU_CONTENT_SLOT,
 ]
-  .map((slot) => `[data-slot="${slot}"]`)
+  .map((slot) => `[data-slot="${slot}"][data-open]`)
   .join(',');
 
 const NEW_ENTRY_PROMPT: DiscardPrompt = {

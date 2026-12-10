@@ -4,12 +4,9 @@ import {
 } from '@/features/transactions/entry/types/accountRole';
 import type { BalanceRow } from '@/lib/balance/parse';
 
-export type AccountNode = {
+export type AccountNode = Pick<BalanceRow, 'amount' | 'otherAmounts'> & {
   name: string;
   path: string;
-  amount: string;
-  /** The rest of a balance ledger could not put in one currency (see BalanceRow). */
-  otherAmounts?: string[];
   role: AccountRole;
   children: AccountNode[];
 };
