@@ -1,11 +1,20 @@
+import { inBaseField } from '@/lib/balance/parse';
 import { toISODate } from '@/utils/date';
 import parseAmountColumn from '@/utils/parseAmountColumn';
 
 /**
  * `date` is the month as `YYYY/MM/01` (parsed as local time by `new Date`);
- * `amount` is ledger's rendered closing total, for display via `formatAmount`.
+ * `amount` is ledger's rendered closing total, one line per commodity it
+ * could not convert. `inBaseCurrency` is ledger's verdict that the close is
+ * wholly in the base currency; `value` is its number then, and null
+ * otherwise, since a close with an unpriced commodity is no one number.
  */
-export type NetWorthRow = { date: string; value: number; amount: string };
+export type NetWorthRow = {
+  date: string;
+  value: number | null;
+  amount: string;
+  inBaseCurrency: boolean;
+};
 
 const monthOf = (day: Date): string =>
   `${day.getFullYear()}/${String(day.getMonth() + 1).padStart(2, '0')}/01`;
@@ -19,6 +28,8 @@ const monthOf = (day: Date): string =>
  * `-e tomorrow` leaves out future-dated entries and prices; `--sort date`
  * keeps the running total in date order whatever order the journal is in.
  * No `-b`: `%T` must accumulate from journal start (LEDGER-AUDIT #13).
+ * Each chunk is `<month>|<in base>|%T`; the total goes last because one
+ * holding a commodity ledger had no price for spans several lines.
  */
 export const netWorthRegisterArguments = (
   currency: string,
@@ -36,7 +47,7 @@ export const netWorthRegisterArguments = (
   '--sort',
   'date',
   '--format',
-  'NNN%(format_date(date, "%Y/%m/01"))|%T\n',
+  `NNN%(format_date(date, "%Y/%m/01"))|${inBaseField(currency, 'display_total')}|%T\n`,
 ];
 
 /**
@@ -49,10 +60,15 @@ export const parseNetWorthRows = (
   stdout: string,
   today: Date = new Date()
 ): NetWorthRow[] => {
-  const closingByMonth = new Map<string, string>();
+  const closingByMonth = new Map<
+    string,
+    { amount: string; inBaseCurrency: boolean }
+  >();
   for (const chunk of stdout.split('NNN')) {
-    const [date, amount] = chunk.split('|').map((s) => s?.trim() ?? '');
-    if (date && amount) closingByMonth.set(date, amount);
+    const [date, inBase, amount] = chunk.split('|').map((s) => s?.trim() ?? '');
+    if (date && amount) {
+      closingByMonth.set(date, { amount, inBaseCurrency: inBase === 'true' });
+    }
   }
   const first = closingByMonth.keys().next().value;
   if (!first) return [];
@@ -60,12 +76,16 @@ export const parseNetWorthRows = (
   const rows: NetWorthRow[] = [];
   const [year, month] = first.split('/').map(Number);
   const last = monthOf(today);
-  let amount = '';
+  let close = { amount: '', inBaseCurrency: true };
   for (let monthIndex = month - 1; ; monthIndex++) {
     const date = monthOf(new Date(year, monthIndex, 1));
     if (date > last) break;
-    amount = closingByMonth.get(date) ?? amount;
-    rows.push({ date, value: parseAmountColumn(amount), amount });
+    close = closingByMonth.get(date) ?? close;
+    rows.push({
+      date,
+      value: close.inBaseCurrency ? parseAmountColumn(close.amount) : null,
+      ...close,
+    });
   }
   return rows;
 };

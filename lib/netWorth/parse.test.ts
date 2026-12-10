@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { netWorthRegisterArguments, parseNetWorthRows } from './parse';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { totalLines } from '@/utils/totalLines';
 
 describe('parseNetWorthRows', () => {
   it('returns an empty array for empty input', () => {
@@ -9,21 +10,36 @@ describe('parseNetWorthRows', () => {
 
   it('keeps the last total per month and carries it through quiet months', () => {
     const stdout =
-      'NNN2024/01/01|$100\nNNN2024/01/01|$120\nNNN2024/03/01|$150\n';
+      'NNN2024/01/01|true|$100\nNNN2024/01/01|true|$120\nNNN2024/03/01|true|$150\n';
     expect(parseNetWorthRows(stdout, new Date(2024, 3, 15))).toEqual([
-      { date: '2024/01/01', value: 120, amount: '$120' },
-      { date: '2024/02/01', value: 120, amount: '$120' },
-      { date: '2024/03/01', value: 150, amount: '$150' },
-      { date: '2024/04/01', value: 150, amount: '$150' },
+      { date: '2024/01/01', value: 120, amount: '$120', inBaseCurrency: true },
+      { date: '2024/02/01', value: 120, amount: '$120', inBaseCurrency: true },
+      { date: '2024/03/01', value: 150, amount: '$150', inBaseCurrency: true },
+      { date: '2024/04/01', value: 150, amount: '$150', inBaseCurrency: true },
     ]);
   });
 
   it("fills to today's month across a year boundary", () => {
-    const stdout = 'NNN2024/11/01|USD 12,000.00\n';
+    const stdout = 'NNN2024/11/01|true|USD 12,000.00\n';
     expect(parseNetWorthRows(stdout, new Date(2025, 0, 2))).toEqual([
-      { date: '2024/11/01', value: 12000, amount: 'USD 12,000.00' },
-      { date: '2024/12/01', value: 12000, amount: 'USD 12,000.00' },
-      { date: '2025/01/01', value: 12000, amount: 'USD 12,000.00' },
+      {
+        date: '2024/11/01',
+        value: 12000,
+        amount: 'USD 12,000.00',
+        inBaseCurrency: true,
+      },
+      {
+        date: '2024/12/01',
+        value: 12000,
+        amount: 'USD 12,000.00',
+        inBaseCurrency: true,
+      },
+      {
+        date: '2025/01/01',
+        value: 12000,
+        amount: 'USD 12,000.00',
+        inBaseCurrency: true,
+      },
     ]);
   });
 
@@ -59,11 +75,11 @@ P 2024/05/02 KIRT $5
       run(netWorthRegisterArguments('$', new Date(2024, 4, 31)))
     );
     expect(parseNetWorthRows(stdout, new Date(2024, 4, 31))).toEqual([
-      { date: '2024/01/01', value: 250, amount: '$250' },
-      { date: '2024/02/01', value: 330, amount: '$330' },
-      { date: '2024/03/01', value: 330, amount: '$330' },
-      { date: '2024/04/01', value: 330, amount: '$330' },
-      { date: '2024/05/01', value: 550, amount: '$550' },
+      { date: '2024/01/01', value: 250, amount: '$250', inBaseCurrency: true },
+      { date: '2024/02/01', value: 330, amount: '$330', inBaseCurrency: true },
+      { date: '2024/03/01', value: 330, amount: '$330', inBaseCurrency: true },
+      { date: '2024/04/01', value: 330, amount: '$330', inBaseCurrency: true },
+      { date: '2024/05/01', value: 550, amount: '$550', inBaseCurrency: true },
     ]);
   });
 
@@ -130,5 +146,53 @@ P 2026/12/20 KIRT $9
       ['2026/12/01', '$755'],
     ]);
     expect(rows.at(-1)?.amount).toBe(balanceToday.trim().split('\n').at(-1));
+  });
+
+  it('reads no number from a close holding a commodity with no price', async () => {
+    // Shaped like the owner's journal: price-db.ledger declares KIRT the
+    // default with Kirt as its alias, AU$ with AUD, and prices AU$. AAA has
+    // no price and sorts before KIRT, so ledger prints it first: November's
+    // close is 3 AAA and 302,000 KIRT, never 3.
+    const priceDb = `commodity KIRT
+    alias Kirt
+    default
+commodity AU$
+    alias AUD
+
+P 2026/01/01 AU$ 1000 KIRT
+`;
+    const journal = `include price-db.ledger
+
+2026/10/05 Opening balances
+    Assets:Blubank       2000 Kirt
+    Assets:Bank           300 AUD
+    Equity:Opening
+
+2026/11/03 Coins
+    Assets:Vault            3 AAA
+    Equity:Opening
+`;
+    const today = new Date(2026, 11, 6);
+    const stdout = await withLedgerJournal(
+      journal,
+      (run) => run(netWorthRegisterArguments('KIRT', today)),
+      { 'price-db.ledger': priceDb }
+    );
+    const rows = parseNetWorthRows(stdout, today);
+    expect(
+      rows.map(({ date, value, inBaseCurrency }) => [
+        date,
+        value,
+        inBaseCurrency,
+      ])
+    ).toEqual([
+      ['2026/10/01', 302000, true],
+      ['2026/11/01', null, false],
+      ['2026/12/01', null, false],
+    ]);
+    expect(totalLines(rows.at(-1)?.amount ?? '')).toEqual([
+      '3 AAA',
+      '302000 KIRT',
+    ]);
   });
 });

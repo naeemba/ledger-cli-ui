@@ -132,10 +132,7 @@ const Dashboard = async () => {
         row.date.getFullYear() === lastMonth.getFullYear() &&
         row.date.getMonth() === lastMonth.getMonth()
     ) ?? null;
-  const latestNetWorth =
-    netWorthSeries.length > 0
-      ? netWorthSeries[netWorthSeries.length - 1].value
-      : null;
+  const latestNetWorth = netWorthSeries.at(-1) ?? null;
 
   // One line per commodity ledger could not convert, as the Notebook shows.
   const currentMonthSpent = totalLines(currentMonthSpentRaw);
@@ -206,10 +203,23 @@ const Dashboard = async () => {
               Full history →
             </Link>
           </div>
-          <span className="text-2xl font-semibold tabular-nums">
-            {latestNetWorth === null ? '—' : formatNumber(latestNetWorth)}
-            {latestNetWorth === null ? '' : ` ${currency.toUpperCase()}`}
-          </span>
+          {latestNetWorth?.value == null ? (
+            <span className="flex flex-col gap-1">
+              <LedgerTotal
+                lines={totalLines(latestNetWorth?.amount ?? '')}
+                className="text-2xl font-semibold"
+              />
+              {latestNetWorth && (
+                <span className="text-xs text-muted-foreground">
+                  no price to convert all of it
+                </span>
+              )}
+            </span>
+          ) : (
+            <span className="text-2xl font-semibold tabular-nums">
+              {formatNumber(latestNetWorth.value)} {currency.toUpperCase()}
+            </span>
+          )}
           {netWorthSeries.length > 1 ? (
             <Chart
               type="area"
