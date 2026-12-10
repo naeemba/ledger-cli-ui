@@ -10,7 +10,11 @@ import {
   SPENT_QUERY,
 } from '@/features/notebook/notebookLedger';
 import { getCashArgs } from '@/lib/commodities/assetArgs';
-import { getJournalDir } from '@/lib/journal/layout';
+import {
+  DEFAULT_MAIN,
+  getJournalDir,
+  PRICE_DB_NAME,
+} from '@/lib/journal/layout';
 import { JournalRepository } from '@/lib/journal/repository';
 import { loadNetWorthRows } from '@/lib/netWorth/load';
 import { getObjectStore, resetObjectStore } from '@/lib/storage';
@@ -94,8 +98,8 @@ describe('Dashboard on a journal whose declarations live in price-db.ledger', ()
     resetObjectStore();
     await fs.rm(getJournalDir('owner'), { recursive: true, force: true });
     const store = getObjectStore();
-    await store.put('journals/owner/main.ledger', Buffer.from(MAIN));
-    await store.put('journals/owner/price-db.ledger', Buffer.from(PRICE_DB));
+    await store.put(`journals/owner/${DEFAULT_MAIN}`, Buffer.from(MAIN));
+    await store.put(`journals/owner/${PRICE_DB_NAME}`, Buffer.from(PRICE_DB));
   });
 
   afterEach(async () => {

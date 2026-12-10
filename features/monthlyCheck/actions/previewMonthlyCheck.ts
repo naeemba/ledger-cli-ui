@@ -26,7 +26,6 @@ export async function previewMonthlyCheckAction(
   const built = buildMonthlyCheckDrafts(input);
   if (!built.ok) return built;
   // Pulls the canonical journal into the local copy ledger reads.
-  await journalRepository.getFingerprint(user.id);
   const { mainPath } = await journalRepository.ensureLayoutCached(user.id);
   const refusal = await journalConfinementRefusal(mainPath);
   if (refusal) return { ok: false, message: refusal };

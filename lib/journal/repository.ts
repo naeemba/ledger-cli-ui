@@ -48,9 +48,18 @@ const cachedPull = cache(
  * selects. Read paths only; write paths (setMainFile & co.) keep calling the
  * uncached methods so a layout change is visible within the same request.
  */
-const cachedEnsureLayout = cache(
-  (repo: JournalRepository, userId: string): Promise<JournalLayout> =>
-    repo.ensureLayout(userId)
+const cachedRead = cache(
+  async (
+    repo: JournalRepository,
+    userId: string
+  ): Promise<{ fingerprint: string; layout: JournalLayout }> => {
+    // After the pull: the layout is memoized for the whole request, and one
+    // resolved first on a cold local cache finds no price files, so every
+    // ledger run in the request would read the journal alone, with no
+    // aliases, declarations or prices.
+    const { fingerprint } = await cachedPull(userId);
+    return { fingerprint, layout: await repo.ensureLayout(userId) };
+  }
 );
 
 export type JournalLayout = {
@@ -173,21 +182,21 @@ export class JournalRepository {
    * file (see `cachedPull`). Takes the per-user lock: never call it while
    * holding `withUserLock`, the mutex is not reentrant. */
   async getFingerprint(userId: string): Promise<string> {
-    const { fingerprint } = await cachedPull(userId);
-    await cachedEnsureLayout(this, userId);
-    return fingerprint;
+    return (await cachedRead(this, userId)).fingerprint;
   }
 
-  /**
-   * Read-path ensureLayout, deduped per request via React cache(). Waits for
-   * the request's pull first: the layout is memoized for the whole request,
-   * and one resolved before the pull lands on a cold local cache finds no
-   * price files, so every ledger run in the request reads the journal alone,
-   * with no aliases, declarations or prices. Same lock rule as getFingerprint.
-   */
+  /** Read-path ensureLayout, after the pull, deduped per request via React
+   * cache(). Same lock rule as getFingerprint. */
   async ensureLayoutCached(userId: string): Promise<JournalLayout> {
-    await cachedPull(userId);
-    return cachedEnsureLayout(this, userId);
+    return (await cachedRead(this, userId)).layout;
+  }
+
+  /** getFingerprint and ensureLayoutCached in one call: outside a request,
+   * where cache() does not memoize, calling both would pull twice. */
+  readJournal(
+    userId: string
+  ): Promise<{ fingerprint: string; layout: JournalLayout }> {
+    return cachedRead(this, userId);
   }
 
   /**

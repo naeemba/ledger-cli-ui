@@ -1,7 +1,11 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { GENERATED_PRICE_DB_NAME, getJournalDir } from './layout';
+import {
+  GENERATED_PRICE_DB_NAME,
+  PRICE_DB_NAME,
+  getJournalDir,
+} from './layout';
 import { JournalRepository } from './repository';
 import { getObjectStore, resetObjectStore } from '@/lib/storage';
 import {
@@ -16,7 +20,7 @@ const rebuildPriceDbOnFirstRead = vi.hoisted(() =>
 );
 vi.mock('@/lib/prices/firstRead', () => ({ rebuildPriceDbOnFirstRead }));
 
-describe('JournalRepository.getFingerprint', () => {
+describe('JournalRepository read path (pull, then layout)', () => {
   let ctx: TestDbContext;
   let repo: JournalRepository;
 
@@ -65,34 +69,15 @@ describe('JournalRepository.getFingerprint', () => {
     expect(rebuildPriceDbOnFirstRead).toHaveBeenCalledWith('test-user');
     expect(after).not.toBe(before);
   });
-});
-
-describe('JournalRepository.ensureLayoutCached', () => {
-  let ctx: TestDbContext;
-  let repo: JournalRepository;
-
-  beforeEach(async () => {
-    ctx = await setupTestDb('repo-layout-');
-    await ctx.insertUser('test-user', 'Test', 'test@example.com');
-    repo = new JournalRepository(ctx.db);
-    resetObjectStore();
-    await fs.rm(getJournalDir('test-user'), { recursive: true, force: true });
-  });
-
-  afterEach(async () => {
-    await teardownTestDb(ctx);
-    resetObjectStore();
-    await fs.rm(getJournalDir('test-user'), { recursive: true, force: true });
-  });
 
   it("pulls first, so a cold local cache still finds the owner's price-db.ledger", async () => {
     await getObjectStore().put(
-      'journals/test-user/price-db.ledger',
+      `journals/test-user/${PRICE_DB_NAME}`,
       Buffer.from('commodity KIRT\n    alias Kirt\n')
     );
     const { userPriceDbPath } = await repo.ensureLayoutCached('test-user');
     expect(userPriceDbPath).toBe(
-      path.join(getJournalDir('test-user'), 'price-db.ledger')
+      path.join(getJournalDir('test-user'), PRICE_DB_NAME)
     );
   });
 });

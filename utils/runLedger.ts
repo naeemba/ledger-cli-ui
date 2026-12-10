@@ -41,13 +41,12 @@ const runLedger = async (
 ): Promise<string> => {
   await connection();
   const user = await requireUser();
-  // getFingerprint pulls the canonical journal into the local cache (so the
-  // ledger CLI can read it) and returns the content fingerprint for the key.
-  const fingerprint = await journalRepository.getFingerprint(user.id);
-  // Same request-scoped cached lookup getFingerprint just resolved — no second
-  // userSetting select or fs round-trip per runLedger call.
-  const { mainPath, priceDbPath, userPriceDbPath } =
-    await journalRepository.ensureLayoutCached(user.id);
+  // Pulls the canonical journal into the local cache (so the ledger CLI can
+  // read it), then resolves the layout; both are shared by the request.
+  const {
+    fingerprint,
+    layout: { mainPath, priceDbPath, userPriceDbPath },
+  } = await journalRepository.readJournal(user.id);
 
   // Same hermetic args/env the command console uses, so a page and the console
   // never report different totals for the same journal.
