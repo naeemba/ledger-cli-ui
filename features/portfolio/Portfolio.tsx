@@ -5,10 +5,12 @@ import RefreshPricesButton from './RefreshPricesButton';
 import {
   extractTotal,
   mergePortfolio,
+  portfolioArgs,
   type PortfolioRow,
 } from './parsePortfolio';
 import ExportButton from '@/components/ExportButton';
 import Help from '@/components/Help';
+import LedgerTotal from '@/components/LedgerTotal';
 import PageContainer from '@/components/PageContainer';
 import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -26,32 +28,11 @@ const Portfolio = async () => {
     getHoldingsArgs(),
   ]);
 
-  // `--flat` keeps the rollup hierarchy from interleaving sub-account totals
-  // with the leaf rows we want to display.
+  const args = portfolioArgs(holdings, defaultCurrency);
   const [nativeStdout, convertedStdout, totalStdout] = await Promise.all([
-    runLedger(['balance', ...holdings, '--flat', '--format', '%A|%T\n']),
-    runLedger([
-      'balance',
-      ...holdings,
-      '-X',
-      defaultCurrency,
-      '--flat',
-      '--format',
-      '%A|%T\n',
-    ]),
-    // Separate `--depth 1` run: collapses the subtree to one row so the grand
-    // total is read from ledger's own rollup, not guessed from the last line
-    // of the per-account dump (which is an unpriced commodity when one exists).
-    runLedger([
-      'balance',
-      ...holdings,
-      '-X',
-      defaultCurrency,
-      '--depth',
-      '1',
-      '--format',
-      '%A|%T\n',
-    ]),
+    runLedger(args.native),
+    runLedger(args.converted),
+    runLedger(args.total),
   ]);
 
   const rows: PortfolioRow[] = mergePortfolio(nativeStdout, convertedStdout);
@@ -151,11 +132,11 @@ const Portfolio = async () => {
                     </Link>
                   </td>
                   <td className="text-right whitespace-nowrap">
-                    {formatAmount(row.native, true)}
+                    <LedgerTotal lines={row.native} />
                   </td>
                   <td className="text-right whitespace-nowrap">
-                    {row.converted ? (
-                      formatAmount(row.converted, true)
+                    {row.converted.length > 0 ? (
+                      <LedgerTotal lines={row.converted} />
                     ) : (
                       <span className="text-xs text-muted-foreground">—</span>
                     )}
