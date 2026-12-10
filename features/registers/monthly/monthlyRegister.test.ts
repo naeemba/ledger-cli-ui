@@ -39,4 +39,46 @@ describe('monthly register', () => {
       { month: '2026/01/01', lines: ['60000 USD'], inBaseCurrency: true },
     ]);
   });
+
+  it('lists each month once, through a price move and on a parent account', async () => {
+    const journal = `P 2026/01/01 EUR 2 USD
+P 2026/02/15 EUR 3 USD
+P 2026/03/15 EUR 1.5 USD
+commodity AU$
+    alias AUD
+
+2026-01-01 Opening balances
+    Assets:Bank:Checking   1000 USD
+    Assets:Bank:Savings     500 EUR
+    Assets:Bank:Savings     300 AUD
+    Equity:Opening
+
+2026-02-03 Lunch
+    Expenses:Food            10 USD
+    Assets:Bank:Checking
+
+2026-03-20 Dinner
+    Expenses:Food            10 EUR
+    Assets:Bank:Savings
+`;
+    const months = await withLedgerJournal(journal, async (run) =>
+      parseMonthlyRegister(
+        await run([
+          ...monthlyRegisterArgs('Assets:Bank', 'USD'),
+          '--sort',
+          '-date',
+        ])
+      )
+    );
+    // Valued at today's rate: 500 EUR at 1.5 is 750 USD.
+    expect(months).toEqual([
+      {
+        month: '2026/01/01',
+        lines: ['300 AU$', '1750 USD'],
+        inBaseCurrency: false,
+      },
+      { month: '2026/02/01', lines: ['-10 USD'], inBaseCurrency: true },
+      { month: '2026/03/01', lines: ['-15 USD'], inBaseCurrency: true },
+    ]);
+  });
 });

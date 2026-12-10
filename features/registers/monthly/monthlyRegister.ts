@@ -1,4 +1,5 @@
 import { inBaseField } from '@/lib/balance/parse';
+import { valuedAtEndOf } from '@/lib/ledger/valuation';
 import { totalLines } from '@/utils/totalLines';
 
 /**
@@ -12,9 +13,13 @@ export type MonthlyRegisterRow = {
 };
 
 /**
- * The account's month-by-month amounts, converted to `base` by ledger. Each
- * chunk is `<date>|<in base>|%t`; the amount goes last because one in several
- * commodities spans several lines.
+ * The account's month-by-month amounts, converted to `base` by ledger at
+ * today's rates. Each chunk is `<date>|<in base>|%t`; the amount goes last
+ * because one in several commodities spans several lines. `--collapse` folds a
+ * parent's sub-accounts into one row per month, and valuing with
+ * `valuedAtEndOf` rather than `-X` keeps the `<Adjustment>` rows a price move
+ * adds out of it, so no month is listed twice (see the `reg --monthly` gotcha
+ * in LEDGER-AUDIT.md).
  */
 export const monthlyRegisterArgs = (
   account: string,
@@ -23,8 +28,8 @@ export const monthlyRegisterArgs = (
   'register',
   account,
   '-M',
-  '-X',
-  base,
+  '--collapse',
+  ...valuedAtEndOf(base),
   '--format',
   `NNN%D|${inBaseField(base, 'display_amount')}|%t\n`,
 ];

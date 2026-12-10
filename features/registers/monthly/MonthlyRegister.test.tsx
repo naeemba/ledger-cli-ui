@@ -3,10 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import MonthlyRegister from './MonthlyRegister';
 
 vi.mock('@/components/Chart', () => ({
-  default: ({ data }: { data: { month: string }[] }) => (
+  default: ({ data }: { data: { label: string }[] }) => (
     <ul>
       {data.map((point) => (
-        <li key={point.month}>{point.month}</li>
+        <li key={point.label}>{point.label}</li>
       ))}
     </ul>
   ),
@@ -37,7 +37,11 @@ describe('MonthlyRegister', () => {
     expect(out).toContain('not charted');
   });
 
-  it('charts every month in base and adds no note', () => {
-    expect(html(true)).not.toContain('not charted');
+  it('charts every month in base, shows it without its unit, and adds no note', () => {
+    const out = html(true);
+    expect(out).toContain('<li>Jan 2026</li>');
+    expect(out).toContain('<li>Feb 2026</li>');
+    expect(out).toContain('(10)</span>');
+    expect(out).not.toContain('not charted');
   });
 });

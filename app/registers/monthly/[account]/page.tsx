@@ -26,7 +26,15 @@ const Monthly = async ({
   const [existingViewNames, stdout, balance] = await Promise.all([
     savedViewService.listNames(user.id),
     runLedger(monthlyRegisterArgs(account, defaultCurrency)),
-    runLedger(['balance', account, '-X', defaultCurrency, '--format', '%T']),
+    runLedger([
+      'balance',
+      account,
+      '-X',
+      defaultCurrency,
+      '--collapse',
+      '--format',
+      '%T\n',
+    ]),
   ]);
   return (
     <PageContainer>
