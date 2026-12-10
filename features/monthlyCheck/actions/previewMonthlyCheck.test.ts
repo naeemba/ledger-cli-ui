@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_FEE_ACCOUNT } from '../monthlyCheck';
 
 let mainPath = '';
+let userPriceDbPath: string | undefined;
 
 vi.mock('@/lib/auth/require-user', () => ({
   requireUser: async () => ({ id: 'alice' }),
@@ -18,7 +19,7 @@ vi.mock('@/lib/rate-limit', () => ({
 
 vi.mock('@/lib/journal', () => ({
   journalRepository: {
-    ensureLayoutCached: async () => ({ mainPath }),
+    ensureLayoutCached: async () => ({ mainPath, userPriceDbPath }),
   },
 }));
 
@@ -51,5 +52,30 @@ describe('previewMonthlyCheckAction', () => {
     expect(result.message).toContain("Unexpected char '5'");
     expect(result.message).not.toContain('/tmp/');
     expect(result.message).not.toContain(directory);
+  });
+
+  it('refuses a price-db that includes a file outside the journal folder', async () => {
+    userPriceDbPath = path.join(directory, 'price-db.ledger');
+    await fs.writeFile(userPriceDbPath, 'include /etc/passwd\n');
+    try {
+      const { previewMonthlyCheckAction } =
+        await import('./previewMonthlyCheck');
+      const result = await previewMonthlyCheckAction({
+        date: '2026-12-31',
+        feeAccount: DEFAULT_FEE_ACCOUNT,
+        places: [
+          { account: 'Assets:Exchange', commodity: 'USD', amount: '100' },
+        ],
+      });
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.message).toMatch(/^price-db\.ledger, line 1: /);
+      expect(result.message).toContain(
+        'includes a file outside your journal folder'
+      );
+      expect(result.message).not.toContain('Ledger rejected the check');
+    } finally {
+      userPriceDbPath = undefined;
+    }
   });
 });
