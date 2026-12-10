@@ -1,9 +1,9 @@
 import 'server-only';
 import BaseCurrencyPicker from './BaseCurrencyPicker';
 import { getOptionalUser } from '@/lib/auth/require-user';
-import { env } from '@/lib/env';
 import {
   getAvailableCurrencies,
+  savedOrDefaultCurrency,
   userSettingRepository,
   withDefaultCurrency,
 } from '@/lib/settings';
@@ -20,7 +20,7 @@ const BaseCurrencyPickerSlot = async () => {
       current={base}
       available={withDefaultCurrency(
         currencies,
-        row?.baseCurrency ?? env.DEFAULT_CURRENCY
+        savedOrDefaultCurrency(row?.baseCurrency)
       )}
       savedDefault={row?.baseCurrency ?? null}
     />

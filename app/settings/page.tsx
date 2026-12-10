@@ -6,6 +6,7 @@ import { parseDashboardWidgets } from '@/lib/dashboard/widgets';
 import { env } from '@/lib/env';
 import {
   getAvailableCurrencies,
+  savedOrDefaultCurrency,
   userSettingRepository,
   withDefaultCurrency,
 } from '@/lib/settings';
@@ -26,7 +27,7 @@ const SettingsPage = async () => {
       base={base}
       currencies={withDefaultCurrency(
         currencies,
-        row?.baseCurrency ?? env.DEFAULT_CURRENCY
+        savedOrDefaultCurrency(row?.baseCurrency)
       )}
       savedDefault={row?.baseCurrency ?? null}
       envFallback={env.DEFAULT_CURRENCY}

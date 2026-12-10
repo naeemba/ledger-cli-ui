@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { parseCommodityList, withDefaultCurrency } from './parseCommodityList';
+import { parseCommodityList } from './parseCommodityList';
+import { withDefaultCurrency } from './withDefaultCurrency';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 
 // Declares AU$ (alias AUD) and KIRT (alias Kirt), and posts nothing in USD.
@@ -36,5 +37,9 @@ describe('currency picker options', () => {
 
   it('does not add a case-variant of a listed currency', async () => {
     expect(await pickerOptions('AU$', 'Kirt')).toEqual(['AU$', 'KIRT']);
+  });
+
+  it('slots the default in alphabetically, not at the end', async () => {
+    expect(await pickerOptions('AU$', 'EUR')).toEqual(['AU$', 'EUR', 'KIRT']);
   });
 });
