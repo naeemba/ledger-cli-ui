@@ -19,12 +19,17 @@ type Props = { templateId?: string };
 
 const NewTransaction = async ({ templateId }: Props) => {
   const user = await requireUser();
-  const [accounts, payees, templates] = await Promise.all([
+  const [
+    accounts,
+    payees,
+    templates,
+    { currencies },
+    defaultCurrency,
+    tabOrder,
+  ] = await Promise.all([
     getAccountSuggestions(),
     getPayeeSuggestions(),
     templateRepository.list(user.id),
-  ]);
-  const [{ currencies }, defaultCurrency, tabOrder] = await Promise.all([
     getAvailableCurrencies(),
     getEntryCurrency(),
     getEntryTabOrder(),

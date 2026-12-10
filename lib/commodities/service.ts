@@ -104,7 +104,7 @@ export class CommodityDefinitionService {
     await pull(userId).catch((error: unknown) => {
       if (error instanceof LockedError) throw error;
     });
-    return this.readRows(userId);
+    return this.readRows(await this.repo.ensureLayout(userId));
   }
 
   /**
@@ -112,11 +112,14 @@ export class CommodityDefinitionService {
    * 3.4.1 keeps no trace of `default` anywhere it reports (a bare amount stays
    * bare), so the flag is read off the blocks; a block named by an alias
    * (`commodity Kirt` when KIRT has `alias Kirt`) is the commodity ledger folds
-   * it into. Uses the request's cached pull rather than one of its own.
+   * it into. getFingerprint is the request's cached pull, so a page that also
+   * runs ledger pulls once.
    */
   async defaultSymbol(userId: string): Promise<string | null> {
     await this.repo.getFingerprint(userId);
-    const rows = await this.readRows(userId);
+    const rows = await this.readRows(
+      await this.repo.ensureLayoutCached(userId)
+    );
     const marked = rows.find((row) => row.isDefault);
     if (!marked) return null;
     return (
@@ -125,23 +128,23 @@ export class CommodityDefinitionService {
     );
   }
 
-  private async readRows(userId: string): Promise<CommodityRow[]> {
-    const layout = await this.repo.ensureLayout(userId);
-    const rows: CommodityRow[] = [];
+  private async readRows(layout: { dir: string }): Promise<CommodityRow[]> {
     const entries = await fs.readdir(layout.dir).catch(() => [] as string[]);
-    for (const name of entries) {
-      if (!isListedFile(name)) continue;
-      const text = await this.repo
-        .readFile(path.join(layout.dir, name))
-        .catch(() => '');
-      for (const block of parseCommodityBlocks(text)) {
-        rows.push({
-          ...block,
-          file: name,
-          editable: name === DEFINITIONS_NAME,
-        });
-      }
-    }
+    const files = await Promise.all(
+      entries.filter(isListedFile).map(async (name) => ({
+        name,
+        text: await this.repo
+          .readFile(path.join(layout.dir, name))
+          .catch(() => ''),
+      }))
+    );
+    const rows: CommodityRow[] = files.flatMap(({ name, text }) =>
+      parseCommodityBlocks(text).map((block) => ({
+        ...block,
+        file: name,
+        editable: name === DEFINITIONS_NAME,
+      }))
+    );
     return rows.sort((a, b) => a.symbol.localeCompare(b.symbol));
   }
 
