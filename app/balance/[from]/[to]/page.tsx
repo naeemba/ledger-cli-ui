@@ -1,9 +1,8 @@
-import Chart from '@/components/Chart';
 import DateFilter from '@/components/DateFilter';
 import ExportButton from '@/components/ExportButton';
 import Help from '@/components/Help';
 import PageContainer from '@/components/PageContainer';
-import { Card, CardContent } from '@/components/ui/card';
+import PeriodicBalanceChart from '@/features/balance/PeriodicBalanceChart';
 import PeriodicBalanceTable from '@/features/balance/PeriodicBalanceTable';
 import PeriodicBalanceTotal from '@/features/balance/PeriodicBalanceTotal';
 import SaveViewButton from '@/features/savedViews/SaveViewButton';
@@ -14,7 +13,6 @@ import {
 } from '@/lib/balance/parsePeriodic';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency } from '@/lib/settings';
-import { parseAmountParts } from '@/utils/amountParts';
 import { parseISODate, toISODate } from '@/utils/date';
 import formatDate, { Format } from '@/utils/formatDate';
 import runLedger from '@/utils/runLedger';
@@ -35,7 +33,6 @@ const PeriodBalance = async ({
     periodicBalanceArgs(defaultCurrency, toISODate(from), toISODate(to))
   );
   const { rows: results, total } = parsePeriodicBalance(stdout);
-  const charted = results.filter((row) => row.inBaseCurrency);
 
   return (
     <PageContainer>
@@ -84,29 +81,7 @@ const PeriodBalance = async ({
 
       <PeriodicBalanceTable rows={results} currency={defaultCurrency} />
 
-      {charted.length > 0 && (
-        <Card>
-          <CardContent>
-            <Chart
-              type="bar"
-              data={charted.map((row) => ({
-                account: row.account,
-                spend: parseAmountParts(row.amount).signed,
-              }))}
-              xKey="account"
-              series={[
-                {
-                  key: 'spend',
-                  label: `Spend (${defaultCurrency.toUpperCase()})`,
-                  color: 'var(--chart-1)',
-                },
-              ]}
-              showLegend={false}
-              height={320}
-            />
-          </CardContent>
-        </Card>
-      )}
+      <PeriodicBalanceChart rows={results} currency={defaultCurrency} />
     </PageContainer>
   );
 };
