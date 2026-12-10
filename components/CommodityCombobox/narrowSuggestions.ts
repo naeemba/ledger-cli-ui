@@ -1,4 +1,4 @@
-import { symbolMatches } from '@/features/currencies/actions/symbolMatches';
+import { commodityMatches } from '@/features/currencies/actions/symbolMatches';
 import type { CommoditySuggestion } from '@/features/currencies/actions/types';
 
 /** The search's answer and the text it answered. */
@@ -13,7 +13,7 @@ export const narrowSuggestions = (
   journal: CommoditySuggestion[],
   query: string
 ): CommoditySuggestion[] =>
-  journal.filter(({ symbol }) => symbolMatches(symbol, query));
+  journal.filter((suggestion) => commodityMatches(suggestion, query));
 
 /**
  * The rows the picker lists: the search's answer once it is for this text,
@@ -31,13 +31,16 @@ export const rowsToShow = (
     : narrowSuggestions(journal, trimmed);
 };
 
-/** Whether one of `suggestions` is what is typed, whatever its case. */
+/** Whether one of `suggestions` is what is typed, by its name or an alias,
+ * whatever its case. */
 export const hasSymbol = (
   suggestions: CommoditySuggestion[],
   query: string
 ): boolean => {
   const needle = query.trim().toUpperCase();
-  return suggestions.some(({ symbol }) => symbol.toUpperCase() === needle);
+  return suggestions.some(({ symbol, aliases = [] }) =>
+    [symbol, ...aliases].some((name) => name.toUpperCase() === needle)
+  );
 };
 
 /**

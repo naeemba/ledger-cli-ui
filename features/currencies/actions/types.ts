@@ -6,6 +6,8 @@ export type CommoditySuggestion = {
   providerId: string | null;
   label: string;
   detail: string | null;
+  /** Other names the journal declares for a journal commodity (`AUD` for `AU$`). */
+  aliases?: string[];
 };
 
 export type MappingRow = {

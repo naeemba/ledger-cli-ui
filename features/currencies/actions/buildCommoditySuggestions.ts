@@ -1,4 +1,4 @@
-import { symbolMatches } from './symbolMatches';
+import { commodityMatches } from './symbolMatches';
 import type { CommoditySuggestion } from './types';
 import { classifyCommodity } from '@/lib/prices/classify';
 import type { CoinSearchHit } from '@/lib/prices/coingecko/coinCache';
@@ -10,6 +10,8 @@ export type BuildSuggestionsParams = {
   query: string;
   /** Commodity symbols already present in the user's journal. */
   journal: string[];
+  /** Each journal commodity's aliases, keyed by the commodity. */
+  aliases?: Record<string, string[]>;
   /** Existing user mappings keyed by symbol — preserves a hand-set kind. */
   mappings: Map<string, JournalMapping>;
   /** Uppercased ticker → CoinGecko id, for classifying unmapped journal symbols. */
@@ -32,6 +34,7 @@ export type BuildSuggestionsParams = {
 export const buildCommoditySuggestions = ({
   query,
   journal,
+  aliases: aliasesOf = {},
   mappings,
   coinMap,
   fiatCodes,
@@ -44,11 +47,14 @@ export const buildCommoditySuggestions = ({
 
   // Journal commodities first. An existing user mapping wins over auto-classify
   // so selecting one never clobbers a hand-set kind.
+  // An alias is the journal's own currency too: typing `AUD` finds `AU$`, and
+  // no fiat `AUD` or "Use AUD" row is offered beside it.
   for (const symbol of journal) {
     const key = symbol.toUpperCase();
-    if (!symbolMatches(symbol, trimmed)) continue;
+    const aliases = aliasesOf[symbol] ?? [];
+    if (!commodityMatches({ symbol, aliases }, trimmed)) continue;
     if (seen.has(key)) continue;
-    seen.add(key);
+    for (const name of [symbol, ...aliases]) seen.add(name.toUpperCase());
     const mapping = mappings.get(symbol);
     const classified = mapping
       ? {
@@ -61,7 +67,10 @@ export const buildCommoditySuggestions = ({
       kind: classified.kind,
       providerId: classified.providerId,
       label: symbol,
-      detail: 'in your journal',
+      detail: aliases.length
+        ? `in your journal, also ${aliases.join(', ')}`
+        : 'in your journal',
+      ...(aliases.length ? { aliases } : {}),
     });
   }
 

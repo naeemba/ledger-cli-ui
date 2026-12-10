@@ -44,6 +44,7 @@ export async function searchCommoditiesAction(
     query,
     journal: context.journal,
     mappings: context.mappings,
+    aliases: context.aliases,
     coinMap,
     fiatCodes: SUPPORTED_FIAT,
     coinHits,

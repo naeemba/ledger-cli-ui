@@ -9,6 +9,7 @@ import {
 import { buildCommoditySuggestions } from '@/features/currencies/actions/buildCommoditySuggestions';
 import { symbolMatches } from '@/features/currencies/actions/symbolMatches';
 import type { CommoditySuggestion } from '@/features/currencies/actions/types';
+import { aliasesByCommodity, parseAliasMap } from '@/lib/prices/definitions';
 import { parseCommodityList } from '@/lib/settings/parseCommodityList';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 import { SEVERAL_COMMODITIES_JOURNAL } from '@/lib/test-utils/severalCommoditiesJournal';
@@ -94,18 +95,30 @@ describe('offersFreeText', () => {
     );
     // ledger folds the alias into the commodity it names. Without the alias
     // it lists `Kirt` beside `KIRT`.
-    expect(stdout.trim().split('\n')).toEqual(['BTC', 'EUR', 'KIRT', 'USD']);
+    expect(stdout.trim().split('\n')).toEqual([
+      'AU$',
+      'BTC',
+      'EUR',
+      'KIRT',
+      'USD',
+    ]);
     // What the picker holds once it has opened: the journal's own rows.
     const rows = buildCommoditySuggestions({
       query: '',
       journal: parseCommodityList(stdout, 'USD'),
+      aliases: aliasesByCommodity(parseAliasMap(SEVERAL_COMMODITIES_JOURNAL)),
       mappings: new Map(),
       coinMap: new Map(),
       fiatCodes: [],
       coinHits: [],
     });
 
-    expect(symbols(rows)).toEqual(['USD', 'BTC', 'EUR', 'KIRT']);
+    expect(symbols(rows)).toEqual(['USD', 'AU$', 'BTC', 'EUR', 'KIRT']);
+    // AU$ is found by the alias the owner types, and AUD is not new.
+    for (const typed of ['aud', 'AUD', 'au$']) {
+      expect(offersFreeText(rows, typed)).toBe(false);
+      expect(symbols(narrowSuggestions(rows, typed))).toEqual(['AU$']);
+    }
     for (const typed of ['kirt', 'Kirt', 'KIRT']) {
       expect(offersFreeText(rows, typed)).toBe(false);
       expect(symbols(narrowSuggestions(rows, typed))).toEqual(['KIRT']);
