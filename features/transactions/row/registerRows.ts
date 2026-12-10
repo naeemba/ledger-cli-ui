@@ -19,13 +19,13 @@ export const registerFormat = (leadingFields: string[]): string =>
 
 // Row separator `RECORD_SEPARATOR`; fields joined by `FIELD_SEPARATOR`. `%T` (total) may
 // span multiple commodities (embedded newlines, no field sep); `%(note)` is
-// taken as the rejoined remainder after the four fixed leading fields.
+// taken as the rejoined remainder after its four leading fields.
 export const REGISTER_FORMAT = registerFormat(['%D', '%P', '%t', '%T']);
 
 export type RegisterRow = {
   /** Trimmed leading fixed fields, positional per surface. */
   cols: string[];
-  /** Uid extracted from the note (the rejoined remainder after `cols[3]`). */
+  /** Uid extracted from the note (the rejoined remainder after the leading fields). */
   uid?: string;
 };
 

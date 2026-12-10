@@ -20,10 +20,10 @@ const LEADING_FIELDS = ['%D', '%P', '%A', '%t', '%(commodity(scrub(amount)))'];
 
 /**
  * The register behind the reconcile page and its export: uncleared postings,
- * oldest first (`--sort date`; run it with `sortByDate: false` so runLedger's
- * `--sort -date` does not fight it). No `-X`: a posting is ticked off against
- * a statement or a wallet in the commodity it was entered in, and converting
- * it makes the figure move with the price and adds `<Adjustment>` rows.
+ * oldest first (`--sort date`), run by `loadReconcileRows`. No `-X`: a posting
+ * is ticked off against a statement or a wallet in the commodity it was entered
+ * in, and converting it makes the figure move with the price and adds
+ * `<Adjustment>` rows.
  */
 export const RECONCILE_REGISTER_ARGS = [
   'reg',

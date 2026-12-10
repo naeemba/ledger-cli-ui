@@ -1,18 +1,13 @@
-import { parseReconcileRows, RECONCILE_REGISTER_ARGS } from './Reconcile.utils';
+import { loadReconcileRows } from './loadReconcileRows';
 import ExportButton from '@/components/ExportButton';
 import Help from '@/components/Help';
 import PageContainer from '@/components/PageContainer';
 import TransactionRow from '@/features/transactions/row/TransactionRow';
-import runLedger from '@/utils/runLedger';
 
 const STALE_DAYS = 30;
 
 const Reconcile = async () => {
-  const stdout = await runLedger(RECONCILE_REGISTER_ARGS, {
-    sortByDate: false,
-  });
-
-  const rows = parseReconcileRows(stdout);
+  const rows = await loadReconcileRows();
 
   const stale = rows.filter((r) => r.days > STALE_DAYS).length;
 

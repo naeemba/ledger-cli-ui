@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { parseReconcileRows, RECONCILE_REGISTER_ARGS } from './Reconcile.utils';
 import {
   FIELD_SEPARATOR,
+  isPseudoPayee,
   RECORD_SEPARATOR,
 } from '@/features/transactions/row/registerRows';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
@@ -130,6 +131,6 @@ ${SEVERAL_COMMODITIES_JOURNAL}`;
     );
     expect(lunch).toMatchObject({ amount: '5 KIRT', commodity: 'KIRT' });
     expect(rows.map((r) => r.commodity)).toContain('AU$');
-    expect(rows.every((r) => !r.payee.startsWith('<'))).toBe(true);
+    expect(rows.some((r) => isPseudoPayee(r.payee))).toBe(false);
   });
 });
