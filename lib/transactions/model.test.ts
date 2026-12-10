@@ -282,6 +282,24 @@ describe('Transaction.accountsSummary', () => {
     ).toBe('Blubank → Restaurant');
   });
 
+  it('keeps distinct accounts that share a leaf name', () => {
+    expect(
+      summary([
+        {
+          account: 'Assets:Bank:Blubank:Checking',
+          amount: '-60',
+          currency: 'USD',
+        },
+        {
+          account: 'Assets:Bank:Melli:Checking',
+          amount: '-40',
+          currency: 'USD',
+        },
+        { account: 'Expenses:Restaurant', amount: '100', currency: 'USD' },
+      ])
+    ).toBe('Checking, Checking → Restaurant');
+  });
+
   it('falls back to a plain list when there is no clear two sides', () => {
     expect(
       summary([{ account: 'Equity:Opening', amount: '0', currency: 'USD' }])
