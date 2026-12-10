@@ -83,6 +83,23 @@ commodity Kirt
     expect(await service.defaultSymbol(USER)).toBe('USD');
   });
 
+  it('is the one marked in price-db.ledger when the Commodities page sets none', async () => {
+    await fs.writeFile(
+      path.join(dir, DEFINITIONS_NAME),
+      'commodity USD\n',
+      'utf-8'
+    );
+    await fs.writeFile(
+      path.join(dir, 'price-db.ledger'),
+      'commodity KIRT\n    default\n\nP 2026-01-01 USD 100000 KIRT\n',
+      'utf-8'
+    );
+    await journal(
+      '2026-01-02 Lunch\n    Expenses:Food    5 KIRT\n    Assets:Bank\n'
+    );
+    expect(await service.defaultSymbol(USER)).toBe('KIRT');
+  });
+
   it('moves to the one set on the Commodities page off an opaque block', async () => {
     const definitions = path.join(dir, DEFINITIONS_NAME);
     // The comment line makes the KIRT block opaque.
