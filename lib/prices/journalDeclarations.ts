@@ -32,8 +32,9 @@ export type CommodityDeclarations = {
 };
 
 /**
- * Alias→canonical-commodity map, and the commodity marked `default`, for the whole journal (empty when it declares
- * none). ledger honors `commodity`/`alias` blocks wherever they appear — a
+ * Alias→canonical-commodity map (empty when the journal declares none) and the
+ * commodity marked `default` (null when none is), for the whole journal.
+ * ledger honors `commodity`/`alias` blocks wherever they appear — a
  * common layout declares `commodity $` / `alias USD` directly in the main
  * journal, never in `definitions.ledger` — so consulting only the relocated
  * definitions file would miss them and let a generated `P … USD` collide with

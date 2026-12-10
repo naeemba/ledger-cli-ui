@@ -36,7 +36,6 @@ P 2026-01-01 "Sekke 2" 300 USD
 `;
 
 const context = (overrides: Partial<CashContext> = {}): CashContext => ({
-  base: 'USD',
   journalDefault: 'KIRT',
   aliasMap: parseAliasMap(JOURNAL),
   kinds: new Map(),
@@ -80,10 +79,8 @@ describe('portfolio holdings', () => {
     expect(total).toBe('100950 USD');
   });
 
-  it('counts a non-fiat base currency as cash', async () => {
-    const { rows } = await portfolio(
-      context({ base: 'Kirt', journalDefault: null })
-    );
+  it('counts the journal default as cash by any of its aliases', async () => {
+    const { rows } = await portfolio(context({ journalDefault: 'Kirt' }));
     expect(rows.map((row) => row.account)).not.toContain('Assets:Bank');
   });
 
@@ -100,7 +97,7 @@ describe('portfolio holdings', () => {
 describe('isCashCommodity', () => {
   it('reads an aliased fiat by its alias', () => {
     expect(isCashCommodity('AU$', context())).toBe(true);
-    expect(isCashCommodity('AU$', context({ base: 'AUD' }))).toBe(true);
+    expect(isCashCommodity('AUD', context())).toBe(true);
   });
 
   it('lets a saved mapping override the ISO list', () => {
@@ -118,7 +115,11 @@ describe('isCashCommodity', () => {
     ).toBe(false);
   });
 
-  it('reads the base by its symbol', () => {
-    expect(isCashCommodity('$', context({ base: 'USD' }))).toBe(true);
+  it('reads a fiat by its symbol', () => {
+    expect(isCashCommodity('$', context())).toBe(true);
+  });
+
+  it('does not count a crypto as cash', () => {
+    expect(isCashCommodity('BTC', context())).toBe(false);
   });
 });

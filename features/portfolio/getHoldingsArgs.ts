@@ -5,7 +5,6 @@ import { requireUser } from '@/lib/auth/require-user';
 import { journalRepository } from '@/lib/journal';
 import { commodityMappingRepository } from '@/lib/prices';
 import { readCommodityDeclarations } from '@/lib/prices/journalDeclarations';
-import { getBaseCurrency } from '@/lib/settings';
 import runLedger from '@/utils/runLedger';
 
 /**
@@ -15,11 +14,10 @@ import runLedger from '@/utils/runLedger';
  */
 export const getHoldingsArgs = cache(async (): Promise<string[]> => {
   const user = await requireUser();
-  const [commodities, base, declarations, kinds] = await Promise.all([
+  const [commodities, declarations, kinds] = await Promise.all([
     // Same args as getAvailableCurrencies, so the two share a cached run;
     // its parsed list is not reused because it folds case-variants of the base.
     runLedger(['commodities']),
-    getBaseCurrency(),
     journalRepository
       .ensureLayoutCached(user.id)
       .then((layout) => readCommodityDeclarations(journalRepository, layout))
@@ -31,6 +29,6 @@ export const getHoldingsArgs = cache(async (): Promise<string[]> => {
   ]);
   return holdingsArgs(
     commodities.split('\n').filter((line) => line.trim()),
-    { base, ...declarations, kinds }
+    { ...declarations, kinds }
   );
 });
