@@ -1,8 +1,11 @@
 'use client';
 
 import type { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
-import { useCallback, useRef, useState } from 'react';
-import { shouldAskBeforeClosing } from './shouldAskBeforeClosing';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  onlyClosesPicker,
+  shouldAskBeforeClosing,
+} from './shouldAskBeforeClosing';
 import ConfirmDialog from '@/components/ConfirmDialog';
 
 type DiscardPrompt = { title: string; description: string };
@@ -27,6 +30,17 @@ export function useDiscardGuard(
     dirty.current = next;
   }, []);
   const [confirming, setConfirming] = useState(false);
+  // Whether a picker's popup (components/ui/popover) was open when the
+  // current press began: by the click that dismisses, it has already closed.
+  const pickerOpenAtPress = useRef(false);
+  useEffect(() => {
+    const notePicker = () => {
+      pickerOpenAtPress.current =
+        document.querySelector('[data-slot="popover-content"]') !== null;
+    };
+    document.addEventListener('pointerdown', notePicker, true);
+    return () => document.removeEventListener('pointerdown', notePicker, true);
+  }, []);
 
   const close = () => {
     dirty.current = false;
@@ -39,7 +53,9 @@ export function useDiscardGuard(
     details: DialogPrimitive.Root.ChangeEventDetails
   ) => {
     if (next) return;
-    if (shouldAskBeforeClosing(dirty.current, details.reason)) {
+    if (onlyClosesPicker(details.reason, pickerOpenAtPress.current)) {
+      details.cancel();
+    } else if (shouldAskBeforeClosing(dirty.current, details.reason)) {
       details.cancel();
       setConfirming(true);
     } else close();
