@@ -1,13 +1,12 @@
+import NetWorthClose from './NetWorthClose';
 import Chart from '@/components/Chart';
 import ExportButton from '@/components/ExportButton';
 import Help from '@/components/Help';
-import LedgerTotal from '@/components/LedgerTotal';
 import PageContainer from '@/components/PageContainer';
 import { Card, CardContent } from '@/components/ui/card';
 import { loadNetWorthRows } from '@/lib/netWorth/load';
 import { getBaseCurrency } from '@/lib/settings';
 import formatDate, { Format } from '@/utils/formatDate';
-import { totalLines } from '@/utils/totalLines';
 
 const MONTHS_BACK = 36;
 
@@ -17,8 +16,7 @@ const NetWorth = async () => {
   const rows = (await loadNetWorthRows(currency)).slice(-MONTHS_BACK);
   const labels = rows.map((r) => formatDate(r.date, Format.SHORT_MONTH_YEAR));
   const data = rows.map((r) => r.value);
-  const latest = rows.at(-1);
-  const unconverted = rows.some((row) => !row.inBaseCurrency);
+  const unconverted = rows.some((row) => row.value === null);
 
   return (
     <PageContainer>
@@ -42,15 +40,10 @@ const NetWorth = async () => {
           <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
             Current
           </div>
-          <LedgerTotal
-            lines={totalLines(latest?.amount ?? '')}
+          <NetWorthClose
+            row={rows.at(-1)}
             className="text-2xl font-semibold tracking-tight"
           />
-          {latest?.inBaseCurrency === false && (
-            <div className="text-xs text-muted-foreground">
-              no price to convert all of it
-            </div>
-          )}
         </div>
       </div>
 

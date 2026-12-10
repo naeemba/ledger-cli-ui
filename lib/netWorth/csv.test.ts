@@ -14,13 +14,11 @@ describe('netWorthRowsToCsv', () => {
             date: '2024/01/01',
             value: 12000,
             amount: '',
-            inBaseCurrency: true,
           },
           {
             date: '2024/02/01',
             value: 12500,
             amount: '',
-            inBaseCurrency: true,
           },
         ],
         'USD'
@@ -38,7 +36,6 @@ describe('netWorthRowsToCsv', () => {
             date: '2026/11/01',
             value: null,
             amount: '3 AAA\n302000 KIRT',
-            inBaseCurrency: false,
           },
         ],
         'KIRT'

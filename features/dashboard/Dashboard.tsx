@@ -21,6 +21,7 @@ import { Card as ShadcnCard } from '@/components/ui/card';
 import BudgetsWidget from '@/features/budgets/BudgetsWidget';
 import { getBudgetReport } from '@/features/budgets/report';
 import { getCashFlow } from '@/features/monthlyComparison/MonthlyComparison.utils';
+import NetWorthClose from '@/features/netWorth/NetWorthClose';
 import {
   FEES_QUERY,
   SPENT_QUERY,
@@ -132,7 +133,7 @@ const Dashboard = async () => {
         row.date.getFullYear() === lastMonth.getFullYear() &&
         row.date.getMonth() === lastMonth.getMonth()
     ) ?? null;
-  const latestNetWorth = netWorthSeries.at(-1) ?? null;
+  const latestNetWorth = netWorthSeries.at(-1);
 
   // One line per commodity ledger could not convert, as the Notebook shows.
   const currentMonthSpent = totalLines(currentMonthSpentRaw);
@@ -204,17 +205,10 @@ const Dashboard = async () => {
             </Link>
           </div>
           {latestNetWorth?.value == null ? (
-            <span className="flex flex-col gap-1">
-              <LedgerTotal
-                lines={totalLines(latestNetWorth?.amount ?? '')}
-                className="text-2xl font-semibold"
-              />
-              {latestNetWorth && (
-                <span className="text-xs text-muted-foreground">
-                  no price to convert all of it
-                </span>
-              )}
-            </span>
+            <NetWorthClose
+              row={latestNetWorth}
+              className="text-2xl font-semibold"
+            />
           ) : (
             <span className="text-2xl font-semibold tabular-nums">
               {formatNumber(latestNetWorth.value)} {currency.toUpperCase()}

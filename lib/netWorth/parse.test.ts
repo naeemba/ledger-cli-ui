@@ -12,10 +12,10 @@ describe('parseNetWorthRows', () => {
     const stdout =
       'NNN2024/01/01|true|$100\nNNN2024/01/01|true|$120\nNNN2024/03/01|true|$150\n';
     expect(parseNetWorthRows(stdout, new Date(2024, 3, 15))).toEqual([
-      { date: '2024/01/01', value: 120, amount: '$120', inBaseCurrency: true },
-      { date: '2024/02/01', value: 120, amount: '$120', inBaseCurrency: true },
-      { date: '2024/03/01', value: 150, amount: '$150', inBaseCurrency: true },
-      { date: '2024/04/01', value: 150, amount: '$150', inBaseCurrency: true },
+      { date: '2024/01/01', value: 120, amount: '$120' },
+      { date: '2024/02/01', value: 120, amount: '$120' },
+      { date: '2024/03/01', value: 150, amount: '$150' },
+      { date: '2024/04/01', value: 150, amount: '$150' },
     ]);
   });
 
@@ -26,19 +26,16 @@ describe('parseNetWorthRows', () => {
         date: '2024/11/01',
         value: 12000,
         amount: 'USD 12,000.00',
-        inBaseCurrency: true,
       },
       {
         date: '2024/12/01',
         value: 12000,
         amount: 'USD 12,000.00',
-        inBaseCurrency: true,
       },
       {
         date: '2025/01/01',
         value: 12000,
         amount: 'USD 12,000.00',
-        inBaseCurrency: true,
       },
     ]);
   });
@@ -75,11 +72,11 @@ P 2024/05/02 KIRT $5
       run(netWorthRegisterArguments('$', new Date(2024, 4, 31)))
     );
     expect(parseNetWorthRows(stdout, new Date(2024, 4, 31))).toEqual([
-      { date: '2024/01/01', value: 250, amount: '$250', inBaseCurrency: true },
-      { date: '2024/02/01', value: 330, amount: '$330', inBaseCurrency: true },
-      { date: '2024/03/01', value: 330, amount: '$330', inBaseCurrency: true },
-      { date: '2024/04/01', value: 330, amount: '$330', inBaseCurrency: true },
-      { date: '2024/05/01', value: 550, amount: '$550', inBaseCurrency: true },
+      { date: '2024/01/01', value: 250, amount: '$250' },
+      { date: '2024/02/01', value: 330, amount: '$330' },
+      { date: '2024/03/01', value: 330, amount: '$330' },
+      { date: '2024/04/01', value: 330, amount: '$330' },
+      { date: '2024/05/01', value: 550, amount: '$550' },
     ]);
   });
 
@@ -179,16 +176,10 @@ P 2026/01/01 AU$ 1000 KIRT
       { 'price-db.ledger': priceDb }
     );
     const rows = parseNetWorthRows(stdout, today);
-    expect(
-      rows.map(({ date, value, inBaseCurrency }) => [
-        date,
-        value,
-        inBaseCurrency,
-      ])
-    ).toEqual([
-      ['2026/10/01', 302000, true],
-      ['2026/11/01', null, false],
-      ['2026/12/01', null, false],
+    expect(rows.map(({ date, value }) => [date, value])).toEqual([
+      ['2026/10/01', 302000],
+      ['2026/11/01', null],
+      ['2026/12/01', null],
     ]);
     expect(totalLines(rows.at(-1)?.amount ?? '')).toEqual([
       '3 AAA',

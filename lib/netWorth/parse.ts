@@ -5,15 +5,14 @@ import parseAmountColumn from '@/utils/parseAmountColumn';
 /**
  * `date` is the month as `YYYY/MM/01` (parsed as local time by `new Date`);
  * `amount` is ledger's rendered closing total, one line per commodity it
- * could not convert. `inBaseCurrency` is ledger's verdict that the close is
- * wholly in the base currency; `value` is its number then, and null
- * otherwise, since a close with an unpriced commodity is no one number.
+ * could not convert. `value` is its number when ledger found the close
+ * wholly in the base currency, and null otherwise, since a close holding a
+ * commodity with no price is no one number.
  */
 export type NetWorthRow = {
   date: string;
   value: number | null;
   amount: string;
-  inBaseCurrency: boolean;
 };
 
 const monthOf = (day: Date): string =>
@@ -84,7 +83,7 @@ export const parseNetWorthRows = (
     rows.push({
       date,
       value: close.inBaseCurrency ? parseAmountColumn(close.amount) : null,
-      ...close,
+      amount: close.amount,
     });
   }
   return rows;
