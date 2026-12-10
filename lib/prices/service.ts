@@ -32,6 +32,7 @@ import { withPriceLock } from './lock';
 import type { ManualPriceRepository } from './manualRepository';
 import { buildPricedAt, type ManualPriceDraft } from './manualSchema';
 import type { CommodityMappingRepository } from './mappingRepository';
+import { pricingSymbol } from './pricingSymbol';
 import {
   fetchPricesUsd,
   PIVOT_SYMBOL,
@@ -167,14 +168,13 @@ export class PriceService {
     const userSymbols = new Set(
       await this.pricedSymbols(userId, displayCurrency)
     );
-    // Match on the canonical symbol: a stored alias-symbol row still belongs to
-    // a journal that only ever names the canonical commodity. Normalize the
-    // canonical name before the membership test — `userSymbols` is upper-cased
-    // (pricedSymbols), while canonical() preserves the journal's
-    // raw case, so a lower/mixed-case declaration (`commodity Bitcoin` / `alias
-    // BTC`) would otherwise never match and drop the row silently.
+    // Match on the symbol the commodity is priced under (pricingSymbol): a
+    // stored alias-symbol row still belongs to a journal that only ever names
+    // the canonical commodity, a lower/mixed-case declaration (`commodity
+    // Bitcoin` / `alias BTC`) must match the upper-cased `userSymbols`, and a
+    // `USDT → AUD` leg belongs to `commodity AU$` / `alias AUD`.
     const canonicalSymbolOf = (symbol: string): string | null =>
-      normalizeCommoditySymbol(canonical(symbol));
+      pricingSymbol(symbol, aliasMap);
     const fetched = all.filter((r) => {
       const canonicalSymbol = canonicalSymbolOf(r.symbol);
       return canonicalSymbol !== null && userSymbols.has(canonicalSymbol);
@@ -645,12 +645,13 @@ export class PriceService {
     } catch {
       return [];
     }
-    const out = new Set<string>();
-    for (const line of stdout.split('\n')) {
-      const sym = normalizeCommoditySymbol(line);
-      if (sym) out.add(sym);
-    }
-    return Array.from(out);
+    // `commodity AU$` / `alias AUD` is held as AU$ and priced as AUD.
+    const layout = await this.deps.journalRepo.ensureLayout(userId);
+    const aliasMap = await readCommodityAliasMap(this.deps.journalRepo, layout);
+    const symbols = stdout
+      .split('\n')
+      .map((line) => pricingSymbol(line, aliasMap));
+    return [...new Set(symbols.filter((symbol) => symbol !== null))];
   }
 
   /** Latest known price for every held commodity, with provenance and staleness. */
