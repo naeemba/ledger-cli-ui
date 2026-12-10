@@ -61,9 +61,17 @@ const build = (places: CheckedPlace[]) => {
   return built;
 };
 
-const previewOf = (mainPath: string, places: CheckedPlace[]) => {
+const previewOf = (
+  mainPath: string,
+  places: CheckedPlace[],
+  userPriceDbPath: string | null = null
+) => {
   const { drafts, targetAccounts } = build(places);
-  return previewMonthlyCheck(mainPath, drafts, targetAccounts);
+  return previewMonthlyCheck(
+    { mainPath, userPriceDbPath },
+    drafts,
+    targetAccounts
+  );
 };
 
 const REHEARSAL_PLACES = [
@@ -215,6 +223,40 @@ describe('monthly check against the real ledger', () => {
       ...alone.gains,
       'Savings has 4 USD more than your books. Probably an income or conversion you have not entered yet.',
     ]);
+  });
+
+  // The owner declares AUD an alias of AU$ in price-db.ledger, so the page
+  // lists the bank's AUD as AU$ and the check assigns `= 290 AU$`. Read
+  // without that file, the AU$ would be a commodity of its own: 290 AU$
+  // more than the books, and the AUD left standing.
+  it('reads the owner price-db, so an aliased commodity is the same one', async () => {
+    const priceDbPath = path.join(directory, 'price-db.ledger');
+    const aliasedPath = path.join(directory, 'aliased.ledger');
+    await fs.writeFile(
+      priceDbPath,
+      ['commodity AU$', '    alias AUD', 'P 2026-01-01 AU$ 0.5 USD', ''].join(
+        '\n'
+      )
+    );
+    await fs.writeFile(
+      aliasedPath,
+      [
+        '2026/01/01 Opening',
+        '    Assets:Bank                      300 AUD',
+        '    Assets:Bank                      10 USD',
+        '    Equity:Opening',
+        '',
+      ].join('\n')
+    );
+    const preview = await previewOf(
+      aliasedPath,
+      [place('Assets:Bank', 'AU$', '290')],
+      priceDbPath
+    );
+    expect(preview.booked).toEqual([
+      { account: DEFAULT_FEE_ACCOUNT, quantity: '10', commodity: 'AU$' },
+    ]);
+    expect(preview.gains).toEqual([]);
   });
 });
 

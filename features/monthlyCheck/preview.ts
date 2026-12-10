@@ -5,6 +5,7 @@ import {
   summarizePreview,
   type MonthlyCheckPreview,
 } from './monthlyCheck';
+import type { JournalLayout } from '@/lib/journal/repository';
 import {
   formatTransaction,
   type TransactionDraft,
@@ -19,10 +20,16 @@ import { withLedgerJournal } from '@/utils/withLedgerJournal';
  *
  * The journal must be read through an `include`, not a second `--file`: ledger
  * starts each `--file` from empty balances, so assignments would be computed
- * against zero.
+ * against zero. The owner's `price-db.ledger` is included first, as every
+ * other run reads it: its aliases name the commodities the page lists, and
+ * without them `= 290 AU$` would assign a commodity apart from the account's
+ * `AUD` and report the whole 290 as a gain.
  */
 export const previewMonthlyCheck = async (
-  mainPath: string,
+  {
+    mainPath,
+    userPriceDbPath,
+  }: Pick<JournalLayout, 'mainPath' | 'userPriceDbPath'>,
   drafts: TransactionDraft[],
   targetAccounts: string[]
 ): Promise<MonthlyCheckPreview> => {
@@ -31,8 +38,9 @@ export const previewMonthlyCheck = async (
       formatTransaction({ ...draft, note: `${PREVIEW_TAG}: ${index}` })
     )
     .join('\n\n');
+  const priceDbInclude = userPriceDbPath ? `include ${userPriceDbPath}\n` : '';
   const stdout = await withLedgerJournal(
-    `include ${mainPath}\n\n${candidates}\n`,
+    `${priceDbInclude}include ${mainPath}\n\n${candidates}\n`,
     (run) => run(PREVIEW_ARGS)
   );
   return summarizePreview(stdout, targetAccounts);
