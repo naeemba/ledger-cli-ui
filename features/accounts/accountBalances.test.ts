@@ -75,6 +75,16 @@ describe('loadAccountBalances', () => {
     ]);
   });
 
+  it('counts a zero balance as in the base currency', async () => {
+    const rows = await withLedgerJournal(JOURNAL, (run) =>
+      loadAccountBalances(run, '$')
+    );
+    expect(rows.find((row) => row.account === 'Expenses:Net')).toMatchObject({
+      amount: '0',
+      inBaseCurrency: true,
+    });
+  });
+
   it('gives a folded parent whose total is zero its 0', async () => {
     const byAccount = await balances(`2026/01/03 x
     Liabilities:Card:Visa:A   $5
