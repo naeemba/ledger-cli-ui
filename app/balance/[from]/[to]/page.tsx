@@ -4,9 +4,8 @@ import ExportButton from '@/components/ExportButton';
 import Help from '@/components/Help';
 import PageContainer from '@/components/PageContainer';
 import { Card, CardContent } from '@/components/ui/card';
-import PeriodicBalanceTable, {
-  PeriodicBalanceTotal,
-} from '@/features/balance/PeriodicBalanceTable';
+import PeriodicBalanceTable from '@/features/balance/PeriodicBalanceTable';
+import PeriodicBalanceTotal from '@/features/balance/PeriodicBalanceTotal';
 import SaveViewButton from '@/features/savedViews/SaveViewButton';
 import { requireUser } from '@/lib/auth/require-user';
 import {
