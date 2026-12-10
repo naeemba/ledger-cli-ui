@@ -7,6 +7,7 @@ import { promisify } from 'util';
 import 'server-only';
 import { parseAliasMap } from './definitions';
 import { hasGeneratedBanner, type CommodityPriceRow } from './formatter';
+import { parseCommodityBlocks } from '@/lib/commodities/blocks';
 import { assertJournalConfined } from '@/lib/journal/confinement';
 import { DEFINITIONS_NAME, PRICE_DB_NAME } from '@/lib/journal/layout';
 import { resolveIncludes } from '@/lib/journal/loader';
@@ -24,9 +25,16 @@ const log = createLogger('prices');
 // line; Node's 1 MiB default would cut it off at about 50k of them.
 const MAX_PROBE_OUTPUT_BYTES = 64 * 1024 * 1024;
 
+export type CommodityDeclarations = {
+  aliasMap: Map<string, string>;
+  /** The commodity a block marks `default` (as written, maybe an alias). */
+  journalDefault: string | null;
+};
+
 /**
- * Alias→canonical-commodity map for the whole journal (empty when it declares
- * none). ledger honors `commodity`/`alias` blocks wherever they appear — a
+ * Alias→canonical-commodity map (empty when the journal declares none) and the
+ * commodity marked `default` (null when none is), for the whole journal.
+ * ledger honors `commodity`/`alias` blocks wherever they appear — a
  * common layout declares `commodity $` / `alias USD` directly in the main
  * journal, never in `definitions.ledger` — so consulting only the relocated
  * definitions file would miss them and let a generated `P … USD` collide with
@@ -38,12 +46,13 @@ const MAX_PROBE_OUTPUT_BYTES = 64 * 1024 * 1024;
  * `definitions.ledger` is read explicitly as well so the map still resolves if
  * include-resolution fails (an include cycle or a missing include, which would
  * make ledger itself fail to parse anyway). Later files win on a duplicate
- * alias, but a genuine duplicate `alias` would abort ledger regardless.
+ * alias, but a genuine duplicate `alias` would abort ledger regardless; the
+ * first `default` found wins.
  */
-export const readCommodityAliasMap = async (
+export const readCommodityDeclarations = async (
   journalRepo: JournalRepository,
   layout: JournalLayout
-): Promise<Map<string, string>> => {
+): Promise<CommodityDeclarations> => {
   const definitionsPath = path.join(layout.dir, DEFINITIONS_NAME);
   const files = [layout.userPriceDbPath, definitionsPath];
   try {
@@ -54,6 +63,7 @@ export const readCommodityAliasMap = async (
   }
 
   const map = new Map<string, string>();
+  let journalDefault: string | null = null;
   const read = new Set<string>();
   for (const file of files) {
     if (!file || read.has(path.resolve(file))) continue;
@@ -62,9 +72,18 @@ export const readCommodityAliasMap = async (
     for (const [alias, commodity] of parseAliasMap(text)) {
       map.set(alias, commodity);
     }
+    journalDefault ??=
+      parseCommodityBlocks(text).find((block) => block.isDefault)?.symbol ??
+      null;
   }
-  return map;
+  return { aliasMap: map, journalDefault };
 };
+
+export const readCommodityAliasMap = async (
+  journalRepo: JournalRepository,
+  layout: JournalLayout
+): Promise<Map<string, string>> =>
+  (await readCommodityDeclarations(journalRepo, layout)).aliasMap;
 
 // One `prices` row per owner `P` line: date, priced commodity, its quote.
 const OWNER_PRICES_FORMAT =
