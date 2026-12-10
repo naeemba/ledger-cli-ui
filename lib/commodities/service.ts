@@ -112,7 +112,9 @@ export class CommodityDefinitionService {
    * 3.4.1 keeps no trace of `default` anywhere it reports (a bare amount stays
    * bare), so the flag is read off the blocks; a block named by an alias
    * (`commodity Kirt` when KIRT has `alias Kirt`) is the commodity ledger folds
-   * it into. getFingerprint is the request's cached pull, so a page that also
+   * it into. Two flags can coexist (a hand-written one in `main.ledger`, or an
+   * opaque block the page could not clear); the `definitions.ledger` one the
+   * Commodities page last set wins. getFingerprint is the request's cached pull, so a page that also
    * runs ledger pulls once.
    */
   async defaultSymbol(userId: string): Promise<string | null> {
@@ -120,7 +122,9 @@ export class CommodityDefinitionService {
     const rows = await this.readRows(
       await this.repo.ensureLayoutCached(userId)
     );
-    const marked = rows.find((row) => row.isDefault);
+    const marked =
+      rows.find((row) => row.isDefault && row.editable) ??
+      rows.find((row) => row.isDefault);
     if (!marked) return null;
     return (
       rows.find((row) => row.aliases.includes(marked.symbol))?.symbol ??

@@ -2,7 +2,7 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommodityDefinitionService } from './service';
-import { getJournalDir } from '@/lib/journal/layout';
+import { DEFINITIONS_NAME, getJournalDir } from '@/lib/journal/layout';
 import { JournalRepository } from '@/lib/journal/repository';
 import { push, resetObjectStore } from '@/lib/storage';
 import {
@@ -71,6 +71,16 @@ commodity Kirt
     );
     await journal(text);
     expect(await service.defaultSymbol(USER)).toBe('KIRT');
+  });
+
+  it('prefers the one set on the Commodities page over a hand-written one', async () => {
+    await fs.writeFile(
+      path.join(dir, DEFINITIONS_NAME),
+      'commodity USD\n    default\n',
+      'utf-8'
+    );
+    await journal('commodity KIRT\n    default\n');
+    expect(await service.defaultSymbol(USER)).toBe('USD');
   });
 
   it('is null when no commodity is marked default', async () => {
