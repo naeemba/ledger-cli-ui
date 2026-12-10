@@ -181,7 +181,9 @@ export class CommodityDefinitionService {
       if (!target) return { error: `${symbol} is not defined` };
       const others = blocks.filter((block) => block !== target);
       if ('raw' in next) {
-        const claimed = parseCommodityBlocks(next.raw)[0];
+        const claimed = parseCommodityBlocks(next.raw).find(
+          (block) => block.isDefault
+        );
         const splices = claimed
           ? this.defaultClearedSplices(others, claimed)
           : [];

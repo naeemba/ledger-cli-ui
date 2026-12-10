@@ -126,6 +126,23 @@ commodity Kirt
     expect(await service.defaultSymbol(USER)).toBe('ZAR');
   });
 
+  it('moves to a second block a raw edit adds as default', async () => {
+    const definitions = path.join(dir, DEFINITIONS_NAME);
+    await fs.writeFile(
+      definitions,
+      'commodity USD\n    default\n\ncommodity ZAR\n    ; hand note\n',
+      'utf-8'
+    );
+    await journal(
+      '2026-01-02 Lunch\n    Expenses:Food    5 ZAR\n    Assets:Bank\n'
+    );
+    const result = await service.update(USER, 'ZAR', {
+      raw: 'commodity ZAR\n    ; hand note\n\ncommodity ZZZ\n    default',
+    });
+    expect(result).toEqual({ ok: true });
+    expect(await service.defaultSymbol(USER)).toBe('ZZZ');
+  });
+
   it('is null when no commodity is marked default', async () => {
     await journal('commodity USD\ncommodity KIRT\n');
     expect(await service.defaultSymbol(USER)).toBeNull();
