@@ -106,16 +106,34 @@ export const mergePortfolio = (
 };
 
 /**
- * Extract the base-currency grand total from a dedicated
+ * Extract the grand total from a dedicated
  * `balance <prefix> -X CCY --depth 1 --format '%A|%T\n'` run.
  *
  * `--depth 1` collapses the whole prefix subtree into a single account row
- * whose `%T` is the rollup total. Ledger prints the report (base) commodity
- * first, on the account-anchored line; any unconvertible commodities spill
- * onto trailing continuation lines with no account column (and no `|`). We
- * return the amount from the first account-anchored line, so an unpriced
- * holding can never masquerade as the Total (the old "last non-empty line"
- * heuristic returned e.g. `100 XYZ` instead of the converted sum).
+ * whose `%T` is the rollup total. A holding ledger has no price for stays in
+ * its own commodity, and ledger orders the lines by commodity name, not with
+ * the base first: `Assets|5 AAA` then `USD100`. So every line is kept, the
+ * converted sum wherever it falls. Empty when ledger printed no row.
  */
-export const extractTotal = (depthOneStdout: string): string =>
-  parseBalanceRows(depthOneStdout)[0]?.amount ?? '';
+export const extractTotal = (depthOneStdout: string): string[] => {
+  const row = parseBalanceRows(depthOneStdout)[0];
+  return row ? rowAmounts(row) : [];
+};
+
+/** Run the page's three ledger calls and read the rows and total from them. */
+export const loadPortfolio = async (
+  run: (args: string[]) => Promise<string>,
+  holdings: string[],
+  base: string
+): Promise<{ rows: PortfolioRow[]; total: string[] }> => {
+  const args = portfolioArgs(holdings, base);
+  const [native, converted, total] = await Promise.all([
+    run(args.native),
+    run(args.converted),
+    run(args.total),
+  ]);
+  return {
+    rows: mergePortfolio(native, converted),
+    total: extractTotal(total),
+  };
+};

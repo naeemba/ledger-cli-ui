@@ -2,12 +2,7 @@ import { Briefcase } from 'lucide-react';
 import 'server-only';
 import PriceStatus from './PriceStatus';
 import RefreshPricesButton from './RefreshPricesButton';
-import {
-  extractTotal,
-  mergePortfolio,
-  portfolioArgs,
-  type PortfolioRow,
-} from './parsePortfolio';
+import { loadPortfolio } from './parsePortfolio';
 import ExportButton from '@/components/ExportButton';
 import Help from '@/components/Help';
 import LedgerTotal from '@/components/LedgerTotal';
@@ -18,7 +13,6 @@ import { TableScroll } from '@/components/ui/table';
 import { getHoldingsArgs } from '@/lib/commodities/assetArgs';
 import { getBaseCurrency } from '@/lib/settings';
 import { cn } from '@/lib/utils';
-import formatAmount from '@/utils/formatAmount';
 import runLedger from '@/utils/runLedger';
 import Link from 'next/link';
 
@@ -28,15 +22,11 @@ const Portfolio = async () => {
     getHoldingsArgs(),
   ]);
 
-  const args = portfolioArgs(holdings, defaultCurrency);
-  const [nativeStdout, convertedStdout, totalStdout] = await Promise.all([
-    runLedger(args.native),
-    runLedger(args.converted),
-    runLedger(args.total),
-  ]);
-
-  const rows: PortfolioRow[] = mergePortfolio(nativeStdout, convertedStdout);
-  const total = extractTotal(totalStdout);
+  const { rows, total } = await loadPortfolio(
+    (args) => runLedger(args),
+    holdings,
+    defaultCurrency
+  );
 
   if (rows.length === 0) {
     return (
@@ -87,8 +77,8 @@ const Portfolio = async () => {
                 currencies and your default currency), in its native commodity,
                 plus the value converted to your default currency. Prices come
                 from your journal, your <code>price-db.ledger</code> if you have
-                one, and the fetched rates; missing prices show a blank
-                converted column.
+                one, and the fetched rates; a holding with no price shows in its
+                own commodity in the Value column.
               </Help>
               <ExportButton href="/api/portfolio/export" />
             </div>
@@ -98,7 +88,7 @@ const Portfolio = async () => {
               Total ({defaultCurrency.toUpperCase()})
             </div>
             <div className="text-2xl font-semibold tracking-tight">
-              {formatAmount(total, true)}
+              <LedgerTotal lines={total} />
             </div>
           </div>
         </div>

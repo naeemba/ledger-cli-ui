@@ -1,11 +1,9 @@
 import path from 'path';
 import { describe, expect, it } from 'vitest';
 import {
-  extractTotal,
   holdingsCsvArgs,
-  mergePortfolio,
+  loadPortfolio,
   parseHoldingsCsvRows,
-  portfolioArgs,
 } from './parsePortfolio';
 import { holdingsArgs, type CashContext } from '@/lib/commodities/cash';
 import { parseAliasMap } from '@/lib/prices/definitions';
@@ -49,29 +47,12 @@ const context = (overrides: Partial<CashContext> = {}): CashContext => ({
   ...overrides,
 });
 
-const portfolio = async (
-  run: (args: string[]) => Promise<string>,
-  holdings: string[],
-  base: string
-) => {
-  const args = portfolioArgs(holdings, base);
-  const [native, converted, total] = await Promise.all([
-    run(args.native),
-    run(args.converted),
-    run(args.total),
-  ]);
-  return {
-    rows: mergePortfolio(native, converted),
-    total: extractTotal(total),
-  };
-};
-
 const cashPortfolio = (cash: CashContext) =>
   withLedgerJournal(JOURNAL, async (run) => {
     const commodities = (await run(['commodities']))
       .split('\n')
       .filter(Boolean);
-    return portfolio(run, holdingsArgs(commodities, cash), 'USD');
+    return loadPortfolio(run, holdingsArgs(commodities, cash), 'USD');
   });
 
 describe('portfolio holdings', () => {
@@ -94,7 +75,7 @@ describe('portfolio holdings', () => {
         converted: ['900 USD'],
       },
     ]);
-    expect(total).toBe('100950 USD');
+    expect(total).toEqual(['100950 USD']);
   });
 
   it('counts a case-variant of the journal default as cash', async () => {
@@ -150,9 +131,9 @@ describe('an account holding several commodities', () => {
 
   it('shows every commodity in the native and value columns', async () => {
     const { rows, total } = await wallet((run) =>
-      portfolio(run, holdings, 'KIRT')
+      loadPortfolio(run, holdings, 'KIRT')
     );
-    expect(total).toBe('KIRT1210');
+    expect(total).toEqual(['KIRT1210', '2 XYZ']);
     expect(rows).toEqual([
       {
         account: 'Assets:Crypto:First',
@@ -203,5 +184,22 @@ describe('an account holding several commodities', () => {
         value: '2 XYZ',
       },
     ]);
+  });
+});
+
+describe('the portfolio total', () => {
+  it('keeps the converted sum when an unpriced commodity sorts before it', async () => {
+    const journal = `P 2026-01-01 BTC 100 USD
+
+2026-01-01 Opening balances
+    Assets:Crypto:A            2 AAA
+    Assets:Crypto:A            1 BTC
+    Assets:Crypto:B            3 AAA
+    Equity:Opening
+`;
+    const { total } = await withLedgerJournal(journal, (run) =>
+      loadPortfolio(run, ['^Assets'], 'USD')
+    );
+    expect(total).toEqual(['5 AAA', 'USD100']);
   });
 });
