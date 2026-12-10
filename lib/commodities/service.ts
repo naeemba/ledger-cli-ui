@@ -179,21 +179,20 @@ export class CommodityDefinitionService {
     return this.mutate(userId, (blocks) => {
       const target = blocks.find((block) => block.symbol === symbol);
       if (!target) return { error: `${symbol} is not defined` };
+      const others = blocks.filter((block) => block !== target);
       if ('raw' in next) {
-        return {
-          splices: [
-            {
-              startLine: target.startLine,
-              endLine: target.endLine,
-              text: next.raw,
-            },
-          ],
-        };
+        const claimed = parseCommodityBlocks(next.raw)[0];
+        const splices = claimed
+          ? this.defaultClearedSplices(others, claimed)
+          : [];
+        splices.push({
+          startLine: target.startLine,
+          endLine: target.endLine,
+          text: next.raw,
+        });
+        return { splices };
       }
-      const splices = this.defaultClearedSplices(
-        blocks.filter((block) => block !== target),
-        next
-      );
+      const splices = this.defaultClearedSplices(others, next);
       splices.push({
         startLine: target.startLine,
         endLine: target.endLine,
