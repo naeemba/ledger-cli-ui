@@ -10,14 +10,9 @@ import { cookies } from 'next/headers';
 
 const log = createLogger('settings');
 
-export const getBaseCurrency = cache(async (): Promise<string> => {
-  const jar = await cookies();
-  const cookieValue = jar.get(COOKIE_NAME)?.value;
-  if (cookieValue) {
-    const parsed = baseCurrencySchema.safeParse(cookieValue);
-    if (parsed.success) return parsed.data;
-  }
-
+/** The currency shown when no session override is set: the user's saved
+ * default, else the server's DEFAULT_CURRENCY. */
+export const getDefaultCurrency = cache(async (): Promise<string> => {
   const user = await getOptionalUser();
   if (user) {
     try {
@@ -31,4 +26,14 @@ export const getBaseCurrency = cache(async (): Promise<string> => {
   }
 
   return env.DEFAULT_CURRENCY;
+});
+
+export const getBaseCurrency = cache(async (): Promise<string> => {
+  const jar = await cookies();
+  const cookieValue = jar.get(COOKIE_NAME)?.value;
+  if (cookieValue) {
+    const parsed = baseCurrencySchema.safeParse(cookieValue);
+    if (parsed.success) return parsed.data;
+  }
+  return getDefaultCurrency();
 });
