@@ -18,19 +18,21 @@ type Rebuilder = Pick<PriceService, 'regenerateUserPriceDb'>;
  */
 const rebuilt = new Map<string, Promise<void>>();
 
-const rebuild = async (userId: string, service: Rebuilder): Promise<void> => {
-  // A locked journal cannot be pulled, so a rebuild would read an empty stub
-  // and write a file that names no alias. Wait for the unlock.
-  if ((await cryptoStatus(userId)) === 'locked') {
-    rebuilt.delete(userId);
-    return;
-  }
+/** True once the file is rebuilt; false when the next read should try again. */
+const rebuild = async (
+  userId: string,
+  service: Rebuilder
+): Promise<boolean> => {
   try {
+    // A locked journal cannot be pulled, so a rebuild would read an empty
+    // stub and write a file that names no alias. Wait for the unlock.
+    if ((await cryptoStatus(userId)) === 'locked') return false;
     await service.regenerateUserPriceDb(userId);
+    return true;
   } catch (error) {
-    // The read goes on with the file already on disk; the next read retries.
-    rebuilt.delete(userId);
+    // The read goes on with the file already on disk.
     log.warn({ err: error }, 'price database rebuild on first read failed');
+    return false;
   }
 };
 
@@ -41,7 +43,9 @@ export const rebuildPriceDbOnFirstRead = (
 ): Promise<void> => {
   let pending = rebuilt.get(userId);
   if (!pending) {
-    pending = rebuild(userId, service);
+    pending = rebuild(userId, service).then((done) => {
+      if (!done) rebuilt.delete(userId);
+    });
     rebuilt.set(userId, pending);
   }
   return pending;

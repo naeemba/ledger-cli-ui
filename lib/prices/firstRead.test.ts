@@ -17,7 +17,10 @@ const status = vi.hoisted(() => ({ value: 'unset' }));
 // The real gate reads the crypto row through the app-wide database, which the
 // test database does not share.
 vi.mock('@/lib/crypto/gate', () => ({
-  cryptoStatus: async () => status.value,
+  cryptoStatus: async () => {
+    if (status.value === 'unreachable') throw new Error('database down');
+    return status.value;
+  },
 }));
 vi.mock('./index', () => ({ priceService: null }));
 
@@ -111,6 +114,12 @@ describe('rebuildPriceDbOnFirstRead', () => {
         .mockResolvedValue(undefined),
     };
 
+    status.value = 'unreachable';
+    await rebuildPriceDbOnFirstRead('failing-owner', service);
+    expect(service.regenerateUserPriceDb).not.toHaveBeenCalled();
+
+    status.value = 'ready';
+    await rebuildPriceDbOnFirstRead('failing-owner', service);
     await rebuildPriceDbOnFirstRead('failing-owner', service);
     await rebuildPriceDbOnFirstRead('failing-owner', service);
     expect(service.regenerateUserPriceDb).toHaveBeenCalledTimes(2);
