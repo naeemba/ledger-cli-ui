@@ -6,13 +6,10 @@ import { formatRow } from '@/lib/csv';
 // "none". The export omits the column for v1 — see plan deviation note.
 const COLUMNS = ['date', 'payee', 'account', 'amount', 'currency'] as const;
 
-export const reconcileRowsToCsv = (
-  rows: ReconcileRow[],
-  currency: string
-): string => {
+export const reconcileRowsToCsv = (rows: ReconcileRow[]): string => {
   const lines = [COLUMNS.join(',')];
   for (const r of rows) {
-    lines.push(formatRow([r.date, r.payee, r.account, r.amount, currency]));
+    lines.push(formatRow([r.date, r.payee, r.account, r.amount, r.commodity]));
   }
   return lines.join('\n') + '\n';
 };

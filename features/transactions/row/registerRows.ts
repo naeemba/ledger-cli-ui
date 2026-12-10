@@ -34,15 +34,21 @@ export type RegisterRow = {
  * in the note. Shared by every register surface (account register, reconcile)
  * so they agree on the malformed-line guard and the note-is-the-remainder rule.
  * A short/blank chunk is dropped rather than rendered as an empty row.
+ * `leadingFieldCount` is how many fields the format put before `%(note)`.
  */
-export const splitRegisterRows = (stdout: string): RegisterRow[] =>
+export const splitRegisterRows = (
+  stdout: string,
+  leadingFieldCount = 4
+): RegisterRow[] =>
   stdout
     .split(RECORD_SEPARATOR)
     .map((line) => line.split(FIELD_SEPARATOR))
-    .filter((cols) => cols.length >= 4 && cols[0].trim())
+    .filter((cols) => cols.length >= leadingFieldCount && cols[0].trim())
     .map((cols) => ({
       cols: cols.map((s) => s.trim()),
-      uid: uidFromNote(cols.slice(4).join(FIELD_SEPARATOR)) ?? undefined,
+      uid:
+        uidFromNote(cols.slice(leadingFieldCount).join(FIELD_SEPARATOR)) ??
+        undefined,
     }));
 
 /**
