@@ -8,17 +8,29 @@ describe('periodicBalanceRowsToCsv', () => {
     );
   });
 
-  it('emits one row per account', () => {
+  it('names the currency only on a row ledger found wholly in it', () => {
     expect(
       periodicBalanceRowsToCsv(
         [
-          { account: 'Expenses:Food', amount: 'USD 120.50' },
-          { account: 'Expenses:Rent', amount: 'USD 1500.00' },
+          {
+            account: 'Expenses:Food',
+            amount: '5 KIRT',
+            otherAmounts: ['10 USD'],
+            inBaseCurrency: false,
+          },
+          {
+            account: 'Expenses:Rent',
+            amount: 'USD 1500.00',
+            inBaseCurrency: true,
+          },
         ],
         'USD'
       )
     ).toBe(
-      'account,spend,currency\nExpenses:Food,USD 120.50,USD\nExpenses:Rent,USD 1500.00,USD\n'
+      'account,spend,currency\n' +
+        'Expenses:Food,5 KIRT,\n' +
+        'Expenses:Food,10 USD,\n' +
+        'Expenses:Rent,USD 1500.00,USD\n'
     );
   });
 });

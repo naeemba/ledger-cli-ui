@@ -1,37 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import {
-  parsePeriodicBalanceRows,
-  periodicBalanceArgs,
-  extractPeriodicTotal,
-} from './parsePeriodic';
+import { parsePeriodicBalance, periodicBalanceArgs } from './parsePeriodic';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { SEVERAL_COMMODITIES_JOURNAL } from '@/lib/test-utils/severalCommoditiesJournal';
 
-describe('parsePeriodicBalanceRows', () => {
-  it('returns an empty array for empty input', () => {
-    expect(parsePeriodicBalanceRows('')).toEqual([]);
-  });
-
-  it('parses per-account rows and skips the total chunk (line=0)', () => {
-    const stdout =
-      'NNNExpenses:Food|USD 120.50|USD 120.50\n' +
-      'NNNExpenses:Rent|USD 1500.00|USD 1620.50\n' +
-      'NNN|0|USD 1620.50\n';
-    expect(parsePeriodicBalanceRows(stdout)).toEqual([
-      { account: 'Expenses:Food', amount: 'USD 120.50' },
-      { account: 'Expenses:Rent', amount: 'USD 1500.00' },
-    ]);
-  });
-});
-
-describe('extractPeriodicTotal', () => {
-  it('returns empty for empty input', () => {
-    expect(extractPeriodicTotal('')).toBe('');
-  });
-
-  it('returns the running-total field of the chunk where line is "0"', () => {
-    const stdout =
-      'NNNExpenses:Food|USD 120.50|USD 120.50\n' + 'NNN|0|USD 120.50\n';
-    expect(extractPeriodicTotal(stdout)).toBe('USD 120.50');
+describe('parsePeriodicBalance', () => {
+  it('has no rows and no total for empty input', () => {
+    expect(parsePeriodicBalance('')).toEqual({ rows: [], total: null });
   });
 });
 
@@ -63,10 +37,69 @@ P 2027/01/01 EUR 2 USD
     const stdout = await withLedgerJournal(JOURNAL, (run) =>
       run(periodicBalanceArgs('USD', '2026-12-01', '2026-12-31'))
     );
-    expect(parsePeriodicBalanceRows(stdout)).toEqual([
-      { account: 'Expenses:Food', amount: 'USD 5' },
-      { account: 'Expenses:Rent', amount: 'USD 12' },
-    ]);
-    expect(extractPeriodicTotal(stdout)).toBe('USD 17');
+    expect(parsePeriodicBalance(stdout)).toEqual({
+      rows: [
+        { account: 'Expenses:Food', amount: 'USD 5', inBaseCurrency: true },
+        { account: 'Expenses:Rent', amount: 'USD 12', inBaseCurrency: true },
+      ],
+      total: { account: 'Total', amount: 'USD 17', inBaseCurrency: true },
+    });
+  });
+
+  it('totals a period with one account, where ledger prints no footer', async () => {
+    const stdout = await withLedgerJournal(JOURNAL, (run) =>
+      run(periodicBalanceArgs('USD', '2026-12-31', '2026-12-31'))
+    );
+    expect(parsePeriodicBalance(stdout).total).toEqual({
+      account: 'Total',
+      amount: 'USD 12',
+      inBaseCurrency: true,
+    });
+  });
+
+  // 5 Kirt has no price; 20 AUD is 20 AU$ and converts through the USDT pivot.
+  const SEVERAL = `P 2026/01/01 00:00:00 USDT 1.0000 USD
+P 2026/01/01 00:00:00 USDT 1.5000 AU$
+${SEVERAL_COMMODITIES_JOURNAL}
+2026-01-03 Dinner
+    Expenses:Food          10 USD
+    Expenses:Fun           30 AUD
+    Assets:Bank
+`;
+
+  it('keeps a commodity ledger cannot convert on its row and the total', async () => {
+    const stdout = await withLedgerJournal(SEVERAL, (run) =>
+      run(periodicBalanceArgs('USD', '2026-01-01', '2026-01-31'))
+    );
+    expect(parsePeriodicBalance(stdout)).toEqual({
+      rows: [
+        {
+          account: 'Expenses:Food',
+          amount: '5 KIRT',
+          otherAmounts: ['10 USD'],
+          inBaseCurrency: false,
+        },
+        { account: 'Expenses:Fun', amount: '20 USD', inBaseCurrency: true },
+      ],
+      total: {
+        account: 'Total',
+        amount: '5 KIRT',
+        otherAmounts: ['30 USD'],
+        inBaseCurrency: false,
+      },
+    });
+  });
+
+  it('converts into AU$ named by its alias AUD', async () => {
+    const stdout = await withLedgerJournal(SEVERAL, (run) =>
+      run(periodicBalanceArgs('AUD', '2026-01-03', '2026-01-03'))
+    );
+    expect(parsePeriodicBalance(stdout)).toEqual({
+      rows: [
+        { account: 'Expenses:Food', amount: '15 AU$', inBaseCurrency: true },
+        { account: 'Expenses:Fun', amount: '30 AU$', inBaseCurrency: true },
+      ],
+      total: { account: 'Total', amount: '45 AU$', inBaseCurrency: true },
+    });
   });
 });

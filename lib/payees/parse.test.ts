@@ -5,7 +5,7 @@ import {
   RECORD_SEPARATOR,
 } from '@/features/transactions/row/registerRows';
 import {
-  extractPeriodicTotal,
+  parsePeriodicBalance,
   periodicBalanceArgs,
 } from '@/lib/balance/parsePeriodic';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
@@ -131,7 +131,7 @@ P 2026/12/07 EUR 2 USD
       { payee: 'Grocer', total: 12 },
     ]);
     // No posting is in USD, so ledger prints it with no space.
-    expect(extractPeriodicTotal(periodic)).toBe('USD36');
+    expect(parsePeriodicBalance(periodic).total?.amount).toBe('USD36');
   });
 
   it('counts a rate fetched later today when To is today', async () => {

@@ -6,10 +6,11 @@ import PageContainer from '@/components/PageContainer';
 import { Card, CardContent } from '@/components/ui/card';
 import SaveViewButton from '@/features/savedViews/SaveViewButton';
 import { requireUser } from '@/lib/auth/require-user';
+import { rowAmounts } from '@/lib/balance/parse';
 import {
-  extractPeriodicTotal,
-  parsePeriodicBalanceRows,
+  parsePeriodicBalance,
   periodicBalanceArgs,
+  type PeriodicBalanceRow,
 } from '@/lib/balance/parsePeriodic';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency } from '@/lib/settings';
@@ -35,8 +36,18 @@ const PeriodBalance = async ({
   const stdout = await runLedger(
     periodicBalanceArgs(defaultCurrency, toISODate(from), toISODate(to))
   );
-  const results = parsePeriodicBalanceRows(stdout);
-  const total = extractPeriodicTotal(stdout);
+  const { rows: results, total } = parsePeriodicBalance(stdout);
+  // Every commodity of an amount, each on its own line. One ledger found no
+  // price for keeps its unit, so it is never read as the base currency.
+  const amounts = (row: PeriodicBalanceRow | null, withUnit = false) =>
+    row
+      ? rowAmounts(row).map((amount) => (
+          <div key={amount}>
+            {formatAmount(amount, withUnit || !row.inBaseCurrency)}
+          </div>
+        ))
+      : formatAmount('', withUnit);
+  const charted = results.filter((row) => row.inBaseCurrency);
 
   return (
     <PageContainer>
@@ -76,8 +87,14 @@ const PeriodBalance = async ({
               Total
             </div>
             <div className="text-2xl font-semibold tracking-tight">
-              {formatAmount(total, true)}
+              {amounts(total, true)}
             </div>
+            {total && !total.inBaseCurrency && (
+              <div className="text-xs text-muted-foreground">
+                Part has no price in {defaultCurrency}, shown in its own
+                currency
+              </div>
+            )}
           </div>
           <ExportButton
             href={`/api/balance/periodic/export?start=${fromParam}&end=${toParam}`}
@@ -116,9 +133,7 @@ const PeriodBalance = async ({
                       {row.account}
                     </Link>
                   </td>
-                  <td className="text-right">
-                    {formatAmount(row.amount, false)}
-                  </td>
+                  <td className="text-right">{amounts(row)}</td>
                 </tr>
               ))
             )}
@@ -126,12 +141,18 @@ const PeriodBalance = async ({
         </table>
       </Card>
 
-      {results.length > 0 && (
+      {charted.length > 0 && (
         <Card>
           <CardContent>
+            {charted.length < results.length && (
+              <p className="mb-2 text-xs text-muted-foreground">
+                Accounts with spend that has no price in {defaultCurrency} are
+                not charted.
+              </p>
+            )}
             <Chart
               type="bar"
-              data={results.map((row) => ({
+              data={charted.map((row) => ({
                 account: row.account,
                 spend: parseAmountParts(row.amount).signed,
               }))}

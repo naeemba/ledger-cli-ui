@@ -20,14 +20,22 @@ export type BalanceRow = {
 };
 
 /**
- * `%A|<in base>|%T`, the in-base flag decided by ledger. A balance in several
+ * A format field that prints `true` when ledger finds `value` (`display_total`
+ * or `display_amount`) wholly in `base`, or zero. A balance in several
  * commodities prints over several lines, the one thing `commodity()` cannot
  * take, so that case is caught first and is never all in `base`. `{1 "base"}`
  * is an amount literal, so ledger resolves an alias (`AUD` is `AU$`); unlike
  * `to_amount()` it leaves the commodity's print style alone.
  */
+export const inBaseField = (
+  base: string,
+  value: 'display_total' | 'display_amount'
+): string =>
+  `%(to_string(${value}) =~ /\\n/ ? false : !${value} or commodity(scrub(${value})) == commodity({1 ${quotedCommodity(base)}}))`;
+
+/** `%A|<in base>|%T`, the in-base flag decided by ledger. */
 export const balanceFormat = (base: string): string =>
-  `%A|%(to_string(display_total) =~ /\\n/ ? false : !display_total or commodity(scrub(display_total)) == commodity({1 ${quotedCommodity(base)}}))|%T\n`;
+  `%A|${inBaseField(base, 'display_total')}|%T\n`;
 
 /**
  * Parse `ledger balance --format '%A|%T\n'` output, or `balanceFormat`'s.
