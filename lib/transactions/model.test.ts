@@ -272,6 +272,16 @@ describe('Transaction.accountsSummary', () => {
     ).toBe('Cash → A, B +1');
   });
 
+  it('names an account once when it has several postings', () => {
+    expect(
+      summary([
+        { account: 'Expenses:Restaurant', amount: '10', currency: 'USD' },
+        { account: 'Expenses:Restaurant', amount: '2', currency: 'USD' },
+        { account: 'Assets:Bank:Blubank', amount: '-12', currency: 'USD' },
+      ])
+    ).toBe('Blubank → Restaurant');
+  });
+
   it('falls back to a plain list when there is no clear two sides', () => {
     expect(
       summary([{ account: 'Equity:Opening', amount: '0', currency: 'USD' }])
