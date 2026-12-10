@@ -33,6 +33,7 @@ type Props = {
   data: Array<Record<string, string | number>>;
   xKey: string;
   series: ChartSeries[];
+  /** Defaults to 280, or a 28px row per bar with `horizontalBars`. */
   height?: number;
   className?: string;
   stacked?: boolean;
@@ -58,7 +59,7 @@ const Chart = ({
   data,
   xKey,
   series,
-  height = 280,
+  height,
   className,
   stacked = false,
   valueFormatter,
@@ -106,42 +107,24 @@ const Chart = ({
       <ChartLegend content={<ChartLegendContent />} />
     ) : null;
 
+  // Horizontal bars swap the axes: the categories run down the Y axis, every
+  // label drawn, and the values along the X axis.
+  const axisStyle = { tickLine: false, axisLine: false, tickMargin: 8 };
   const xAxis = hideXAxis ? null : horizontalBars ? (
-    <XAxis
-      type="number"
-      tickLine={false}
-      axisLine={false}
-      tickMargin={8}
-      tickFormatter={valueFormatter}
-    />
+    <XAxis {...axisStyle} type="number" tickFormatter={valueFormatter} />
   ) : (
-    <XAxis
-      dataKey={xKey}
-      tickLine={false}
-      axisLine={false}
-      tickMargin={8}
-      minTickGap={16}
-    />
+    <XAxis {...axisStyle} dataKey={xKey} minTickGap={16} />
   );
-
   const yAxis = hideYAxis ? null : horizontalBars ? (
     <YAxis
+      {...axisStyle}
       type="category"
       dataKey={xKey}
       interval={0}
-      tickLine={false}
-      axisLine={false}
-      tickMargin={8}
       width="auto"
     />
   ) : (
-    <YAxis
-      tickLine={false}
-      axisLine={false}
-      tickMargin={8}
-      width={64}
-      tickFormatter={valueFormatter}
-    />
+    <YAxis {...axisStyle} width={64} tickFormatter={valueFormatter} />
   );
 
   const grid = (
@@ -155,7 +138,7 @@ const Chart = ({
   const containerProps = {
     config,
     className: cn('aspect-auto w-full', className),
-    style: { height },
+    style: { height: height ?? (horizontalBars ? 40 + data.length * 28 : 280) },
   } as const;
 
   if (type === 'line') {
