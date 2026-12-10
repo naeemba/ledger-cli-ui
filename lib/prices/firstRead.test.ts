@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { rebuildPriceDbOnFirstRead } from './firstRead';
 import { CommodityPriceRepository } from './repository';
 import { makePriceService, seedUser } from './testHelpers';
-import { getJournalDir } from '@/lib/journal/layout';
+import { GENERATED_PRICE_DB_NAME, getJournalDir } from '@/lib/journal/layout';
 import { resetObjectStore } from '@/lib/storage';
 import {
   setupTestDb,
@@ -55,7 +55,7 @@ describe('rebuildPriceDbOnFirstRead', () => {
     await seedUser(ctx, 'bashir-owner', JOURNAL, 'USD');
     const generatedPath = path.join(
       getJournalDir('bashir-owner'),
-      'generated-prices.ledger'
+      GENERATED_PRICE_DB_NAME
     );
     await fs.writeFile(generatedPath, STALE_FILE, 'utf-8');
     // Only USDT legs are stored, as on the live database.
