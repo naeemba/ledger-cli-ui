@@ -23,6 +23,17 @@ vi.mock('@/lib/crypto/gate', () => ({
   },
 }));
 vi.mock('./index', () => ({ priceService: null }));
+const storage = vi.hoisted(() => ({ down: false }));
+vi.mock('@/lib/storage', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/storage')>();
+  return {
+    ...actual,
+    pullLocked: async (userId: string) => {
+      if (storage.down) throw new Error('storage unreachable');
+      return actual.pullLocked(userId);
+    },
+  };
+});
 
 // The owner's shape: AU$ declared with alias AUD, a debt typed in AUD.
 const JOURNAL = `commodity USD
@@ -45,6 +56,7 @@ describe('rebuildPriceDbOnFirstRead', () => {
 
   beforeEach(async () => {
     status.value = 'unset';
+    storage.down = false;
     resetObjectStore();
     ctx = await setupTestDb('prices-first-read-');
   });
@@ -123,5 +135,18 @@ describe('rebuildPriceDbOnFirstRead', () => {
     await rebuildPriceDbOnFirstRead('failing-owner', service);
     await rebuildPriceDbOnFirstRead('failing-owner', service);
     expect(service.regenerateUserPriceDb).toHaveBeenCalledTimes(2);
+  });
+
+  it('tries again on the next read when the journal cannot be pulled', async () => {
+    const service = { regenerateUserPriceDb: vi.fn(async () => {}) };
+
+    storage.down = true;
+    await rebuildPriceDbOnFirstRead('offline-owner', service);
+    expect(service.regenerateUserPriceDb).not.toHaveBeenCalled();
+
+    storage.down = false;
+    await rebuildPriceDbOnFirstRead('offline-owner', service);
+    await rebuildPriceDbOnFirstRead('offline-owner', service);
+    expect(service.regenerateUserPriceDb).toHaveBeenCalledTimes(1);
   });
 });

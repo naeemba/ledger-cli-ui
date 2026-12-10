@@ -3,6 +3,7 @@ import { priceService } from './index';
 import type { PriceService } from './service';
 import { cryptoStatus } from '@/lib/crypto/gate';
 import { createLogger } from '@/lib/log';
+import { pullLocked } from '@/lib/storage';
 
 const log = createLogger('prices');
 
@@ -27,6 +28,9 @@ const rebuild = async (
     // A locked journal cannot be pulled, so a rebuild would read an empty
     // stub and write a file that names no alias. Wait for the unlock.
     if ((await cryptoStatus(userId)) === 'locked') return false;
+    // The rebuild writes from the stub when its own pull fails, so a failed
+    // pull here, on a fresh disk, is the same as a locked journal: retry.
+    await pullLocked(userId);
     await service.regenerateUserPriceDb(userId);
     return true;
   } catch (error) {
