@@ -3,7 +3,9 @@ import {
   getHighestExpense,
   getNetWorthChange,
   getSafeToSpend,
+  highestExpenseArgs,
 } from './Dashboard.utils';
+import { rowAmounts } from '@/lib/balance/parse';
 import {
   netWorthRegisterArguments,
   parseNetWorthRows,
@@ -20,45 +22,70 @@ vi.mock('@/utils/runLedger', () => ({
 }));
 
 describe('getHighestExpense', () => {
-  it('picks the largest row by amount', () => {
+  it('ranks only the accounts ledger converted whole', () => {
     const stdout = [
-      'Expenses:Food|USD 42.00',
-      'Expenses:Rent|USD 1500',
-      'Expenses:Coffee|USD 7.50',
+      'Expenses:Food|true|USD 42.00',
+      'Expenses:Rent|true|USD 1,500',
+      'Expenses:Travel|false|9,000 AU$',
       '',
     ].join('\n');
-    expect(getHighestExpense(stdout)).toBe('Expenses:Rent|USD 1500');
+    const { top, unconverted } = getHighestExpense(stdout);
+    expect(top).toMatchObject({
+      account: 'Expenses:Rent',
+      amount: 'USD 1,500',
+    });
+    expect(unconverted.map((row) => row.account)).toEqual(['Expenses:Travel']);
   });
 
-  it('handles comma thousands separators', () => {
-    const stdout = [
-      'Expenses:Food|USD 1,500',
-      'Expenses:Rent|USD 999',
-      '',
-    ].join('\n');
-    expect(getHighestExpense(stdout)).toBe('Expenses:Food|USD 1,500');
-  });
-
-  it('returns empty string when no rows have an amount', () => {
-    expect(getHighestExpense('')).toBe('');
-    expect(getHighestExpense('\n\n')).toBe('');
+  it('is empty when there are no rows', () => {
+    expect(getHighestExpense('')).toEqual({ top: null, unconverted: [] });
+    expect(getHighestExpense('\n\n')).toEqual({ top: null, unconverted: [] });
   });
 
   it('skips synthetic <Adjustment>/<Revalued> rows even when they are largest', () => {
     const stdout = [
-      '<Adjustment>|USD 9,999',
-      '<Revalued>|USD 8,888',
-      'Expenses:Rent|USD 1500',
+      '<Adjustment>|true|USD 9,999',
+      '<Revalued>|false|8,888 AU$',
+      'Expenses:Rent|true|USD 1500',
       '',
     ].join('\n');
-    expect(getHighestExpense(stdout)).toBe('Expenses:Rent|USD 1500');
+    expect(getHighestExpense(stdout)).toEqual({
+      top: {
+        account: 'Expenses:Rent',
+        amount: 'USD 1500',
+        inBaseCurrency: true,
+      },
+      unconverted: [],
+    });
   });
 
-  it('skips rows whose amount field is malformed', () => {
-    const stdout = ['Expenses:Food|garbage', 'Expenses:Rent|USD 100', ''].join(
-      '\n'
+  it('keeps every currency ledger could not convert, on real ledger', async () => {
+    // EUR is priced in USD; AU$ (typed as AUD) and KIRT (typed as Kirt) are
+    // not. Rent's 40 EUR is 80 USD and beats Food's 50 USD; Travel and Snacks
+    // cannot be compared with USD, so they are listed with every amount.
+    const month = new Date().toISOString().slice(0, 7);
+    const journal = `P 2026/01/01 EUR 2 USD
+${SEVERAL_COMMODITIES_JOURNAL}
+${month}-01 Month
+    Expenses:Rent          40 EUR
+    Expenses:Food          50 USD
+    Expenses:Travel       900 AUD
+    Expenses:Snacks         5 Kirt
+    Expenses:Snacks         3 USD
+    Assets:Bank
+`;
+    const { top, unconverted } = await withLedgerJournal(journal, async (run) =>
+      getHighestExpense(
+        await run([...highestExpenseArgs('USD'), '--sort', '-date'])
+      )
     );
-    expect(getHighestExpense(stdout)).toBe('Expenses:Rent|USD 100');
+    expect(top).toMatchObject({ account: 'Expenses:Rent', amount: '80 USD' });
+    expect(unconverted.map((row) => [row.account, ...rowAmounts(row)])).toEqual(
+      [
+        ['Expenses:Snacks', '5 KIRT', '3 USD'],
+        ['Expenses:Travel', '900 AU$'],
+      ]
+    );
   });
 });
 

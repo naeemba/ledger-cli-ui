@@ -1,24 +1,60 @@
+import {
+  inBaseField,
+  parseBalanceRows,
+  type BalanceRow,
+} from '@/lib/balance/parse';
 import type { NetWorthRow } from '@/lib/netWorth/parse';
 import { parseAmountParts } from '@/utils/amountParts';
 import runLedger from '@/utils/runLedger';
 import { totalLines } from '@/utils/totalLines';
 
-export const getHighestExpense = (stdout: string): string => {
-  let highestExpense = { amount: 0, str: '' };
-  stdout.split('\n').forEach((expense) => {
-    if (!expense) return;
-    const [account, amountField] = expense.split('|');
-    if (!amountField) return;
+/**
+ * This month's spending per expense account (its own postings, not its
+ * children's), converted to `currency`, each row flagged by ledger as wholly
+ * in `currency` or not.
+ */
+export const highestExpenseArgs = (currency: string): string[] => [
+  'reg',
+  '^Expenses',
+  '--period',
+  'this month',
+  '--monthly',
+  '-X',
+  currency,
+  '--format',
+  `%A|${inBaseField(currency, 'display_amount')}|%t\n`,
+];
+
+export type HighestExpenseData = {
+  /** The largest account ledger converted whole, or null when none did. */
+  top: BalanceRow | null;
+  /**
+   * Accounts holding a commodity ledger had no price for. Their amounts
+   * cannot be compared with the base currency, so they are listed, not ranked.
+   */
+  unconverted: BalanceRow[];
+};
+
+export const getHighestExpense = (stdout: string): HighestExpenseData => {
+  let top: BalanceRow | null = null;
+  let topAmount = 0;
+  const unconverted: BalanceRow[] = [];
+  for (const row of parseBalanceRows(stdout)) {
     // `-X` conversion injects synthetic `<Adjustment>` / `<Revalued>` rows into
     // the register; they are mark-to-market noise, not a spending category, and
     // must never win "Highest Expense" (JOURNAL-AUDIT A5).
-    if (account.startsWith('<')) return;
-    const amount = parseAmountParts(amountField).signed;
-    if (Number.isFinite(amount) && amount > highestExpense.amount) {
-      highestExpense = { amount, str: expense };
+    if (row.account.startsWith('<')) continue;
+    if (!row.inBaseCurrency) {
+      unconverted.push(row);
+      continue;
     }
-  });
-  return highestExpense.str;
+    const amount = parseAmountParts(row.amount).signed;
+    if (amount > topAmount) {
+      top = row;
+      topAmount = amount;
+    }
+  }
+  return { top, unconverted };
 };
 
 export type SafeToSpend = {
