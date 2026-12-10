@@ -25,7 +25,7 @@ export const highestExpenseArgs = (currency: string): string[] => [
   `%A|${inBaseField(currency, 'display_amount')}|%t\n`,
 ];
 
-export type HighestExpense = {
+export type HighestExpenseData = {
   /** The largest account ledger converted whole, or null when none did. */
   top: BalanceRow | null;
   /**
@@ -35,7 +35,7 @@ export type HighestExpense = {
   unconverted: BalanceRow[];
 };
 
-export const getHighestExpense = (stdout: string): HighestExpense => {
+export const getHighestExpense = (stdout: string): HighestExpenseData => {
   let top: BalanceRow | null = null;
   let topAmount = 0;
   const unconverted: BalanceRow[] = [];

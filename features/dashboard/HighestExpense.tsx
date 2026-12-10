@@ -1,5 +1,5 @@
 import AmountList from './AmountList';
-import type { HighestExpense as HighestExpenseData } from './Dashboard.utils';
+import type { HighestExpenseData } from './Dashboard.utils';
 import { rowAmounts } from '@/lib/balance/parse';
 import formatAmount from '@/utils/formatAmount';
 
