@@ -34,11 +34,15 @@ const level =
 // to avoid spawning a worker thread that can hang under vitest.
 const isDev = process.env.NODE_ENV === 'development';
 
-const ERROR_LEVEL = 50;
+const ERROR_LEVEL = pino.levels.values.error;
 
+// Under `err`, or flattened by safeErrorFields into `errorName`.
 const isLockedError = (first: unknown): boolean => {
-  const err = (first as { err?: unknown } | null)?.err;
-  return err instanceof Error && err.name === 'LockedError';
+  const fields = first as { err?: unknown; errorName?: unknown } | null;
+  return (
+    fields?.errorName === 'LockedError' ||
+    (fields?.err instanceof Error && fields.err.name === 'LockedError')
+  );
 };
 
 /**

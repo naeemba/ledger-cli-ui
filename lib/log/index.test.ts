@@ -41,8 +41,9 @@ describe('a locked journal', () => {
       { write: (s: string) => lines.push(s) }
     );
     logger.error({ err: locked() }, 'failed to load notebook');
+    logger.error({ errorName: 'LockedError' }, 'failed to load shares');
     logger.error({ err: new Error('ledger died') }, 'failed to load fees');
-    expect(lines.map((line) => JSON.parse(line).level)).toEqual([30, 50]);
+    expect(lines.map((line) => JSON.parse(line).level)).toEqual([30, 30, 50]);
     expect(JSON.parse(lines[0]).msg).toBe('failed to load notebook');
   });
 });
