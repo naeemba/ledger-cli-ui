@@ -145,7 +145,12 @@ export class PriceService {
     );
   }
 
-  private async writeUserPriceDb(
+  /**
+   * Rewrite the user's price file in place. No lock and no upload: callers
+   * that need them go through {@link regenerateUserPriceDb}; a caller already
+   * holding the user lock and pushing itself (a commodity save) calls this.
+   */
+  async writeUserPriceDb(
     userId: string,
     displayCurrency?: string
   ): Promise<void> {
