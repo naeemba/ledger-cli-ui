@@ -33,13 +33,20 @@ beforeEach(() => {
   getOptionalUser.mockResolvedValue({ id: 'u1', email: 'u@e.co' });
 });
 
-describe('CryptoGate', () => {
-  it('redirects a locked user to /crypto/unlock on a real navigation', async () => {
-    setHeaders({ 'x-pathname': '/dashboard', 'RSC': '1' });
+describe('enforceCryptoGate', () => {
+  it('redirects a locked user to /crypto/unlock, carrying the page back', async () => {
+    setHeaders({
+      'x-pathname': '/transactions',
+      'x-search': '?account=Assets:Bank&q=a b',
+    });
     cryptoStatus.mockResolvedValue('locked');
-    const { CryptoGate } = await import('./CryptoGate');
-    await expect(CryptoGate()).rejects.toThrow('NEXT_REDIRECT');
-    expect(redirectMock).toHaveBeenCalledWith('/crypto/unlock');
+    const { enforceCryptoGate } = await import('./enforceCryptoGate');
+    await expect(enforceCryptoGate()).rejects.toThrow('NEXT_REDIRECT');
+    const target = new URL(redirectMock.mock.calls[0][0], 'https://x.test');
+    expect(target.pathname).toBe('/crypto/unlock');
+    expect(target.searchParams.get('callbackUrl')).toBe(
+      '/transactions?account=Assets:Bank&q=a b'
+    );
   });
 
   it('does NOT redirect a locked user on a prefetch request (avoids the _rsc storm)', async () => {
@@ -49,32 +56,32 @@ describe('CryptoGate', () => {
       'next-router-prefetch': '1',
     });
     cryptoStatus.mockResolvedValue('locked');
-    const { CryptoGate } = await import('./CryptoGate');
-    await expect(CryptoGate()).resolves.toBeNull();
+    const { enforceCryptoGate } = await import('./enforceCryptoGate');
+    await expect(enforceCryptoGate()).resolves.toBeUndefined();
     expect(redirectMock).not.toHaveBeenCalled();
   });
 
   it('redirects an unset user to /crypto/setup on a real navigation', async () => {
     setHeaders({ 'x-pathname': '/dashboard', 'RSC': '1' });
     cryptoStatus.mockResolvedValue('unset');
-    const { CryptoGate } = await import('./CryptoGate');
-    await expect(CryptoGate()).rejects.toThrow('NEXT_REDIRECT');
+    const { enforceCryptoGate } = await import('./enforceCryptoGate');
+    await expect(enforceCryptoGate()).rejects.toThrow('NEXT_REDIRECT');
     expect(redirectMock).toHaveBeenCalledWith('/crypto/setup');
   });
 
   it('does NOT redirect an unset user on a prefetch request', async () => {
     setHeaders({ 'x-pathname': '/dashboard', 'purpose': 'prefetch' });
     cryptoStatus.mockResolvedValue('unset');
-    const { CryptoGate } = await import('./CryptoGate');
-    await expect(CryptoGate()).resolves.toBeNull();
+    const { enforceCryptoGate } = await import('./enforceCryptoGate');
+    await expect(enforceCryptoGate()).resolves.toBeUndefined();
     expect(redirectMock).not.toHaveBeenCalled();
   });
 
   it('is a no-op on the unlock page itself', async () => {
     setHeaders({ 'x-pathname': '/crypto/unlock' });
     cryptoStatus.mockResolvedValue('locked');
-    const { CryptoGate } = await import('./CryptoGate');
-    await expect(CryptoGate()).resolves.toBeNull();
+    const { enforceCryptoGate } = await import('./enforceCryptoGate');
+    await expect(enforceCryptoGate()).resolves.toBeUndefined();
     expect(redirectMock).not.toHaveBeenCalled();
   });
 });

@@ -5,7 +5,7 @@ import ChromeRefresh from '@/components/AppShell/ChromeRefresh';
 import { isPublicRequest } from '@/components/AppShell/isPublicRequest';
 import BaseCurrencyBanner from '@/components/BaseCurrencyBanner';
 import { BaseCurrencyPickerSlot } from '@/components/BaseCurrencyPicker';
-import { CryptoGate } from '@/components/crypto/CryptoGate';
+import { enforceCryptoGate } from '@/components/crypto/enforceCryptoGate';
 import QuickEntrySlot from '@/features/transactions/QuickEntrySlot';
 import { APP_NAME } from '@/lib/app';
 import { cn } from '@/lib/utils';
@@ -51,13 +51,15 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // Before anything else renders: a locked journal redirects to unlock here,
+  // ahead of the chrome slots below that would throw reading it.
+  await enforceCryptoGate();
   // Public pages render without chrome, so their slots are never built: no
   // per-user ledger runs or database reads for a visitor of a public page.
   const isPublic = await isPublicRequest();
   return (
     <html lang="en" className={cn('font-sans', geist.variable)}>
       <body>
-        <CryptoGate />
         <ChromeRefresh renderedPublic={isPublic} />
         <AppShell
           headerSlot={
