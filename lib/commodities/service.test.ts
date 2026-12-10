@@ -7,7 +7,7 @@ import {
   __resetSessionKeysForTest,
   LockedError,
 } from '@/lib/crypto/sessionKeys';
-import { getJournalDir } from '@/lib/journal/layout';
+import { GENERATED_PRICE_DB_NAME, getJournalDir } from '@/lib/journal/layout';
 import { JournalRepository } from '@/lib/journal/repository';
 import { getObjectStore, push, resetObjectStore } from '@/lib/storage';
 import {
@@ -22,6 +22,7 @@ import {
   unlockTestSession,
 } from '@/lib/test-utils/session';
 import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
+import { runLedgerForUser } from '@/utils/runLedgerForUser';
 
 vi.mock('@/lib/auth-server', async () =>
   (await import('@/lib/test-utils/session')).authServerMock()
@@ -163,6 +164,60 @@ describe('CommodityDefinitionService', () => {
       'utf-8'
     );
     expect(definitions).not.toContain('alias BTC');
+  });
+
+  it('restores the price file it rebuilt when ledger rejects the result', async () => {
+    const priceDbPath = path.join(dir, GENERATED_PRICE_DB_NAME);
+    const before = 'P 2026/12/01 BTC 80000 USD\n';
+    await fs.writeFile(priceDbPath, before, 'utf-8');
+    const rebuilding = new CommodityDefinitionService(
+      new JournalRepository(ctx.db),
+      async () => {
+        await fs.writeFile(priceDbPath, 'P 2026/12/02 BTC 90000 USD\n');
+      }
+    );
+    await rebuilding.create(USER, {
+      symbol: 'BTC',
+      note: '',
+      aliases: [],
+      decimalPlaces: null,
+      nomarket: false,
+      isDefault: false,
+    });
+    await fs.writeFile(priceDbPath, before, 'utf-8');
+
+    // An alias equal to an existing commodity symbol aborts ledger's parse.
+    const result = await rebuilding.update(USER, 'BTC', {
+      raw: 'commodity BTC\n\talias BTC',
+    });
+
+    expect(result.ok).toBe(false);
+    expect(await fs.readFile(priceDbPath, 'utf-8')).toBe(before);
+  });
+
+  it('refuses the save and keeps the journal readable when the rebuild fails', async () => {
+    await push(USER);
+    const repository = new JournalRepository(ctx.db);
+    const failing = new CommodityDefinitionService(repository, () =>
+      Promise.reject(new Error('database unavailable'))
+    );
+
+    const result = await failing.create(USER, {
+      symbol: 'Kirt',
+      note: '',
+      aliases: ['KIRT'],
+      decimalPlaces: null,
+      nomarket: false,
+      isDefault: false,
+    });
+
+    expect(result.ok).toBe(false);
+    await expect(
+      fs.access(path.join(dir, 'definitions.ledger'))
+    ).rejects.toThrow();
+    await expect(
+      runLedgerForUser(USER, ['balance'], repository)
+    ).resolves.toContain('KIRT');
   });
 
   it('rejects duplicate create and unknown update/remove symbols', async () => {

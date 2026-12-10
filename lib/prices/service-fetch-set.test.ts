@@ -469,20 +469,5 @@ describe('PriceService fetch set', () => {
       expect(await priceFile('roo')).toMatch(/Kirt/);
       expect(await unconvertedIn('roo', 'USD')).toHaveLength(2);
     });
-
-    it('refuses the save and leaves the journal readable when the rebuild fails', async () => {
-      await seedRoo();
-      const definitions = new CommodityDefinitionService(journalRepo, () =>
-        Promise.reject(new Error('database unavailable'))
-      );
-
-      const result = await declare(definitions, 'Kirt', 'KIRT');
-
-      expect(result.ok).toBe(false);
-      await expect(
-        fs.access(path.join(getJournalDir('roo'), 'definitions.ledger'))
-      ).rejects.toThrow();
-      expect(await unconvertedIn('roo', 'USD')).toHaveLength(2);
-    });
   });
 });
