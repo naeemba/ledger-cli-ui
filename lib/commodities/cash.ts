@@ -57,10 +57,21 @@ export const holdingsArgs = (
 ];
 
 /**
- * The complement of {@link holdingsArgs}: every asset posting in a cash
- * commodity, so Safe to Spend and Portfolio split the same assets the same way.
+ * Every asset posting in a cash commodity outside `illiquidPrefix`, the
+ * account root whose cash cannot be spent (brokerage cash, a pension, a term
+ * deposit). Its cash commodity test is {@link holdingsArgs}' complement, so
+ * Safe to Spend and Portfolio split commodities the same way; cash under the
+ * prefix is in neither.
  */
 export const cashArgs = (
   commodities: string[],
-  context: CashContext
-): string[] => ['^Assets', '--limit', cashLimit(commodities, context)];
+  context: CashContext,
+  illiquidPrefix: string
+): string[] => [
+  '^Assets',
+  'and',
+  'not',
+  `^${illiquidPrefix}`,
+  '--limit',
+  cashLimit(commodities, context),
+];

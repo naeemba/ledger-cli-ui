@@ -73,9 +73,10 @@ export type SafeToSpend = {
  * Safe to Spend = liquid assets after every bill due before the next income,
  * computed entirely by ledger: with `--forecast -e <cutoff>` the forecast
  * bill postings debit the asset accounts, so `bal ^Assets` at the cutoff IS
- * the projected spendable balance — no JS subtraction. `cash` (from
- * getCashArgs) keeps only cash postings, so holdings Portfolio lists, such as
- * crypto, are not counted as spendable. Forecast gotcha:
+ * the projected spendable balance — no JS subtraction. `cashQuery` (from
+ * getCashArgs) keeps only cash postings outside the illiquid account root, so
+ * holdings Portfolio lists, such as crypto, and brokerage cash are not counted
+ * as spendable. Forecast gotcha:
  * "Monthly from <date>" directives fire on the 1st under --forecast (the
  * day-of-month anchor is not honored), so the income cutoff is approximate.
  */
@@ -84,27 +85,31 @@ export const getSafeToSpend = async (
   start: string,
   horizonEnd: string,
   // A promise, so the income forecast runs while the cash rule loads.
-  cash: Promise<string[]>
+  cashQuery: Promise<string[]>
 ): Promise<SafeToSpend> => {
-  const incomeStdout = await runLedger(
-    [
-      'reg',
-      '^Income',
-      '--forecast',
-      `d<[${horizonEnd}]`,
-      '-b',
-      start,
-      '-e',
-      horizonEnd,
-      '--sort',
-      'date',
-      '--date-format',
-      '%Y-%m-%d',
-      '--format',
-      '%D\n',
-    ],
-    { sortByDate: false }
-  );
+  // Awaited together, so a rejected cashQuery always has a handler.
+  const [incomeStdout, cashQueryArgs] = await Promise.all([
+    runLedger(
+      [
+        'reg',
+        '^Income',
+        '--forecast',
+        `d<[${horizonEnd}]`,
+        '-b',
+        start,
+        '-e',
+        horizonEnd,
+        '--sort',
+        'date',
+        '--date-format',
+        '%Y-%m-%d',
+        '--format',
+        '%D\n',
+      ],
+      { sortByDate: false }
+    ),
+    cashQuery,
+  ]);
   const nextIncome =
     incomeStdout
       .split('\n')
@@ -113,7 +118,7 @@ export const getSafeToSpend = async (
   const until = nextIncome ?? horizonEnd;
   const stdout = await runLedger([
     'bal',
-    ...(await cash),
+    ...cashQueryArgs,
     '--forecast',
     `d<[${until}]`,
     '-e',

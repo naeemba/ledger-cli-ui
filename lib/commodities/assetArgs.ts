@@ -2,6 +2,7 @@ import { cache } from 'react';
 import 'server-only';
 import { cashArgs, holdingsArgs, type CashContext } from './cash';
 import { requireUser } from '@/lib/auth/require-user';
+import { env } from '@/lib/env';
 import { journalRepository } from '@/lib/journal';
 import { commodityMappingRepository } from '@/lib/prices';
 import { readCommodityDeclarations } from '@/lib/prices/journalDeclarations';
@@ -41,8 +42,11 @@ export const getHoldingsArgs = async (): Promise<string[]> => {
   return holdingsArgs(commodities, context);
 };
 
-/** The ledger query and limit selecting the user's cash (see {@link cashArgs}). */
+/**
+ * The ledger query and limit selecting the user's spendable cash (see
+ * {@link cashArgs}), leaving out `PORTFOLIO_ACCOUNT_PREFIX`.
+ */
 export const getCashArgs = async (): Promise<string[]> => {
   const { commodities, context } = await loadCashContext();
-  return cashArgs(commodities, context);
+  return cashArgs(commodities, context, env.PORTFOLIO_ACCOUNT_PREFIX);
 };
