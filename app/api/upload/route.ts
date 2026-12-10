@@ -4,7 +4,7 @@ import { requireUser } from '@/lib/auth/require-user';
 import { journalService } from '@/lib/journal';
 import { journalQuotaMb, getJournalDirSize } from '@/lib/journal/quota';
 import { createLogger } from '@/lib/log';
-import { refreshUserForDisplay } from '@/lib/prices/refreshForDisplay';
+import { refreshUserForDisplay } from '@/lib/prices/refreshUserForDisplay';
 import { rateLimit, UPLOAD } from '@/lib/rate-limit';
 import { NextResponse, type NextRequest } from 'next/server';
 

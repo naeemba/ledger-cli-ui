@@ -28,6 +28,6 @@ export async function createCommodityAction(
     detail: { symbol: parsed.data.symbol },
     ...(await auditRequestMeta()),
   });
-  if (result.ok) await afterCommodityChange(user.id);
+  if (result.ok) afterCommodityChange(user.id);
   return result;
 }
