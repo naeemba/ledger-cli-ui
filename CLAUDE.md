@@ -76,3 +76,9 @@ Transaction type adapters (`entry/types/*.ts`) and quick-entry specs
 same thing in that position, and renaming it is a churn commit that touches
 every entry form. Spell out every other identifier as usual; do not flag `f`
 here in review.
+
+## One component per file
+
+Each React component gets its own file, named for it, with its test beside it
+(`features/netWorth/UnchartedMonthsNote.tsx`). A field collection such as
+`features/transactions/entry/typeForms/fields.tsx` is the exception.

@@ -1,3 +1,5 @@
+import NetWorthClose from './NetWorthClose';
+import UnchartedMonthsNote from './UnchartedMonthsNote';
 import Chart from '@/components/Chart';
 import ExportButton from '@/components/ExportButton';
 import Help from '@/components/Help';
@@ -5,7 +7,6 @@ import PageContainer from '@/components/PageContainer';
 import { Card, CardContent } from '@/components/ui/card';
 import { loadNetWorthRows } from '@/lib/netWorth/load';
 import { getBaseCurrency } from '@/lib/settings';
-import formatAmount from '@/utils/formatAmount';
 import formatDate, { Format } from '@/utils/formatDate';
 
 const MONTHS_BACK = 36;
@@ -16,7 +17,6 @@ const NetWorth = async () => {
   const rows = (await loadNetWorthRows(currency)).slice(-MONTHS_BACK);
   const labels = rows.map((r) => formatDate(r.date, Format.SHORT_MONTH_YEAR));
   const data = rows.map((r) => r.value);
-  const latest = rows.at(-1)?.amount ?? '';
 
   return (
     <PageContainer>
@@ -40,11 +40,14 @@ const NetWorth = async () => {
           <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
             Current
           </div>
-          <div className="text-2xl font-semibold tracking-tight">
-            {formatAmount(latest, true)}
-          </div>
+          <NetWorthClose
+            row={rows.at(-1)}
+            className="text-2xl font-semibold tracking-tight"
+          />
         </div>
       </div>
+
+      <UnchartedMonthsNote rows={rows} currency={currency} />
 
       <Card>
         <CardContent>

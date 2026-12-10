@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { netWorthRegisterArguments, parseNetWorthRows } from './parse';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { totalLines } from '@/utils/totalLines';
 
 describe('parseNetWorthRows', () => {
   it('returns an empty array for empty input', () => {
@@ -9,7 +10,7 @@ describe('parseNetWorthRows', () => {
 
   it('keeps the last total per month and carries it through quiet months', () => {
     const stdout =
-      'NNN2024/01/01|$100\nNNN2024/01/01|$120\nNNN2024/03/01|$150\n';
+      'NNN2024/01/01|true|100|$100\nNNN2024/01/01|true|120|$120\nNNN2024/03/01|true|150|$150\n';
     expect(parseNetWorthRows(stdout, new Date(2024, 3, 15))).toEqual([
       { date: '2024/01/01', value: 120, amount: '$120' },
       { date: '2024/02/01', value: 120, amount: '$120' },
@@ -19,7 +20,7 @@ describe('parseNetWorthRows', () => {
   });
 
   it("fills to today's month across a year boundary", () => {
-    const stdout = 'NNN2024/11/01|USD 12,000.00\n';
+    const stdout = 'NNN2024/11/01|true|12000|USD 12,000.00\n';
     expect(parseNetWorthRows(stdout, new Date(2025, 0, 2))).toEqual([
       { date: '2024/11/01', value: 12000, amount: 'USD 12,000.00' },
       { date: '2024/12/01', value: 12000, amount: 'USD 12,000.00' },
@@ -130,5 +131,72 @@ P 2026/12/20 KIRT $9
       ['2026/12/01', '$755'],
     ]);
     expect(rows.at(-1)?.amount).toBe(balanceToday.trim().split('\n').at(-1));
+  });
+
+  it('reads no number from a close holding a commodity with no price', async () => {
+    // Shaped like the owner's journal: price-db.ledger declares KIRT the
+    // default with Kirt as its alias, AU$ with AUD, and prices AU$. AAA has
+    // no price and sorts before KIRT, so ledger prints it first: November's
+    // close is 3 AAA and 302,000 KIRT, never 3.
+    const priceDb = `commodity KIRT
+    alias Kirt
+    default
+commodity AU$
+    alias AUD
+
+P 2026/01/01 AU$ 1000 KIRT
+`;
+    const journal = `include price-db.ledger
+
+2026/10/05 Opening balances
+    Assets:Blubank       2000 Kirt
+    Assets:Bank           300 AUD
+    Equity:Opening
+
+2026/11/03 Coins
+    Assets:Vault            3 AAA
+    Equity:Opening
+`;
+    const today = new Date(2026, 11, 6);
+    const stdout = await withLedgerJournal(
+      journal,
+      (run) => run(netWorthRegisterArguments('KIRT', today)),
+      { 'price-db.ledger': priceDb }
+    );
+    const rows = parseNetWorthRows(stdout, today);
+    expect(rows.map(({ date, value }) => [date, value])).toEqual([
+      ['2026/10/01', 302000],
+      ['2026/11/01', null],
+      ['2026/12/01', null],
+    ]);
+    expect(totalLines(rows.at(-1)?.amount ?? '')).toEqual([
+      '3 AAA',
+      '302000 KIRT',
+    ]);
+  });
+
+  it('reads the quantity from ledger, not the rendered total', async () => {
+    // A base written European style renders `1.234,56 EUR`; a regex over that
+    // reads 1.234. Ledger's own quantity keeps every decimal BTC carries.
+    const journal = `commodity 1.000,00 EUR
+
+2026/10/05 Opening
+    Assets:Bank      1.234,56 EUR
+    Equity:Opening
+
+2026/11/06 Coins
+    Assets:Wallet    0,12345678 BTC
+    Equity:Opening
+
+P 2026/11/01 BTC 1,00 EUR
+`;
+    const today = new Date(2026, 10, 20);
+    const stdout = await withLedgerJournal(journal, (run) =>
+      run(netWorthRegisterArguments('EUR', today))
+    );
+    expect(parseNetWorthRows(stdout, today)).toEqual([
+      { date: '2026/10/01', value: 1234.56, amount: '1.234,56 EUR' },
+      { date: '2026/11/01', value: 1234.68345678, amount: '1.234,68 EUR' },
+    ]);
   });
 });

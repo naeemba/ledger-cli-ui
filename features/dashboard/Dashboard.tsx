@@ -21,6 +21,8 @@ import { Card as ShadcnCard } from '@/components/ui/card';
 import BudgetsWidget from '@/features/budgets/BudgetsWidget';
 import { getBudgetReport } from '@/features/budgets/report';
 import { getCashFlow } from '@/features/monthlyComparison/MonthlyComparison.utils';
+import NetWorthClose from '@/features/netWorth/NetWorthClose';
+import UnchartedMonthsNote from '@/features/netWorth/UnchartedMonthsNote';
 import {
   FEES_QUERY,
   SPENT_QUERY,
@@ -132,10 +134,7 @@ const Dashboard = async () => {
         row.date.getFullYear() === lastMonth.getFullYear() &&
         row.date.getMonth() === lastMonth.getMonth()
     ) ?? null;
-  const latestNetWorth =
-    netWorthSeries.length > 0
-      ? netWorthSeries[netWorthSeries.length - 1].value
-      : null;
+  const latestNetWorth = netWorthSeries.at(-1);
 
   // One line per commodity ledger could not convert, as the Notebook shows.
   const currentMonthSpent = totalLines(currentMonthSpentRaw);
@@ -206,10 +205,17 @@ const Dashboard = async () => {
               Full history →
             </Link>
           </div>
-          <span className="text-2xl font-semibold tabular-nums">
-            {latestNetWorth === null ? '—' : formatNumber(latestNetWorth)}
-            {latestNetWorth === null ? '' : ` ${currency.toUpperCase()}`}
-          </span>
+          {latestNetWorth?.value == null ? (
+            <NetWorthClose
+              row={latestNetWorth}
+              className="text-2xl font-semibold"
+            />
+          ) : (
+            <span className="text-2xl font-semibold tabular-nums">
+              {formatNumber(latestNetWorth.value)} {currency.toUpperCase()}
+            </span>
+          )}
+          <UnchartedMonthsNote rows={netWorthSeries} currency={currency} />
           {netWorthSeries.length > 1 ? (
             <Chart
               type="area"
