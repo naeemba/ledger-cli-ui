@@ -1,9 +1,9 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { getJournalDir } from './layout';
+import { GENERATED_PRICE_DB_NAME, getJournalDir } from './layout';
 import { JournalRepository } from './repository';
-import { resetObjectStore } from '@/lib/storage';
+import { getObjectStore, resetObjectStore } from '@/lib/storage';
 import {
   setupTestDb,
   teardownTestDb,
@@ -11,9 +11,10 @@ import {
 } from '@/lib/test-utils/db';
 
 // The rebuild reads the app-wide database, which the test database does not share.
-vi.mock('@/lib/prices/firstRead', () => ({
-  rebuildPriceDbOnFirstRead: async () => {},
-}));
+const rebuildPriceDbOnFirstRead = vi.hoisted(() =>
+  vi.fn(async (_userId: string) => {})
+);
+vi.mock('@/lib/prices/firstRead', () => ({ rebuildPriceDbOnFirstRead }));
 
 describe('JournalRepository.getFingerprint', () => {
   let ctx: TestDbContext;
@@ -48,6 +49,20 @@ describe('JournalRepository.getFingerprint', () => {
     );
     await push('test-user');
     const after = await repo.getFingerprint('test-user');
+    expect(after).not.toBe(before);
+  });
+
+  it('rebuilds the price file before the pull, so the fingerprint covers it', async () => {
+    const before = await repo.getFingerprint('test-user');
+    // Stands in for the rebuild uploading a rewritten price file.
+    rebuildPriceDbOnFirstRead.mockImplementationOnce(async (userId) => {
+      await getObjectStore().put(
+        `journals/${userId}/${GENERATED_PRICE_DB_NAME}`,
+        Buffer.from('P 2026/12/10 USDT 1.52 AU$\n')
+      );
+    });
+    const after = await repo.getFingerprint('test-user');
+    expect(rebuildPriceDbOnFirstRead).toHaveBeenCalledWith('test-user');
     expect(after).not.toBe(before);
   });
 });
