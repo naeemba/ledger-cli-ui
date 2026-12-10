@@ -1,34 +1,13 @@
-import { parseReconcileRows } from './Reconcile.utils';
+import { loadReconcileRows } from './loadReconcileRows';
 import ExportButton from '@/components/ExportButton';
 import Help from '@/components/Help';
 import PageContainer from '@/components/PageContainer';
 import TransactionRow from '@/features/transactions/row/TransactionRow';
-import { registerFormat } from '@/features/transactions/row/registerRows';
-import { getBaseCurrency } from '@/lib/settings';
-import runLedger from '@/utils/runLedger';
 
 const STALE_DAYS = 30;
 
 const Reconcile = async () => {
-  const currency = await getBaseCurrency();
-  // `--sort date` makes ledger emit uncleared postings oldest-first; the JS
-  // re-sort is gone. `sortByDate: false` stops runLedger adding its own
-  // `--sort -date` (newest-first), which would fight this.
-  const stdout = await runLedger(
-    [
-      'reg',
-      '--uncleared',
-      '-X',
-      currency,
-      '--sort',
-      'date',
-      '--format',
-      registerFormat(['%D', '%P', '%A', '%t']),
-    ],
-    { sortByDate: false }
-  );
-
-  const rows = parseReconcileRows(stdout);
+  const rows = await loadReconcileRows();
 
   const stale = rows.filter((r) => r.days > STALE_DAYS).length;
 
@@ -42,7 +21,8 @@ const Reconcile = async () => {
               Uncleared postings sorted by age, oldest first. A posting stays
               uncleared until you mark it with <code>*</code> (cleared) in your
               journal. Stale entries often indicate a forgotten import or an
-              unreconciled bank statement.
+              unreconciled bank statement. Amounts are in each posting&apos;s
+              own commodity, as the statement or wallet shows them.
             </Help>
             <ExportButton href="/api/reconcile/export" />
           </div>

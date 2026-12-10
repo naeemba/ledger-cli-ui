@@ -19,13 +19,13 @@ export const registerFormat = (leadingFields: string[]): string =>
 
 // Row separator `RECORD_SEPARATOR`; fields joined by `FIELD_SEPARATOR`. `%T` (total) may
 // span multiple commodities (embedded newlines, no field sep); `%(note)` is
-// taken as the rejoined remainder after the four fixed leading fields.
+// taken as the rejoined remainder after its four leading fields.
 export const REGISTER_FORMAT = registerFormat(['%D', '%P', '%t', '%T']);
 
 export type RegisterRow = {
   /** Trimmed leading fixed fields, positional per surface. */
   cols: string[];
-  /** Uid extracted from the note (the rejoined remainder after `cols[3]`). */
+  /** Uid extracted from the note (the rejoined remainder after the leading fields). */
   uid?: string;
 };
 
@@ -34,15 +34,21 @@ export type RegisterRow = {
  * in the note. Shared by every register surface (account register, reconcile)
  * so they agree on the malformed-line guard and the note-is-the-remainder rule.
  * A short/blank chunk is dropped rather than rendered as an empty row.
+ * `leadingFieldCount` is how many fields the format put before `%(note)`.
  */
-export const splitRegisterRows = (stdout: string): RegisterRow[] =>
+export const splitRegisterRows = (
+  stdout: string,
+  leadingFieldCount = 4
+): RegisterRow[] =>
   stdout
     .split(RECORD_SEPARATOR)
     .map((line) => line.split(FIELD_SEPARATOR))
-    .filter((cols) => cols.length >= 4 && cols[0].trim())
+    .filter((cols) => cols.length >= leadingFieldCount && cols[0].trim())
     .map((cols) => ({
       cols: cols.map((s) => s.trim()),
-      uid: uidFromNote(cols.slice(4).join(FIELD_SEPARATOR)) ?? undefined,
+      uid:
+        uidFromNote(cols.slice(leadingFieldCount).join(FIELD_SEPARATOR)) ??
+        undefined,
     }));
 
 /**
