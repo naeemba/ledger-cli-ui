@@ -139,7 +139,8 @@ const Payees = async ({ from: fromParam, to: toParam }: Props) => {
                 },
               ]}
               showLegend={false}
-              height={320}
+              horizontalBars
+              height={40 + sorted.length * 28}
             />
           </CardContent>
         </Card>

@@ -40,6 +40,9 @@ type Props = {
   showLegend?: boolean;
   hideXAxis?: boolean;
   hideYAxis?: boolean;
+  /** Bar charts only: one bar per row, with every `xKey` label on the Y axis.
+   * Column labels drop whichever ones would collide; rows never skip one. */
+  horizontalBars?: boolean;
 };
 
 const DEFAULT_PALETTE = [
@@ -62,6 +65,7 @@ const Chart = ({
   showLegend = true,
   hideXAxis = false,
   hideYAxis = false,
+  horizontalBars = false,
 }: Props) => {
   const config = React.useMemo<ChartConfig>(() => {
     return Object.fromEntries(
@@ -102,7 +106,15 @@ const Chart = ({
       <ChartLegend content={<ChartLegendContent />} />
     ) : null;
 
-  const xAxis = !hideXAxis ? (
+  const xAxis = hideXAxis ? null : horizontalBars ? (
+    <XAxis
+      type="number"
+      tickLine={false}
+      axisLine={false}
+      tickMargin={8}
+      tickFormatter={valueFormatter}
+    />
+  ) : (
     <XAxis
       dataKey={xKey}
       tickLine={false}
@@ -110,9 +122,19 @@ const Chart = ({
       tickMargin={8}
       minTickGap={16}
     />
-  ) : null;
+  );
 
-  const yAxis = !hideYAxis ? (
+  const yAxis = hideYAxis ? null : horizontalBars ? (
+    <YAxis
+      type="category"
+      dataKey={xKey}
+      interval={0}
+      tickLine={false}
+      axisLine={false}
+      tickMargin={8}
+      width="auto"
+    />
+  ) : (
     <YAxis
       tickLine={false}
       axisLine={false}
@@ -120,9 +142,15 @@ const Chart = ({
       width={64}
       tickFormatter={valueFormatter}
     />
-  ) : null;
+  );
 
-  const grid = <CartesianGrid vertical={false} strokeDasharray="3 3" />;
+  const grid = (
+    <CartesianGrid
+      vertical={horizontalBars}
+      horizontal={!horizontalBars}
+      strokeDasharray="3 3"
+    />
+  );
 
   const containerProps = {
     config,
@@ -215,6 +243,7 @@ const Chart = ({
     <ChartContainer {...containerProps}>
       <BarChart
         accessibilityLayer
+        layout={horizontalBars ? 'vertical' : 'horizontal'}
         data={data}
         margin={{ left: 4, right: 12, top: 8, bottom: 4 }}
       >
@@ -228,7 +257,7 @@ const Chart = ({
             key={s.key}
             dataKey={s.key}
             fill={`var(--color-${s.key})`}
-            radius={[6, 6, 0, 0]}
+            radius={horizontalBars ? [0, 6, 6, 0] : [6, 6, 0, 0]}
             stackId={stacked ? 'a' : undefined}
           />
         ))}
