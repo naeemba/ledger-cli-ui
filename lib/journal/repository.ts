@@ -18,15 +18,17 @@ import { pullLocked, manifestRelName } from '@/lib/storage';
 import type { ParsedTransaction } from '@/lib/transactions/model';
 
 /**
- * Request-scoped dedup of the read-path pull. On a user's first read in this
- * process it also rebuilds their price file (see `rebuildPriceDbOnFirstRead`):
- * that takes the user lock, runs ledger and uploads to storage. Both steps take
- * the per-user lock, so never call this while holding `withUserLock`. A single render fires ~8
+ * Request-scoped dedup of the read-path pull. A single render fires ~8
  * concurrent reads (7× runLedger + recent-tx/stats), each of which needs the
  * canonical journal pulled into the local cache. Without this, the read-path
  * lock serializes them into N back-to-back ListObjectsV2 round-trips that all
  * return identical data. React's `cache()` coalesces same-userId callers in one
  * request to a single pull. Keyed by userId so distinct users don't collide.
+ *
+ * On a user's first read in this process it also rebuilds their price file
+ * (see `rebuildPriceDbOnFirstRead`): that runs ledger and uploads to storage.
+ * Both steps take the per-user lock, so never call this while holding
+ * `withUserLock`.
  */
 const cachedPull = cache(
   async (userId: string): Promise<{ fingerprint: string }> => {
