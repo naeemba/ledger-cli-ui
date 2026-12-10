@@ -27,7 +27,10 @@ export async function previewMonthlyCheckAction(
   if (!built.ok) return built;
   // Pulls the canonical journal into the local copy ledger reads.
   const layout = await journalRepository.ensureLayoutCached(user.id);
-  const refusal = await journalConfinementRefusal(layout.mainPath);
+  const refusal = await journalConfinementRefusal(
+    layout.mainPath,
+    layout.userPriceDbPath
+  );
   if (refusal) return { ok: false, message: refusal };
   try {
     return {
