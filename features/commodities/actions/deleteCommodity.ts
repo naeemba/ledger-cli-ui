@@ -1,13 +1,12 @@
 'use server';
 
 import { z } from 'zod';
-import { repriceAfterSave } from './repriceAfterSave';
+import { afterCommodityChange } from './afterCommodityChange';
 import { symbolSchema } from './schema';
 import { auditService, auditRequestMeta } from '@/lib/audit';
 import { requireUser } from '@/lib/auth/require-user';
 import { commodityDefinitionService } from '@/lib/commodities';
 import { rateLimit, WRITE, RATE_LIMIT_MESSAGE } from '@/lib/rate-limit';
-import { revalidatePath } from 'next/cache';
 
 const deleteCommoditySchema = z.object({ symbol: symbolSchema });
 
@@ -35,9 +34,6 @@ export async function deleteCommodityAction(
     detail: { symbol: parsed.data.symbol },
     ...(await auditRequestMeta()),
   });
-  if (result.ok) {
-    await repriceAfterSave(user.id);
-    revalidatePath('/currencies');
-  }
+  if (result.ok) await afterCommodityChange(user.id);
   return result;
 }

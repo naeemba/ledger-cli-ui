@@ -4,9 +4,8 @@ import { requireUser } from '@/lib/auth/require-user';
 import { journalService } from '@/lib/journal';
 import { journalQuotaMb, getJournalDirSize } from '@/lib/journal/quota';
 import { createLogger } from '@/lib/log';
-import { priceService } from '@/lib/prices';
+import { refreshUserForDisplay } from '@/lib/prices/refreshForDisplay';
 import { rateLimit, UPLOAD } from '@/lib/rate-limit';
-import { getBaseCurrency } from '@/lib/settings';
 import { NextResponse, type NextRequest } from 'next/server';
 
 const log = createLogger('upload');
@@ -14,16 +13,6 @@ const log = createLogger('upload');
 const ALLOWED_SINGLE_EXTS = new Set(['.ledger', '.dat', '.journal', '.txt']);
 const ZIP_EXT = '.zip';
 const MAX_BYTES = 25 * 1024 * 1024;
-
-/**
- * An import wipes the journal folder, the generated price file with it, and the
- * push that follows deletes the stored copy. Fetch prices for what the import
- * brought in (a commodity it introduced has none yet) and for the display
- * currency, then rebuild the file. refreshUser logs a failure rather than
- * throwing: the import itself worked, and the nightly job rebuilds anyway.
- */
-const rebuildPriceDb = async (userId: string): Promise<void> =>
-  priceService.refreshUser(userId, await getBaseCurrency());
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   const user = await requireUser();
@@ -77,7 +66,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           { status: 413 }
         );
       }
-      await rebuildPriceDb(user.id);
+      // The import wiped the generated price file with the folder, and a
+      // commodity it introduced has no price yet.
+      await refreshUserForDisplay(user.id);
       const bytesAfter = await getJournalDirSize(user.id);
       await auditService.record(user.id, {
         action: 'journal.import',
@@ -122,7 +113,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           { status: 413 }
         );
       }
-      await rebuildPriceDb(user.id);
+      // The import wiped the generated price file with the folder, and a
+      // commodity it introduced has no price yet.
+      await refreshUserForDisplay(user.id);
       const bytesAfter = await getJournalDirSize(user.id);
       await auditService.record(user.id, {
         action: 'journal.import',
