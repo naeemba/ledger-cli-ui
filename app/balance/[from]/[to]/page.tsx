@@ -2,12 +2,13 @@ import Chart from '@/components/Chart';
 import DateFilter from '@/components/DateFilter';
 import ExportButton from '@/components/ExportButton';
 import Help from '@/components/Help';
-import LedgerTotal from '@/components/LedgerTotal';
 import PageContainer from '@/components/PageContainer';
 import { Card, CardContent } from '@/components/ui/card';
+import PeriodicBalanceTable, {
+  PeriodicBalanceTotal,
+} from '@/features/balance/PeriodicBalanceTable';
 import SaveViewButton from '@/features/savedViews/SaveViewButton';
 import { requireUser } from '@/lib/auth/require-user';
-import { rowAmounts } from '@/lib/balance/parse';
 import {
   parsePeriodicBalance,
   periodicBalanceArgs,
@@ -18,7 +19,6 @@ import { parseAmountParts } from '@/utils/amountParts';
 import { parseISODate, toISODate } from '@/utils/date';
 import formatDate, { Format } from '@/utils/formatDate';
 import runLedger from '@/utils/runLedger';
-import Link from 'next/link';
 
 const PeriodBalance = async ({
   params,
@@ -75,15 +75,7 @@ const PeriodBalance = async ({
             <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
               Total
             </div>
-            <div className="text-2xl font-semibold tracking-tight">
-              <LedgerTotal lines={total ? rowAmounts(total) : []} />
-            </div>
-            {total && !total.inBaseCurrency && (
-              <div className="text-xs text-muted-foreground">
-                Part has no price in {defaultCurrency}, shown in its own
-                currency
-              </div>
-            )}
+            <PeriodicBalanceTotal total={total} currency={defaultCurrency} />
           </div>
           <ExportButton
             href={`/api/balance/periodic/export?start=${fromParam}&end=${toParam}`}
@@ -91,61 +83,11 @@ const PeriodBalance = async ({
         </div>
       </div>
 
-      <Card className="gap-0 overflow-hidden p-0">
-        <table>
-          <thead>
-            <tr>
-              <th>Account</th>
-              <th className="text-right">
-                Spend ({defaultCurrency.toUpperCase()})
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {results.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={2}
-                  className="py-6 text-center text-muted-foreground"
-                >
-                  No expenses in this period
-                </td>
-              </tr>
-            ) : (
-              results.map((row, index) => (
-                <tr key={index}>
-                  <td>
-                    <Link
-                      className="block text-fg hover:text-accent-text"
-                      href={`/accounts/${encodeURIComponent(row.account)}`}
-                    >
-                      {row.account}
-                    </Link>
-                  </td>
-                  <td className="text-right">
-                    {/* An amount ledger found no price for keeps its unit,
-                        so it is never read as the base currency. */}
-                    <LedgerTotal
-                      lines={rowAmounts(row)}
-                      withUnit={!row.inBaseCurrency}
-                    />
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </Card>
+      <PeriodicBalanceTable rows={results} currency={defaultCurrency} />
 
       {charted.length > 0 && (
         <Card>
           <CardContent>
-            {charted.length < results.length && (
-              <p className="mb-2 text-xs text-muted-foreground">
-                Accounts with spend that has no price in {defaultCurrency} are
-                not charted.
-              </p>
-            )}
             <Chart
               type="bar"
               data={charted.map((row) => ({
