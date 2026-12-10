@@ -8,10 +8,15 @@ import { detectType, TYPE_ADAPTERS } from './types/registry';
  * recognized draft seeds its detected type so that editing it in the guided
  * form keeps the form open even if a mid-edit draft briefly stops matching.
  * A fresh (empty) draft preselects the first type so the tab opens with a
- * type already active instead of nothing selected.
+ * type already active instead of nothing selected: `emptyType` when given,
+ * else the first.
  */
-export const initialPickForDraft = (draft: DraftState): string | null =>
-  detectType(draft)?.id ?? (isEmptyDraft(draft) ? TYPE_ADAPTERS[0].id : null);
+export const initialPickForDraft = (
+  draft: DraftState,
+  emptyType?: string | null
+): string | null =>
+  detectType(draft)?.id ??
+  (isEmptyDraft(draft) ? (emptyType ?? TYPE_ADAPTERS[0].id) : null);
 
 /**
  * Decide what the Types tab shows for the current draft and the type the user

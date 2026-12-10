@@ -14,12 +14,14 @@ import { Button } from '@/components/ui/button';
 
 type Props = TypeFormProps & {
   getAccountBalance: (account: string, currency: string) => Promise<string>;
+  /** The type an empty draft opens in, instead of the first one. */
+  emptyType?: string | null;
 };
 
 export function TypeLens(props: Props): React.JSX.Element {
-  const { draft, getAccountBalance, ...formProps } = props;
+  const { draft, getAccountBalance, emptyType, ...formProps } = props;
   const [picked, setPicked] = useState<string | null>(() =>
-    initialPickForDraft(draft)
+    initialPickForDraft(draft, emptyType)
   );
 
   const { selectedId, chipsDisabled } = resolveTypeLensState(draft, picked);

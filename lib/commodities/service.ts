@@ -104,22 +104,51 @@ export class CommodityDefinitionService {
     await pull(userId).catch((error: unknown) => {
       if (error instanceof LockedError) throw error;
     });
-    const layout = await this.repo.ensureLayout(userId);
-    const rows: CommodityRow[] = [];
+    return this.readRows(await this.repo.ensureLayout(userId));
+  }
+
+  /**
+   * The commodity the journal marks `default`, or null when none is. ledger
+   * 3.4.1 keeps no trace of `default` anywhere it reports (a bare amount stays
+   * bare), so the flag is read off the blocks; a block named by an alias
+   * (`commodity Kirt` when KIRT has `alias Kirt`) is the commodity ledger folds
+   * it into. Setting a default on the Commodities page clears the others in
+   * `definitions.ledger`, but not a hand-written one in another file, so a
+   * flag in `definitions.ledger` wins over one elsewhere. getFingerprint is
+   * the request's cached pull, so a page that also runs ledger pulls once.
+   */
+  async defaultSymbol(userId: string): Promise<string | null> {
+    await this.repo.getFingerprint(userId);
+    const rows = await this.readRows(
+      await this.repo.ensureLayoutCached(userId)
+    );
+    const marked =
+      rows.find((row) => row.isDefault && row.editable) ??
+      rows.find((row) => row.isDefault);
+    if (!marked) return null;
+    return (
+      rows.find((row) => row.aliases.includes(marked.symbol))?.symbol ??
+      marked.symbol
+    );
+  }
+
+  private async readRows(layout: { dir: string }): Promise<CommodityRow[]> {
     const entries = await fs.readdir(layout.dir).catch(() => [] as string[]);
-    for (const name of entries) {
-      if (!isListedFile(name)) continue;
-      const text = await this.repo
-        .readFile(path.join(layout.dir, name))
-        .catch(() => '');
-      for (const block of parseCommodityBlocks(text)) {
-        rows.push({
-          ...block,
-          file: name,
-          editable: name === DEFINITIONS_NAME,
-        });
-      }
-    }
+    const files = await Promise.all(
+      entries.filter(isListedFile).map(async (name) => ({
+        name,
+        text: await this.repo
+          .readFile(path.join(layout.dir, name))
+          .catch(() => ''),
+      }))
+    );
+    const rows: CommodityRow[] = files.flatMap(({ name, text }) =>
+      parseCommodityBlocks(text).map((block) => ({
+        ...block,
+        file: name,
+        editable: name === DEFINITIONS_NAME,
+      }))
+    );
     return rows.sort((a, b) => a.symbol.localeCompare(b.symbol));
   }
 
@@ -150,21 +179,22 @@ export class CommodityDefinitionService {
     return this.mutate(userId, (blocks) => {
       const target = blocks.find((block) => block.symbol === symbol);
       if (!target) return { error: `${symbol} is not defined` };
+      const others = blocks.filter((block) => block !== target);
       if ('raw' in next) {
-        return {
-          splices: [
-            {
-              startLine: target.startLine,
-              endLine: target.endLine,
-              text: next.raw,
-            },
-          ],
-        };
+        const claimed = parseCommodityBlocks(next.raw).find(
+          (block) => block.isDefault
+        );
+        const splices = claimed
+          ? this.defaultClearedSplices(others, claimed)
+          : [];
+        splices.push({
+          startLine: target.startLine,
+          endLine: target.endLine,
+          text: next.raw,
+        });
+        return { splices };
       }
-      const splices = this.defaultClearedSplices(
-        blocks.filter((block) => block !== target),
-        next
-      );
+      const splices = this.defaultClearedSplices(others, next);
       splices.push({
         startLine: target.startLine,
         endLine: target.endLine,
@@ -240,22 +270,25 @@ export class CommodityDefinitionService {
     });
   }
 
-  /** Splices that re-serialize other holders of `default` when the incoming
-   * definition claims it. Opaque blocks are left untouched. */
+  /** Splices that take `default` off its other holders when the incoming
+   * definition claims it. An opaque block loses only its `default` line; its
+   * other lines stay as written. */
   private defaultClearedSplices(
     blocks: CommodityBlock[],
     incoming: CommodityDefinition
   ): Splice[] {
     if (!incoming.isDefault) return [];
     return blocks
-      .filter(
-        (block) =>
-          block.isDefault && block.symbol !== incoming.symbol && !block.opaque
-      )
+      .filter((block) => block.isDefault && block.symbol !== incoming.symbol)
       .map((block) => ({
         startLine: block.startLine,
         endLine: block.endLine,
-        text: serializeCommodityBlock({ ...block, isDefault: false }),
+        text: block.opaque
+          ? block.raw
+              .split('\n')
+              .filter((line) => !/^\s+default\s*$/.test(line))
+              .join('\n')
+          : serializeCommodityBlock({ ...block, isDefault: false }),
       }));
   }
 

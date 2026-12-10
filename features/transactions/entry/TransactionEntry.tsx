@@ -56,6 +56,9 @@ const todayISO = (): string => {
 
 const initialState: TransactionActionState = { ok: false };
 
+/** What "Save & add another" carries into the next entry. */
+type CarriedOver = { date: string; type: string | null };
+
 const TransactionEntry = ({
   accounts,
   payees,
@@ -95,20 +98,28 @@ const TransactionEntry = ({
   // type forms' field state), so a plain draft replace leaves that state stale
   // after "Save & add another". Remounting re-seeds it all from the fresh draft.
   const [resetKey, setResetKey] = useState(0);
+  // The type the Types tab opens an empty draft in after "Save & add another":
+  // the one just saved, so a batch of transfers stays on Transfer.
+  const [keptType, setKeptType] = useState<string | null>(null);
 
   const formRef = useRef<HTMLFormElement>(null);
-  // Set by the "Save & add another" button so the success effect resets the
-  // form in place instead of navigating away. Reset after each save.
-  const saveAndAddAnother = useRef(false);
+  // Set by the "Save & add another" button to the date and type the next
+  // entry keeps, so the success effect resets the form in place instead of
+  // navigating away. Cleared after each save.
+  const saveAndAddAnother = useRef<CarriedOver | null>(null);
 
-  const resetForm = useCallback(() => {
-    dispatch({
-      type: 'replaceAll',
-      state: initDraft({ date: todayISO() }, defaultCurrency),
-    });
-    setRawError(null);
-    setResetKey((k) => k + 1);
-  }, [defaultCurrency]);
+  const resetForm = useCallback(
+    ({ date, type }: CarriedOver) => {
+      dispatch({
+        type: 'replaceAll',
+        state: initDraft({ date }, defaultCurrency),
+      });
+      setKeptType(type);
+      setRawError(null);
+      setResetKey((k) => k + 1);
+    },
+    [defaultCurrency]
+  );
 
   useEffect(() => {
     // Capture and clear on every settled result. If a "Save & add another"
@@ -116,7 +127,7 @@ const TransactionEntry = ({
     // reset in place instead of redirecting — contradicting the documented
     // "Enter defaults to redirect" contract.
     const addAnother = saveAndAddAnother.current;
-    saveAndAddAnother.current = false;
+    saveAndAddAnother.current = null;
     if (!state?.ok) return;
     if (mode === 'edit') {
       toast.success('Transaction updated');
@@ -126,7 +137,7 @@ const TransactionEntry = ({
     }
     toast.success('Transaction saved');
     if (addAnother) {
-      resetForm();
+      resetForm(addAnother);
       router.refresh();
       return;
     }
@@ -191,6 +202,7 @@ const TransactionEntry = ({
               payees={payees}
               defaultCurrency={defaultCurrency}
               currencies={currencies}
+              emptyType={keptType}
               getAccountBalance={getAccountBalance ?? defaultGetAccountBalance}
             />
           )}
@@ -259,7 +271,10 @@ const TransactionEntry = ({
                   variant="outline"
                   disabled={!canSubmit}
                   onClick={() => {
-                    saveAndAddAnother.current = true;
+                    saveAndAddAnother.current = {
+                      date: draft.date,
+                      type: detectType(draft)?.id ?? null,
+                    };
                   }}
                 >
                   {isPending ? 'Saving…' : 'Save & add another'}
@@ -269,7 +284,7 @@ const TransactionEntry = ({
                 type="submit"
                 disabled={!canSubmit}
                 onClick={() => {
-                  saveAndAddAnother.current = false;
+                  saveAndAddAnother.current = null;
                 }}
               >
                 {isPending
