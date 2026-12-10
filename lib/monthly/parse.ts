@@ -14,7 +14,7 @@ export type CashFlowFigure = {
 };
 
 export type CashFlowRow = {
-  /** The month's first day, as ledger's `%D` prints it. */
+  /** The month's first day, `YYYY-MM-DD`. */
   month: string;
   income: CashFlowFigure;
   expenses: CashFlowFigure;
@@ -45,7 +45,7 @@ const MONTHS_BACK = 36;
  *   exclusive: the first of next month keeps this month whole and drops
  *   post-dated entries.
  */
-export const cashFlowArgs = (
+const cashFlowArgs = (
   queries: string[],
   currency: string,
   negate: boolean,
@@ -68,6 +68,8 @@ export const cashFlowArgs = (
     cutoff,
     '-e',
     nextMonth,
+    '--date-format',
+    '%Y-%m-%d',
     '--format',
     `NNN%D|%A|${inBaseField(currency, 'display_amount')}|${amount}\n`,
   ];
@@ -78,9 +80,7 @@ export const cashFlowArgs = (
  * amount in several commodities kept. The amount goes last in each chunk
  * because such an amount spans several lines.
  */
-export const parseCashFlowFigures = (
-  stdout: string
-): Map<string, CashFlowFigure> => {
+const parseCashFlowFigures = (stdout: string): Map<string, CashFlowFigure> => {
   const figures = new Map<string, CashFlowFigure>();
   for (const chunk of stdout.split('NNN')) {
     const [month, account, inBase, amount] = chunk.split('|');

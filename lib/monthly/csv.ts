@@ -23,7 +23,7 @@ export const cashFlowRowsToCsv = (
     for (let i = 0; i < count; i++) {
       lines.push(
         formatRow([
-          month.slice(0, 7).replace('/', '-'),
+          month.slice(0, 7),
           ...figures.map((figure) => figure.lines[i]),
           rowCurrency,
         ])

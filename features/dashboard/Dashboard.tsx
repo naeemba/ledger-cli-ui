@@ -128,8 +128,7 @@ const Dashboard = async () => {
   ]);
 
   const lastMonthReview =
-    cashFlow.find((row) => row.month.replaceAll('/', '-') === lastMonthStart) ??
-    null;
+    cashFlow.find((row) => row.month === lastMonthStart) ?? null;
   const latestNetWorth =
     netWorthSeries.length > 0
       ? netWorthSeries[netWorthSeries.length - 1].value

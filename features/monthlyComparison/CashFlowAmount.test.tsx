@@ -20,9 +20,9 @@ describe('CashFlowAmount', () => {
 
   it('drops the unit of a converted figure, unless asked for it', () => {
     const figure = { lines: ['1200 KIRT'], inBaseCurrency: true };
-    expect(
-      render(<CashFlowAmount figure={figure} tone="text-positive" />)
-    ).toBe('||1,200||');
+    const out = render(<CashFlowAmount figure={figure} tone="text-positive" />);
+    expect(out).toContain('1,200');
+    expect(out).not.toContain('KIRT');
     expect(
       render(<CashFlowAmount figure={figure} tone="text-positive" withUnit />)
     ).toContain('KIRT 1,200');

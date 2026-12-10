@@ -53,13 +53,13 @@ describe('loadCashFlow window', () => {
   it('includes the current month, stops 36 months back, skips post-dated', async () => {
     const rows = await cashFlow(WINDOW_JOURNAL, 'USD');
     expect(rows.map((row) => row.month)).toEqual([
-      '2024/01/01',
-      '2026/11/01',
-      '2026/12/01',
+      '2024-01-01',
+      '2026-11-01',
+      '2026-12-01',
     ]);
     // Income shown positive; EUR 10 at 1.10 converted and summed by ledger.
     expect(rows[2]).toEqual({
-      month: '2026/12/01',
+      month: '2026-12-01',
       income: { lines: ['USD 1000.00'], inBaseCurrency: true },
       expenses: { lines: ['USD 37.98'], inBaseCurrency: true },
       net: { lines: ['USD 962.02'], inBaseCurrency: true },
@@ -121,26 +121,26 @@ describe('loadCashFlow with an unpriced commodity', () => {
     expect(byMonth(await cashFlow(JOURNAL, 'KIRT', PRICE_DB))).toEqual({
       // AAA has no price: each figure that holds it keeps it on its own line,
       // and the converted KIRT beside it is not read as the whole figure.
-      '2026/01/01': {
+      '2026-01-01': {
         income: { lines: ['5000 KIRT'], inBaseCurrency: true },
         expenses: { lines: ['3 AAA', '1200 KIRT'], inBaseCurrency: false },
         net: { lines: ['-3 AAA', '3800 KIRT'], inBaseCurrency: false },
       },
       // AUD priced through its alias AU$, USD at the month's last rate, and
       // no price move on earlier months' amounts added in.
-      '2026/02/01': {
+      '2026-02-01': {
         income: { lines: ['12000 KIRT'], inBaseCurrency: true },
         expenses: { lines: ['840 KIRT'], inBaseCurrency: true },
         net: { lines: ['11160 KIRT'], inBaseCurrency: true },
       },
       // Income equals expenses: the month stays, its net 0.
-      '2026/03/01': {
+      '2026-03-01': {
         income: { lines: ['150 KIRT'], inBaseCurrency: true },
         expenses: { lines: ['150 KIRT'], inBaseCurrency: true },
         net: { lines: ['0'], inBaseCurrency: true },
       },
       // No income that month, and April, with no posting, is no row.
-      '2026/05/01': {
+      '2026-05-01': {
         income: { lines: [], inBaseCurrency: true },
         expenses: { lines: ['50 KIRT'], inBaseCurrency: true },
         net: { lines: ['-50 KIRT'], inBaseCurrency: true },

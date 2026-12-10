@@ -13,7 +13,7 @@ describe('cashFlowRowsToCsv', () => {
       cashFlowRowsToCsv(
         [
           {
-            month: '2026/05/01',
+            month: '2026-05-01',
             income: { lines: [], inBaseCurrency: true },
             expenses: { lines: ['$50'], inBaseCurrency: true },
             net: { lines: ['$-50'], inBaseCurrency: true },
