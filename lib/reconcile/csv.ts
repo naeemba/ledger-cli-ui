@@ -8,8 +8,16 @@ const COLUMNS = ['date', 'payee', 'account', 'amount', 'currency'] as const;
 
 export const reconcileRowsToCsv = (rows: ReconcileRow[]): string => {
   const lines = [COLUMNS.join(',')];
-  for (const r of rows) {
-    lines.push(formatRow([r.date, r.payee, r.account, r.amount, r.commodity]));
+  for (const reconcileRow of rows) {
+    lines.push(
+      formatRow([
+        reconcileRow.date,
+        reconcileRow.payee,
+        reconcileRow.account,
+        reconcileRow.amount,
+        reconcileRow.commodity,
+      ])
+    );
   }
   return lines.join('\n') + '\n';
 };

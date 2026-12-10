@@ -63,8 +63,8 @@ describe('parseReconcileRows', () => {
       '10 "VANGUARD 500"',
       '"VANGUARD 500"'
     );
-    const [r] = parseReconcileRows(stdout, NOW);
-    expect(r.commodity).toBe('VANGUARD 500');
+    const [parsed] = parseReconcileRows(stdout, NOW);
+    expect(parsed.commodity).toBe('VANGUARD 500');
   });
 
   it('trims whitespace from columns', () => {
@@ -90,8 +90,8 @@ describe('parseReconcileRows', () => {
       'USD',
       ' :uid: 01HZY0Z9QK8G7F6E5D4C3B2A1Z'
     );
-    const [r] = parseReconcileRows(stdout, NOW);
-    expect(r.uid).toBe('01HZY0Z9QK8G7F6E5D4C3B2A1Z');
+    const [parsed] = parseReconcileRows(stdout, NOW);
+    expect(parsed.uid).toBe('01HZY0Z9QK8G7F6E5D4C3B2A1Z');
   });
 
   it('leaves uid undefined when the note has no uid tag', () => {
@@ -103,8 +103,8 @@ describe('parseReconcileRows', () => {
       'USD',
       ''
     );
-    const [r] = parseReconcileRows(stdout, NOW);
-    expect(r.uid).toBeUndefined();
+    const [parsed] = parseReconcileRows(stdout, NOW);
+    expect(parsed.uid).toBeUndefined();
   });
 
   it('rejoins note columns so a separator inside the note cannot drop the uid', () => {
@@ -118,8 +118,8 @@ describe('parseReconcileRows', () => {
       'b',
       ' :uid: 01HZY0Z9QK8G7F6E5D4C3B2A1Z'
     );
-    const [r] = parseReconcileRows(stdout, NOW);
-    expect(r.uid).toBe('01HZY0Z9QK8G7F6E5D4C3B2A1Z');
+    const [parsed] = parseReconcileRows(stdout, NOW);
+    expect(parsed.uid).toBe('01HZY0Z9QK8G7F6E5D4C3B2A1Z');
   });
 });
 
