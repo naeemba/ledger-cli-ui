@@ -79,7 +79,7 @@ describe('portfolio holdings', () => {
     expect(total).toBe('100950 USD');
   });
 
-  it('counts the journal default as cash by any of its aliases', async () => {
+  it('counts a case-variant of the journal default as cash', async () => {
     const { rows } = await portfolio(context({ journalDefault: 'Kirt' }));
     expect(rows.map((row) => row.account)).not.toContain('Assets:Bank');
   });
