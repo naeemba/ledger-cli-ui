@@ -20,6 +20,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { Card as ShadcnCard } from '@/components/ui/card';
 import BudgetsWidget from '@/features/budgets/BudgetsWidget';
 import { getBudgetReport } from '@/features/budgets/report';
+import CashFlowAmount from '@/features/monthlyComparison/CashFlowAmount';
 import { getCashFlow } from '@/features/monthlyComparison/MonthlyComparison.utils';
 import {
   FEES_QUERY,
@@ -127,11 +128,8 @@ const Dashboard = async () => {
   ]);
 
   const lastMonthReview =
-    cashFlow.find(
-      (row) =>
-        row.date.getFullYear() === lastMonth.getFullYear() &&
-        row.date.getMonth() === lastMonth.getMonth()
-    ) ?? null;
+    cashFlow.find((row) => row.month.replaceAll('/', '-') === lastMonthStart) ??
+    null;
   const latestNetWorth =
     netWorthSeries.length > 0
       ? netWorthSeries[netWorthSeries.length - 1].value
@@ -265,28 +263,32 @@ const Dashboard = async () => {
                 <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   Income
                 </dt>
-                <dd className="font-semibold tabular-nums text-positive">
-                  {formatNumber(lastMonthReview.income)}{' '}
-                  {currency.toUpperCase()}
+                <dd className="font-semibold">
+                  <CashFlowAmount
+                    figure={lastMonthReview.income}
+                    tone="text-positive"
+                    withUnit
+                  />
                 </dd>
               </div>
               <div className="flex flex-col gap-1">
                 <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   Expenses
                 </dt>
-                <dd className="font-semibold tabular-nums text-negative">
-                  {formatNumber(lastMonthReview.expenses)}{' '}
-                  {currency.toUpperCase()}
+                <dd className="font-semibold">
+                  <CashFlowAmount
+                    figure={lastMonthReview.expenses}
+                    tone="text-negative"
+                    withUnit
+                  />
                 </dd>
               </div>
               <div className="flex flex-col gap-1">
                 <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                   Net
                 </dt>
-                <dd
-                  className={`font-semibold tabular-nums ${lastMonthReview.net >= 0 ? 'text-positive' : 'text-negative'}`}
-                >
-                  {formatNumber(lastMonthReview.net)} {currency.toUpperCase()}
+                <dd className="font-semibold">
+                  <CashFlowAmount figure={lastMonthReview.net} withUnit />
                 </dd>
               </div>
               <div className="flex flex-col gap-1">

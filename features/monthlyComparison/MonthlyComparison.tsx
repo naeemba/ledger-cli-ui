@@ -1,3 +1,4 @@
+import CashFlowAmount from './CashFlowAmount';
 import { getCashFlow } from './MonthlyComparison.utils';
 import Chart from '@/components/Chart';
 import ExportButton from '@/components/ExportButton';
@@ -6,17 +7,16 @@ import PageContainer from '@/components/PageContainer';
 import { Card, CardContent } from '@/components/ui/card';
 import { TableScroll } from '@/components/ui/table';
 import { getBaseCurrency } from '@/lib/settings';
+import { parseAmountParts } from '@/utils/amountParts';
 import formatDate, { Format } from '@/utils/formatDate';
-
-const formatNumber = (n: number) =>
-  n.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
 
 const MonthlyComparison = async () => {
   const currency = await getBaseCurrency();
   const rows = await getCashFlow(currency);
+  // Only months ledger converted wholly can be drawn against one axis.
+  const charted = rows.filter(
+    (r) => r.income.inBaseCurrency && r.expenses.inBaseCurrency
+  );
 
   return (
     <PageContainer>
@@ -63,46 +63,45 @@ const MonthlyComparison = async () => {
                   </td>
                 </tr>
               ) : (
-                [...rows].reverse().map((r) => {
-                  const net = r.net;
-                  const netClass = net >= 0 ? 'text-positive' : 'text-negative';
-                  return (
-                    <tr key={r.date.toISOString()}>
-                      <td className="whitespace-nowrap">
-                        {formatDate(r.date.toISOString(), Format.MONTH_YEAR)}
-                      </td>
-                      <td className="text-right tabular-nums whitespace-nowrap text-positive">
-                        {formatNumber(r.income)}
-                      </td>
-                      <td className="text-right tabular-nums whitespace-nowrap text-negative">
-                        {formatNumber(r.expenses)}
-                      </td>
-                      <td
-                        className={`text-right font-medium tabular-nums whitespace-nowrap ${netClass}`}
-                      >
-                        {formatNumber(net)}
-                      </td>
-                    </tr>
-                  );
-                })
+                [...rows].reverse().map((r) => (
+                  <tr key={r.month}>
+                    <td className="whitespace-nowrap">
+                      {formatDate(r.month, Format.MONTH_YEAR)}
+                    </td>
+                    <td className="text-right whitespace-nowrap">
+                      <CashFlowAmount figure={r.income} tone="text-positive" />
+                    </td>
+                    <td className="text-right whitespace-nowrap">
+                      <CashFlowAmount
+                        figure={r.expenses}
+                        tone="text-negative"
+                      />
+                    </td>
+                    <td className="text-right whitespace-nowrap">
+                      <CashFlowAmount figure={r.net} />
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
         </TableScroll>
       </Card>
 
-      {rows.length > 0 && (
+      {charted.length < rows.length && (
+        <p className="text-xs text-muted-foreground">
+          Months with amounts that have no price in {currency} are not charted.
+        </p>
+      )}
+      {charted.length > 0 && (
         <Card>
           <CardContent>
             <Chart
               type="bar"
-              data={rows.map((r) => ({
-                month: formatDate(
-                  r.date.toISOString(),
-                  Format.SHORT_MONTH_YEAR
-                ),
-                income: r.income,
-                expenses: r.expenses,
+              data={charted.map((r) => ({
+                month: formatDate(r.month, Format.SHORT_MONTH_YEAR),
+                income: parseAmountParts(r.income.lines[0] ?? '').signed,
+                expenses: parseAmountParts(r.expenses.lines[0] ?? '').signed,
               }))}
               xKey="month"
               series={[

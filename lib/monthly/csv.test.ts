@@ -8,27 +8,19 @@ describe('cashFlowRowsToCsv', () => {
     );
   });
 
-  it('emits one row per month in input order, using the row net', () => {
+  it('leaves a side with no posting empty', () => {
     expect(
       cashFlowRowsToCsv(
         [
           {
-            date: new Date('2026-01-01T00:00:00Z'),
-            income: 4500,
-            expenses: 3200,
-            net: 1300,
-          },
-          {
-            date: new Date('2026-02-01T00:00:00Z'),
-            income: 4500,
-            expenses: 2800,
-            net: 1700,
+            month: '2026/05/01',
+            income: { lines: [], inBaseCurrency: true },
+            expenses: { lines: ['$50'], inBaseCurrency: true },
+            net: { lines: ['$-50'], inBaseCurrency: true },
           },
         ],
-        'USD'
+        '$'
       )
-    ).toBe(
-      'month,income,expenses,net,currency\n2026-01,4500.00,3200.00,1300.00,USD\n2026-02,4500.00,2800.00,1700.00,USD\n'
-    );
+    ).toBe('month,income,expenses,net,currency\n2026-05,,$50,$-50,$\n');
   });
 });
