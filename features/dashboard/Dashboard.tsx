@@ -4,8 +4,10 @@ import {
   getJournalStats,
   getNetWorthChange,
   getSafeToSpend,
+  highestExpenseArgs,
 } from './Dashboard.utils';
 import EmptyJournal from './EmptyJournal';
+import HighestExpense from './HighestExpense';
 import SavedViewsCard from './SavedViewsCard';
 import SpentThisMonth from './SpentThisMonth';
 import UpcomingBillsWidget from './UpcomingBillsWidget';
@@ -42,7 +44,6 @@ import { loadNetWorthRows } from '@/lib/netWorth/load';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency, getDashboardWidgets } from '@/lib/settings';
 import { endOfMonth, startOfMonth, toISODate } from '@/utils/date';
-import formatAmount from '@/utils/formatAmount';
 import formatDate, { Format } from '@/utils/formatDate';
 import runLedger from '@/utils/runLedger';
 import { totalLines } from '@/utils/totalLines';
@@ -106,17 +107,7 @@ const Dashboard = async () => {
       upcomingEnd,
       env.PORTFOLIO_ACCOUNT_PREFIX
     ),
-    runLedger([
-      'reg',
-      '^Expenses',
-      '--period',
-      'this month',
-      '--monthly',
-      '-X',
-      currency,
-      '--format',
-      '%A|%t\n',
-    ]),
+    runLedger(highestExpenseArgs(currency)),
     Promise.all([loadJournalTransactions(user.id), loadRowAmounts()]).then(
       ([all, amounts]) =>
         withRowAmounts(
@@ -154,10 +145,6 @@ const Dashboard = async () => {
   // One line per commodity ledger could not convert, as the Notebook shows.
   const currentMonthSpent = totalLines(currentMonthSpentRaw);
   const currentMonthFees = totalLines(currentMonthFeesRaw);
-  const highestExpenseThisMonth = getHighestExpense(expensesMonthly);
-  const [highestAccount, highestAmount] = highestExpenseThisMonth
-    ? highestExpenseThisMonth.split('|')
-    : [null, null];
 
   // `ledger stats` returns "0" (or an empty string when the journal is just
   // the stub from `ensureLayout`). Either way we show the empty-state CTA.
@@ -199,20 +186,7 @@ const Dashboard = async () => {
         />
         <Card
           label="Highest Expense This Month"
-          value={
-            highestAccount ? (
-              <span className="flex flex-col gap-1">
-                <span className="text-base font-medium text-muted-foreground">
-                  {highestAccount}
-                </span>
-                <span>{formatAmount(highestAmount, true)}</span>
-              </span>
-            ) : (
-              <span className="text-base font-normal text-muted-foreground">
-                No expenses this month
-              </span>
-            )
-          }
+          value={<HighestExpense {...getHighestExpense(expensesMonthly)} />}
           action={{ title: 'More details', href: `/balance/${monthRange}` }}
         />
       </div>

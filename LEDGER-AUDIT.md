@@ -94,10 +94,12 @@ check the authority for submit/save.
 JS selecting among ledger's emitted rows where ledger has no single-answer
 query. Verified by attempting (and failing) the candidate replacements.
 
-- `features/dashboard/Dashboard.utils.ts:4` `getHighestExpense` — the obvious
+- `features/dashboard/Dashboard.utils.ts` `getHighestExpense` — the obvious
   replacement `--sort '-amount' --head 1` fails when actually run: `--head` is
   a no-op under `--monthly` grouping, and `-amount` sorts pre-conversion
-  commodities. The JS max-scan stays.
+  commodities. The JS max-scan stays, over only the rows ledger's `inBaseField`
+  flags as wholly in the base currency; the rest are listed unranked with
+  every line, never compared as if they were base amounts.
 - `features/prices/PriceHistoryView.tsx:26` — `points.at(-1)?.quote` picks the
   chart's quote commodity by array position — the exact shape of the reference
   bug. No ledger query replaces it (`-V` returns the stale cross-quote,
