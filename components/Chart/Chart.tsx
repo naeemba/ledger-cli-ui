@@ -126,7 +126,9 @@ const Chart = ({
       // Auto width has no ceiling, so a long payee would squeeze the bars on a
       // phone. The tooltip still shows the full name from the row's value.
       tickFormatter={(value: string) =>
-        value.length > 24 ? `${value.slice(0, 23)}…` : value
+        value.length > 24
+          ? `${Array.from(value).slice(0, 23).join('')}…`
+          : value
       }
     />
   ) : (
