@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { loadAccountBalances } from './accountBalances';
+import { rowAmounts } from '@/lib/balance/parse';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { SEVERAL_COMMODITIES_JOURNAL } from '@/lib/test-utils/severalCommoditiesJournal';
 
 const JOURNAL = `P 2026/01/01 BTC $46800
 
@@ -103,5 +105,19 @@ describe('loadAccountBalances', () => {
         }, '$')
     );
     expect(calls).toHaveLength(1);
+  });
+
+  it('keeps a currency it has no price for on the parent total', async () => {
+    // The debt a friend paid in AU$ beside lunch in USD, and no AU$ price.
+    const rows = await withLedgerJournal(
+      `${SEVERAL_COMMODITIES_JOURNAL}
+2026-12-10 Claude subscription, paid by Bashir
+    Expenses:Account     367.82 AUD
+    Liabilities:Payable:Bashir
+`,
+      (run) => loadAccountBalances(run, 'USD')
+    );
+    const expenses = rows.find((row) => row.account === 'Expenses');
+    expect(rowAmounts(expenses!)).toEqual(['367.82 AU$', '5 KIRT']);
   });
 });

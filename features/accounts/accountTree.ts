@@ -8,6 +8,8 @@ export type AccountNode = {
   name: string;
   path: string;
   amount: string;
+  /** The rest of a balance ledger could not put in one currency (see BalanceRow). */
+  otherAmounts?: string[];
   role: AccountRole;
   children: AccountNode[];
 };
@@ -57,7 +59,10 @@ export function buildAccountTree(rows: BalanceRow[]): AccountNode[] {
   };
 
   for (const row of rows) {
-    ensure(row.account).amount = row.amount;
+    Object.assign(ensure(row.account), {
+      amount: row.amount,
+      otherAmounts: row.otherAmounts,
+    });
   }
 
   const sortRec = (nodes: AccountNode[]) => {

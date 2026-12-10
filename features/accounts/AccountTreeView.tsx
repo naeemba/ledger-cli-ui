@@ -37,6 +37,17 @@ const Node = ({
         )}
         <span className="font-medium text-fg">{node.name}</span>
         <FriendlyBalance amount={node.amount} role={node.role} />
+        {node.otherAmounts?.map((amount) => (
+          <span key={amount} className="inline-flex items-center gap-1.5">
+            <span aria-hidden="true">+</span>
+            <FriendlyBalance amount={amount} role={node.role} />
+          </span>
+        ))}
+        {node.otherAmounts && (
+          <span className="rounded-full bg-subtle px-2 py-0.5 text-xs text-muted-foreground">
+            no price to convert all of it
+          </span>
+        )}
         <span className="ml-auto">
           <AccountButtons path={node.path} />
         </span>

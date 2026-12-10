@@ -3,7 +3,7 @@ import Help from '@/components/Help';
 import PageContainer from '@/components/PageContainer';
 import { Card } from '@/components/ui/card';
 import { TableScroll } from '@/components/ui/table';
-import { parseBalanceRows } from '@/lib/balance/parse';
+import { parseBalanceRows, rowAmounts } from '@/lib/balance/parse';
 import { getBaseCurrency } from '@/lib/settings';
 import formatAmount from '@/utils/formatAmount';
 import runLedger from '@/utils/runLedger';
@@ -21,10 +21,16 @@ const Balance = async () => {
     '%A|%T\n',
   ]);
   const rows = parseBalanceRows(stdout);
-  const total = rows.find((r) => r.account === 'Total')?.amount ?? '';
-  const result = rows
-    .filter((r) => r.account !== 'Total')
-    .map((r) => `${r.account}|${r.amount}`);
+  const totalRow = rows.find((r) => r.account === 'Total');
+  const result = rows.filter((r) => r.account !== 'Total');
+  // Every commodity of a balance, each with its unit: one ledger found no
+  // price for is shown as it is, never dropped or read as the base currency.
+  const amounts = (row: (typeof rows)[number] | undefined) =>
+    row
+      ? rowAmounts(row).map((amount) => (
+          <div key={amount}>{formatAmount(amount, true)}</div>
+        ))
+      : formatAmount('', true);
   return (
     <PageContainer>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -47,7 +53,7 @@ const Balance = async () => {
               Total
             </div>
             <div className="text-2xl font-semibold tracking-tight">
-              {formatAmount(total, true)}
+              {amounts(totalRow)}
             </div>
           </div>
           <ExportButton href="/api/balance/export" />
@@ -76,24 +82,21 @@ const Balance = async () => {
                   </td>
                 </tr>
               ) : (
-                result.map((item, index) => {
-                  const columns = item.split('|');
-                  return (
-                    <tr key={index}>
-                      <td>
-                        <Link
-                          className="block text-fg hover:text-accent-text"
-                          href={`/accounts/${encodeURIComponent(columns[0])}`}
-                        >
-                          {columns[0]}
-                        </Link>
-                      </td>
-                      <td className="text-right whitespace-nowrap">
-                        {formatAmount(columns[1], false)}
-                      </td>
-                    </tr>
-                  );
-                })
+                result.map((row) => (
+                  <tr key={row.account}>
+                    <td>
+                      <Link
+                        className="block text-fg hover:text-accent-text"
+                        href={`/accounts/${encodeURIComponent(row.account)}`}
+                      >
+                        {row.account}
+                      </Link>
+                    </td>
+                    <td className="text-right whitespace-nowrap">
+                      {amounts(row)}
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>

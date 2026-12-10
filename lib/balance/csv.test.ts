@@ -25,4 +25,21 @@ describe('balanceRowsToCsv', () => {
       balanceRowsToCsv([{ account: 'Assets:X', amount: '1,234.50' }], 'USD')
     ).toBe('account,amount,currency\nAssets:X,"1,234.50",USD\n');
   });
+
+  it('gives a commodity ledger could not convert a row of its own', () => {
+    expect(
+      balanceRowsToCsv(
+        [
+          {
+            account: 'Expenses',
+            amount: '29.28 USD',
+            otherAmounts: ['367.82 AU$'],
+          },
+        ],
+        'USD'
+      )
+    ).toBe(
+      'account,amount,currency\nExpenses,29.28 USD,USD\nExpenses,367.82 AU$,\n'
+    );
+  });
 });
