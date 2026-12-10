@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { monthlyRegisterArgs, parseMonthlyRegister } from './monthlyRegister';
+import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { SEVERAL_COMMODITIES_JOURNAL } from '@/lib/test-utils/severalCommoditiesJournal';
+
+// EUR, BTC and KIRT are priced in USD; AU$ (typed as AUD) is not.
+const JOURNAL = `P 2026/01/01 EUR 2 USD
+P 2026/01/01 BTC 30000 USD
+P 2026/01/01 KIRT 1 USD
+${SEVERAL_COMMODITIES_JOURNAL}
+2026-02-03 Lunch
+    Expenses:Food          10 USD
+    Assets:Bank
+`;
+
+const monthsOf = (account: string) =>
+  withLedgerJournal(JOURNAL, async (run) =>
+    parseMonthlyRegister(
+      // runLedger adds `--sort -date` by default.
+      await run([...monthlyRegisterArgs(account, 'USD'), '--sort', '-date'])
+    )
+  );
+
+describe('monthly register', () => {
+  it('keeps a currency ledger has no price for, on a month not in base', async () => {
+    // January: 1000 USD + 500 EUR + 9995 KIRT = 11995 USD, and 300 AU$.
+    expect(await monthsOf('Assets:Bank')).toEqual([
+      {
+        month: '2026/01/01',
+        lines: ['300 AU$', '11995 USD'],
+        inBaseCurrency: false,
+      },
+      { month: '2026/02/01', lines: ['-10 USD'], inBaseCurrency: true },
+    ]);
+  });
+
+  it('converts a month held only in priced commodities', async () => {
+    expect(await monthsOf('Assets:Wallet')).toEqual([
+      { month: '2026/01/01', lines: ['60000 USD'], inBaseCurrency: true },
+    ]);
+  });
+
+  it('lists each month once, through a price move and on a parent account', async () => {
+    const journal = `P 2026/01/01 EUR 2 USD
+P 2026/02/15 EUR 3 USD
+P 2026/03/15 EUR 1.5 USD
+commodity AU$
+    alias AUD
+
+2026-01-01 Opening balances
+    Assets:Bank:Checking   1000 USD
+    Assets:Bank:Savings     500 EUR
+    Assets:Bank:Savings     300 AUD
+    Equity:Opening
+
+2026-02-03 Lunch
+    Expenses:Food            10 USD
+    Assets:Bank:Checking
+
+2026-03-20 Dinner
+    Expenses:Food            10 EUR
+    Assets:Bank:Savings
+`;
+    const months = await withLedgerJournal(journal, async (run) =>
+      parseMonthlyRegister(
+        await run([
+          ...monthlyRegisterArgs('Assets:Bank', 'USD'),
+          '--sort',
+          '-date',
+        ])
+      )
+    );
+    // Valued at today's rate: 500 EUR at 1.5 is 750 USD.
+    expect(months).toEqual([
+      {
+        month: '2026/01/01',
+        lines: ['300 AU$', '1750 USD'],
+        inBaseCurrency: false,
+      },
+      { month: '2026/02/01', lines: ['-10 USD'], inBaseCurrency: true },
+      { month: '2026/03/01', lines: ['-15 USD'], inBaseCurrency: true },
+    ]);
+  });
+});

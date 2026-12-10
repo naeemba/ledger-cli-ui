@@ -1,10 +1,15 @@
 import { describe, it, expect, vi } from 'vitest';
-import { getHighestExpense, getNetWorthChange } from './Dashboard.utils';
+import {
+  getHighestExpense,
+  getNetWorthChange,
+  getSafeToSpend,
+} from './Dashboard.utils';
 import {
   netWorthRegisterArguments,
   parseNetWorthRows,
 } from '@/lib/netWorth/parse';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { SEVERAL_COMMODITIES_JOURNAL } from '@/lib/test-utils/severalCommoditiesJournal';
 
 // Routes `runLedger` to the real binary on the test's journal.
 const ledger = vi.hoisted(() => ({
@@ -123,5 +128,22 @@ P 2026/11/15 KIRT $3
     Equity:Opening
 `;
     expect(await changeFor(journal)).toEqual([]);
+  });
+});
+
+describe('getSafeToSpend', () => {
+  it('keeps a currency ledger has no price for on its own line', async () => {
+    // EUR, BTC and KIRT are priced in USD; AU$ (typed as AUD) is not. Bank
+    // holds 1000 USD + 500 EUR + 9995 KIRT, Wallet 2 BTC: 1000 + 1000 + 9995
+    // + 60000 = 71995 USD, and the 300 AU$ left as they are.
+    const journal = `P 2026/01/01 EUR 2 USD
+P 2026/01/01 BTC 30000 USD
+P 2026/01/01 KIRT 1 USD
+${SEVERAL_COMMODITIES_JOURNAL}`;
+    const safeToSpend = await withLedgerJournal(journal, async (run) => {
+      ledger.run = run;
+      return getSafeToSpend('USD', '2026-02-01', '2026-03-01', 'Assets:Invest');
+    });
+    expect(safeToSpend.amounts).toEqual(['300 AU$', '71995 USD']);
   });
 });

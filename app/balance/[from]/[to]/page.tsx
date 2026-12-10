@@ -1,8 +1,8 @@
 import DateFilter from '@/components/DateFilter';
 import ExportButton from '@/components/ExportButton';
 import Help from '@/components/Help';
+import InBaseBarChart from '@/components/InBaseBarChart';
 import PageContainer from '@/components/PageContainer';
-import PeriodicBalanceChart from '@/features/balance/PeriodicBalanceChart';
 import PeriodicBalanceTable from '@/features/balance/PeriodicBalanceTable';
 import PeriodicBalanceTotal from '@/features/balance/PeriodicBalanceTotal';
 import SaveViewButton from '@/features/savedViews/SaveViewButton';
@@ -81,7 +81,11 @@ const PeriodBalance = async ({
 
       <PeriodicBalanceTable rows={results} currency={defaultCurrency} />
 
-      <PeriodicBalanceChart rows={results} currency={defaultCurrency} />
+      <InBaseBarChart
+        bars={results.map((row) => ({ ...row, label: row.account }))}
+        seriesLabel={`Spend (${defaultCurrency.toUpperCase()})`}
+        notChartedNote={`Accounts with spend that has no price in ${defaultCurrency} are not charted.`}
+      />
     </PageContainer>
   );
 };

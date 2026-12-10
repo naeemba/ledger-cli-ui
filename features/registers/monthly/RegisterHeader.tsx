@@ -1,10 +1,11 @@
 import Help from '@/components/Help';
+import LedgerTotal from '@/components/LedgerTotal';
 import SaveViewButton from '@/features/savedViews/SaveViewButton';
-import formatAmount from '@/utils/formatAmount';
 
 type Props = {
   account: string;
-  balance: string;
+  /** Ledger's balance in the base currency, one line per commodity it could not convert. */
+  balance: string[];
   existingViewNames: string[];
 };
 
@@ -31,9 +32,10 @@ const RegisterHeader = ({ account, balance, existingViewNames }: Props) => {
           <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
             Balance
           </div>
-          <div className="text-2xl font-semibold tracking-tight">
-            {formatAmount(balance, true)}
-          </div>
+          <LedgerTotal
+            lines={balance}
+            className="block text-2xl font-semibold tracking-tight"
+          />
         </div>
         <SaveViewButton
           targetPath={targetPath}
