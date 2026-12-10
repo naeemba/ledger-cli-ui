@@ -3,10 +3,14 @@ import type { HighestExpenseData } from './Dashboard.utils';
 import { rowAmounts } from '@/lib/balance/parse';
 import formatAmount from '@/utils/formatAmount';
 
+const UNRANKED_SHOWN = 3;
+
 /**
  * The "Highest Expense This Month" card's value: the largest account ledger
- * converted to the base currency, then every account it could not, each with
+ * converted to the base currency, then the accounts it could not, each with
  * all its amounts, so spending in an unpriced commodity never goes missing.
+ * Past UNRANKED_SHOWN accounts the rest collapse to a count; the card's
+ * "More details" link to the month's balance shows every amount.
  */
 const HighestExpense = ({ top, unconverted }: HighestExpenseData) => {
   if (!top && unconverted.length === 0) {
@@ -29,11 +33,14 @@ const HighestExpense = ({ top, unconverted }: HighestExpenseData) => {
       {unconverted.length > 0 && (
         <span className="flex flex-col text-xs font-normal text-muted-foreground">
           <span>Not ranked, no price to convert:</span>
-          {unconverted.map((row) => (
+          {unconverted.slice(0, UNRANKED_SHOWN).map((row) => (
             <span key={row.account} className="tabular-nums">
               {row.account} <AmountList lines={rowAmounts(row)} />
             </span>
           ))}
+          {unconverted.length > UNRANKED_SHOWN && (
+            <span>and {unconverted.length - UNRANKED_SHOWN} more</span>
+          )}
         </span>
       )}
     </span>

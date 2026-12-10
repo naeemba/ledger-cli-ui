@@ -26,6 +26,39 @@ describe('HighestExpense', () => {
     expect(html).toMatch(/Expenses:Snacks.*KIRT\s5.*, .*USD\s3/);
   });
 
+  it('lists unpriced spending when nothing could be ranked', () => {
+    const html = renderToStaticMarkup(
+      <HighestExpense
+        top={null}
+        unconverted={[
+          {
+            account: 'Expenses:Travel',
+            amount: '900 AU$',
+            inBaseCurrency: false,
+          },
+        ]}
+      />
+    );
+    expect(html).not.toContain('No expenses this month');
+    expect(html).toMatch(/Expenses:Travel.*900/);
+  });
+
+  it('shows the first three unranked accounts and counts the rest', () => {
+    const unconverted = ['Food', 'Rent', 'Gym', 'Gifts', 'Health'].map(
+      (name) => ({
+        account: `Expenses:${name}`,
+        amount: '5 KIRT',
+        inBaseCurrency: false,
+      })
+    );
+    const html = renderToStaticMarkup(
+      <HighestExpense top={null} unconverted={unconverted} />
+    );
+    expect(html).toContain('Expenses:Gym');
+    expect(html).not.toContain('Expenses:Gifts');
+    expect(html).toContain('and 2 more');
+  });
+
   it('says so when there are no expenses', () => {
     expect(
       renderToStaticMarkup(<HighestExpense top={null} unconverted={[]} />)
