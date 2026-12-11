@@ -35,14 +35,28 @@ vi.mock('./entry/actions/getAccountBalance', () => ({
   getAccountBalance: vi.fn(),
 }));
 vi.mock('./entry/TransactionEntry', () => ({
-  default: ({ defaultCurrency }: { defaultCurrency: string }) => (
-    <output>{defaultCurrency}</output>
+  default: ({
+    defaultCurrency,
+    initialDraft,
+  }: {
+    defaultCurrency: string;
+    initialDraft: { postings: { currency: string }[] };
+  }) => (
+    <output>
+      {defaultCurrency}|{initialDraft.postings.map((p) => p.currency).join(',')}
+    </output>
   ),
 }));
 
 describe('EditTransaction', () => {
   it('starts an added posting in the journal default, not the base currency', async () => {
     const html = renderToStaticMarkup(await EditTransaction({ uid: 'uid' }));
-    expect(html).toContain('<output>KIRT</output>');
+    expect(html).toMatch(/<output>KIRT\|/);
+  });
+
+  // Bare amounts keep the base currency; only the added-posting fallback moved.
+  it('stamps a bare posting with the base currency, not the journal default', async () => {
+    const html = renderToStaticMarkup(await EditTransaction({ uid: 'uid' }));
+    expect(html).toMatch(/\|(<!-- -->)?KIRT,USD<\/output>/);
   });
 });
