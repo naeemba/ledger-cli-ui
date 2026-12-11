@@ -52,54 +52,91 @@ vi.mock('@/lib/settings/getCommodityDeclarations', () => ({
 }));
 
 describe('the price mapping of a commodity declared by an alias', () => {
-  let ctx: TestDbContext;
+  let context: TestDbContext;
 
   beforeEach(async () => {
     resetObjectStore();
-    ctx = await setupTestDb('currencies-aliased-mapping-');
-    services.journalRepository = new JournalRepository(ctx.db);
-    services.priceService = makePriceService(ctx, services.journalRepository);
+    context = await setupTestDb('currencies-aliased-mapping-');
+    services.journalRepository = new JournalRepository(context.db);
+    services.priceService = makePriceService(
+      context,
+      services.journalRepository
+    );
     services.commodityMappingRepository = new CommodityMappingRepository(
-      ctx.db
+      context.db
     );
   });
 
   afterEach(async () => {
-    await teardownTestDb(ctx);
+    await teardownTestDb(context);
     resetObjectStore();
   });
 
-  it('names AU$ as the journal does, keyed by its pricing symbol AUD', async () => {
-    // The AU$ / AUD declaration lives in the owner's price-db.ledger.
+  it.each([
+    { alias: 'AUD', journal: SEVERAL_COMMODITIES_JOURNAL },
+    {
+      alias: 'aud',
+      journal: SEVERAL_COMMODITIES_JOURNAL.replace('300 AUD', '300 aud'),
+    },
+  ])(
+    'names AU$ as the journal does, keyed by its pricing symbol AUD (alias $alias)',
+    async ({ alias, journal }) => {
+      const declaration = `commodity AU$\n    alias ${alias}\n`;
+      // The AU$ declaration lives in the owner's price-db.ledger.
+      await seedUser(
+        context,
+        USER,
+        journal.replace(AUD_DECLARATION, ''),
+        'USD'
+      );
+      await fs.writeFile(
+        path.join(getJournalDir(USER), 'price-db.ledger'),
+        declaration,
+        'utf-8'
+      );
+      await push(USER);
+      await services.commodityMappingRepository!.upsert({
+        userId: USER,
+        symbol: 'AUD',
+        kind: 'fiat',
+        providerId: 'AUD',
+        source: 'auto',
+      });
+
+      const rows = await listMappingsAction();
+      expect(rows.find((row) => row.symbol === 'AUD')).toMatchObject({
+        name: 'AU$',
+        kind: 'fiat',
+        inUse: true,
+      });
+
+      const html = renderToStaticMarkup(<CurrenciesView rows={rows} />);
+      expect(html).toContain('AU$ (fiat)');
+      expect(html).toContain('>AU$</td>');
+      expect(html).not.toContain('AUD (fiat)');
+      expect(html).not.toContain('>AUD<');
+    }
+  );
+
+  it('keeps a row keyed by a non-pricing alias under its own symbol', async () => {
+    // IRT was posted, and mapped, before `commodity Toman` / `alias IRT` was
+    // declared. Toman prices as TOMAN, so the stale IRT row must not read as
+    // a second TOMAN.
     await seedUser(
-      ctx,
+      context,
       USER,
-      SEVERAL_COMMODITIES_JOURNAL.replace(AUD_DECLARATION, ''),
+      SEVERAL_COMMODITIES_JOURNAL + '\ncommodity Toman\n    alias IRT\n',
       'USD'
     );
-    await fs.writeFile(
-      path.join(getJournalDir(USER), 'price-db.ledger'),
-      AUD_DECLARATION,
-      'utf-8'
-    );
-    await push(USER);
     await services.commodityMappingRepository!.upsert({
       userId: USER,
-      symbol: 'AUD',
+      symbol: 'IRT',
       kind: 'fiat',
-      providerId: 'AUD',
+      providerId: 'IRT',
       source: 'auto',
     });
 
     const rows = await listMappingsAction();
-    expect(rows.find((row) => row.symbol === 'AUD')).toMatchObject({
-      name: 'AU$',
-      kind: 'fiat',
-      inUse: true,
-    });
-
-    const html = renderToStaticMarkup(<CurrenciesView rows={rows} />);
-    expect(html).toContain('AU$ (fiat)');
-    expect(html).not.toContain('AUD (fiat)');
+    expect(rows.find((row) => row.symbol === 'IRT')?.name).toBe('IRT');
   });
 });

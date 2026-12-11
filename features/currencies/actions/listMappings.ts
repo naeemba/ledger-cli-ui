@@ -3,7 +3,7 @@
 import type { MappingRow } from './types';
 import { requireUser } from '@/lib/auth/require-user';
 import { commodityMappingRepository, priceService } from '@/lib/prices';
-import { commodityIdentity } from '@/lib/prices/pricingSymbol';
+import { commodityIdentity, pricingSymbol } from '@/lib/prices/pricingSymbol';
 import { getCommodityAliasMap } from '@/lib/settings/getCommodityDeclarations';
 
 export async function listMappingsAction(): Promise<MappingRow[]> {
@@ -17,6 +17,15 @@ export async function listMappingsAction(): Promise<MappingRow[]> {
     ),
   ]);
   const inUse = new Set(symbols);
+  // The journal name each declared commodity is priced under (`AUD` → `AU$`).
+  // Only that symbol takes the name: a row keyed by any other alias keeps its
+  // own symbol, so it never reads as a second copy of the commodity.
+  const nameBySymbol = new Map(
+    [...new Set(aliasMap.values())].map((commodity) => [
+      pricingSymbol(commodity, aliasMap),
+      commodityIdentity(commodity, aliasMap),
+    ])
+  );
   const bySymbol = new Map(
     mappings.map((mapping) => [mapping.symbol, mapping])
   );
@@ -26,7 +35,7 @@ export async function listMappingsAction(): Promise<MappingRow[]> {
     const mapping = bySymbol.get(symbol);
     return {
       symbol,
-      name: commodityIdentity(symbol, aliasMap),
+      name: nameBySymbol.get(symbol) ?? symbol,
       kind: mapping?.kind ?? 'unmapped',
       providerId: mapping?.providerId ?? null,
       source: mapping?.source ?? 'none',
