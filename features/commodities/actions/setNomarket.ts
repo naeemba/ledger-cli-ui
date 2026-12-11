@@ -34,7 +34,7 @@ export async function setNomarketAction(
   await auditService.record(user.id, {
     action: 'commodity.update',
     result: result.ok ? 'success' : 'failure',
-    detail: { symbol, file },
+    detail: { symbol, file, nomarket },
     ...(await auditRequestMeta()),
   });
   // Unticked, the commodity is priceable again: fetch its rate.
