@@ -260,7 +260,7 @@ query. Verified by attempting (and failing) the candidate replacements.
   \(Old\)$` errors with `Incomplete escape sequence`), and `--limit 'account =~
   /…/'` matches nothing for the same name. To read one account's own total,
   pass no query and look its row up by name under `--depth <its segment count>`
-  (`accountBalanceArgs`). Verified on 3.4.1-20251025 (card 56ae1125).
+  (`ownBalanceArgs`). Verified on 3.4.1-20251025 (card 56ae1125).
 - A balance assignment (`Account  = X`) settles against the account's own
   amount, excluding sub-accounts (and other commodities). With
   `Expenses:Fees:Bank 5.00 USD` and `Expenses:Fees 1.00 USD` on the books,
@@ -270,6 +270,16 @@ query. Verified by attempting (and failing) the candidate replacements.
   children cancel (own `-200.00`, child `+200.00`) has a zero total, so
   `balance` drops its row and the preview would read `0`. Verified on
   3.4.1-20251025 (card 56ae1125).
+- A balance assignment works in its own commodity only: with `1,000.00 AU$`
+  and `50 KIRT` on `Assets:Blubank`, `Assets:Blubank  = 1200 AUD` books
+  `200.00 AU$` and leaves the KIRT alone. A `-X KIRT` preview read `100050
+  KIRT`, a figure the assignment never touches, so the preview reads the own
+  amounts unconverted. The adjustment and the sub-accounts' total come from
+  one run under `--limit 'commodity == commodity({1 "AUD"})'` (the amount
+  literal resolves the alias), formatted `%({1200 "AUD"} - display_amount)`
+  and `%(display_total - display_amount)`. The children's total cannot come
+  from a `^Assets:Blubank:` query: the same regex escaping breaks it.
+  `inCommodityArgs`, verified on 3.4.1-20251025 (card 674112e4).
 - No report lists an account that is only declared. `accounts`, `accounts
   --empty`, `balance --empty --flat`, `select account from accounts` and
   `xml` all print only accounts a posting names, so `account

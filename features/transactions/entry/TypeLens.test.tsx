@@ -10,7 +10,6 @@ const base = {
   accounts: ['Assets:Checking', 'Expenses:Food'],
   payees: [],
   defaultCurrency: 'USD',
-  getAccountBalance: async () => '0',
 };
 
 describe('TypeLens', () => {

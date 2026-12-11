@@ -10,11 +10,11 @@ import {
   peopleFromBalance,
   personPatterns,
 } from './parse';
-import { isSafeLedgerArg } from '@/features/transactions/entry/typeForms/fixBalancePreview';
 import { registerViews } from '@/features/transactions/row/registerViews';
 import type { TransactionRowView } from '@/features/transactions/row/rowView';
 import { parseBalanceRows } from '@/lib/balance/parse';
 import { isBaseCommodity } from '@/lib/settings/isBaseCommodity';
+import { isSafeLedgerArg } from '@/utils/isSafeLedgerArg';
 import runLedger from '@/utils/runLedger';
 
 // quantity keeps the sign (direction); the third column is the absolute

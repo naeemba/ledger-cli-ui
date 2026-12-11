@@ -13,13 +13,12 @@ import { TYPE_ADAPTERS } from './types/registry';
 import { Button } from '@/components/ui/button';
 
 type Props = TypeFormProps & {
-  getAccountBalance: (account: string, currency: string) => Promise<string>;
   /** The type an empty draft opens in, instead of the first one. */
   emptyType?: string | null;
 };
 
 export function TypeLens(props: Props): React.JSX.Element {
-  const { draft, getAccountBalance, emptyType, ...formProps } = props;
+  const { draft, emptyType, ...formProps } = props;
   const [picked, setPicked] = useState<string | null>(() =>
     initialPickForDraft(draft, emptyType)
   );
@@ -38,13 +37,7 @@ export function TypeLens(props: Props): React.JSX.Element {
       case 'exchange':
         return <ExchangeForm key="exchange" {...shared} />;
       case 'fix-balance':
-        return (
-          <FixBalanceForm
-            key="fix-balance"
-            {...shared}
-            getAccountBalance={getAccountBalance}
-          />
-        );
+        return <FixBalanceForm key="fix-balance" {...shared} />;
       default:
         return null;
     }

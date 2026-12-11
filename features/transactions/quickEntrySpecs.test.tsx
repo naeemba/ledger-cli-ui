@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect } from 'vitest';
 import { QUICK_ENTRY_SPECS, type QuickEntryContext } from './quickEntrySpecs';
 
@@ -200,5 +201,20 @@ describe('splits surface extra category lines to the adapter', () => {
       { account: 'Expenses:Groceries', amount: '30', currency: 'USD' },
       { account: 'Assets:Checking', amount: '-30', currency: 'USD' },
     ]);
+  });
+});
+
+describe('fix-balance quick dialog', () => {
+  it('shows the balance preview the full-page form shows', () => {
+    const spec = specOf('fix-balance');
+    const out = renderToStaticMarkup(
+      <spec.Fields
+        fields={spec.makeEmpty(ctx)}
+        update={() => {}}
+        accounts={ctx.accounts}
+        defaultCurrency="USD"
+      />
+    );
+    expect(out).toContain('Reading the balance');
   });
 });

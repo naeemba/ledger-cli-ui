@@ -1,6 +1,5 @@
 'use server';
 
-import { isSafeLedgerArg } from '@/features/transactions/entry/typeForms/fixBalancePreview';
 import { auditRequestMeta, auditService } from '@/lib/audit';
 import { requireUser } from '@/lib/auth/require-user';
 import { hasSessionDek } from '@/lib/crypto/sessionKeys';
@@ -10,6 +9,7 @@ import { createLogger } from '@/lib/log';
 import { safeErrorFields } from '@/lib/log/safeError';
 import { RATE_LIMIT_MESSAGE, WRITE, rateLimit } from '@/lib/rate-limit';
 import { pull } from '@/lib/storage/sync';
+import { isSafeLedgerArg } from '@/utils/isSafeLedgerArg';
 import { revalidatePath } from 'next/cache';
 
 const log = createLogger('debt-share');

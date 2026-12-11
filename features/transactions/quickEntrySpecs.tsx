@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { ExtraItemsField } from './entry/typeForms/ExtraItemsField';
+import { FixBalancePreviewLine } from './entry/typeForms/FixBalancePreviewLine';
 import { AccountField, AmountRow } from './entry/typeForms/fields';
 import type { HeaderFields } from './entry/types/adapter';
 import { exchangeAdapter, type ExchangeFields } from './entry/types/exchange';
@@ -326,6 +327,11 @@ const fixBalanceSpec: QuickEntrySpec<FixBalanceFields> = {
         currency={fields.targetCurrency}
         onAmount={(targetAmount) => update({ targetAmount })}
         onCurrency={(targetCurrency) => update({ targetCurrency })}
+      />
+      <FixBalancePreviewLine
+        account={fields.account}
+        targetAmount={fields.targetAmount}
+        targetCurrency={fields.targetCurrency}
       />
     </>
   ),

@@ -14,7 +14,6 @@ import { FormLens } from './FormLens';
 import { RawLens } from './RawLens';
 import { TabBar } from './TabBar';
 import { TypeLens } from './TypeLens';
-import { getAccountBalance as defaultGetAccountBalance } from './actions/getAccountBalance';
 import { draftReducer, initDraft, serializeDraftJson } from './draftReducer';
 import { detectType } from './types/registry';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -44,7 +43,6 @@ export type TransactionEntryProps = {
   expectedFingerprint?: string;
   submitAction: SubmitAction;
   templateMissing?: boolean;
-  getAccountBalance?: (account: string, currency: string) => Promise<string>;
   tabOrder?: TabId[];
 };
 
@@ -70,7 +68,6 @@ const TransactionEntry = ({
   expectedFingerprint,
   submitAction,
   templateMissing,
-  getAccountBalance,
   tabOrder,
 }: TransactionEntryProps) => {
   const router = useRouter();
@@ -203,7 +200,6 @@ const TransactionEntry = ({
               defaultCurrency={defaultCurrency}
               currencies={currencies}
               emptyType={keptType}
-              getAccountBalance={getAccountBalance ?? defaultGetAccountBalance}
             />
           )}
 
