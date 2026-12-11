@@ -7,8 +7,9 @@ import {
 import { payeeRegisterScope } from '@/lib/payees/parse';
 
 /**
- * The Payees CSV export's command: the page's by-payee register, with one row per payee and commodity so every amount is a plain
- * number beside its commodity. Each commodity's payees come ranked by spend.
+ * The Payees CSV export's command: the page's by-payee register, with one row
+ * per payee and commodity so every amount is a plain number beside its
+ * commodity. Each commodity's payees come ranked by spend.
  */
 export const payeeExportArgs = (
   currency: string,
