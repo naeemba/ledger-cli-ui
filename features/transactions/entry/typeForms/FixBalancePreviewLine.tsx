@@ -25,26 +25,18 @@ export function FixBalancePreviewLine({
   const trimmedAccount = account.trim();
 
   useEffect(() => {
+    // Bumped even with no account, so a reply still in flight is dropped.
     const id = ++requestId.current;
-    // Deferred so the empty-account clear doesn't setState synchronously in
-    // the effect body; the debounce only matters when there's a fetch to make.
-    const timer = setTimeout(
-      () => {
-        if (id !== requestId.current) return;
-        if (!trimmedAccount) {
-          setPreview(null);
-          return;
-        }
-        void getFixBalancePreview(
-          trimmedAccount,
-          targetAmount,
-          targetCurrency
-        ).then((next) => {
-          if (id === requestId.current) setPreview(next);
-        });
-      },
-      trimmedAccount ? 300 : 0
-    );
+    if (!trimmedAccount) return;
+    const timer = setTimeout(() => {
+      void getFixBalancePreview(
+        trimmedAccount,
+        targetAmount,
+        targetCurrency
+      ).then((next) => {
+        if (id === requestId.current) setPreview(next);
+      });
+    }, 300);
     return () => clearTimeout(timer);
   }, [trimmedAccount, targetAmount, targetCurrency]);
 

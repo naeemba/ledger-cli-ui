@@ -27,16 +27,14 @@ export async function getFixBalancePreview(
   if (!trimmedAccount) return null;
   const aimed = unit !== '' && isPlainDecimal(target);
   try {
-    const [own, inCommodity] = await Promise.all([
+    const [own, read] = await Promise.all([
       runLedger(ownBalanceArgs(trimmedAccount)),
       aimed
-        ? runLedger(inCommodityArgs(trimmedAccount, target, unit))
-        : Promise.resolve(null),
+        ? runLedger(inCommodityArgs(trimmedAccount, target, unit)).then((out) =>
+            extractInCommodity(out, trimmedAccount)
+          )
+        : null,
     ]);
-    const read =
-      inCommodity === null
-        ? null
-        : extractInCommodity(inCommodity, trimmedAccount);
     return {
       now: extractOwnAmounts(own, trimmedAccount),
       adjustment: aimed
