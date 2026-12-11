@@ -7,6 +7,7 @@ import {
   teardownTestDb,
   type TestDbContext,
 } from '@/lib/test-utils/db';
+import { SEVERAL_COMMODITIES_JOURNAL } from '@/lib/test-utils/severalCommoditiesJournal';
 
 // The real gate reads the crypto row through the app-wide database, which the
 // test database does not share. These users have no encryption.
@@ -14,22 +15,10 @@ vi.mock('@/lib/crypto/gate', () => ({ cryptoStatus: async () => 'unset' }));
 
 // `AU$` does not normalize to a provider symbol, so the Prices page used to
 // match ledger's `-X AU$` output against nothing and show every row unpriced.
-const AUSTRALIAN_JOURNAL = [
-  'commodity AU$',
-  '  alias AUD',
-  '',
-  'P 2026-07-01 AU$ 0.5 USD',
-  'P 2026-07-01 BTC 40000 USD',
-  '',
-  '2026-07-02 * hold',
-  '  Assets:A   1 BTC',
-  '  Equity    -1 BTC',
-  '',
-  '2026-07-02 * hold',
-  '  Assets:B   10 AU$',
-  '  Equity    -10 AU$',
-  '',
-].join('\n');
+const AUSTRALIAN_JOURNAL = `P 2026-07-01 AU$ 0.5 USD
+P 2026-07-01 BTC 40000 USD
+
+${SEVERAL_COMMODITIES_JOURNAL}`;
 
 describe('PriceService.listKnownPricesInBase with an aliased display currency', () => {
   let ctx: TestDbContext;
