@@ -5,7 +5,10 @@ import {
   isPersonAccount,
   parseNet,
 } from '@/features/debts/parse';
-import { classifyAccount } from '@/features/transactions/entry/types/accountRole';
+import {
+  classifyAccount,
+  isFundingRole,
+} from '@/features/transactions/entry/types/accountRole';
 import {
   FIELD_SEPARATOR,
   RECORD_SEPARATOR,
@@ -190,7 +193,7 @@ export const lastPaidFrom = (stdout: string): PaidFrom => {
     const role = classifyAccount(account);
     // A person's debt account sits beside an expense someone else paid for
     // you; it is not an account you pay from, so it never becomes the default.
-    if ((role === 'asset' || role === 'liability') && !isPersonAccount(account))
+    if (isFundingRole(role) && !isPersonAccount(account))
       // Ledger quotes a commodity with a digit in it; the form holds it bare.
       return { account, commodity: unquote(commodity) };
   }
