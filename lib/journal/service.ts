@@ -42,8 +42,9 @@ import { pull, pullLocked, push, storageFailureMessage } from '@/lib/storage';
 import { listLocalRelPaths } from '@/lib/storage/manifest';
 import type { ParsedTransaction } from '@/lib/transactions/model';
 import {
+  CURRENCY_REQUIRED,
   formatTransaction,
-  transactionDraftSchema,
+  transactionDraftSchemaFor,
   type TransactionDraft,
 } from '@/lib/transactions/schema';
 import { revalidatePath } from 'next/cache';
@@ -704,21 +705,6 @@ export class JournalService {
         message: 'Submitted uid does not match the transaction being edited.',
       };
     }
-    const parsedDraft = transactionDraftSchema.safeParse(input.draft);
-    if (!parsedDraft.success) {
-      const fieldErrors: Record<string, string> = {};
-      for (const issue of parsedDraft.error.issues) {
-        const key = issue.path.join('.') || 'form';
-        if (!fieldErrors[key]) fieldErrors[key] = issue.message;
-      }
-      return {
-        ok: false,
-        reason: 'invalid',
-        message: 'Validation failed.',
-        fieldErrors,
-      };
-    }
-
     const tx = await this.repo.find(userId, input.uid);
     if (!tx) {
       return {
@@ -746,6 +732,50 @@ export class JournalService {
         ok: false,
         reason: 'stale',
         message: 'This transaction was modified somewhere else.',
+      };
+    }
+
+    // An edit may keep a bare amount the transaction already held.
+    const parsedDraft = transactionDraftSchemaFor(current.postings).safeParse(
+      input.draft
+    );
+    if (!parsedDraft.success) {
+      const fieldErrors: Record<string, string> = {};
+      for (const issue of parsedDraft.error.issues) {
+        const key = issue.path.join('.') || 'form';
+        if (!fieldErrors[key]) fieldErrors[key] = issue.message;
+      }
+      // Neither edit lens renders a per-posting error, so name the posting
+      // whose amount lost (or never had) its commodity in the message itself.
+      // A row whose account is still blank is named by its position.
+      const bareAccounts = [
+        ...new Set(
+          parsedDraft.error.issues
+            .filter(
+              (issue) =>
+                issue.message === CURRENCY_REQUIRED &&
+                issue.path.length === 3 &&
+                issue.path[2] === 'currency'
+            )
+            .map((issue) => {
+              const index = Number(issue.path[1]);
+              return (
+                input.draft.postings[index].account.trim() ||
+                `posting ${index + 1}`
+              );
+            })
+        ),
+      ];
+      return {
+        ok: false,
+        reason: 'invalid',
+        message:
+          bareAccounts.length === 0
+            ? 'Validation failed.'
+            : bareAccounts.length === 1
+              ? `The amount on ${bareAccounts[0]} needs a commodity.`
+              : `The amounts on ${bareAccounts.join(', ')} need a commodity.`,
+        fieldErrors,
       };
     }
 

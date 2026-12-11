@@ -3,6 +3,7 @@ import path from 'path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { fingerprintDraft } from './fingerprint';
 import { getJournalDir } from './layout';
+import { parseJournalFile } from './parser';
 import { JournalRepository } from './repository';
 import { JournalService } from './service';
 import { findUidInBlock } from '@/lib/journal/uid';
@@ -65,6 +66,26 @@ describe('JournalService.addTransaction', () => {
     });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.fieldErrors.date).toBeDefined();
+  });
+
+  it('refuses a new expense with a commodity-less amount', async () => {
+    const userId = 'test-user';
+    await fs.mkdir(getJournalDir(userId), { recursive: true });
+    const result = await service.addTransaction(userId, {
+      date: '2024-09-01',
+      payee: 'lunch',
+      status: 'none',
+      postings: [
+        { account: 'Expenses:Food', amount: '10', currency: '' },
+        { account: 'Assets:Cash', amount: '-10', currency: '' },
+      ],
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.fieldErrors['postings.0.currency']).toBe(
+        'Currency is required'
+      );
+    }
   });
 
   it('persists an added transaction to canonical storage', async () => {
@@ -204,6 +225,71 @@ describe('JournalService.editTransaction', () => {
     expect(after).toContain('2024-09-02 coffee');
     expect(after).toContain('USD 4');
     expect(after.startsWith('; header comment\n\n')).toBe(true);
+  });
+
+  describe('a commodity-less amount', () => {
+    const UID = '01HZX5G5KJDS9HQRYK8E5T0DJC';
+    const LUNCH =
+      '2024-09-01 lunch\n' +
+      `    ; :uid: ${UID}\n` +
+      '    Expenses:Food    10\n' +
+      '    Assets:Cash\n';
+
+    // Writes LUNCH and submits it back as the edit page loads it, with the
+    // Expenses:Food amount set to `amount`, plus any `extraPostings` modelled
+    // on that posting.
+    const editLunchAmount = async (
+      amount: string,
+      extraPostings: { account: string; amount: string }[] = []
+    ) => {
+      const userId = 'test-user';
+      const dir = getJournalDir(userId);
+      await fs.mkdir(dir, { recursive: true });
+      await fs.writeFile(path.join(dir, 'main.ledger'), LUNCH);
+      await push(userId);
+      const [lunch] = parseJournalFile('main.ledger', LUNCH);
+      const draft = lunch.withDefaultCurrency('USD').toWire('edit');
+      draft.postings[0] = { ...draft.postings[0], amount };
+      for (const extra of extraPostings) {
+        draft.postings.push({ ...draft.postings[0], ...extra });
+      }
+      const result = await service.editTransaction(userId, {
+        kind: 'edit',
+        uid: UID,
+        expectedFingerprint: lunch.fingerprint!,
+        draft: { ...draft, uid: UID },
+      });
+      return { result, dir };
+    };
+
+    it('saves it back bare when left unchanged', async () => {
+      const { result, dir } = await editLunchAmount('10');
+      expect(result.ok).toBe(true);
+      expect(await fs.readFile(path.join(dir, 'main.ledger'), 'utf-8')).toMatch(
+        /Expenses:Food\s+10$/m
+      );
+    });
+
+    it('refuses a changed one, naming the posting', async () => {
+      const { result } = await editLunchAmount('12');
+      expect(result).toMatchObject({
+        ok: false,
+        reason: 'invalid',
+        message: 'The amount on Expenses:Food needs a commodity.',
+        fieldErrors: { 'postings.0.currency': 'Currency is required' },
+      });
+    });
+
+    it('names each bare posting once, by position when its account is blank', async () => {
+      const { result } = await editLunchAmount('12', [
+        { account: 'Expenses:Food', amount: '13' },
+        { account: '', amount: '5' },
+      ]);
+      expect(result).toMatchObject({
+        ok: false,
+        message: 'The amounts on Expenses:Food, posting 4 need a commodity.',
+      });
+    });
   });
 
   it('returns stale when fingerprint does not match', async () => {

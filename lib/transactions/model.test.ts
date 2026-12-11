@@ -68,13 +68,22 @@ describe('Transaction.empty', () => {
 });
 
 describe('Transaction.withDefaultCurrency', () => {
-  it('fills blank posting currencies with the default', () => {
+  it('fills the blank currency of an amount-less posting with the default', () => {
     const t = Transaction.from(
       transactionFixture({
-        postings: [{ account: 'A', amount: '1', currency: '' }],
+        postings: [{ account: 'A', amount: '', currency: '' }],
       })
     ).withDefaultCurrency('GBP');
     expect(t.postings[0].currency).toBe('GBP');
+  });
+
+  it('leaves a bare amount commodity-less', () => {
+    const t = Transaction.from(
+      transactionFixture({
+        postings: [{ account: 'A', amount: '10', currency: '' }],
+      })
+    ).withDefaultCurrency('GBP');
+    expect(t.postings[0].currency).toBe('');
   });
 
   it('leaves non-blank currencies and annotations intact', () => {

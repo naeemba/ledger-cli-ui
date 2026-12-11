@@ -35,6 +35,16 @@ describe('detectType', () => {
       )?.id
     ).toBe('expense');
   });
+  it('routes no type when an amount is commodity-less', () => {
+    expect(
+      detectType(
+        draft([
+          { account: 'Expenses:Groceries', amount: '10', currency: '' },
+          { account: 'Assets:Checking', amount: '', currency: 'USD' },
+        ])
+      )
+    ).toBeNull();
+  });
   it('routes an exchange to the exchange adapter', () => {
     expect(
       detectType(

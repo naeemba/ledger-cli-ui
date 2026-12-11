@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isBare, type Posting } from '@/lib/transactions/posting';
 
 const ACCOUNT_MAX = 256;
 const PAYEE_MAX = 200;
@@ -73,13 +74,12 @@ const annotationAmountSchema = z
   .trim()
   .regex(/^-?\d+(\.\d+)?$/, 'Amount must be a number');
 
+export const CURRENCY_REQUIRED = 'Currency is required';
+
 const annotationSchema = z
   .object({
     amount: annotationAmountSchema,
-    currency: currencySchema.refine(
-      (s) => s.trim() !== '',
-      'Currency is required'
-    ),
+    currency: currencySchema.refine((s) => s.trim() !== '', CURRENCY_REQUIRED),
   })
   .optional();
 
@@ -90,48 +90,85 @@ const annotationSchema = z
 export const lineErrorKey = (index: number): string =>
   `postings.${index}.amount`;
 
-export const postingSchema = z
-  .object({
-    account: accountSchema,
-    amount: amountSchema,
-    currency: currencySchema,
-    cost: annotationSchema,
-    assertion: annotationSchema,
-  })
-  .refine((p) => p.amount === '' || p.currency.trim() !== '', {
-    message: 'Currency is required',
-    path: ['currency'],
-  });
+const postingFieldsSchema = z.object({
+  account: accountSchema,
+  amount: amountSchema,
+  currency: currencySchema,
+  cost: annotationSchema,
+  assertion: annotationSchema,
+});
 
-export const transactionDraftSchema = z
-  .object({
-    date: dateSchema,
-    payee: payeeSchema,
-    status: z.enum(['cleared', 'pending', 'none']).default('none'),
-    note: noteSchema,
-    uid: uidSchema,
-    postings: z
-      .array(postingSchema)
-      .min(MIN_POSTINGS, `At least ${MIN_POSTINGS} postings are required`)
-      .max(MAX_POSTINGS, `At most ${MAX_POSTINGS} postings are allowed`),
-  })
-  .superRefine((draft, ctx) => {
-    // Structural check only: at most one blank amount (ledger's auto-balance
-    // line). The "sums to zero" verdict is NOT computed here — every write is
-    // validated with `ledger stats` (verifyJournalParseable) and rolled back
-    // if ledger rejects it, so a JS float sum would only risk disagreeing with
-    // the authority (float epsilon, `@@` cost, `= AMT` assertion handling).
-    const blanks = draft.postings.filter(
-      (p) => p.amount === '' && !p.assertion
-    ).length;
-    if (blanks > 1) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: 'Only one posting may have a blank amount (auto-balance)',
-        path: ['postings'],
-      });
-    }
+type PostingAmount = Pick<Posting, 'amount' | 'currency'>;
+
+export const postingSchema = postingFieldsSchema.refine((p) => !isBare(p), {
+  message: CURRENCY_REQUIRED,
+  path: ['currency'],
+});
+
+/**
+ * Indexes of the bare amounts in `edited` that `original` did not already
+ * hold bare. Each original bare amount covers one edited posting.
+ */
+const unheldBareAmounts = (
+  edited: readonly PostingAmount[],
+  original: readonly PostingAmount[]
+): number[] => {
+  const unmatched = original.filter(isBare).map((p) => p.amount);
+  const refused: number[] = [];
+  edited.forEach((p, index) => {
+    if (!isBare(p)) return;
+    const match = unmatched.indexOf(p.amount);
+    if (match === -1) refused.push(index);
+    else unmatched.splice(match, 1);
   });
+  return refused;
+};
+
+/**
+ * A draft whose amounts all need a commodity, except a bare amount `original`
+ * already held: an edit passes the postings it loaded, a new entry none.
+ */
+export const transactionDraftSchemaFor = (
+  original: readonly PostingAmount[] = []
+) =>
+  z
+    .object({
+      date: dateSchema,
+      payee: payeeSchema,
+      status: z.enum(['cleared', 'pending', 'none']).default('none'),
+      note: noteSchema,
+      uid: uidSchema,
+      postings: z
+        .array(postingFieldsSchema)
+        .min(MIN_POSTINGS, `At least ${MIN_POSTINGS} postings are required`)
+        .max(MAX_POSTINGS, `At most ${MAX_POSTINGS} postings are allowed`),
+    })
+    .superRefine((draft, ctx) => {
+      for (const index of unheldBareAmounts(draft.postings, original)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: CURRENCY_REQUIRED,
+          path: ['postings', index, 'currency'],
+        });
+      }
+      // Structural check only: at most one blank amount (ledger's auto-balance
+      // line). The "sums to zero" verdict is NOT computed here — every write is
+      // validated with `ledger stats` (verifyJournalParseable) and rolled back
+      // if ledger rejects it, so a JS float sum would only risk disagreeing with
+      // the authority (float epsilon, `@@` cost, `= AMT` assertion handling).
+      const blanks = draft.postings.filter(
+        (p) => p.amount === '' && !p.assertion
+      ).length;
+      if (blanks > 1) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Only one posting may have a blank amount (auto-balance)',
+          path: ['postings'],
+        });
+      }
+    });
+
+export const transactionDraftSchema = transactionDraftSchemaFor();
 
 export type TransactionDraft = z.infer<typeof transactionDraftSchema>;
 export type PostingDraft = z.infer<typeof postingSchema>;
@@ -148,7 +185,7 @@ export const formatPosting = (p: PostingDraft): string => {
     return `${indent}${p.account}${pad(p.account)}${value}`;
   }
   if (p.amount === '') return `${indent}${p.account}`;
-  let value = `${p.currency} ${p.amount}`;
+  let value = p.currency ? `${p.currency} ${p.amount}` : p.amount;
   if (p.cost) value += ` @@ ${p.cost.currency} ${p.cost.amount}`;
   return `${indent}${p.account}${pad(p.account)}${value}`;
 };

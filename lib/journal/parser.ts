@@ -82,6 +82,12 @@ export const parsePostingLine = (rawLine: string): ParsedPosting | null => {
     }
     if (atAt.length > 2) return null;
 
+    // Commodity-less amount ("10"). ledger 3.4.1 reads it bare even when a
+    // commodity is declared `default` (or by `D`), so it stays bare here.
+    if (isAmount(rest)) {
+      return { account, amount: stripCommas(rest), currency: '' };
+    }
+
     // Plain amount posting.
     const main = parseAmtCur(rest);
     if (!main) return null;

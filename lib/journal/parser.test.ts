@@ -96,6 +96,14 @@ describe('parsePostingLine', () => {
     });
   });
 
+  it('reads a bare amount as commodity-less, the way ledger does', () => {
+    expect(parsePostingLine('    Expenses:Food    -1,000.5')).toEqual({
+      account: 'Expenses:Food',
+      amount: '-1000.5',
+      currency: '',
+    });
+  });
+
   it('handles decimal amounts', () => {
     expect(parsePostingLine('\tAssets:Bank\t65.14 Kirt')).toEqual({
       account: 'Assets:Bank',
