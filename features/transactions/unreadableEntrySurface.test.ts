@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { pickEditSurface } from './editSurface';
 import { initDraft } from './entry/draftReducer';
 import { parseJournalFile } from '@/lib/journal/parser';
-import { unreadableLines } from '@/lib/journal/unreadableLines';
+import { unreadableTextOf } from '@/lib/journal/unreadableEntry';
 
 // Opens `journal`'s entry the way the edit dialog does: the loader's draft,
 // and its journal text when a line of it does not parse.
@@ -12,10 +12,8 @@ const open = (journal: string) => {
     transaction.withDefaultCurrency('KIRT').toWire('edit'),
     'KIRT'
   );
-  const unreadable = unreadableLines(transaction.rawBlock);
-  const unreadableText =
-    unreadable.length > 0 ? transaction.rawBlock : undefined;
-  return { transaction, draft, unreadable, unreadableText };
+  const unreadable = transaction.unparsedLines;
+  return { draft, unreadable, unreadableText: unreadableTextOf(transaction) };
 };
 
 // Each holds a posting the parser cannot read, beside two it can that make a

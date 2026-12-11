@@ -35,7 +35,7 @@ import {
   serializeSchedule,
 } from './schedule';
 import { detectFirstPostingIndent, findUidInBlock, generateUid } from './uid';
-import { unreadableLineMessage, unreadableLines } from './unreadableLines';
+import { unreadableLineMessage } from './unreadableEntry';
 import { verifyJournalParseable } from './verify';
 import { encryptFile, isCiphertext } from '@/lib/crypto/fileCrypto';
 import { getSessionDek, LockedError } from '@/lib/crypto/sessionKeys';
@@ -718,7 +718,7 @@ export class JournalService {
       };
     }
     // Writing the parsed transaction back would delete a line it left out.
-    const [unreadable] = unreadableLines(current.rawBlock);
+    const [unreadable] = current.unparsedLines ?? [];
     if (unreadable !== undefined) {
       const message = unreadableLineMessage(unreadable);
       return { ok: false, reason: 'invalid', message };

@@ -97,7 +97,8 @@ export default function TransactionEditDialog() {
       const ready = target.mode === 'duplicate' ? asDuplicate(result) : result;
       const draft = initDraft(ready.draft, ready.defaultCurrency);
       setLoaded(ready);
-      setSurface(pickEditSurface(draft, ready.unreadableText));
+      // Even a copy stays out of the forms: they would show it without the line.
+      setSurface(pickEditSurface(draft, result.unreadableText));
     });
     return () => {
       cancelled = true;

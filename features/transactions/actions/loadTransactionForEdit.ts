@@ -2,7 +2,7 @@
 
 import { requireUser } from '@/lib/auth/require-user';
 import { journalService } from '@/lib/journal';
-import { unreadableLines } from '@/lib/journal/unreadableLines';
+import { unreadableTextOf } from '@/lib/journal/unreadableEntry';
 import { getAvailableCurrencies, getCommodityAliasMap } from '@/lib/settings';
 import type { TransactionJSON } from '@/lib/transactions/model';
 import {
@@ -61,8 +61,6 @@ export async function loadTransactionForEditAction(
     payees,
     defaultCurrency,
     currencies,
-    ...(unreadableLines(transaction.rawBlock).length > 0
-      ? { unreadableText: transaction.rawBlock }
-      : {}),
+    unreadableText: unreadableTextOf(transaction),
   };
 }
