@@ -1,6 +1,5 @@
 import { createTransactionAction } from './actions';
 import TransactionEntry from './entry/TransactionEntry';
-import { getAccountBalance } from './entry/actions/getAccountBalance';
 import { getEntryCurrency } from './getEntryCurrency';
 import Help from '@/components/Help';
 import PageContainer from '@/components/PageContainer';
@@ -79,7 +78,6 @@ const NewTransaction = async ({ templateId }: Props) => {
         currencies={currencies}
         tabOrder={tabOrder}
         submitAction={createTransactionAction}
-        getAccountBalance={getAccountBalance}
         initialDraft={initialDraft}
         templateMissing={templateMissing}
       />

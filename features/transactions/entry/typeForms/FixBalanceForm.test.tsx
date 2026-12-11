@@ -15,7 +15,6 @@ describe('FixBalanceForm', () => {
         accounts={['Assets:Cash']}
         payees={[]}
         defaultCurrency="USD"
-        getAccountBalance={async () => '0'}
       />
     );
     expect(out).toContain('Account');

@@ -31,9 +31,6 @@ vi.mock('@/lib/transactions/suggestions', () => ({
   getPayeeSuggestions: async () => [],
 }));
 vi.mock('./actions', () => ({ updateTransactionAction: vi.fn() }));
-vi.mock('./entry/actions/getAccountBalance', () => ({
-  getAccountBalance: vi.fn(),
-}));
 vi.mock('./entry/TransactionEntry', () => ({
   default: ({
     defaultCurrency,

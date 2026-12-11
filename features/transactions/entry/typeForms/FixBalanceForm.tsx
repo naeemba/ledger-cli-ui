@@ -1,18 +1,14 @@
 // features/transactions/entry/typeForms/FixBalanceForm.tsx
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { groupAmountInput, decimalPlaces } from '../../AmountInput.util';
+import React, { useMemo, useState } from 'react';
 import { ALL_ROLES } from '../types/accountRole';
 import { headerOf } from '../types/adapter';
 import { fixBalanceAdapter, type FixBalanceFields } from '../types/fixBalance';
+import { FixBalancePreviewLine } from './FixBalancePreviewLine';
 import { HeaderFieldsEditor } from './HeaderFields';
 import { AmountRow, SectionLabel, AccountField } from './fields';
 import type { TypeFormProps } from './props';
-
-export type FixBalanceFormProps = TypeFormProps & {
-  getAccountBalance: (account: string, currency: string) => Promise<string>;
-};
 
 export function FixBalanceForm({
   draft,
@@ -20,8 +16,7 @@ export function FixBalanceForm({
   accounts,
   payees,
   defaultCurrency,
-  getAccountBalance,
-}: FixBalanceFormProps): React.JSX.Element {
+}: TypeFormProps): React.JSX.Element {
   const ctx = useMemo(() => ({ defaultCurrency }), [defaultCurrency]);
   const [fields, setFields] = useState<FixBalanceFields>(
     () =>
@@ -30,9 +25,6 @@ export function FixBalanceForm({
         ...headerOf(draft),
       }
   );
-  const [current, setCurrent] = useState<string | null>(null);
-  const reqId = useRef(0);
-
   const update = (next: FixBalanceFields) => {
     setFields(next);
     dispatch({
@@ -40,34 +32,6 @@ export function FixBalanceForm({
       state: fixBalanceAdapter.compile(next, ctx),
     });
   };
-
-  useEffect(() => {
-    const account = fields.account.trim();
-    const id = ++reqId.current;
-    // Deferred so the empty-account clear doesn't setState synchronously in
-    // the effect body; the debounce only matters when there's a fetch to make.
-    const t = setTimeout(
-      () => {
-        if (id !== reqId.current) return;
-        if (!account) {
-          setCurrent(null);
-          return;
-        }
-        void getAccountBalance(account, fields.targetCurrency).then((bal) => {
-          if (id === reqId.current) setCurrent(bal);
-        });
-      },
-      account ? 300 : 0
-    );
-    return () => clearTimeout(t);
-  }, [fields.account, fields.targetCurrency, getAccountBalance]);
-
-  const implied =
-    current !== null && fields.targetAmount.trim() !== ''
-      ? (Number(fields.targetAmount) - Number(current)).toFixed(
-          Math.max(decimalPlaces(current), decimalPlaces(fields.targetAmount))
-        )
-      : null;
 
   return (
     <div className="grid gap-6 md:grid-cols-[minmax(240px,1fr)_1.6fr] md:gap-8 lg:grid-cols-[minmax(280px,360px)_1fr]">
@@ -96,17 +60,11 @@ export function FixBalanceForm({
           onCurrency={(targetCurrency) => update({ ...fields, targetCurrency })}
         />
 
-        <div className="text-xs text-muted-foreground tabular-nums">
-          {current === null
-            ? 'Enter an account to see its current balance.'
-            : `Now: ${groupAmountInput(current)} ${fields.targetCurrency}`}
-          {implied !== null && (
-            <span className="ml-2">
-              · Implied adjustment: {groupAmountInput(implied)}{' '}
-              {fields.targetCurrency}
-            </span>
-          )}
-        </div>
+        <FixBalancePreviewLine
+          account={fields.account}
+          targetAmount={fields.targetAmount}
+          targetCurrency={fields.targetCurrency}
+        />
       </section>
     </div>
   );

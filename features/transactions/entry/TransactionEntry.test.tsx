@@ -15,7 +15,6 @@ describe('TransactionEntry', () => {
     payees: ['Whole Foods'],
     defaultCurrency: 'USD',
     submitAction: noopAction,
-    getAccountBalance: async () => '0',
   };
 
   it('renders the Form tab', () => {
@@ -112,7 +111,6 @@ describe('TransactionEntry', () => {
         payees={[]}
         defaultCurrency="USD"
         submitAction={async () => ({ ok: false })}
-        getAccountBalance={async () => '0'}
       />
     );
     expect(out).toContain('Types');

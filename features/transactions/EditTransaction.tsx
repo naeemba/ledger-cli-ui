@@ -1,7 +1,6 @@
 import 'server-only';
 import { updateTransactionAction } from './actions';
 import TransactionEntry from './entry/TransactionEntry';
-import { getAccountBalance } from './entry/actions/getAccountBalance';
 import { getEntryCurrency } from './getEntryCurrency';
 import PageContainer from '@/components/PageContainer';
 import { requireUser } from '@/lib/auth/require-user';
@@ -50,7 +49,6 @@ const EditTransaction = async ({ uid }: { uid: string }) => {
         defaultCurrency={entryCurrency}
         currencies={currencies}
         tabOrder={tabOrder}
-        getAccountBalance={getAccountBalance}
       />
     </PageContainer>
   );
