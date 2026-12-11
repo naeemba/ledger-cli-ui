@@ -175,8 +175,8 @@ const refuseAmountAlone = (line: Line): string | null =>
 
 // A line added to a bill under Assets or Liabilities is a second account
 // that pays part of it: typed positive like every line, booked negated.
-const isSecondPayer = (kind: EntryKind, line: Line): boolean =>
-  kind === 'expense' && isMoneyRole(classifyAccount(line.account));
+const isSecondPayer = (line: Line): boolean =>
+  isMoneyRole(classifyAccount(line.account));
 
 /**
  * Why a line added after the first two cannot be saved, or null. The
@@ -185,7 +185,7 @@ const isSecondPayer = (kind: EntryKind, line: Line): boolean =>
  */
 const refuseItem = (
   kind: EntryKind,
-  entry: Line,
+  billCurrency: string,
   line: Line
 ): string | null => {
   if (!line.account) return refuseAmountAlone(line);
@@ -195,8 +195,12 @@ const refuseItem = (
     return `Enter an amount for ${line.account} as a number like 500, with no sign, or remove the line.`;
   // The second line takes what is left in the bill's currency, so a part
   // paid in another one would be booked as that currency put into it.
-  if (isSecondPayer(kind, line) && line.currency !== entry.currency)
-    return `Pay the part from ${line.account} in the bill's currency, ${entry.currency}, or use Add transaction.`;
+  if (
+    kind === 'expense' &&
+    isSecondPayer(line) &&
+    line.currency !== billCurrency
+  )
+    return `Pay the part from ${line.account} in the bill's currency, ${billCurrency}, or use Add transaction.`;
   return null;
 };
 
@@ -240,7 +244,7 @@ export const compileRecurringPostings = (
   if (!otherSide?.account || kindOfAccount(otherSide.account) !== null)
     return { ok: false, error: REFUSALS[kind].account };
   for (const line of items) {
-    const error = refuseItem(kind, entry, line);
+    const error = refuseItem(kind, entry.currency, line);
     if (error) return { ok: false, error };
   }
 
@@ -264,7 +268,7 @@ export const compileRecurringPostings = (
             spentOn: entry.account,
             paidFrom: otherSide.account,
             extraItems: items.map((line) =>
-              isSecondPayer(kind, line)
+              isSecondPayer(line)
                 ? { ...line, amount: negateAmount(line.amount) }
                 : line
             ),
