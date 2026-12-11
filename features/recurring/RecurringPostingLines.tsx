@@ -48,7 +48,7 @@ const RecurringPostingLines = ({
   const compiled = compileRecurringPostings(postings);
   const { byLine, unplaced } = placeErrors(
     fieldErrors,
-    compiled.ok ? compiled.lines : []
+    compiled.ok ? compiled.lines : null
   );
   const updatePosting = (index: number, patch: Partial<PostingRow>) =>
     onChange((current) =>

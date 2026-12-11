@@ -94,17 +94,20 @@ export const entryHint = (rows: PostingRow[]): string => {
  * The server's refusals, placed: one of a saved posting's amount goes under
  * the form line that posting came from (`lines`, from
  * {@link compileRecurringPostings}), and the rest are listed below the form.
+ * With no `lines`, while the form's lines do not compile, a refusal of an
+ * amount is stale and not shown at all.
  */
 export const placeErrors = (
   fieldErrors: Record<string, string> | undefined,
-  lines: number[]
+  lines: number[] | null
 ): { byLine: Map<number, string>; unplaced: [string, string][] } => {
   const lineOfField = new Map(
-    lines.map((line, savedIndex) => [lineErrorKey(savedIndex), line])
+    (lines ?? []).map((line, savedIndex) => [lineErrorKey(savedIndex), line])
   );
   const byLine = new Map<number, string>();
   const unplaced: [string, string][] = [];
   for (const [field, message] of Object.entries(fieldErrors ?? {})) {
+    if (!lines && /^postings\.\d+\.amount$/.test(field)) continue;
     const line = lineOfField.get(field);
     if (line === undefined) unplaced.push([field, message]);
     else byLine.set(line, message);

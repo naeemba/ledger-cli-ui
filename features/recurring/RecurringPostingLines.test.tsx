@@ -53,4 +53,32 @@ describe('RecurringPostingLines', () => {
     expect(markup).toContain('schedule: Pick a schedule.');
     expect(markup).not.toContain('postings.2.amount');
   });
+
+  it('drops a refused part, not lists it by its key, while the lines do not compile', () => {
+    lineErrors.length = 0;
+    // The fourth line's amount is cleared to type a new one.
+    const markup = renderToStaticMarkup(
+      <RecurringPostingLines
+        postings={[
+          row('Expenses:Rent', '900'),
+          row('Assets:Bank'),
+          row(''),
+          row('Assets:Wallet', ''),
+        ]}
+        onChange={() => {}}
+        baseCurrency="KIRT"
+        accounts={[]}
+        accountPlaceholder={() => ''}
+        isAmountDerived={(index) => index === 1}
+        hint=""
+        fieldErrors={{
+          'postings.2.amount': 'Part is larger than the bill (900).',
+          'schedule': 'Pick a schedule.',
+        }}
+      />
+    );
+    expect(lineErrors.filter(Boolean)).toEqual([]);
+    expect(markup).toContain('schedule: Pick a schedule.');
+    expect(markup).not.toContain('postings.2.amount');
+  });
 });

@@ -402,6 +402,11 @@ describe('the server refusals the form places', () => {
     });
     // A refusal of a posting the form's lines no longer save stays in sight.
     expect(placeErrors(fieldErrors, [0, 1]).unplaced).toHaveLength(2);
+    // While the lines do not compile, the refused amount is stale: not shown.
+    expect(placeErrors(fieldErrors, null)).toEqual({
+      byLine: new Map(),
+      unplaced: [['schedule', 'Pick a schedule.']],
+    });
   });
 });
 
