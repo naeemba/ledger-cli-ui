@@ -238,13 +238,14 @@ P 2026/01/01 AU$ 1000 KIRT
       { 'price-db.ledger': PRICE_DB }
     );
     expect(
-      rows.map((r) => [r.payee, r.inBaseCurrency, ...rowAmounts(r)])
+      rows.map((r) => [r.payee, r.inBaseCurrency, r.quantity, ...rowAmounts(r)])
     ).toEqual([
-      ['Aussie', true, '2000 KIRT'],
-      ['Grocer', true, '200 KIRT'],
+      // The quantity is the converted one: Aussie's 2 AUD charts as 2000.
+      ['Aussie', true, 2000, '2000 KIRT'],
+      ['Grocer', true, 200, '200 KIRT'],
       // Not ranked: ledger orders these by commodity name.
-      ['Collector', false, '5 ZZZ'],
-      ['Shop', false, '3 AAA', '1000 KIRT'],
+      ['Collector', false, 0, '5 ZZZ'],
+      ['Shop', false, 0, '3 AAA', '1000 KIRT'],
     ]);
     // Ledger's total of the ranked payees, read where the last one ends.
     expect(rows[1].runningTotal).toEqual(['2200 KIRT']);
