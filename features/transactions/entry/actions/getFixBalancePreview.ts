@@ -1,15 +1,17 @@
 'use server';
 
 import {
-  extractInCommodity,
-  extractOwnAmounts,
   inCommodityArgs,
   isPlainDecimal,
   ownBalanceArgs,
+  previewFrom,
   type FixBalancePreview,
 } from '../typeForms/fixBalancePreview';
-import { groupAmountInput } from '@/features/transactions/AmountInput.util';
 import runLedger from '@/utils/runLedger';
+import { unstable_rethrow } from 'next/navigation';
+
+/** The preview, `null` with no account, or `'failed'` when ledger could not read it. */
+export type FixBalancePreviewResult = FixBalancePreview | null | 'failed';
 
 /**
  * What a balance assignment of `targetAmount currency` on `account` would
@@ -20,29 +22,21 @@ export async function getFixBalancePreview(
   account: string,
   targetAmount: string,
   currency: string
-): Promise<FixBalancePreview | null> {
+): Promise<FixBalancePreviewResult> {
   const trimmedAccount = account.trim();
   const target = targetAmount.trim();
   const unit = currency.trim();
   if (!trimmedAccount) return null;
   const aimed = unit !== '' && isPlainDecimal(target);
   try {
-    const [own, read] = await Promise.all([
+    const [own, inCommodity] = await Promise.all([
       runLedger(ownBalanceArgs(trimmedAccount)),
-      aimed
-        ? runLedger(inCommodityArgs(trimmedAccount, target, unit)).then((out) =>
-            extractInCommodity(out, trimmedAccount)
-          )
-        : null,
+      aimed ? runLedger(inCommodityArgs(trimmedAccount, target, unit)) : null,
     ]);
-    return {
-      now: extractOwnAmounts(own, trimmedAccount),
-      adjustment: aimed
-        ? (read?.adjustment ?? `${groupAmountInput(target)} ${unit}`)
-        : null,
-      children: read?.children ?? null,
-    };
-  } catch {
-    return null;
+    return previewFrom(own, inCommodity, trimmedAccount, target, unit);
+  } catch (error) {
+    // An expired session redirects to sign-in rather than reading as a failure.
+    unstable_rethrow(error);
+    return 'failed';
   }
 }

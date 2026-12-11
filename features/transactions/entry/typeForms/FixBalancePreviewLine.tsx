@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { getFixBalancePreview } from '../actions/getFixBalancePreview';
-import type { FixBalancePreview } from './fixBalancePreview';
+import {
+  getFixBalancePreview,
+  type FixBalancePreviewResult,
+} from '../actions/getFixBalancePreview';
 
 type Props = {
   account: string;
@@ -20,9 +22,15 @@ export function FixBalancePreviewLine({
   targetAmount,
   targetCurrency,
 }: Props): React.JSX.Element {
-  const [preview, setPreview] = useState<FixBalancePreview | null>(null);
+  // A reply is kept with the inputs it was read for, so it is never shown
+  // under an account or target it does not belong to.
+  const [stored, setStored] = useState<{
+    key: string;
+    result: FixBalancePreviewResult;
+  } | null>(null);
   const requestId = useRef(0);
   const trimmedAccount = account.trim();
+  const key = [trimmedAccount, targetAmount, targetCurrency].join('|');
 
   useEffect(() => {
     // Bumped even with no account, so a reply still in flight is dropped.
@@ -33,19 +41,22 @@ export function FixBalancePreviewLine({
         trimmedAccount,
         targetAmount,
         targetCurrency
-      ).then((next) => {
-        if (id === requestId.current) setPreview(next);
+      ).then((result) => {
+        if (id === requestId.current) setStored({ key, result });
       });
     }, 300);
     return () => clearTimeout(timer);
-  }, [trimmedAccount, targetAmount, targetCurrency]);
+  }, [key, trimmedAccount, targetAmount, targetCurrency]);
 
-  if (!trimmedAccount || preview === null) {
+  const preview = stored?.key === key ? stored.result : null;
+  if (!trimmedAccount || preview === null || preview === 'failed') {
     return (
       <div className="text-xs text-muted-foreground">
-        {trimmedAccount
-          ? 'Reading the balance…'
-          : 'Enter an account to see its current balance.'}
+        {!trimmedAccount
+          ? 'Enter an account to see its current balance.'
+          : preview === 'failed'
+            ? "Couldn't read the balance."
+            : 'Reading the balance…'}
       </div>
     );
   }

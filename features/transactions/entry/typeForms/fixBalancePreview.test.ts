@@ -4,8 +4,8 @@ import {
   extractOwnAmounts,
   inCommodityArgs,
   isPlainDecimal,
-  isSafeLedgerArg,
   ownBalanceArgs,
+  previewFrom,
 } from './fixBalancePreview';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 
@@ -157,21 +157,38 @@ describe('isPlainDecimal', () => {
   });
 });
 
-describe('isSafeLedgerArg', () => {
-  it('accepts ordinary account paths and currencies', () => {
-    expect(isSafeLedgerArg('Assets:Cash')).toBe(true);
-    expect(isSafeLedgerArg('Liabilities:Credit Card')).toBe(true);
-    expect(isSafeLedgerArg('USD')).toBe(true);
+describe('previewFrom', () => {
+  const own = 'Assets:Cash|10.00 USD\n';
+
+  it('takes the adjustment and children from the in-commodity read', () => {
+    expect(
+      previewFrom(
+        own,
+        'Assets:Cash|90.00 USD|5.00 USD\n',
+        'Assets:Cash',
+        '100',
+        'USD'
+      )
+    ).toEqual({
+      now: ['10.00 USD'],
+      adjustment: '90.00 USD',
+      children: '5.00 USD',
+    });
   });
 
-  it('rejects empty / whitespace-only values', () => {
-    expect(isSafeLedgerArg('')).toBe(false);
-    expect(isSafeLedgerArg('   ')).toBe(false);
+  it('adjusts by the whole target when the account holds none of it', () => {
+    expect(previewFrom(own, '', 'Assets:Cash', '1200', 'AUD')).toEqual({
+      now: ['10.00 USD'],
+      adjustment: '1,200 AUD',
+      children: null,
+    });
   });
 
-  it('rejects values that begin with a dash (argv flag smuggling)', () => {
-    expect(isSafeLedgerArg('-X')).toBe(false);
-    expect(isSafeLedgerArg('--init-file=/etc/passwd')).toBe(false);
-    expect(isSafeLedgerArg('  --collapse')).toBe(false);
+  it('shows no adjustment or children without a target to aim at', () => {
+    expect(previewFrom(own, null, 'Assets:Cash', '', '')).toEqual({
+      now: ['10.00 USD'],
+      adjustment: null,
+      children: null,
+    });
   });
 });

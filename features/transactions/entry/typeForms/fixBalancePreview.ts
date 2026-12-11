@@ -1,3 +1,4 @@
+import { groupAmountInput } from '@/features/transactions/AmountInput.util';
 import { parseBalanceRows, rowAmounts } from '@/lib/balance/parse';
 import { quotedCommodity } from '@/lib/ledger/valuation';
 
@@ -95,8 +96,30 @@ export const extractInCommodity = (
   return { adjustment: fields[1].trim(), children: fields[2].trim() || null };
 };
 
-/** Reject argv flag-smuggling: a non-empty value that does not begin with '-'. */
-export const isSafeLedgerArg = (value: string): boolean => {
-  const v = value.trim();
-  return v !== '' && !v.startsWith('-');
+/**
+ * The preview from {@link ownBalanceArgs}' output and, when there is a target
+ * to aim at, {@link inCommodityArgs}' output (`null` when there is none). An
+ * account holding none of the target commodity has no row to read, so the
+ * adjustment is the target itself, shown with the unit as typed: ledger only
+ * resolves an alias (`AUD` to `AU$`) on a posting, and there is none here.
+ */
+export const previewFrom = (
+  ownStdout: string,
+  inCommodityStdout: string | null,
+  account: string,
+  target: string,
+  unit: string
+): FixBalancePreview => {
+  const read =
+    inCommodityStdout === null
+      ? null
+      : extractInCommodity(inCommodityStdout, account);
+  return {
+    now: extractOwnAmounts(ownStdout, account),
+    adjustment:
+      inCommodityStdout === null
+        ? null
+        : (read?.adjustment ?? `${groupAmountInput(target)} ${unit}`),
+    children: read?.children ?? null,
+  };
 };
