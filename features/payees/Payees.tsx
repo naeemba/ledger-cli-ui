@@ -2,12 +2,19 @@ import Chart from '@/components/Chart';
 import DateFilter from '@/components/DateFilter';
 import ExportButton from '@/components/ExportButton';
 import Help from '@/components/Help';
+import LedgerTotal from '@/components/LedgerTotal';
 import PageContainer from '@/components/PageContainer';
 import { Card, CardContent } from '@/components/ui/card';
 import { TableScroll } from '@/components/ui/table';
 import SaveViewButton from '@/features/savedViews/SaveViewButton';
 import { requireUser } from '@/lib/auth/require-user';
-import { payeeRegisterArgs, parsePayeeRows } from '@/lib/payees/parse';
+import { rowAmounts } from '@/lib/balance/parse';
+import {
+  payeeRegisterArgs,
+  parsePayeeRows,
+  rankPayees,
+  type PayeeRow,
+} from '@/lib/payees/parse';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency } from '@/lib/settings';
 import { parseISODate, toISODate } from '@/utils/date';
@@ -16,11 +23,15 @@ import runLedger from '@/utils/runLedger';
 
 const TOP_N = 15;
 
-const formatNumber = (n: number) =>
-  n.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+/** An amount ledger could not convert keeps its unit. */
+const payeeRow = (payee: PayeeRow) => (
+  <tr key={payee.payee}>
+    <td>{payee.payee}</td>
+    <td className="text-right whitespace-nowrap text-negative">
+      <LedgerTotal lines={rowAmounts(payee)} withUnit={!payee.inBaseCurrency} />
+    </td>
+  </tr>
+);
 
 type Props = {
   from: string;
@@ -28,7 +39,7 @@ type Props = {
 };
 
 const Payees = async ({ from: fromParam, to: toParam }: Props) => {
-  const currency = (await getBaseCurrency()).toUpperCase();
+  const currency = await getBaseCurrency();
   const from = parseISODate(fromParam);
   const to = parseISODate(toParam);
   const user = await requireUser();
@@ -39,8 +50,10 @@ const Payees = async ({ from: fromParam, to: toParam }: Props) => {
     { sortByDate: false }
   );
 
-  const sorted = parsePayeeRows(stdout).slice(0, TOP_N);
-  const grandTotal = sorted.reduce((acc, r) => acc + r.total, 0);
+  const { ranked, unconverted, total } = rankPayees(
+    parsePayeeRows(stdout),
+    TOP_N
+  );
 
   return (
     <PageContainer>
@@ -52,7 +65,8 @@ const Payees = async ({ from: fromParam, to: toParam }: Props) => {
               Top {TOP_N} payees by expense amount in the chosen period.
               Aggregates every <code>Expenses:*</code> posting by payee and
               ranks them. Useful for &ldquo;where is the money actually
-              going?&rdquo;
+              going?&rdquo; A payee with spending in a currency that has no
+              price to convert it is listed after them, not ranked.
             </Help>
             <ExportButton
               href={`/api/payees/export?start=${fromParam}&end=${toParam}`}
@@ -65,13 +79,10 @@ const Payees = async ({ from: fromParam, to: toParam }: Props) => {
         </div>
         <div className="text-right">
           <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            Top {sorted.length} total
+            Top {ranked.length} total
           </div>
-          <div className="text-2xl font-semibold tracking-tight tabular-nums">
-            {formatNumber(grandTotal)}{' '}
-            <span className="text-base font-normal text-muted-foreground">
-              {currency}
-            </span>
+          <div className="text-2xl font-semibold tracking-tight">
+            <LedgerTotal lines={total} />
           </div>
         </div>
       </div>
@@ -100,7 +111,7 @@ const Payees = async ({ from: fromParam, to: toParam }: Props) => {
               </tr>
             </thead>
             <tbody>
-              {sorted.length === 0 ? (
+              {ranked.length === 0 && unconverted.length === 0 ? (
                 <tr>
                   <td
                     colSpan={2}
@@ -110,26 +121,32 @@ const Payees = async ({ from: fromParam, to: toParam }: Props) => {
                   </td>
                 </tr>
               ) : (
-                sorted.map((r) => (
-                  <tr key={r.payee}>
-                    <td>{r.payee}</td>
-                    <td className="text-right tabular-nums whitespace-nowrap text-negative">
-                      {formatNumber(r.total)}
-                    </td>
-                  </tr>
-                ))
+                <>
+                  {ranked.map(payeeRow)}
+                  {unconverted.length > 0 && (
+                    <tr>
+                      <td colSpan={2} className="text-xs text-muted-foreground">
+                        Not ranked, no price to convert to {currency}:
+                      </td>
+                    </tr>
+                  )}
+                  {unconverted.map(payeeRow)}
+                </>
               )}
             </tbody>
           </table>
         </TableScroll>
       </Card>
 
-      {sorted.length > 0 && (
+      {ranked.length > 0 && (
         <Card>
           <CardContent>
             <Chart
               type="bar"
-              data={sorted.map((r) => ({ payee: r.payee, total: r.total }))}
+              data={ranked.map((payee) => ({
+                payee: payee.payee,
+                total: payee.quantity,
+              }))}
               xKey="payee"
               series={[
                 {

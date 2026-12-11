@@ -1,14 +1,13 @@
 import type { PayeeRow } from './parse';
-import { formatRow } from '@/lib/csv';
+import { balanceRowsCsv } from '@/lib/balance/csv';
 
-const COLUMNS = ['payee', 'amount', 'currency'] as const;
-
-const formatNumber = (n: number) => n.toFixed(2);
-
-export const payeeRowsToCsv = (rows: PayeeRow[], currency: string): string => {
-  const lines = [COLUMNS.join(',')];
-  for (const r of rows) {
-    lines.push(formatRow([r.payee, formatNumber(r.total), currency]));
-  }
-  return lines.join('\n') + '\n';
-};
+/**
+ * One line per amount of each payee, as ledger rendered it. Only a payee
+ * ledger converted whole gets the `currency` column.
+ */
+export const payeeRowsToCsv = (rows: PayeeRow[], currency: string): string =>
+  balanceRowsCsv(
+    ['payee', 'amount', 'currency'],
+    rows.map((row) => ({ ...row, account: row.payee })),
+    currency
+  );

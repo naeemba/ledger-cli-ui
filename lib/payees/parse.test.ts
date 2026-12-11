@@ -1,17 +1,33 @@
 import { describe, it, expect } from 'vitest';
-import { parsePayeeRows, payeeRegisterArgs } from './parse';
+import {
+  parsePayeeRows,
+  payeeRegisterArgs,
+  rankPayees,
+  type PayeeRow,
+} from './parse';
 import {
   FIELD_SEPARATOR,
   RECORD_SEPARATOR,
 } from '@/features/transactions/row/registerRows';
+import { rowAmounts } from '@/lib/balance/parse';
 import {
   parsePeriodicBalance,
   periodicBalanceArgs,
 } from '@/lib/balance/parsePeriodic';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 
-const row = (payee: string, amount: string) =>
-  `${RECORD_SEPARATOR}${payee}${FIELD_SEPARATOR}${amount}\n`;
+const row = (
+  payee: string,
+  inBase: boolean,
+  amount: string,
+  running = amount,
+  quantity = 0
+) =>
+  `${RECORD_SEPARATOR}${[payee, inBase, quantity, amount, running].join(FIELD_SEPARATOR)}\n`;
+
+/** Each payee with every amount ledger printed for it. */
+const amountsOf = (rows: PayeeRow[]) =>
+  rows.map((r) => [r.payee, ...rowAmounts(r)]);
 
 describe('parsePayeeRows', () => {
   it('returns an empty array for empty input', () => {
@@ -19,41 +35,66 @@ describe('parsePayeeRows', () => {
   });
 
   it('maps one row per payee, preserving ledger order', () => {
-    // ledger already collapsed + sorted descending via --by-payee --collapse
-    // --sort '-display_amount'; the parser must not re-order.
     const stdout =
-      row('Whole Foods', '$ 100.00') +
-      row('Amazon', '$ 20.00') +
-      row('Cafe', '$ 12.50');
+      row('Whole Foods', true, '$ 100.00', '$ 100.00', 100) +
+      row('Amazon', true, '$ 20.00', '$ 120.00', 20) +
+      row('Cafe', true, '$ 12.50', '$ 132.50', 12.5);
     expect(parsePayeeRows(stdout)).toEqual([
-      { payee: 'Whole Foods', total: 100 },
-      { payee: 'Amazon', total: 20 },
-      { payee: 'Cafe', total: 12.5 },
+      {
+        payee: 'Whole Foods',
+        amount: '$ 100.00',
+        inBaseCurrency: true,
+        quantity: 100,
+        runningTotal: ['$ 100.00'],
+      },
+      {
+        payee: 'Amazon',
+        amount: '$ 20.00',
+        inBaseCurrency: true,
+        quantity: 20,
+        runningTotal: ['$ 120.00'],
+      },
+      {
+        payee: 'Cafe',
+        amount: '$ 12.50',
+        inBaseCurrency: true,
+        quantity: 12.5,
+        runningTotal: ['$ 132.50'],
+      },
     ]);
   });
 
   it('drops the Commodities revalued pseudo-payee', () => {
     const stdout =
-      row('Whole Foods', '$ 100.00') + row('Commodities revalued', '$ 12.00');
-    expect(parsePayeeRows(stdout)).toEqual([
-      { payee: 'Whole Foods', total: 100 },
+      row('Whole Foods', true, '$ 100.00') +
+      row('Commodities revalued', true, '$ 12.00');
+    expect(amountsOf(parsePayeeRows(stdout))).toEqual([
+      ['Whole Foods', '$ 100.00'],
     ]);
   });
 
   it('skips zero and negative totals', () => {
-    const stdout = row('Whole Foods', '$ 100.00') + row('Refund', '$ -5.00');
-    expect(parsePayeeRows(stdout)).toEqual([
-      { payee: 'Whole Foods', total: 100 },
+    const stdout =
+      row('Whole Foods', true, '$ 100.00') +
+      row('Nothing', true, '0') +
+      row('Refund', true, '$ -5.00') +
+      row('Returned', false, '-5 AAA');
+    expect(amountsOf(parsePayeeRows(stdout))).toEqual([
+      ['Whole Foods', '$ 100.00'],
     ]);
   });
 
-  it('parses amounts with a leading commodity, commas, or bare numbers', () => {
-    const stdout =
-      row('X', '$ 1,234.50') + row('Y', 'USD 7') + row('Z', '42.00');
+  it('keeps every commodity of an amount ledger could not convert', () => {
+    const stdout = row('Shop', false, '3 AAA\n1000 KIRT', '3 AAA\n1000 KIRT');
     expect(parsePayeeRows(stdout)).toEqual([
-      { payee: 'X', total: 1234.5 },
-      { payee: 'Y', total: 7 },
-      { payee: 'Z', total: 42 },
+      {
+        payee: 'Shop',
+        amount: '3 AAA',
+        otherAmounts: ['1000 KIRT'],
+        inBaseCurrency: false,
+        quantity: 0,
+        runningTotal: ['3 AAA', '1000 KIRT'],
+      },
     ]);
   });
 });
@@ -84,9 +125,9 @@ describe('payeeRegisterArgs', () => {
         await run(payeeRegisterArgs('USD', '2026-01-01', '2026-12-06'))
       )
     );
-    expect(rows).toEqual([
-      { payee: 'Grocer', total: 11 },
-      { payee: 'Baker', total: 5 },
+    expect(amountsOf(rows)).toEqual([
+      ['Grocer', 'USD 11'],
+      ['Baker', 'USD 5'],
     ]);
   });
 
@@ -126,9 +167,9 @@ P 2026/12/07 EUR 2 USD
         run(periodicBalanceArgs('USD', '2026-01-01', '2026-12-06')),
       ])
     );
-    expect(parsePayeeRows(rows)).toEqual([
-      { payee: 'Baker', total: 24 },
-      { payee: 'Grocer', total: 12 },
+    expect(amountsOf(parsePayeeRows(rows))).toEqual([
+      ['Baker', 'USD24'],
+      ['Grocer', 'USD12'],
     ]);
     // No posting is in USD, so ledger prints it with no space.
     expect(parsePeriodicBalance(periodic).total?.amount).toBe('USD36');
@@ -150,7 +191,102 @@ ${ledgerDay} Grocer
         run(payeeRegisterArgs('USD')),
       ])
     );
-    expect(parsePayeeRows(ranged)).toEqual([{ payee: 'Grocer', total: 12 }]);
-    expect(parsePayeeRows(open)).toEqual([{ payee: 'Grocer', total: 12 }]);
+    expect(amountsOf(parsePayeeRows(ranged))).toEqual([['Grocer', 'USD12']]);
+    expect(amountsOf(parsePayeeRows(open))).toEqual([['Grocer', 'USD12']]);
+  });
+});
+
+describe('payeeRegisterArgs with a commodity ledger has no price for', () => {
+  // Shaped like the owner's: price-db.ledger declares the commodities, their
+  // aliases and the default, and holds the prices; the journal posts in the
+  // aliases. AAA and ZZZ have no price; AAA sorts before KIRT, ZZZ after.
+  const PRICE_DB = `commodity KIRT
+    alias Kirt
+    default
+commodity AU$
+    alias AUD
+
+P 2026/01/01 AU$ 1000 KIRT
+`;
+  const JOURNAL = `include price-db.ledger
+
+2026/02/01 Shop
+    Expenses:Food   3 AAA
+    Expenses:Food   1000 Kirt
+    Assets:Cash
+
+2026/02/02 Grocer
+    Expenses:Food   200 Kirt
+    Assets:Cash
+
+2026/02/03 Aussie
+    Expenses:Food   2 AUD
+    Assets:Cash
+
+2026/02/04 Collector
+    Expenses:Food   5 ZZZ
+    Assets:Cash
+`;
+
+  it('ranks the converted payees first and keeps each unconverted amount with its unit', async () => {
+    const rows = await withLedgerJournal(
+      JOURNAL,
+      async (run) =>
+        parsePayeeRows(
+          await run(payeeRegisterArgs('KIRT', '2026-02-01', '2026-02-28'))
+        ),
+      { 'price-db.ledger': PRICE_DB }
+    );
+    expect(
+      rows.map((r) => [r.payee, r.inBaseCurrency, r.quantity, ...rowAmounts(r)])
+    ).toEqual([
+      // The quantity is the converted one: Aussie's 2 AUD charts as 2000.
+      ['Aussie', true, 2000, '2000 KIRT'],
+      ['Grocer', true, 200, '200 KIRT'],
+      // Not ranked: ledger orders these by commodity name.
+      ['Collector', false, 0, '5 ZZZ'],
+      ['Shop', false, 0, '3 AAA', '1000 KIRT'],
+    ]);
+    // Ledger's total of the ranked payees, read where the last one ends.
+    expect(rows[1].runningTotal).toEqual(['2200 KIRT']);
+  });
+
+  it('ranks only the converted payees, up to the cap, and totals just those', async () => {
+    const rows = await withLedgerJournal(
+      JOURNAL,
+      async (run) =>
+        parsePayeeRows(
+          await run(payeeRegisterArgs('KIRT', '2026-02-01', '2026-02-28'))
+        ),
+      { 'price-db.ledger': PRICE_DB }
+    );
+    const { ranked, unconverted, total } = rankPayees(rows, 1);
+    expect(ranked.map((r) => r.payee)).toEqual(['Aussie']);
+    expect(unconverted.map((r) => r.payee)).toEqual(['Collector', 'Shop']);
+    // Stops at the cap: Grocer's 200 and the unconverted AAA/ZZZ stay out.
+    expect(total).toEqual(['2000 KIRT']);
+  });
+});
+
+describe('payeeRegisterArgs quantity', () => {
+  it('reads the number from ledger, not the decimal-comma rendering', async () => {
+    const journal = `commodity EUR
+    format 1.000,00 EUR
+
+2026/02/01 Big
+    Expenses:Food   1234,50 EUR
+    Assets:Cash
+
+2026/02/02 Grocer
+    Expenses:Food   2,50 EUR
+    Assets:Cash
+`;
+    const rows = await withLedgerJournal(journal, async (run) =>
+      parsePayeeRows(await run(payeeRegisterArgs('EUR')))
+    );
+    expect(rows.map((r) => [r.payee, r.amount, r.quantity])).toEqual([
+      ['Big', '1.234,50 EUR', 1234.5],
+      ['Grocer', '2,50 EUR', 2.5],
+    ]);
   });
 });
