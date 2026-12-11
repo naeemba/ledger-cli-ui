@@ -16,6 +16,10 @@ vi.mock('./instances', () => ({
   userSettingRepository: { get: (id: string) => repoGet(id) },
 }));
 
+vi.mock('./getCommodityDeclarations', () => ({
+  getCommodityAliasMap: async () => new Map([['AUD', 'AU$']]),
+}));
+
 vi.mock('@/lib/env', () => ({
   env: { DEFAULT_CURRENCY: 'USD' },
 }));
@@ -69,5 +73,21 @@ describe('getBaseCurrency', () => {
     const { getBaseCurrency } = await import('./getBaseCurrency');
     expect(await getBaseCurrency()).toBe('USD');
     expect(repoGet).not.toHaveBeenCalled();
+  });
+
+  it('names a base saved as an alias by its commodity, as ledger prints it', async () => {
+    cookieGet.mockReturnValue(undefined);
+    getOptionalUser.mockResolvedValue({ id: 'alice' });
+    repoGet.mockResolvedValue({ baseCurrency: 'AUD' });
+    vi.resetModules();
+    const { getBaseCurrency } = await import('./getBaseCurrency');
+    expect(await getBaseCurrency()).toBe('AU$');
+  });
+
+  it('names a session base picked as an alias by its commodity', async () => {
+    cookieGet.mockReturnValue({ value: 'AUD' });
+    vi.resetModules();
+    const { getBaseCurrency } = await import('./getBaseCurrency');
+    expect(await getBaseCurrency()).toBe('AU$');
   });
 });

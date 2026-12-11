@@ -18,17 +18,11 @@ commodity Kirt
 vi.mock('@/utils/runLedger', () => ({
   default: (args: string[]) => withLedgerJournal(JOURNAL, (run) => run(args)),
 }));
-vi.mock('./getBaseCurrency', () => ({ getBaseCurrency: async () => 'AUD' }));
-vi.mock('./getCommodityDeclarations', () => ({
-  getCommodityAliasMap: async () =>
-    new Map([
-      ['AUD', 'AU$'],
-      ['KIRT', 'Kirt'],
-    ]),
-}));
+// getBaseCurrency names a base saved as `AUD` by its commodity.
+vi.mock('./getBaseCurrency', () => ({ getBaseCurrency: async () => 'AU$' }));
 
 describe('getAvailableCurrencies', () => {
-  it('names a base saved as an alias by its commodity, listed once', async () => {
+  it('lists the base once, first, by the names ledger prints', async () => {
     expect(await getAvailableCurrencies()).toEqual({
       base: 'AU$',
       currencies: ['AU$', 'Kirt'],
