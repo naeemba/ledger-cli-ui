@@ -21,6 +21,7 @@ import {
   removalText,
   unplacedErrors,
   withAddedPosting,
+  withoutPosting,
   type PostingRow,
 } from '@/features/recurring/recurringPostings';
 import {
@@ -179,8 +180,7 @@ const BudgetsView = ({
 
       <div className="space-y-2">
         {/* The allowance is for spending; the second line is what pays,
-            and its amount is worked out. A line added after it is one more
-            thing paid for, or an account that pays part of it. */}
+            and its amount is worked out. */}
         {postings.map((p, i) => (
           <RecurringPostingLine
             key={p.id ?? i}
@@ -198,7 +198,7 @@ const BudgetsView = ({
             onChange={(patch) => updatePosting(i, patch)}
             onRemove={
               postings.length > 2
-                ? () => changePostings((ps) => ps.filter((_, j) => j !== i))
+                ? () => changePostings((ps) => withoutPosting(ps, i))
                 : null
             }
           />

@@ -17,6 +17,7 @@ import {
   removalText,
   unplacedErrors,
   withAddedPosting,
+  withoutPosting,
   type PostingRow,
 } from './recurringPostings';
 import { useRecurringDraft, useResetAfterSave } from './useRecurringDraft';
@@ -97,7 +98,7 @@ const RecurringView = ({ rows, baseCurrency, accounts, paidFrom }: Props) => {
   const addPosting = () =>
     changePostings((ps) => withAddedPosting(ps, baseCurrency));
   const removePosting = (i: number) =>
-    changePostings((ps) => (ps.length > 2 ? ps.filter((_, j) => j !== i) : ps));
+    changePostings((ps) => withoutPosting(ps, i));
 
   return (
     <div className="space-y-8">

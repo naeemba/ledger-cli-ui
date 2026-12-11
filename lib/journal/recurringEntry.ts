@@ -6,15 +6,20 @@ import {
   classifyAccount,
   isMoneyRole,
 } from '@/features/transactions/entry/types/accountRole';
-import { pull } from '@/lib/storage';
+import { pullLocked } from '@/lib/storage';
 import { formatPosting, type PostingDraft } from '@/lib/transactions/schema';
 import { withLedgerJournal } from '@/utils/withLedgerJournal';
 
 type SplitPosting = Pick<PostingDraft, 'account' | 'amount' | 'currency'>;
 
-export type SettledSplit<P> =
+type SettledSplit<P> =
   | { ok: true; postings: P[] }
   | { ok: false; fieldErrors: Record<string, string> };
+
+// Where the form shows a refusal: under the line whose amount it names
+// (lineErrorKey in features/recurring/recurringPostings.ts, which this file
+// cannot import without a cycle through lib/journal).
+const lineErrorKey = (index: number) => `postings.${index}.amount`;
 
 const PROBE_TAG = 'splitbillprobe';
 // One row per posting ledger books: the line it came from (empty on what
@@ -101,14 +106,14 @@ export const settleSplitBill = async <P extends SplitPosting>(
   const fieldErrors: Record<string, string> = {};
   for (const index of parts) {
     if (commodityOf(index) !== billCommodity)
-      fieldErrors[`postings.${index}.amount`] =
+      fieldErrors[lineErrorKey(index)] =
         `Pay the part from ${postings[index].account} in the bill's currency, ${bill.currency}, or use Add transaction.`;
   }
   const isPaidOver = filled.some(
     (row) => row.commodity === billCommodity && row.isPositive
   );
   if (isPaidOver)
-    fieldErrors[`postings.${parts[parts.length - 1]}.amount`] ??=
+    fieldErrors[lineErrorKey(parts[parts.length - 1])] ??=
       `Part is larger than the bill (${bill.amount}).`;
   if (Object.keys(fieldErrors).length > 0) return { ok: false, fieldErrors };
 
@@ -154,7 +159,7 @@ export const parseRecurringEntry = async (
   }
   if (!splitOf(parsed.data.postings)) return { ok: true, data: parsed.data };
   // The canonical journal into the local copy ledger reads, as a save does.
-  await pull(userId);
+  await pullLocked(userId);
   const layout = await repo.ensureLayout(userId);
   const formError = await journalConfinementRefusal(
     layout.mainPath,

@@ -94,13 +94,21 @@ export const lineErrorKey = (index: number): string =>
 export const unplacedErrors = (
   fieldErrors: Record<string, string> | undefined,
   lineCount: number
-): [string, string][] =>
-  Object.entries(fieldErrors ?? {}).filter(
-    ([field]) =>
-      !Array.from({ length: lineCount }, (_, i) => lineErrorKey(i)).includes(
-        field
-      )
+): [string, string][] => {
+  const placed = new Set(
+    Array.from({ length: lineCount }, (_, i) => lineErrorKey(i))
   );
+  return Object.entries(fieldErrors ?? {}).filter(
+    ([field]) => !placed.has(field)
+  );
+};
+
+/** The lines without line `i`; the first two always stay. */
+export const withoutPosting = (
+  postings: PostingRow[],
+  i: number
+): PostingRow[] =>
+  postings.length > 2 ? postings.filter((_, j) => j !== i) : postings;
 
 /** A line with nothing typed on it yet. */
 export const blankPosting = (currency: string): PostingRow => ({
@@ -286,18 +294,17 @@ export const compileRecurringPostings = (
   // Saved in the order the lines are typed. The upcoming list and the table
   // below the form name an entry by its first posting, and the server names
   // a refused part by its posting's place, which the form shows on that line.
-  const isEntryLine = (posting: Posting) => posting.account === entry.account;
-  const isOtherSide = (posting: Posting) =>
-    posting.account === otherSide.account;
+  const place = (posting: Posting) =>
+    posting.account === entry.account
+      ? 0
+      : posting.account === otherSide.account
+        ? 1
+        : 2;
   return {
     ok: true,
-    postings: toSavedPostings([
-      ...postings.filter(isEntryLine),
-      ...postings.filter(isOtherSide),
-      ...postings.filter(
-        (posting) => !isEntryLine(posting) && !isOtherSide(posting)
-      ),
-    ]),
+    postings: toSavedPostings(
+      [...postings].sort((a, b) => place(a) - place(b))
+    ),
   };
 };
 
