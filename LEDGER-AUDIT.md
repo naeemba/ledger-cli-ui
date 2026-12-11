@@ -262,6 +262,15 @@ query. Verified by attempting (and failing) the candidate replacements.
   is not a directive, `apply account Personal` prefixes it
   (`Personal:Expenses:Fun`), and one inside a `comment` block is not
   declared. Verified on 3.4.1-20251025 (card 853648c8).
+- `quantity()` keeps every digit ledger computed, not the commodity's
+  display precision: 10 KIRT plus 120.25 USD at 119042.9090 KIRT, with
+  KIRT shown at 4 decimals, is `14314919.8072 KIRT` under `%T` but
+  `14314919.80725` under `%(quantity(scrub(display_total)))`. Read it back
+  from its own rendering,
+  `quantity(to_amount(to_string(scrub(x))))` (`displayedQuantity`), to get
+  the number as shown. A zero balance renders empty there and `to_amount`
+  throws `No quantity specified for amount`, so test `x` for zero first.
+  Verified on 3.4.1-20251025 (card e47731df).
 
 ---
 

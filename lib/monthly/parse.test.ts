@@ -206,3 +206,50 @@ describe('loadCashFlow with a comma-decimal base and a lot price', () => {
     });
   });
 });
+
+describe('loadCashFlow at the base currency display precision', () => {
+  it('gives each figure as the page shows it, never a conversion’s every digit', async () => {
+    // KIRT shows 4 decimals (the Kirt posting), and USD converts at a rate
+    // that leaves more: 1.33 USD is 158,327.06897 KIRT.
+    const priceDb = `commodity KIRT
+    alias Kirt
+    default
+commodity USD
+
+P 2026/10/01 USD 119042.9090 Kirt
+`;
+    const journal = `2026/10/02 Opening
+    Assets:Cash      10.0000 Kirt
+    Equity:Opening
+
+2026/10/05 Salary
+    Assets:Bank         1.33 USD
+    Income:Salary
+
+2026/10/06 Groceries
+    Expenses:Food       0.33 USD
+    Assets:Bank
+`;
+    const rows = await cashFlow(journal, 'KIRT', priceDb);
+    expect(byMonth(rows)['2026-10-01']).toEqual({
+      income: {
+        lines: ['158327.0690 KIRT'],
+        value: 158327.069,
+        inBaseCurrency: true,
+      },
+      expenses: {
+        lines: ['39284.1600 KIRT'],
+        value: 39284.16,
+        inBaseCurrency: true,
+      },
+      net: {
+        lines: ['119042.9090 KIRT'],
+        value: 119042.909,
+        inBaseCurrency: true,
+      },
+    });
+    expect(cashFlowRowsToCsv(rows, 'KIRT')).toContain(
+      '2026-10,158327.069,39284.16,119042.909,KIRT\n'
+    );
+  });
+});
