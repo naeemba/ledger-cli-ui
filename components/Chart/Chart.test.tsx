@@ -3,8 +3,8 @@ import { truncateRowLabel } from './Chart';
 
 describe('truncateRowLabel', () => {
   it('leaves a label of 24 characters or fewer whole', () => {
-    expect(truncateRowLabel('Expenses:Food:Groceries', true)).toBe(
-      'Expenses:Food:Groceries'
+    expect(truncateRowLabel('Expenses:Food:Groceries1', true)).toBe(
+      'Expenses:Food:Groceries1'
     );
   });
 
