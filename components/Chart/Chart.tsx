@@ -30,7 +30,8 @@ export type ChartSeries = {
 
 type Props = {
   type?: 'bar' | 'line' | 'area';
-  data: Array<Record<string, string | number>>;
+  /** A null value is a gap in the line, not a zero. */
+  data: Array<Record<string, string | number | null>>;
   xKey: string;
   series: ChartSeries[];
   /** Defaults to 280, or a 28px row per bar with `horizontalBars`. */
