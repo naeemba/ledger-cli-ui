@@ -221,31 +221,22 @@ export class CommodityDefinitionService {
     symbol: string,
     decimalPlaces: number
   ): Promise<CommodityWriteResult> {
-    if (!isListedFile(file)) {
-      return { ok: false, message: `${file} is not editable` };
-    }
-    return this.mutate(
-      userId,
-      (blocks, current) => {
-        const target = blocks.find((block) => block.symbol === symbol);
-        if (!target) return { error: `${symbol} is not defined in ${file}` };
-        const index = target.formatLine;
-        if (index === null) {
-          return { error: `${symbol} needs exactly one format line to raise` };
-        }
-        const line = current.split('\n')[index];
-        return {
-          splices: [
-            {
-              startLine: index,
-              endLine: index,
-              text: withDecimalPlaces(line, decimalPlaces),
-            },
-          ],
-        };
-      },
-      file
-    );
+    return this.mutateBlockIn(userId, file, symbol, (target, current) => {
+      const index = target.formatLine;
+      if (index === null) {
+        return { error: `${symbol} needs exactly one format line to raise` };
+      }
+      const line = current.split('\n')[index];
+      return {
+        splices: [
+          {
+            startLine: index,
+            endLine: index,
+            text: withDecimalPlaces(line, decimalPlaces),
+          },
+        ],
+      };
+    });
   }
 
   /**
@@ -259,37 +250,56 @@ export class CommodityDefinitionService {
     symbol: string,
     nomarket: boolean
   ): Promise<CommodityWriteResult> {
+    return this.mutateBlockIn(userId, file, symbol, (target, current) => {
+      if (!nomarket) {
+        return {
+          splices: target.nomarketLines.map((index) => ({
+            startLine: index,
+            endLine: index,
+            text: null,
+          })),
+        };
+      }
+      if (target.nomarket) return { splices: [] };
+      const lines = current.split('\n');
+      const indent = detectFirstPostingIndent(
+        lines.slice(target.startLine, target.endLine + 1)
+      );
+      return {
+        splices: [
+          {
+            startLine: target.endLine,
+            endLine: target.endLine,
+            text: `${lines[target.endLine]}\n${indent}nomarket`,
+          },
+        ],
+      };
+    });
+  }
+
+  /**
+   * An in-place edit of `symbol`'s block in `file`, whichever listed file
+   * that is: refuses an unlisted file and a symbol the file does not
+   * declare, then hands the block to `change` for its splices.
+   */
+  private mutateBlockIn(
+    userId: string,
+    file: string,
+    symbol: string,
+    change: (
+      target: CommodityBlock,
+      current: string
+    ) => { splices: Splice[] } | { error: string }
+  ): Promise<CommodityWriteResult> {
     if (!isListedFile(file)) {
-      return { ok: false, message: `${file} is not editable` };
+      return Promise.resolve({ ok: false, message: `${file} is not editable` });
     }
     return this.mutate(
       userId,
       (blocks, current) => {
         const target = blocks.find((block) => block.symbol === symbol);
         if (!target) return { error: `${symbol} is not defined in ${file}` };
-        if (!nomarket) {
-          return {
-            splices: target.nomarketLines.map((index) => ({
-              startLine: index,
-              endLine: index,
-              text: null,
-            })),
-          };
-        }
-        if (target.nomarket) return { splices: [] };
-        const lines = current.split('\n');
-        const indent = detectFirstPostingIndent(
-          lines.slice(target.startLine, target.endLine + 1)
-        );
-        return {
-          splices: [
-            {
-              startLine: target.endLine,
-              endLine: target.endLine,
-              text: `${lines[target.endLine]}\n${indent}nomarket`,
-            },
-          ],
-        };
+        return change(target, current);
       },
       file
     );
