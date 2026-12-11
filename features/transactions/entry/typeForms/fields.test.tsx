@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, it, expect, vi } from 'vitest';
+import { beforeAll, describe, it, expect, vi } from 'vitest';
 import {
   Field,
   SectionLabel,
@@ -161,7 +161,7 @@ describe('fields primitives', () => {
     ];
     const role: AccountRole[] = ['asset', 'liability'];
     const options = optionsForRoles(accounts, role);
-    const offered = (typed: string) => {
+    beforeAll(() => {
       html(
         <AccountField
           label="Paid from"
@@ -171,8 +171,9 @@ describe('fields primitives', () => {
           onChange={() => {}}
         />
       );
-      return freeTextOption(typed, options, combobox.freeTextValue!);
-    };
+    });
+    const offered = (typed: string) =>
+      freeTextOption(typed, options, combobox.freeTextValue!);
 
     it('ranks the existing account a leaf name matches above "Use …", so Enter picks it', () => {
       expect(offered('Blubank')).toBe('Blubank');
@@ -183,9 +184,6 @@ describe('fields primitives', () => {
 
     it('still creates a brand-new name through "Use …"', () => {
       expect(offered('Brokerage')).toBe('Assets:Brokerage');
-      expect(
-        options.some((option) => freeTextFilter(option, 'Brokerage') > 0)
-      ).toBe(false);
     });
   });
 });

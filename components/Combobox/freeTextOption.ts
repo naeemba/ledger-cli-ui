@@ -17,9 +17,7 @@ export const freeTextOption = (
   const built = freeTextValue(typed);
   if (hasOption(options, built)) return null;
   const needle = typed.toLowerCase();
-  const partlyMatches = options.some((option) =>
-    option.toLowerCase().includes(needle)
-  );
-  const value = partlyMatches ? typed : built;
-  return hasOption(options, value) ? null : value;
+  if (!options.some((option) => option.toLowerCase().includes(needle)))
+    return built;
+  return hasOption(options, typed) ? null : typed;
 };
