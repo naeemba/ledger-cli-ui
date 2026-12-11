@@ -31,8 +31,8 @@ const exactCommodityLimit = (symbol: string): string[] | null => {
   return quote ? ['--limit', `account == ${quote}${symbol}${quote}`] : null;
 };
 
-type HistoryDeps = {
-  journalRepo: JournalRepository;
+type HistoryDependencies = {
+  journalRepository: JournalRepository;
   /** The pricing base every fetched price is stored in (USD). */
   base: string;
   // Loaders, so a commodity with direct prices (the common case) never pays
@@ -53,7 +53,7 @@ type HistoryDeps = {
 const fiatPivotHistory = async (
   userId: string,
   symbol: string,
-  { journalRepo, base, ...load }: HistoryDeps
+  { journalRepository, base, ...load }: HistoryDependencies
 ): Promise<PricePoint[]> => {
   const name = probeName(symbol);
   if (name === null) return [];
@@ -102,7 +102,7 @@ const fiatPivotHistory = async (
         '--format',
         FIAT_HISTORY_FORMAT,
       ],
-      journalRepo
+      journalRepository
     );
     const points: PricePoint[] = [];
     for (const line of stdout.split('\n')) {
@@ -128,7 +128,7 @@ const fiatPivotHistory = async (
 export const readPriceHistory = async (
   userId: string,
   symbol: string,
-  deps: HistoryDeps
+  dependencies: HistoryDependencies
 ): Promise<PricePoint[]> => {
   if (!symbol.trim() || /[\n\r]/.test(symbol)) return [];
   const limit = exactCommodityLimit(symbol);
@@ -138,7 +138,7 @@ export const readPriceHistory = async (
     stdout = await runLedgerForUser(
       userId,
       ['prices', '--prices-format', PRICES_FORMAT, ...limit],
-      deps.journalRepo
+      dependencies.journalRepository
     );
   } catch {
     return [];
@@ -149,5 +149,5 @@ export const readPriceHistory = async (
   // reconstruct its history by valuing `1 <fiat>` at each pivot date (ledger
   // still does every conversion — see fiatPivotHistory).
   if (direct.length > 0) return direct;
-  return fiatPivotHistory(userId, symbol, deps);
+  return fiatPivotHistory(userId, symbol, dependencies);
 };

@@ -539,7 +539,7 @@ export class PriceService {
     symbol: string
   ): Promise<PricePoint[]> {
     return readPriceHistory(userId, symbol, {
-      journalRepo: this.deps.journalRepo,
+      journalRepository: this.deps.journalRepo,
       base: await this.resolveBaseCurrency(userId),
       pivotLegs: () => this.deps.commodityRepo.listBySymbol(PIVOT_SYMBOL),
       aliasMap: () => this.aliasMapFor(userId),
@@ -624,7 +624,7 @@ export class PriceService {
 
         // pivotLegs and aliasMap are loaded once for the whole fan-out.
         const history = await readPriceHistory(userId, symbol, {
-          journalRepo: this.deps.journalRepo,
+          journalRepository: this.deps.journalRepo,
           base,
           pivotLegs: async () => pivotLegs,
           aliasMap: async () => aliasMap,
