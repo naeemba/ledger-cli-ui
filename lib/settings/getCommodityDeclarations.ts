@@ -55,8 +55,9 @@ export const getCommodityDeclarations = cache(
 
 /**
  * The alias → commodity map (`AUD` → `AU$`). ledger prints a commodity by its
- * own name, never an alias, so anything shown beside ledger's output resolves
- * through this (see commodityName).
+ * own name, never an alias: `aliasMap.get(x) ?? x` gives that name. A name
+ * written back into a posting goes through commodityName instead, which keeps
+ * the alias of a commodity that needs quoting.
  */
 export const getCommodityAliasMap = async (): Promise<Map<string, string>> =>
   (await getCommodityDeclarations()).aliasMap;
