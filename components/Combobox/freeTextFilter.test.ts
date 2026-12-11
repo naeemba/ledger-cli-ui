@@ -5,7 +5,7 @@ import { freeTextOption } from './freeTextOption';
 const useRow = (search: string) => freeTextFilter(FREE_TEXT_ITEM_VALUE, search);
 
 describe('freeTextFilter', () => {
-  it('defaults "blubank" to Assets:Bank:Blubank: a contiguous match, any case, beats "Use …"', () => {
+  it('ranks Assets:Bank:Blubank above "Use …" for "blubank": a contiguous match, any case', () => {
     expect(freeTextFilter('Assets:Bank:Blubank', 'Blubank')).toBeGreaterThan(
       useRow('Blubank')
     );
@@ -17,7 +17,7 @@ describe('freeTextFilter', () => {
     );
   });
 
-  it('defaults "Rent" to Use "Expenses:Rent", Expenses:Restaurant listed below it', () => {
+  it('ranks Use "Expenses:Rent" above Expenses:Restaurant for "Rent", which stays listed', () => {
     expect(
       freeTextOption(
         'Rent',

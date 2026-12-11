@@ -101,19 +101,19 @@ const Combobox = ({
               {opt}
             </CommandItem>
           ))}
-        </CommandGroup>
-        {/* Ranked by freeTextFilter below any option holding the typed text
-            unbroken, so Enter never starts a new account beside it. */}
-        {freeText && (
-          <CommandGroup>
+          {/* In the options' own group: cmdk 1.1.1 re-sorts items only within
+              a group, never groups. Sharing one lets freeTextFilter put it
+              below an option holding the typed text unbroken and above one
+              matching scattered letters. */}
+          {freeText && (
             <CommandItem
               value={FREE_TEXT_ITEM_VALUE}
               onSelect={() => commit(freeText)}
             >
               Use &quot;{freeText}&quot;
             </CommandItem>
-          </CommandGroup>
-        )}
+          )}
+        </CommandGroup>
       </CommandList>
     </>
   );
