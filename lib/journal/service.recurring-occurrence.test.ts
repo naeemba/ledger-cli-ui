@@ -136,9 +136,9 @@ describe('JournalService.postRecurringOccurrence / skipRecurringOccurrence', () 
     });
 
     it('posts an entry saved earlier with two paying lines as it was written', async () => {
-      // The form now takes one paying account per bill. An entry from
-      // before that is never read back into the form, so it must keep
-      // running untouched.
+      // Written with an amount on each paying line, as the form never
+      // writes one: an entry saved earlier is never read back into the
+      // form, so it must keep running untouched.
       const postings = [
         { account: 'Expenses:Rent', amount: '900', currency: 'USD' },
         { account: 'Assets:Checking', amount: '-700', currency: 'USD' },

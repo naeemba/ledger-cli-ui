@@ -4,6 +4,7 @@ import {
   classifyAccount,
   isMoneyRole,
 } from '@/features/transactions/entry/types/accountRole';
+import { negateAmount } from '@/features/transactions/entry/types/amount';
 import { expenseAdapter } from '@/features/transactions/entry/types/expense';
 import { incomeAdapter } from '@/features/transactions/entry/types/income';
 import { firstMoneyAccount } from '@/features/transactions/quickEntryKit';
@@ -63,7 +64,7 @@ export const accountPlaceholder = (
       : 'Paid from, e.g. Checking';
   return kind === 'income'
     ? 'Deduction, e.g. Tax'
-    : 'Also paid for, e.g. Parking';
+    : 'Also paid for or from, e.g. Parking or Cash';
 };
 
 /**
@@ -74,7 +75,7 @@ export const accountPlaceholder = (
 export const entryHint = (rows: PostingRow[]): string => {
   const kind = entryKind(rows);
   if (kind === 'expense')
-    return 'Type the amount: it is paid from the second account, in the same currency. A line added after it is one more thing paid for.';
+    return 'Type the amount: it is paid from the second account, in the same currency. A line added after it is one more thing paid for, or an account that pays part of it.';
   if (kind === 'income')
     return 'Type the income: it lands in the second account, less any line added after it.';
   if (!rows[0]?.account.trim())
@@ -163,12 +164,6 @@ const REFUSALS: Record<EntryKind, { amount: string; account: string }> = {
   },
 };
 
-// A bill is paid from one account here. A second one would need its amount
-// typed negative, and typed positive it would be booked as money put into
-// that account, so the refusal says where a split can be entered.
-const ONE_PAYING_ACCOUNT =
-  'One paying account per bill; use Add transaction for a split.';
-
 type Line = Pick<PostingRow, 'account' | 'amount' | 'currency'>;
 
 // A name typed into the picker and not picked leaves a line like this, and
@@ -178,22 +173,30 @@ const refuseAmountAlone = (line: Line): string | null =>
     ? `Pick an account for the ${line.amount} on the added line, or remove the line.`
     : null;
 
+// A line added to a bill under Assets or Liabilities is a second account
+// that pays part of it: typed positive like every line, booked negated.
+const isSecondPayer = (kind: EntryKind, line: Line): boolean =>
+  kind === 'expense' && isMoneyRole(classifyAccount(line.account));
+
 /**
  * Why a line added after the first two cannot be saved, or null. The
  * adapters book such a line as typed and drop one that is half filled, so
  * each of these would otherwise save an entry that is not what was typed.
  */
-const refuseItem = (kind: EntryKind, line: Line): string | null => {
+const refuseItem = (
+  kind: EntryKind,
+  entry: Line,
+  line: Line
+): string | null => {
   if (!line.account) return refuseAmountAlone(line);
-  const role = classifyAccount(line.account);
-  // A minus on an expense account is a wrong amount, not a second payer.
-  const isSecondPayer =
-    isMoneyRole(role) || (role !== 'expense' && line.amount.startsWith('-'));
-  if (kind === 'expense' && isSecondPayer) return ONE_PAYING_ACCOUNT;
-  if (role === 'income')
+  if (classifyAccount(line.account) === 'income')
     return `${line.account} is an income account: save it as a recurring entry of its own.`;
   if (!isPositiveAmount(line.amount))
     return `Enter an amount for ${line.account} as a number like 500, with no sign, or remove the line.`;
+  // The second line takes what is left in the bill's currency, so a part
+  // paid in another one would be booked as that currency put into it.
+  if (isSecondPayer(kind, line) && line.currency !== entry.currency)
+    return `Pay the part from ${line.account} in the bill's currency, ${entry.currency}, or use Add transaction.`;
   return null;
 };
 
@@ -204,13 +207,13 @@ const refuseItem = (kind: EntryKind, line: Line): string | null => {
  * and the account that pays takes it negated; an income account takes it
  * negated and the account it lands in takes it as typed. The second line's
  * own amount field is not read. A line after it is one more item: a second
- * thing the bill pays for, or a deduction (tax, a fee) from the salary; the
- * second line takes what is left. An entry under any other account is saved
- * as typed.
+ * thing the bill pays for or a second account that pays part of it, or a
+ * deduction (tax, a fee) from the salary; the second line is left for ledger
+ * to fill with what is left. An entry under any other account is saved as
+ * typed.
  *
  * Only what the form is about to save comes through here. An entry saved
- * earlier is never read back into the form, so one with two paying lines
- * keeps running as it was written.
+ * earlier is never read back into the form.
  */
 export const compileRecurringPostings = (
   rows: PostingRow[]
@@ -237,7 +240,7 @@ export const compileRecurringPostings = (
   if (!otherSide?.account || kindOfAccount(otherSide.account) !== null)
     return { ok: false, error: REFUSALS[kind].account };
   for (const line of items) {
-    const error = refuseItem(kind, line);
+    const error = refuseItem(kind, entry, line);
     if (error) return { ok: false, error };
   }
 
@@ -260,7 +263,11 @@ export const compileRecurringPostings = (
             amount: entry.amount,
             spentOn: entry.account,
             paidFrom: otherSide.account,
-            extraItems: items,
+            extraItems: items.map((line) =>
+              isSecondPayer(kind, line)
+                ? { ...line, amount: negateAmount(line.amount) }
+                : line
+            ),
           },
           context
         );
