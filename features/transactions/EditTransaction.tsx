@@ -2,6 +2,7 @@ import 'server-only';
 import { updateTransactionAction } from './actions';
 import TransactionEntry from './entry/TransactionEntry';
 import { getAccountBalance } from './entry/actions/getAccountBalance';
+import { getEntryCurrency } from './getEntryCurrency';
 import PageContainer from '@/components/PageContainer';
 import { requireUser } from '@/lib/auth/require-user';
 import { journalService } from '@/lib/journal';
@@ -17,11 +18,12 @@ const EditTransaction = async ({ uid }: { uid: string }) => {
   const tx = await journalService.findTransaction(user.id, uid);
   if (!tx) notFound();
 
-  const [{ currencies, base: defaultCurrency }, tabOrder] = await Promise.all([
+  const [{ currencies, base }, entryCurrency, tabOrder] = await Promise.all([
     getAvailableCurrencies(),
+    getEntryCurrency(),
     getEntryTabOrder(),
   ]);
-  const initialDraft = tx.withDefaultCurrency(defaultCurrency).toWire('edit');
+  const initialDraft = tx.withDefaultCurrency(base).toWire('edit');
   // Carry the parser's canonical fingerprint through unchanged — never re-hash
   // a reconstruction of the transaction. The concurrency guard in performEdit
   // compares against this exact value (recomputed from the parsed postings), so
@@ -43,7 +45,8 @@ const EditTransaction = async ({ uid }: { uid: string }) => {
         submitAction={updateTransactionAction}
         accounts={accounts}
         payees={payees}
-        defaultCurrency={defaultCurrency}
+        // A posting added while editing starts where a new transaction does.
+        defaultCurrency={entryCurrency}
         currencies={currencies}
         tabOrder={tabOrder}
         getAccountBalance={getAccountBalance}

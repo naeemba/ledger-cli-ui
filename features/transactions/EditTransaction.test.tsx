@@ -1,0 +1,48 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import EditTransaction from './EditTransaction';
+import { Transaction } from '@/lib/transactions/model';
+
+vi.mock('@/lib/auth/require-user', () => ({
+  requireUser: async () => ({ id: 'user' }),
+}));
+vi.mock('@/lib/journal', () => ({
+  journalService: {
+    findTransaction: async () =>
+      Transaction.of('2026-01-02', 'Lunch', 'none', '', [
+        { account: 'Expenses:Food', amount: '5', currency: 'KIRT' },
+        { account: 'Assets:Bank', amount: '', currency: '' },
+      ]),
+  },
+}));
+vi.mock('@/lib/settings', () => ({
+  getAvailableCurrencies: async () => ({
+    currencies: ['USD', 'KIRT', 'AU$'],
+    base: 'USD',
+  }),
+  getEntryTabOrder: async () => [],
+}));
+// The journal's `default` commodity, as #195 reads it for a new transaction.
+vi.mock('./getEntryCurrency', () => ({
+  getEntryCurrency: async () => 'KIRT',
+}));
+vi.mock('@/lib/transactions/suggestions', () => ({
+  getAccountSuggestions: async () => [],
+  getPayeeSuggestions: async () => [],
+}));
+vi.mock('./actions', () => ({ updateTransactionAction: vi.fn() }));
+vi.mock('./entry/actions/getAccountBalance', () => ({
+  getAccountBalance: vi.fn(),
+}));
+vi.mock('./entry/TransactionEntry', () => ({
+  default: ({ defaultCurrency }: { defaultCurrency: string }) => (
+    <output>{defaultCurrency}</output>
+  ),
+}));
+
+describe('EditTransaction', () => {
+  it('starts an added posting in the journal default, not the base currency', async () => {
+    const html = renderToStaticMarkup(await EditTransaction({ uid: 'uid' }));
+    expect(html).toContain('<output>KIRT</output>');
+  });
+});
