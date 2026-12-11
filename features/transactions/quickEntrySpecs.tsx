@@ -115,7 +115,7 @@ const incomeSpec: QuickEntrySpec<IncomeFields> = {
       />
       <AccountField
         label="Received into"
-        role={['asset', 'liability']}
+        role={MONEY_ROLES}
         accounts={accounts}
         value={fields.receivedInto}
         onChange={(receivedInto) => update({ receivedInto })}
@@ -174,7 +174,7 @@ const refundSpec: QuickEntrySpec<IncomeFields> = {
       />
       <AccountField
         label="Refunded to"
-        role={['asset', 'liability']}
+        role={MONEY_ROLES}
         accounts={accounts}
         value={fields.receivedInto}
         onChange={(receivedInto) => update({ receivedInto })}
@@ -288,7 +288,7 @@ const exchangeSpec: QuickEntrySpec<ExchangeFields> = {
       />
       <AccountField
         label="Received into"
-        role={['asset', 'liability']}
+        role={MONEY_ROLES}
         accounts={accounts}
         value={fields.gotInto}
         onChange={(gotInto) => update({ gotInto })}
@@ -317,7 +317,7 @@ const fixBalanceSpec: QuickEntrySpec<FixBalanceFields> = {
     <>
       <AccountField
         label="Account"
-        role={['asset', 'liability']}
+        role={MONEY_ROLES}
         accounts={accounts}
         value={fields.account}
         onChange={(account) => update({ account })}
