@@ -13,6 +13,7 @@ import {
 } from '@/lib/balance/parsePeriodic';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency } from '@/lib/settings';
+import { parseAmountParts } from '@/utils/amountParts';
 import { parseISODate, toISODate } from '@/utils/date';
 import formatDate, { Format } from '@/utils/formatDate';
 import runLedger from '@/utils/runLedger';
@@ -82,8 +83,14 @@ const PeriodBalance = async ({
       <PeriodicBalanceTable rows={results} currency={defaultCurrency} />
 
       <InBaseBarChart
-        bars={results.map((row) => ({ ...row, label: row.account }))}
-        seriesLabel={`Spend (${defaultCurrency.toUpperCase()})`}
+        bars={results.map((row) => ({
+          label: row.account,
+          values: { amount: parseAmountParts(row.amount).signed },
+          inBaseCurrency: row.inBaseCurrency,
+        }))}
+        series={[
+          { key: 'amount', label: `Spend (${defaultCurrency.toUpperCase()})` },
+        ]}
         notChartedNote={`Accounts with spend that has no price in ${defaultCurrency} are not charted.`}
       />
     </PageContainer>

@@ -1,24 +1,26 @@
 import Chart from '@/components/Chart';
+import type { ChartSeries } from '@/components/Chart/Chart';
 import { Card, CardContent } from '@/components/ui/card';
-import { parseAmountParts } from '@/utils/amountParts';
 
+/** One bar group: a number per series key, null where there is none. */
 export type InBaseBar = {
   label: string;
-  amount: string;
+  values: Record<string, number | null>;
   inBaseCurrency: boolean;
 };
 
 /**
- * One bar per item. Only items ledger converted whole to the base currency
- * are plotted, and `notChartedNote` is shown whenever one is left out.
+ * One bar group per item, one bar per series. Only items ledger converted
+ * whole to the base currency are plotted, and `notChartedNote` is shown
+ * whenever one is left out.
  */
 const InBaseBarChart = ({
   bars,
-  seriesLabel,
+  series,
   notChartedNote,
 }: {
   bars: InBaseBar[];
-  seriesLabel: string;
+  series: ChartSeries[];
   notChartedNote: string;
 }) => {
   const charted = bars.filter((bar) => bar.inBaseCurrency);
@@ -32,15 +34,9 @@ const InBaseBarChart = ({
           <CardContent>
             <Chart
               type="bar"
-              data={charted.map((bar) => ({
-                label: bar.label,
-                amount: parseAmountParts(bar.amount).signed,
-              }))}
+              data={charted.map((bar) => ({ label: bar.label, ...bar.values }))}
               xKey="label"
-              series={[
-                { key: 'amount', label: seriesLabel, color: 'var(--chart-1)' },
-              ]}
-              showLegend={false}
+              series={series}
               height={320}
             />
           </CardContent>

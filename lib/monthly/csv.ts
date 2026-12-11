@@ -3,26 +3,42 @@ import type { CashFlowRow } from '@/lib/monthly/parse';
 
 const COLUMNS = ['month', 'income', 'expenses', 'net', 'currency'] as const;
 
-const monthKey = (d: Date): string =>
-  `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-
-const fmt = (n: number) => n.toFixed(2);
-
+/**
+ * One CSV line per month, plus one more for each further commodity a figure
+ * holds, the month repeated, so no amount is dropped. A month ledger
+ * converted wholly into `currency` gets each figure's quantity as ledger gave
+ * it, and `currency` in its own column; any other month gets every amount as
+ * ledger rendered it, each with its unit, and no `currency`.
+ */
 export const cashFlowRowsToCsv = (
   rows: CashFlowRow[],
   currency: string
 ): string => {
   const lines = [COLUMNS.join(',')];
-  for (const r of rows) {
-    lines.push(
-      formatRow([
-        monthKey(r.date),
-        fmt(r.income),
-        fmt(r.expenses),
-        fmt(r.net),
-        currency,
-      ])
-    );
+  for (const { month, income, expenses, net } of rows) {
+    const figures = [income, expenses, net];
+    if (figures.every((figure) => figure.inBaseCurrency)) {
+      lines.push(
+        formatRow([
+          month.slice(0, 7),
+          ...figures.map((figure) =>
+            figure.lines.length ? String(figure.value) : ''
+          ),
+          currency,
+        ])
+      );
+      continue;
+    }
+    const count = Math.max(1, ...figures.map((figure) => figure.lines.length));
+    for (let i = 0; i < count; i++) {
+      lines.push(
+        formatRow([
+          month.slice(0, 7),
+          ...figures.map((figure) => figure.lines[i]),
+          '',
+        ])
+      );
+    }
   }
   return lines.join('\n') + '\n';
 };

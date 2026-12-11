@@ -10,25 +10,31 @@ export const groupThousands = (absNumStr: string): string => {
   return decPart !== undefined ? `${grouped}.${decPart}` : grouped;
 };
 
-const formatAmountWithoutUnit = (str: string, unit?: string) => {
+// `tone` replaces the colour the sign would give, for a figure whose meaning
+// is not its sign (an expense is positive in ledger).
+const formatAmountWithoutUnit = (str: string, unit?: string, tone?: string) => {
   const fixedStr = str.replaceAll(',', '');
   const grouped = groupThousands(fixedStr.replace(/^-/, ''));
   if (Number(fixedStr) < 0) {
     return (
-      <span className="font-medium text-negative tabular-nums">
+      <span className={`font-medium ${tone ?? 'text-negative'} tabular-nums`}>
         {unit}&nbsp;({grouped})
       </span>
     );
   } else {
     return (
-      <span className="font-medium text-positive tabular-nums">
+      <span className={`font-medium ${tone ?? 'text-positive'} tabular-nums`}>
         {unit}&nbsp;{grouped}
       </span>
     );
   }
 };
 
-const formatAmount = (str: string | undefined | null, withUnit: boolean) => {
+const formatAmount = (
+  str: string | undefined | null,
+  withUnit: boolean,
+  tone?: string
+) => {
   if (!str || !str.trim()) {
     return <span className="text-muted-foreground">—</span>;
   }
@@ -36,12 +42,13 @@ const formatAmount = (str: string | undefined | null, withUnit: boolean) => {
   // No numeric token was found (e.g. a bare commodity word) — render the raw
   // string rather than dropping it.
   if (magnitude === '') {
-    return formatAmountWithoutUnit(str);
+    return formatAmountWithoutUnit(str, undefined, tone);
   }
   const signedNumber = `${negative ? '-' : ''}${magnitude}`;
   return formatAmountWithoutUnit(
     signedNumber,
-    withUnit ? unit || undefined : undefined
+    withUnit ? unit || undefined : undefined,
+    tone
   );
 };
 

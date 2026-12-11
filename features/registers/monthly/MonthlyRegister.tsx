@@ -3,6 +3,7 @@ import InBaseBarChart from '@/components/InBaseBarChart';
 import LedgerTotal from '@/components/LedgerTotal';
 import { Card } from '@/components/ui/card';
 import { TableScroll } from '@/components/ui/table';
+import { parseAmountParts } from '@/utils/amountParts';
 import formatDate, { Format } from '@/utils/formatDate';
 
 /**
@@ -62,10 +63,10 @@ const MonthlyRegister = ({
     <InBaseBarChart
       bars={rows.map((row) => ({
         label: formatDate(row.month, Format.SHORT_MONTH_YEAR),
-        amount: row.lines[0] ?? '',
+        values: { amount: parseAmountParts(row.lines[0] ?? '').signed },
         inBaseCurrency: row.inBaseCurrency,
       }))}
-      seriesLabel={`Balance (${currency})`}
+      series={[{ key: 'amount', label: `Balance (${currency})` }]}
       notChartedNote={`Months with amounts that have no price in ${currency} are not charted.`}
     />
   </>

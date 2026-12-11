@@ -3,11 +3,21 @@ import { describe, it, expect, vi } from 'vitest';
 import InBaseBarChart, { type InBaseBar } from './InBaseBarChart';
 
 vi.mock('@/components/Chart', () => ({
-  default: ({ data }: { data: { label: string; amount: number }[] }) => (
+  default: ({
+    data,
+    series,
+  }: {
+    data: Record<string, string | number>[];
+    series: { key: string }[];
+  }) => (
     <ul>
-      {data.map((point) => (
-        <li key={point.label}>{`${point.label}=${point.amount}`}</li>
-      ))}
+      {data.flatMap((point) =>
+        series.map(({ key }) => (
+          <li key={`${point.label}-${key}`}>
+            {`${point.label}.${key}=${point[key]}`}
+          </li>
+        ))
+      )}
     </ul>
   ),
 }));
@@ -16,7 +26,7 @@ const html = (bars: InBaseBar[]) =>
   renderToStaticMarkup(
     <InBaseBarChart
       bars={bars}
-      seriesLabel="Spend (USD)"
+      series={[{ key: 'amount', label: 'Spend (USD)' }]}
       notChartedNote="Some are not charted."
     />
   );
@@ -24,19 +34,44 @@ const html = (bars: InBaseBar[]) =>
 describe('InBaseBarChart', () => {
   it('leaves out a bar ledger had no price for, and says so', () => {
     const out = html([
-      { label: 'Expenses:Rent', amount: 'USD 10', inBaseCurrency: true },
-      { label: 'Expenses:Food', amount: '5 Kirt', inBaseCurrency: false },
+      { label: 'Expenses:Rent', values: { amount: 10 }, inBaseCurrency: true },
+      {
+        label: 'Expenses:Food',
+        values: { amount: null },
+        inBaseCurrency: false,
+      },
     ]);
-    expect(out).toContain('<li>Expenses:Rent=10</li>');
+    expect(out).toContain('<li>Expenses:Rent.amount=10</li>');
     expect(out).not.toContain('Expenses:Food');
     expect(out).toContain('Some are not charted.');
   });
 
   it('charts every base-currency bar and adds no note', () => {
     const out = html([
-      { label: 'Expenses:Rent', amount: '-10 USD', inBaseCurrency: true },
+      { label: 'Expenses:Rent', values: { amount: -10 }, inBaseCurrency: true },
     ]);
-    expect(out).toContain('<li>Expenses:Rent=-10</li>');
+    expect(out).toContain('<li>Expenses:Rent.amount=-10</li>');
     expect(out).not.toContain('not charted');
+  });
+
+  it('passes every series and its value through to the chart', () => {
+    const out = renderToStaticMarkup(
+      <InBaseBarChart
+        bars={[
+          {
+            label: 'Jan',
+            values: { income: 1234.56, expenses: 10 },
+            inBaseCurrency: true,
+          },
+        ]}
+        series={[
+          { key: 'income', label: 'Income' },
+          { key: 'expenses', label: 'Expenses' },
+        ]}
+        notChartedNote="Some are not charted."
+      />
+    );
+    expect(out).toContain('<li>Jan.income=1234.56</li>');
+    expect(out).toContain('<li>Jan.expenses=10</li>');
   });
 });

@@ -1,57 +1,24 @@
 import { describe, it, expect } from 'vitest';
-import { cashFlowArgs, parseMonthlyTotals } from './parse';
+import { cashFlowRowsToCsv } from './csv';
+import { loadCashFlow, type CashFlowRow } from './parse';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
-
-describe('parseMonthlyTotals', () => {
-  it('returns an empty map for empty input', () => {
-    expect(parseMonthlyTotals('')).toEqual(new Map());
-  });
-
-  it('sums amounts across accounts within the same month', () => {
-    const stdout =
-      'NNN2024-01-31|Expenses:Food|USD 100.00\n' +
-      'NNN2024-01-31|Expenses:Rent|USD 900.00\n' +
-      'NNN2024-02-29|Expenses:Food|USD 120.00\n';
-    expect(parseMonthlyTotals(stdout)).toEqual(
-      new Map([
-        ['2024-01-31', 1000],
-        ['2024-02-29', 120],
-      ])
-    );
-  });
-
-  it('skips synthetic `<Adjustment>` / `<Revalued>` rows injected by -X', () => {
-    const stdout =
-      'NNN2024-01-31|Expenses:Food|USD 100.00\n' +
-      'NNN2024-01-31|<Adjustment>|USD 50.00\n' +
-      'NNN2024-01-31|<Revalued>|USD 25.00\n';
-    expect(parseMonthlyTotals(stdout)).toEqual(new Map([['2024-01-31', 100]]));
-  });
-
-  it('sums suffix-rendered and symbol-prefixed commodity amounts', () => {
-    const stdout =
-      'NNN2024-01-31|Expenses:Crypto|0.5 BTC\n' +
-      'NNN2024-01-31|Expenses:Crypto|1.5 BTC\n' +
-      'NNN2024-02-29|Expenses:Cash|$100.00\n';
-    expect(parseMonthlyTotals(stdout)).toEqual(
-      new Map([
-        ['2024-01-31', 2],
-        ['2024-02-29', 100],
-      ])
-    );
-  });
-
-  it('skips rows with a missing date or amount', () => {
-    const stdout =
-      'NNN2024-01-31|Expenses:Food|USD 100.00\n' + 'NNN|Expenses:Food|\n';
-    expect(parseMonthlyTotals(stdout)).toEqual(new Map([['2024-01-31', 100]]));
-  });
-});
 
 // "Today" is 2026/12/06: the 36-month window runs 2024/01 through 2026/12.
 const NOW = new Date(2026, 11, 6);
 
-const JOURNAL = `P 2026/01/01 EUR 1.10 USD
+// The price-db is included first, as runLedger reads it before the journal:
+// an alias must be declared before the journal names it.
+const cashFlow = (journal: string, currency: string, priceDb?: string) =>
+  withLedgerJournal(
+    priceDb ? `include price-db.ledger\n${journal}` : journal,
+    (run) => loadCashFlow(run, currency, NOW),
+    priceDb ? { 'price-db.ledger': priceDb } : {}
+  );
+
+const byMonth = (rows: CashFlowRow[]) =>
+  Object.fromEntries(rows.map(({ month, ...figures }) => [month, figures]));
+
+const WINDOW_JOURNAL = `P 2026/01/01 EUR 1.10 USD
 
 2023/12/31 before the window
     Expenses:Food   USD 99
@@ -82,26 +49,160 @@ const JOURNAL = `P 2026/01/01 EUR 1.10 USD
     Income:Salary
 `;
 
-describe('cashFlowArgs', () => {
+describe('loadCashFlow window', () => {
   it('includes the current month, stops 36 months back, skips post-dated', async () => {
-    const months = await withLedgerJournal(JOURNAL, async (run) =>
-      parseMonthlyTotals(
-        await run(cashFlowArgs('^Expenses', 'USD', false, NOW))
-      )
-    );
-    expect([...months.keys()]).toEqual([
-      '2024/01/01',
-      '2026/11/01',
-      '2026/12/01',
+    const rows = await cashFlow(WINDOW_JOURNAL, 'USD');
+    expect(rows.map((row) => row.month)).toEqual([
+      '2024-01-01',
+      '2026-11-01',
+      '2026-12-01',
     ]);
-    // USD 26.98 + EUR 10 at 1.10, converted by ledger.
-    expect(months.get('2026/12/01')).toBeCloseTo(37.98);
+    // Income shown positive; EUR 10 at 1.10 converted and summed by ledger.
+    expect(rows[2]).toEqual({
+      month: '2026-12-01',
+      income: { lines: ['USD 1000.00'], value: 1000, inBaseCurrency: true },
+      expenses: { lines: ['USD 37.98'], value: 37.98, inBaseCurrency: true },
+      net: { lines: ['USD 962.02'], value: 962.02, inBaseCurrency: true },
+    });
+  });
+});
+
+// The owner's layout: commodities and prices in price-db.ledger, KIRT the
+// default with the alias Kirt, AU$ typed as AUD. AAA has no price and sorts
+// before KIRT, so a reader that takes the first line takes AAA's.
+const PRICE_DB = `commodity KIRT
+    alias Kirt
+    default
+commodity AU$
+    alias AUD
+commodity USD
+commodity AAA
+
+P 2026-01-01 USD 100 KIRT
+P 2026-01-01 AU$ 60 KIRT
+P 2026-02-15 USD 120 KIRT
+P 2026-03-10 USD 150 KIRT
+`;
+
+const JOURNAL = `2026-01-05 Salary
+    Assets:Bank      5000 Kirt
+    Income:Salary
+
+2026-01-10 Toys and food
+    Expenses:Toys       3 AAA
+    Expenses:Food    1200 KIRT
+    Assets:Box         -3 AAA
+    Assets:Bank
+
+2026-02-03 Trip
+    Expenses:Travel     10 AUD
+    Expenses:Food        2 USD
+    Assets:Bank
+
+2026-02-20 Side gig
+    Assets:Bank       100 USD
+    Income:Gig
+
+2026-03-05 Coffee
+    Expenses:Food        1 USD
+    Assets:Bank
+
+2026-03-06 Odd job
+    Assets:Bank       150 KIRT
+    Income:Misc
+
+2026-05-05 Lunch
+    Expenses:Food       50 KIRT
+    Assets:Bank
+`;
+
+describe('loadCashFlow with an unpriced commodity', () => {
+  it('keeps every commodity, and lets ledger total each figure and the net', async () => {
+    expect(byMonth(await cashFlow(JOURNAL, 'KIRT', PRICE_DB))).toEqual({
+      // AAA has no price: each figure that holds it keeps it on its own line,
+      // and the converted KIRT beside it is not read as the whole figure.
+      '2026-01-01': {
+        income: { lines: ['5000 KIRT'], value: 5000, inBaseCurrency: true },
+        expenses: {
+          lines: ['3 AAA', '1200 KIRT'],
+          value: null,
+          inBaseCurrency: false,
+        },
+        net: {
+          lines: ['-3 AAA', '3800 KIRT'],
+          value: null,
+          inBaseCurrency: false,
+        },
+      },
+      // AUD priced through its alias AU$, USD at the month's last rate, and
+      // no price move on earlier months' amounts added in.
+      '2026-02-01': {
+        income: { lines: ['12000 KIRT'], value: 12000, inBaseCurrency: true },
+        expenses: { lines: ['840 KIRT'], value: 840, inBaseCurrency: true },
+        net: { lines: ['11160 KIRT'], value: 11160, inBaseCurrency: true },
+      },
+      // Income equals expenses: the month stays, its net 0.
+      '2026-03-01': {
+        income: { lines: ['150 KIRT'], value: 150, inBaseCurrency: true },
+        expenses: { lines: ['150 KIRT'], value: 150, inBaseCurrency: true },
+        net: { lines: ['0'], value: 0, inBaseCurrency: true },
+      },
+      // No income that month, and April, with no posting, is no row.
+      '2026-05-01': {
+        income: { lines: [], value: 0, inBaseCurrency: true },
+        expenses: { lines: ['50 KIRT'], value: 50, inBaseCurrency: true },
+        net: { lines: ['-50 KIRT'], value: -50, inBaseCurrency: true },
+      },
+    });
   });
 
-  it('shows income of the current month as a positive number', async () => {
-    const months = await withLedgerJournal(JOURNAL, async (run) =>
-      parseMonthlyTotals(await run(cashFlowArgs('^Income', 'USD', true, NOW)))
+  it('exports every amount, the currency only where all of a month converted', async () => {
+    const rows = await cashFlow(JOURNAL, 'KIRT', PRICE_DB);
+    expect(cashFlowRowsToCsv(rows.slice(0, 2), 'KIRT')).toBe(
+      'month,income,expenses,net,currency\n' +
+        '2026-01,5000 KIRT,3 AAA,-3 AAA,\n' +
+        '2026-01,,1200 KIRT,3800 KIRT,\n' +
+        '2026-02,12000,840,11160,KIRT\n'
     );
-    expect(months.get('2026/12/01')).toBe(1000);
+  });
+});
+
+// A base written `1.000,00 EUR`, and a lot price on a commodity with no
+// market price: ACME has only its `{50,00 EUR}` annotation.
+const COMMA_JOURNAL = `commodity EUR
+    format 1.000,00 EUR
+commodity ACME
+
+2026/01/05 Salary
+    Assets:Bank      1.234,56 EUR
+    Income:Salary
+
+2026/01/10 Lunch
+    Expenses:Food    10,00 EUR
+    Assets:Bank
+
+2026/02/10 Gift
+    Expenses:Gifts   3 ACME {50,00 EUR}
+    Assets:Bank
+`;
+
+describe('loadCashFlow with a comma-decimal base and a lot price', () => {
+  it('takes each number from ledger, and no figure shows the lot price', async () => {
+    expect(byMonth(await cashFlow(COMMA_JOURNAL, 'EUR'))).toEqual({
+      '2026-01-01': {
+        income: {
+          lines: ['1.234,56 EUR'],
+          value: 1234.56,
+          inBaseCurrency: true,
+        },
+        expenses: { lines: ['10,00 EUR'], value: 10, inBaseCurrency: true },
+        net: { lines: ['1.224,56 EUR'], value: 1224.56, inBaseCurrency: true },
+      },
+      '2026-02-01': {
+        income: { lines: [], value: 0, inBaseCurrency: true },
+        expenses: { lines: ['3 ACME'], value: null, inBaseCurrency: false },
+        net: { lines: ['-3 ACME'], value: null, inBaseCurrency: false },
+      },
+    });
   });
 });
