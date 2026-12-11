@@ -39,6 +39,15 @@ describe('GET /api/balance/periodic/export', () => {
     });
   });
 
+  it('leaves out spending outside the range', async () => {
+    expect(
+      await exportPeriodicBalance('?start=2026-02-01&end=2026-02-28')
+    ).toEqual({
+      status: 200,
+      body: 'account,spend,currency\n',
+    });
+  });
+
   it('refuses a request with no range with a 400', async () => {
     expect((await exportPeriodicBalance('')).status).toBe(400);
   });

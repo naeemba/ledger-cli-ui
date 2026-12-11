@@ -33,6 +33,13 @@ describe('GET /api/payees/export', () => {
     });
   });
 
+  it('leaves out spending outside the range', async () => {
+    expect(await exportPayees('?start=2026-02-01&end=2026-02-28')).toEqual({
+      status: 200,
+      body: 'payee,amount,currency\n',
+    });
+  });
+
   it('downloads every payee when no range is given', async () => {
     const { status, body } = await exportPayees('');
     expect(status).toBe(200);
