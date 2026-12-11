@@ -93,6 +93,7 @@ const PeriodBalance = async ({
         ]}
         notChartedNote={`Accounts with spend that has no price in ${defaultCurrency} are not charted.`}
         horizontalBars
+        keepLabelEnd
       />
     </PageContainer>
   );

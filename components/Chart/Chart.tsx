@@ -45,6 +45,20 @@ type Props = {
   /** Bar charts only: one bar per row, with every `xKey` label on the Y axis.
    * Column labels drop whichever ones would collide; rows never skip one. */
   horizontalBars?: boolean;
+  /** Cut a long row label from the front instead of the back, for labels whose
+   * end tells them apart, such as full account paths. */
+  keepLabelEnd?: boolean;
+};
+
+const ROW_LABEL_MAX = 24;
+
+/** Shortens a horizontal-bar row label to `ROW_LABEL_MAX` characters. */
+export const truncateRowLabel = (value: string, keepEnd = false) => {
+  const characters = Array.from(value);
+  if (characters.length <= ROW_LABEL_MAX) return value;
+  return keepEnd
+    ? `…${characters.slice(-(ROW_LABEL_MAX - 1)).join('')}`
+    : `${characters.slice(0, ROW_LABEL_MAX - 1).join('')}…`;
 };
 
 const DEFAULT_PALETTE = [
@@ -68,6 +82,7 @@ const Chart = ({
   hideXAxis = false,
   hideYAxis = false,
   horizontalBars = false,
+  keepLabelEnd = false,
 }: Props) => {
   const config = React.useMemo<ChartConfig>(() => {
     return Object.fromEntries(
@@ -126,11 +141,7 @@ const Chart = ({
       width="auto"
       // Auto width has no ceiling, so a long payee would squeeze the bars on a
       // phone. The tooltip still shows the full name from the row's value.
-      tickFormatter={(value: string) =>
-        value.length > 24
-          ? `${Array.from(value).slice(0, 23).join('')}…`
-          : value
-      }
+      tickFormatter={(value: string) => truncateRowLabel(value, keepLabelEnd)}
     />
   ) : (
     <YAxis {...axisStyle} width={64} tickFormatter={valueFormatter} />

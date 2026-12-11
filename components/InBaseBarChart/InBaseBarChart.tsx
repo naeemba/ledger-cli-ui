@@ -14,17 +14,20 @@ export type InBaseBar = {
  * whole to the base currency are plotted, and `notChartedNote` is shown
  * whenever one is left out. `horizontalBars` lays one bar per row with every
  * label down the side, for labels too long to fit under a column.
+ * `keepLabelEnd` cuts a long label from the front, for account paths.
  */
 const InBaseBarChart = ({
   bars,
   series,
   notChartedNote,
   horizontalBars = false,
+  keepLabelEnd = false,
 }: {
   bars: InBaseBar[];
   series: ChartSeries[];
   notChartedNote: string;
   horizontalBars?: boolean;
+  keepLabelEnd?: boolean;
 }) => {
   const charted = bars.filter((bar) => bar.inBaseCurrency);
   return (
@@ -42,6 +45,7 @@ const InBaseBarChart = ({
               series={series}
               height={horizontalBars ? undefined : 320}
               horizontalBars={horizontalBars}
+              keepLabelEnd={keepLabelEnd}
             />
           </CardContent>
         </Card>
