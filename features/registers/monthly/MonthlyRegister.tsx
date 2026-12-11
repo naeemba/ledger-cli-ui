@@ -66,13 +66,7 @@ const MonthlyRegister = ({
         values: { amount: parseAmountParts(row.lines[0] ?? '').signed },
         inBaseCurrency: row.inBaseCurrency,
       }))}
-      series={[
-        {
-          key: 'amount',
-          label: `Balance (${currency})`,
-          color: 'var(--chart-1)',
-        },
-      ]}
+      series={[{ key: 'amount', label: `Balance (${currency})` }]}
       notChartedNote={`Months with amounts that have no price in ${currency} are not charted.`}
     />
   </>

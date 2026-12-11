@@ -89,11 +89,7 @@ const PeriodBalance = async ({
           inBaseCurrency: row.inBaseCurrency,
         }))}
         series={[
-          {
-            key: 'amount',
-            label: `Spend (${defaultCurrency.toUpperCase()})`,
-            color: 'var(--chart-1)',
-          },
+          { key: 'amount', label: `Spend (${defaultCurrency.toUpperCase()})` },
         ]}
         notChartedNote={`Accounts with spend that has no price in ${defaultCurrency} are not charted.`}
       />
