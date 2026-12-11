@@ -569,14 +569,17 @@ export class PriceService {
   }
 
   /** Latest known price for every held commodity, with provenance and staleness. */
-  async listKnownPrices(userId: string): Promise<KnownPrice[]> {
+  async listKnownPrices(
+    userId: string,
+    knownAliasMap?: Map<string, string>
+  ): Promise<KnownPrice[]> {
     const base = await this.resolveBaseCurrency(userId);
     const [held, manual, fetched, pivotLegs, aliasMap] = await Promise.all([
       this.listHeldCommodities(userId),
       this.deps.manualRepo.listForUser(userId),
       this.deps.commodityRepo.listForQuote(base),
       this.deps.commodityRepo.listBySymbol(PIVOT_SYMBOL),
-      this.aliasMapFor(userId),
+      knownAliasMap ?? this.aliasMapFor(userId),
     ]);
 
     const manualKeys = new Set(
@@ -687,10 +690,8 @@ export class PriceService {
     // not normalize at all (`AU$`, which ledger echoes back as `AU$`). Comparing
     // raw or merely normalized names would null every row in those cases.
     const rawBase = targetCurrency ?? (await this.resolveBaseCurrency(userId));
-    const [aliasMap, raw] = await Promise.all([
-      this.aliasMapFor(userId),
-      this.listKnownPrices(userId),
-    ]);
+    const aliasMap = await this.aliasMapFor(userId);
+    const raw = await this.listKnownPrices(userId, aliasMap);
     const base = commodityIdentity(rawBase, aliasMap);
 
     // The base row is the target currency valued in itself, so represent it as
