@@ -147,6 +147,12 @@ query. Verified by attempting (and failing) the candidate replacements.
   on whether the amount is in the base first:
   `--sort '-(<in base> ? 1 : 0), -display_amount'` (`lib/payees/parse.ts`).
 - `--head` is a no-op under `--monthly` grouping.
+- `ledger prices <name>` reads the name as a case-insensitive regex over the
+  priced commodity: `AU$` matches nothing (the `$` anchors), `$` matches every
+  price, and an alias (`AUD` for `commodity AU$`) matches nothing, since every
+  price is listed under the commodity's own name. Match exactly with
+  `--limit "account == '<name>'"`: in this report the account is the priced
+  commodity as `ledger commodities` prints it (`lib/prices/priceHistory.ts`).
 - `-p 'last N months'` ends before the current month: on 2026/12/06,
   `last 36 months` is 2023/12 through 2026/11 and today's postings are left
   out. For a window that includes the current month pass `-b <first day of

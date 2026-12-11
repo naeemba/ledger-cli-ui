@@ -17,13 +17,11 @@ import {
 } from './journalDeclarations';
 import {
   BALANCE_BASE_FORMAT,
-  PRICES_FORMAT,
   STALE_THRESHOLD_DAYS,
   ageInDays,
   deriveSource,
   latestGenuinePrice,
   parseBaseBalance,
-  parsePriceHistory,
   priceKey,
   type KnownPrice,
   type PricePoint,
@@ -32,7 +30,9 @@ import { withPriceLock } from './lock';
 import type { ManualPriceRepository } from './manualRepository';
 import { buildPricedAt, type ManualPriceDraft } from './manualSchema';
 import type { CommodityMappingRepository } from './mappingRepository';
+import { readPriceHistory } from './priceHistory';
 import { commodityIdentity, pricingSymbol } from './pricingSymbol';
+import { probeName } from './probeName';
 import {
   fetchPricesUsd,
   PIVOT_SYMBOL,
@@ -72,11 +72,6 @@ const PRICE_HISTORY_CONCURRENCY = 8;
 // keeps the derived rate accurate.
 const MIN_PRICE_DECIMALS = 12;
 
-// `date|account|quantity|commodity` per probe posting — used to reconstruct a
-// pivot-priced fiat's history by valuing `1 <fiat>` at each pivot date.
-const FIAT_HISTORY_FORMAT =
-  "%(format_date(date,'%Y-%m-%d'))|%(account)|%(quantity(scrub(display_amount)))|%(commodity(scrub(display_amount)))\n";
-
 export type RefreshResult =
   | { status: 'success'; fetched: number }
   | { status: 'partial'; fetched: number; failed: string[] }
@@ -96,23 +91,6 @@ const utcDate = (d: Date): string => {
   const m = String(d.getUTCMonth() + 1).padStart(2, '0');
   const day = String(d.getUTCDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
-};
-
-// `ledger commodities` surrounds any name that is not a bare alphanumeric run
-// with double quotes (e.g. it prints `"1INCH"` for the digit-bearing 1inch
-// ticker — such names are only legal quoted in a journal anyway). Recover the
-// bare commodity name by stripping one surrounding quote pair, then reject
-// anything that still carries a quote or newline, which would let a crafted
-// holding break out of a throwaway probe journal. Returns `null` for an unsafe
-// name so callers skip it rather than emit an unparseable journal.
-const probeName = (symbol: string): string | null => {
-  const stripped =
-    symbol.length >= 2 &&
-    ((symbol.startsWith('"') && symbol.endsWith('"')) ||
-      (symbol.startsWith("'") && symbol.endsWith("'")))
-      ? symbol.slice(1, -1)
-      : symbol;
-  return /["\n\r]/.test(stripped) ? null : stripped;
 };
 
 type Deps = {
@@ -555,112 +533,17 @@ export class PriceService {
       .filter((line) => line.length > 0);
   }
 
-  /**
-   * Full known price history for one commodity, ascending by date.
-   */
+  /** Full known price history for one held commodity, ascending by date. */
   async listPriceHistory(
     userId: string,
-    symbol: string,
-    // Optional: the caller (listKnownPrices) already fetched every USDT pivot
-    // leg once for its whole fan-out. Thread it in so each held pivot-priced
-    // fiat doesn't re-run the same full-table listBySymbol(PIVOT_SYMBOL) query.
-    pivotLegs?: CommodityPrice[]
+    symbol: string
   ): Promise<PricePoint[]> {
-    if (!symbol.trim() || /[\n\r]/.test(symbol)) return [];
-    let stdout: string;
-    try {
-      stdout = await runLedgerForUser(
-        userId,
-        ['prices', '--prices-format', PRICES_FORMAT, '--', symbol],
-        this.deps.journalRepo
-      );
-    } catch {
-      return [];
-    }
-    const direct = parsePriceHistory(stdout);
-    // `ledger prices` only reports direct `P <symbol> …` rows; it does not
-    // bridge. A fiat priced solely by the Tether pivot has no direct row, so
-    // reconstruct its history by valuing `1 <fiat>` at each pivot date (ledger
-    // still does every conversion — see fiatPivotHistory).
-    if (direct.length > 0) return direct;
-    return this.fiatPivotHistory(userId, symbol, pivotLegs);
-  }
-
-  /**
-   * History for a fiat priced only through the `USDT → USD` / `USDT → <fiat>`
-   * pivot, where `ledger prices <fiat>` is empty. Values `1 <fiat>` at every
-   * pivot date via a throwaway probe journal and reads the bridged amount back
-   * — so the displayed rate is computed by ledger, never in JS. Returns `[]`
-   * when the symbol has no pivot legs (i.e. it simply has no price).
-   */
-  private async fiatPivotHistory(
-    userId: string,
-    symbol: string,
-    pivotLegs?: CommodityPrice[]
-  ): Promise<PricePoint[]> {
-    // Strip any surrounding quote pair `ledger commodities` adds and reject an
-    // unsafe name, exactly as the sibling probe builder in listKnownPricesInBase
-    // does — otherwise an already-quoted held symbol would emit `1 ""FOO""` and
-    // the probe journal would fail to parse (swallowed as an empty history).
-    const name = probeName(symbol);
-    if (name === null) return [];
-
-    const target = normalizeCommoditySymbol(name) ?? name;
-    const allLegs =
-      pivotLegs ?? (await this.deps.commodityRepo.listBySymbol(PIVOT_SYMBOL));
-    const legs = allLegs.filter(
-      (r) => (normalizeCommoditySymbol(r.quote) ?? r.quote) === target
-    );
-    if (legs.length === 0) return [];
-
-    const base = await this.resolveBaseCurrency(userId);
-    const dates = [...new Set(legs.map((r) => r.fetchedDate))].sort();
-    // Distinct account per date so ledger reports one row per point; the bare
-    // `1 "<fiat>"` is always double-quoted (legal for every commodity name).
-    const journal = dates
-      .map(
-        (date, index) =>
-          `${date} * probe\n  Probe:c${index}    1 "${name}"\n  Offset:c${index}   -1 "${name}"\n`
-      )
-      .join('\n');
-
-    const probePath = path.join(
-      os.tmpdir(),
-      `ledger-fiat-${randomUUID()}.ledger`
-    );
-    try {
-      await fs.writeFile(probePath, journal, 'utf-8');
-      const stdout = await runLedgerForUser(
-        userId,
-        [
-          '--file',
-          probePath,
-          'reg',
-          '^Probe:c',
-          '--sort',
-          'date',
-          '-X',
-          base,
-          '--format',
-          FIAT_HISTORY_FORMAT,
-        ],
-        this.deps.journalRepo
-      );
-      const points: PricePoint[] = [];
-      for (const line of stdout.split('\n')) {
-        const [date, account, quantity, commodity] = line.split('|');
-        // Skip ledger's `<Revalued>` / `<Adjustment>` mark-to-market rows.
-        if (!account?.startsWith('Probe:c')) continue;
-        const price = Number((quantity ?? '').replace(/,/g, ''));
-        if (!date || !Number.isFinite(price)) continue;
-        points.push({ date, price, quote: commodity?.trim() || base });
-      }
-      return points;
-    } catch {
-      return [];
-    } finally {
-      await fs.rm(probePath, { force: true }).catch(() => {});
-    }
+    return readPriceHistory(userId, symbol, {
+      journalRepository: this.deps.journalRepo,
+      base: await this.resolveBaseCurrency(userId),
+      pivotLegs: () => this.deps.commodityRepo.listBySymbol(PIVOT_SYMBOL),
+      aliasMap: () => this.aliasMapFor(userId),
+    });
   }
 
   async listNormalizedSymbolsForUser(
@@ -687,13 +570,17 @@ export class PriceService {
   }
 
   /** Latest known price for every held commodity, with provenance and staleness. */
-  async listKnownPrices(userId: string): Promise<KnownPrice[]> {
+  async listKnownPrices(
+    userId: string,
+    knownAliasMap?: Map<string, string>
+  ): Promise<KnownPrice[]> {
     const base = await this.resolveBaseCurrency(userId);
-    const [held, manual, fetched, pivotLegs] = await Promise.all([
+    const [held, manual, fetched, pivotLegs, aliasMap] = await Promise.all([
       this.listHeldCommodities(userId),
       this.deps.manualRepo.listForUser(userId),
       this.deps.commodityRepo.listForQuote(base),
       this.deps.commodityRepo.listBySymbol(PIVOT_SYMBOL),
+      knownAliasMap ?? this.aliasMapFor(userId),
     ]);
 
     const manualKeys = new Set(
@@ -735,7 +622,13 @@ export class PriceService {
           };
         }
 
-        const history = await this.listPriceHistory(userId, symbol, pivotLegs);
+        // pivotLegs and aliasMap are loaded once for the whole fan-out.
+        const history = await readPriceHistory(userId, symbol, {
+          journalRepository: this.deps.journalRepo,
+          base,
+          pivotLegs: async () => pivotLegs,
+          aliasMap: async () => aliasMap,
+        });
         const latest = latestGenuinePrice(history, base);
 
         if (!latest) {
@@ -798,10 +691,8 @@ export class PriceService {
     // not normalize at all (`AU$`, which ledger echoes back as `AU$`). Comparing
     // raw or merely normalized names would null every row in those cases.
     const rawBase = targetCurrency ?? (await this.resolveBaseCurrency(userId));
-    const [aliasMap, raw] = await Promise.all([
-      this.aliasMapFor(userId),
-      this.listKnownPrices(userId),
-    ]);
+    const aliasMap = await this.aliasMapFor(userId);
+    const raw = await this.listKnownPrices(userId, aliasMap);
     const base = commodityIdentity(rawBase, aliasMap);
 
     // The base row is the target currency valued in itself, so represent it as
