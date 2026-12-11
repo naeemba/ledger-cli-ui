@@ -25,3 +25,19 @@ export const pricingSymbol = (
   }
   return null;
 };
+
+/**
+ * The name a commodity is matched by, whichever of its names it is given in:
+ * an alias resolves to its commodity, then a plain symbol normalizes (`$` →
+ * USD, `kirt` → KIRT). A name that does not normalize (`AU$`) stays as the
+ * journal spells it, so `AU$`, its alias `AUD` and ledger's `-X` output `AU$`
+ * all match. Unlike pricingSymbol this never trades a name for an alias, so it
+ * is also the name the commodity is shown by.
+ */
+export const commodityIdentity = (
+  raw: string,
+  aliasMap: Map<string, string>
+): string => {
+  const commodity = aliasMap.get(raw) ?? raw;
+  return normalizeCommoditySymbol(commodity) ?? commodity;
+};

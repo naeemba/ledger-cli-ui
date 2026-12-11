@@ -32,7 +32,7 @@ import { withPriceLock } from './lock';
 import type { ManualPriceRepository } from './manualRepository';
 import { buildPricedAt, type ManualPriceDraft } from './manualSchema';
 import type { CommodityMappingRepository } from './mappingRepository';
-import { pricingSymbol } from './pricingSymbol';
+import { commodityIdentity, pricingSymbol } from './pricingSymbol';
 import {
   fetchPricesUsd,
   PIVOT_SYMBOL,
@@ -792,14 +792,17 @@ export class PriceService {
     userId: string,
     targetCurrency?: string
   ): Promise<KnownPrice[]> {
-    // Normalize the target the same way held symbols are normalized (uppercased,
-    // `$`→USD). getBaseCurrency can hand back a currency in any case (e.g.
-    // `Kirt`), and every downstream `=== base` check compares against a
-    // normalized symbol — and `-X` must target the same canonical form ledger
-    // valued into — so an un-normalized base would null every row.
+    // Match the target, every held symbol and ledger's `-X` output by
+    // commodityIdentity: getBaseCurrency can hand back a currency in any case
+    // (`Kirt`), by its alias (`AUD` for `commodity AU$`), or by a name that does
+    // not normalize at all (`AU$`, which ledger echoes back as `AU$`). Comparing
+    // raw or merely normalized names would null every row in those cases.
     const rawBase = targetCurrency ?? (await this.resolveBaseCurrency(userId));
-    const base = normalizeCommoditySymbol(rawBase) ?? rawBase;
-    const raw = await this.listKnownPrices(userId);
+    const [aliasMap, raw] = await Promise.all([
+      this.aliasMapFor(userId),
+      this.listKnownPrices(userId),
+    ]);
+    const base = commodityIdentity(rawBase, aliasMap);
 
     // The base row is the target currency valued in itself, so represent it as
     // the identity `1 <target>` rather than its raw quote. For the USD default
@@ -808,7 +811,7 @@ export class PriceService {
     // USD-quoted price (e.g. `1.10 USD`) among rows all valued in the target.
     // Its symbol (e.g. `$`), date, staleness and provenance are preserved.
     const toBaseRow = (row: KnownPrice): KnownPrice =>
-      normalizeCommoditySymbol(row.symbol) === base
+      commodityIdentity(row.symbol, aliasMap) === base
         ? { ...row, price: 1, quote: base }
         : { ...row, price: null, quote: null };
 
@@ -817,7 +820,7 @@ export class PriceService {
     const probeSymbols = raw
       .filter(
         (row) =>
-          normalizeCommoditySymbol(row.symbol) !== base &&
+          commodityIdentity(row.symbol, aliasMap) !== base &&
           probeName(row.symbol) !== null
       )
       .map((row) => row.symbol);
@@ -908,19 +911,17 @@ export class PriceService {
 
     const valued = parseBaseBalance(stdout);
     return raw.map((row) => {
-      // The target valued in itself is the identity `1 <target>` (see toBaseRow).
-      if (normalizeCommoditySymbol(row.symbol) === base)
-        return { ...row, price: 1, quote: base };
-      const index = symbolIndex.get(row.symbol);
-      const hit = index !== undefined ? valued.get(index) : undefined;
+      // An unprobed (index -1) or unvalued row is the target itself or unpriced:
+      // toBaseRow tells them apart.
+      const hit = valued.get(symbolIndex.get(row.symbol) ?? -1);
       // Ledger emits `$` for dollar-denominated legs even when `base` is the
-      // string `USD`, so normalize before comparing — otherwise a genuinely
+      // string `USD`, so match by identity — otherwise a genuinely
       // convertible holding would be reported as having no price. Only the price
       // is re-valued; date, staleness and provenance ride along from the raw
       // base-quote row (ledger has no accessor for the selected price's date).
-      return hit && normalizeCommoditySymbol(hit.commodity) === base
+      return hit && commodityIdentity(hit.commodity, aliasMap) === base
         ? { ...row, price: hit.price, quote: base }
-        : { ...row, price: null, quote: null };
+        : toBaseRow(row);
     });
   }
 }

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { netWorthRowsToCsv } from './csv';
 import { netWorthRegisterArguments, parseNetWorthRows } from './parse';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 import { totalLines } from '@/utils/totalLines';
@@ -177,7 +178,7 @@ P 2026/01/01 AU$ 1000 KIRT
 
   it('reads the quantity from ledger, not the rendered total', async () => {
     // A base written European style renders `1.234,56 EUR`; a regex over that
-    // reads 1.234. Ledger's own quantity keeps every decimal BTC carries.
+    // reads 1.234. Ledger's own quantity reads it right, rounded as shown.
     const journal = `commodity 1.000,00 EUR
 
 2026/10/05 Opening
@@ -196,7 +197,44 @@ P 2026/11/01 BTC 1,00 EUR
     );
     expect(parseNetWorthRows(stdout, today)).toEqual([
       { date: '2026/10/01', value: 1234.56, amount: '1.234,56 EUR' },
-      { date: '2026/11/01', value: 1234.68345678, amount: '1.234,68 EUR' },
+      { date: '2026/11/01', value: 1234.68, amount: '1.234,68 EUR' },
     ]);
+  });
+
+  it('gives each close as the page shows it, never a conversion’s every digit', async () => {
+    // KIRT shows 4 decimals (the Kirt posting), and USD converts at a rate
+    // that leaves more: 120.25 USD is 14,314,909.80725 KIRT, so the close,
+    // 10 KIRT more, is 14,314,919.80725, which ledger shows as .8072.
+    const priceDb = `commodity KIRT
+    alias Kirt
+    default
+commodity USD
+
+P 2026/10/01 USD 119042.9090 Kirt
+`;
+    const journal = `include price-db.ledger
+
+2026/10/02 Opening
+    Assets:Cash      10.0000 Kirt
+    Assets:Bank       120.25 USD
+    Equity:Opening
+`;
+    const today = new Date(2026, 9, 20);
+    const stdout = await withLedgerJournal(
+      journal,
+      (run) => run(netWorthRegisterArguments('KIRT', today)),
+      { 'price-db.ledger': priceDb }
+    );
+    const rows = parseNetWorthRows(stdout, today);
+    expect(rows).toEqual([
+      {
+        date: '2026/10/01',
+        value: 14314919.8072,
+        amount: '14314919.8072 KIRT',
+      },
+    ]);
+    expect(netWorthRowsToCsv(rows, 'KIRT')).toBe(
+      'month,net_worth,currency\n2026-10,14314919.8072,KIRT\n'
+    );
   });
 });

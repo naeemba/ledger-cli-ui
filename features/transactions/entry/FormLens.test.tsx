@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect } from 'vitest';
-import { FormLens } from './FormLens';
+import { FormLens, addedPostingCurrency } from './FormLens';
 import { initDraft } from './draftReducer';
 
 const html = (node: React.ReactNode) => renderToStaticMarkup(node);
@@ -44,5 +44,54 @@ describe('FormLens', () => {
       />
     );
     expect(out).toContain('2026-06-29');
+  });
+});
+
+describe('addedPostingCurrency', () => {
+  it("follows the transaction's own commodity over the entry currency", () => {
+    expect(
+      addedPostingCurrency(
+        [
+          { account: 'Expenses:Groceries', amount: '40', currency: 'EUR' },
+          { account: 'Assets:Bank', amount: '', currency: 'USD' },
+        ],
+        'KIRT'
+      )
+    ).toBe('EUR');
+  });
+
+  it('follows a currency picked before any amount is typed', () => {
+    expect(
+      addedPostingCurrency(
+        [
+          { account: '', amount: '', currency: 'EUR' },
+          { account: '', amount: '', currency: 'KIRT' },
+        ],
+        'KIRT'
+      )
+    ).toBe('EUR');
+  });
+
+  it('follows an exchange\'s cost commodity, as its "+ item" does', () => {
+    expect(
+      addedPostingCurrency(
+        [
+          {
+            account: 'Assets:Cash',
+            amount: '100',
+            currency: 'EUR',
+            cost: { amount: '110', currency: 'USD' },
+          },
+          { account: 'Assets:Bank', amount: '-110', currency: 'USD' },
+        ],
+        'KIRT'
+      )
+    ).toBe('USD');
+  });
+
+  it('falls back to the entry currency when the draft has none', () => {
+    expect(
+      addedPostingCurrency([{ account: '', amount: '', currency: '' }], 'KIRT')
+    ).toBe('KIRT');
   });
 });

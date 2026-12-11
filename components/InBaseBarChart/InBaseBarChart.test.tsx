@@ -6,11 +6,21 @@ vi.mock('@/components/Chart', () => ({
   default: ({
     data,
     series,
+    height,
+    horizontalBars,
+    keepLabelEnd,
   }: {
     data: Record<string, string | number>[];
     series: { key: string }[];
+    height?: number;
+    horizontalBars?: boolean;
+    keepLabelEnd?: boolean;
   }) => (
-    <ul>
+    <ul
+      data-height={height}
+      data-horizontal={horizontalBars}
+      data-keep-label-end={keepLabelEnd}
+    >
       {data.flatMap((point) =>
         series.map(({ key }) => (
           <li key={`${point.label}-${key}`}>
@@ -22,12 +32,18 @@ vi.mock('@/components/Chart', () => ({
   ),
 }));
 
-const html = (bars: InBaseBar[]) =>
+const html = (
+  bars: InBaseBar[],
+  horizontalBars?: boolean,
+  keepLabelEnd?: boolean
+) =>
   renderToStaticMarkup(
     <InBaseBarChart
       bars={bars}
       series={[{ key: 'amount', label: 'Spend (USD)' }]}
       notChartedNote="Some are not charted."
+      horizontalBars={horizontalBars}
+      keepLabelEnd={keepLabelEnd}
     />
   );
 
@@ -73,5 +89,17 @@ describe('InBaseBarChart', () => {
     );
     expect(out).toContain('<li>Jan.income=1234.56</li>');
     expect(out).toContain('<li>Jan.expenses=10</li>');
+  });
+
+  it('passes horizontalBars and keepLabelEnd through and leaves the height to Chart', () => {
+    const bars = [
+      { label: 'Expenses:Rent', values: { amount: 10 }, inBaseCurrency: true },
+    ];
+    expect(html(bars, true, true)).toContain(
+      '<ul data-horizontal="true" data-keep-label-end="true">'
+    );
+    expect(html(bars)).toContain(
+      '<ul data-height="320" data-horizontal="false" data-keep-label-end="false">'
+    );
   });
 });

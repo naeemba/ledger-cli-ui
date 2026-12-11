@@ -4,6 +4,7 @@ import {
   isPseudoPayee,
 } from '@/features/transactions/row/registerRows';
 import {
+  displayedQuantity,
   inBaseExpression,
   inBaseField,
   rowAmounts,
@@ -70,7 +71,7 @@ export const payeeRegisterArgs = (
     [
       `${RECORD_SEPARATOR}%P`,
       inBaseField(currency, 'display_amount'),
-      `%(${inBaseExpression(currency, 'display_amount')} ? quantity(to_amount(to_string(scrub(display_amount)))) : 0)`,
+      `%(${inBaseExpression(currency, 'display_amount')} ? ${displayedQuantity('display_amount')} : 0)`,
       '%t',
       '%T\n',
     ].join(FIELD_SEPARATOR),
