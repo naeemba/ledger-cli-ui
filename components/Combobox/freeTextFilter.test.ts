@@ -11,6 +11,9 @@ describe('freeTextFilter', () => {
     expect(freeTextFilter('Assets:Bank:Blubank', 'blubank')).toBeGreaterThan(
       useRow('blubank')
     );
+    expect(freeTextFilter('Assets:Bank:Blubank', 'Blubank ')).toBeGreaterThan(
+      useRow('Blubank ')
+    );
   });
 
   it('ranks a scattered-only match below the "Use …" row, still shown', () => {

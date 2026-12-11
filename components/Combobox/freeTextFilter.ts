@@ -18,8 +18,7 @@ export const freeTextFilter = (
   keywords?: string[]
 ): number => {
   if (value === FREE_TEXT_ITEM_VALUE) return 1;
-  const score = defaultFilter(value, search, keywords);
-  return value.toLowerCase().includes(search.trim().toLowerCase())
-    ? 1 + score
-    : score;
+  const typed = search.trim();
+  const score = defaultFilter(value, typed, keywords);
+  return value.toLowerCase().includes(typed.toLowerCase()) ? 1 + score : score;
 };
