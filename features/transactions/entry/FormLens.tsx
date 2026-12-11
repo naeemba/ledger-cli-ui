@@ -27,6 +27,22 @@ type Props = {
   fieldErrors?: Record<string, string>;
 };
 
+/**
+ * The commodity an added posting starts in: the transaction's own, as the
+ * type forms' "+ item" does. A posting with an amount speaks for it first,
+ * since an edited draft stamps the base currency on its amount-less legs.
+ * The entry currency only when the draft has none.
+ */
+export function addedPostingCurrency(
+  postings: readonly DraftPosting[],
+  defaultCurrency: string
+): string {
+  const source =
+    postings.find((p) => p.amount && p.currency) ??
+    postings.find((p) => p.currency);
+  return source?.currency || defaultCurrency;
+}
+
 export function FormLens({
   draft,
   dispatch,
@@ -128,7 +144,10 @@ export function FormLens({
           <Button
             type="button"
             onClick={() =>
-              dispatch({ type: 'addPosting', currency: defaultCurrency })
+              dispatch({
+                type: 'addPosting',
+                currency: addedPostingCurrency(draft.postings, defaultCurrency),
+              })
             }
             variant="link"
             size="sm"
