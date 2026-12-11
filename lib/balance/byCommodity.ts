@@ -14,8 +14,9 @@ const DISPLAYED_COMMODITY = 'commodity(scrub(display_amount))';
  * commodity. Grouping by the commodity each posting converts to puts the
  * parts of a balance in several commodities (a commodity with no price
  * beside the base) in groups of their own, since `quantity()` cannot read a
- * balance in several. `bal` segfaults under `--group-by` (ledger 3.4.1), so
- * this goes on a `reg` that collapses each name to one row per group.
+ * balance in several. `bal --group-by` segfaults when the format reads
+ * `display_amount` (ledger 3.4.1), so this goes on a `reg` that collapses
+ * each name to one row per group.
  * Each record is `<name>|<quantity>|<commodity>`; ledger prints each group's
  * title on a line of its own before it.
  */
