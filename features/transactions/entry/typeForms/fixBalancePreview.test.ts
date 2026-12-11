@@ -14,6 +14,8 @@ describe('accountBalanceArgs against the real ledger', () => {
     Expenses:Food:Lunch         3.00 USD
     Expenses:Food               1.00 USD
     Assets:Bank (Old)          -2.00 EUR
+    Liabilities:Card            5.00 USD
+    Liabilities:Card:Payments  -5.00 USD
     Assets:Checking
 
 P 2026/01/01 EUR 1.10 USD
@@ -36,6 +38,10 @@ P 2026/01/01 EUR 1.10 USD
 
   it("reads a parent's own postings, not its children's", async () => {
     expect(await balanceOf('Expenses:Food', 'USD')).toBe('1.00');
+  });
+
+  it('reads a parent whose own amount its child cancels', async () => {
+    expect(await balanceOf('Liabilities:Card', 'USD')).toBe('5.00');
   });
 
   it('reads 0 for a top-level account with no postings of its own', async () => {

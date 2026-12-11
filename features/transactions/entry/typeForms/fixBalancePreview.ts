@@ -8,7 +8,9 @@ import { parseBalanceRows } from '@/lib/balance/parse';
  * `Expenses:Fees`), and a query is a regex whose escaping ledger's query
  * parser mangles (`Assets:Bank (Old)`). `--depth` at the account's own depth
  * keeps its row under its exact name, and `display_amount` (not `%T`) prints
- * its own postings without the children rolled up beneath it.
+ * its own postings without the children rolled up beneath it. `--empty`
+ * keeps a row whose total is zero but whose own amount is not (a parent
+ * cancelled by its sub-accounts), which `balance` would otherwise hide.
  */
 export const accountBalanceArgs = (
   account: string,
@@ -16,6 +18,7 @@ export const accountBalanceArgs = (
 ): string[] => [
   'balance',
   '--no-total',
+  '--empty',
   '--format',
   '%A|%(display_amount)\n',
   '--depth',
