@@ -107,13 +107,4 @@ describe('asDuplicate', () => {
       currency: 'USD',
     });
   });
-
-  it("opens a copy of an unreadable entry on its own draft, not the original's text", () => {
-    const copy = asDuplicate({
-      ...loaded,
-      unreadableText:
-        '2026-01-15 * Lunch with Sam\n    Assets:Checking  -20 USD  ; card',
-    });
-    expect(copy.unreadableText).toBeUndefined();
-  });
 });

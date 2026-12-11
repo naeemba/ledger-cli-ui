@@ -19,8 +19,6 @@ export const asDuplicate = (loaded: LoadedTransaction): LoadedTransaction => {
   );
   return {
     ...loaded,
-    // The copy is new text: Raw opens on its draft, not the original's lines.
-    unreadableText: undefined,
     draft: {
       ...loaded.draft,
       date: todayLocal(),

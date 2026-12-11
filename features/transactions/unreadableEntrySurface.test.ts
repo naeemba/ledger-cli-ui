@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { asDuplicate } from './duplicateDraft';
 import { pickEditSurface } from './editSurface';
 import { initDraft } from './entry/draftReducer';
 import { parseJournalFile } from '@/lib/journal/parser';
-import { unreadableTextOf } from '@/lib/journal/unreadableEntry';
+import {
+  unreadableCopyMessage,
+  unreadableEntryOf,
+  unreadableLineMessage,
+} from '@/lib/journal/unreadableEntry';
 
 // Opens `journal`'s entry the way the edit dialog does: the loader's draft,
 // and its journal text when a line of it does not parse.
@@ -12,8 +17,11 @@ const open = (journal: string) => {
     transaction.withDefaultCurrency('KIRT').toWire('edit'),
     'KIRT'
   );
-  const unreadable = transaction.unparsedLines;
-  return { draft, unreadable, unreadableText: unreadableTextOf(transaction) };
+  return {
+    draft,
+    lines: transaction.unparsedLines,
+    unreadable: unreadableEntryOf(transaction),
+  };
 };
 
 // Each holds a posting the parser cannot read, beside two it can that make a
@@ -37,30 +45,59 @@ const UNREADABLE = {
 describe('opening an entry with a line the parser cannot read', () => {
   for (const [name, journal] of Object.entries(UNREADABLE)) {
     it(`opens ${name} in Raw, showing the line`, () => {
-      const { draft, unreadable, unreadableText } = open(journal);
-      expect(unreadable).toEqual([journal.split('\n')[3]]);
+      const { draft, lines, unreadable } = open(journal);
+      expect(lines).toEqual([journal.split('\n')[3]]);
       // The draft has already lost the line, and alone it reads as an expense.
       expect(draft.postings).toHaveLength(2);
       expect(pickEditSurface(draft).kind).toBe('type');
 
-      expect(pickEditSurface(draft, unreadableText)).toEqual({ kind: 'raw' });
-      expect(unreadableText).toBe(journal);
+      expect(pickEditSurface(draft, unreadable)).toEqual({ kind: 'raw' });
+      expect(unreadable).toEqual({
+        text: journal,
+        line: journal.split('\n')[3],
+      });
     });
   }
 
-  it('reads the card examples as unreadable too', () => {
+  it('tells the editor and the copier which line is left out', () => {
+    const { unreadable } = open(UNREADABLE['an inline posting comment']);
+    if (!unreadable) throw new Error('expected an unreadable line');
+    expect(unreadableLineMessage(unreadable.line)).toContain(
+      '"Expenses:Tip  0 KIRT  ; note". Saving it here would delete that line'
+    );
+    const copy = asDuplicate({
+      ok: true,
+      draft: {
+        date: '2026-12-01',
+        payee: 'Lunch',
+        status: 'none',
+        postings: [],
+      },
+      fingerprint: '',
+      accounts: [],
+      payees: [],
+      defaultCurrency: 'KIRT',
+      currencies: [],
+      unreadable,
+    });
+    expect(unreadableCopyMessage(copy.unreadable?.line ?? '')).toContain(
+      'This copy leaves out a line the editor cannot read: "Expenses:Tip  0 KIRT  ; note"'
+    );
+  });
+
+  it('reads an inline comment or an amount with an assertion as unreadable on the first posting', () => {
     for (const line of [
       '    Assets:Cash  -10 KIRT  ; note',
       '    Assets:Bank  -649 Kirt = 15,124.1064 Kirt',
     ]) {
-      const { unreadable } = open(`2026-12-01 Entry\n${line}\n    Equity:X`);
-      expect(unreadable).toEqual([line]);
+      const { lines } = open(`2026-12-01 Entry\n${line}\n    Equity:X`);
+      expect(lines).toEqual([line]);
     }
   });
 });
 
 describe('balance assignments with no amount, beside a blank posting', () => {
-  // The owner's entry: ledger infers the fee from both assignments, so losing
+  // A transfer whose fee ledger infers the fee from both assignments, so losing
   // either one changes it.
   const MOVE_BTC = [
     '2026/12/06 move BTC to Tangem Third',
@@ -70,13 +107,13 @@ describe('balance assignments with no amount, beside a blank posting', () => {
   ].join('\n');
 
   it('reads every posting, keeps both assignments, and opens in Raw', () => {
-    const { draft, unreadableText } = open(MOVE_BTC);
-    expect(unreadableText).toBeUndefined();
+    const { draft, unreadable } = open(MOVE_BTC);
+    expect(unreadable).toBeUndefined();
     expect(draft.postings.map((posting) => posting.assertion)).toEqual([
       { amount: '0', currency: 'BTC' },
       { amount: '1.02943231', currency: 'BTC' },
       undefined,
     ]);
-    expect(pickEditSurface(draft, unreadableText)).toEqual({ kind: 'raw' });
+    expect(pickEditSurface(draft, unreadable)).toEqual({ kind: 'raw' });
   });
 });

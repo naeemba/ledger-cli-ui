@@ -3,6 +3,7 @@ import type { HeaderFields, TypeContext } from './entry/types/adapter';
 import { fixBalanceAdapter } from './entry/types/fixBalance';
 import { detectType } from './entry/types/registry';
 import { QUICK_ENTRY_SPECS, type QuickEntrySpec } from './quickEntrySpecs';
+import type { UnreadableEntry } from '@/lib/journal/unreadableEntry';
 import type { Posting } from '@/lib/transactions/posting';
 
 export type EditSurface =
@@ -54,13 +55,13 @@ const roundTrips = (
   }
 };
 
-// `unreadableText` is set when a line of the entry did not parse: the draft
+// `unreadable` is set when a line of the entry did not parse: the draft
 // has left it out, so a typed form would save the entry without it.
 export function pickEditSurface(
   draft: DraftState,
-  unreadableText?: string
+  unreadable?: UnreadableEntry
 ): EditSurface {
-  if (unreadableText !== undefined) return { kind: 'raw' };
+  if (unreadable !== undefined) return { kind: 'raw' };
   const detected = detectType(draft);
   if (!detected) return { kind: 'raw' };
   const spec = QUICK_ENTRY_SPECS.find((entry) => entry.kind === detected.id);

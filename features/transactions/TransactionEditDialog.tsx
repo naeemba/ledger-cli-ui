@@ -18,6 +18,7 @@ import { RawLens } from './entry/RawLens';
 import { draftReducer, initDraft, type DraftState } from './entry/draftReducer';
 import { saveDialogDraft } from './saveDialogDraft';
 import { useDiscardGuard } from './useDiscardGuard';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -26,6 +27,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  unreadableCopyMessage,
+  unreadableLineMessage,
+} from '@/lib/journal/unreadableEntry';
 import { useRouter } from 'next/navigation';
 
 // Every place the dialog reads differently for a copy, in one spot.
@@ -36,6 +41,8 @@ const WORDING: Record<
     typeTitle?: (label: string) => string;
     rawTitle: string;
     saveLabel: string;
+    // Said when a line of the entry did not parse, naming it.
+    unreadable: (line: string) => string;
   }
 > = {
   edit: {
@@ -45,6 +52,7 @@ const WORDING: Record<
     },
     rawTitle: '✏️ Edit transaction',
     saveLabel: 'Save changes',
+    unreadable: unreadableLineMessage,
   },
   duplicate: {
     discard: {
@@ -54,6 +62,7 @@ const WORDING: Record<
     typeTitle: (label) => `📋 Duplicate ${label.toLowerCase()}`,
     rawTitle: '📋 Duplicate transaction',
     saveLabel: 'Save copy',
+    unreadable: unreadableCopyMessage,
   },
 };
 
@@ -98,7 +107,7 @@ export default function TransactionEditDialog() {
       const draft = initDraft(ready.draft, ready.defaultCurrency);
       setLoaded(ready);
       // Even a copy stays out of the forms: they would show it without the line.
-      setSurface(pickEditSurface(draft, result.unreadableText));
+      setSurface(pickEditSurface(draft, ready.unreadable));
     });
     return () => {
       cancelled = true;
@@ -158,6 +167,13 @@ export default function TransactionEditDialog() {
             loaded={loaded}
             seed={surface.seed}
             seedDirty={surface.seedDirty ?? false}
+            notice={
+              loaded.unreadable && wording.unreadable(loaded.unreadable.line)
+            }
+            // The server refuses any edit of the entry, so show it, not an editor.
+            lockedText={
+              lastMode === 'edit' ? loaded.unreadable?.text : undefined
+            }
             onSave={onSave}
             onDone={guard.close}
             onDirtyChange={guard.setDirty}
@@ -175,6 +191,8 @@ function RawEditBody({
   loaded,
   seed,
   seedDirty,
+  notice,
+  lockedText,
   onSave,
   onDone,
   onDirtyChange,
@@ -184,6 +202,9 @@ function RawEditBody({
   loaded: LoadedTransaction;
   seed?: DraftState;
   seedDirty: boolean;
+  notice?: string;
+  // Shown read-only in place of the editor, with Save off.
+  lockedText?: string;
   onSave: (draft: DraftState) => Promise<{ ok: boolean; formError?: string }>;
   onDone: () => void;
   onDirtyChange: (dirty: boolean) => void;
@@ -213,19 +234,32 @@ function RawEditBody({
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
       </DialogHeader>
-      <RawLens
-        draft={draft}
-        dispatch={dispatch}
-        openedText={loaded.unreadableText}
-        onError={setRawError}
-        onEditedChange={setTextEdited}
-        accounts={loaded.accounts}
-        payees={loaded.payees}
-        commodities={loaded.currencies}
-      />
+      {lockedText === undefined ? (
+        <RawLens
+          draft={draft}
+          dispatch={dispatch}
+          onError={setRawError}
+          onEditedChange={setTextEdited}
+          accounts={loaded.accounts}
+          payees={loaded.payees}
+          commodities={loaded.currencies}
+        />
+      ) : (
+        <pre className="overflow-x-auto rounded-md border bg-muted p-3 font-mono text-sm">
+          {lockedText}
+        </pre>
+      )}
+      {notice && (
+        <Alert variant={lockedText === undefined ? 'default' : 'destructive'}>
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
+      )}
       {error && <p className="text-sm text-destructive">{error}</p>}
       <DialogFooter showCloseButton>
-        <Button onClick={save} disabled={pending || rawError !== null}>
+        <Button
+          onClick={save}
+          disabled={pending || rawError !== null || lockedText !== undefined}
+        >
           {pending ? 'Saving…' : saveLabel}
         </Button>
       </DialogFooter>

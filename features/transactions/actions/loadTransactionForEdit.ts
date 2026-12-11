@@ -2,7 +2,10 @@
 
 import { requireUser } from '@/lib/auth/require-user';
 import { journalService } from '@/lib/journal';
-import { unreadableTextOf } from '@/lib/journal/unreadableEntry';
+import {
+  unreadableEntryOf,
+  type UnreadableEntry,
+} from '@/lib/journal/unreadableEntry';
 import { getAvailableCurrencies, getCommodityAliasMap } from '@/lib/settings';
 import type { TransactionJSON } from '@/lib/transactions/model';
 import {
@@ -20,11 +23,11 @@ export type LoadTransactionForEditResult =
       defaultCurrency: string;
       currencies: string[];
       /**
-       * The entry's journal text, set only when a line of it does not parse.
-       * The parsed draft leaves that line out, so the dialog shows this text
-       * in Raw instead of a form that would save the entry without it.
+       * Set only when a line of the entry does not parse. The parsed draft
+       * leaves that line out, so the dialog keeps it out of the forms and
+       * names the line.
        */
-      unreadableText?: string;
+      unreadable?: UnreadableEntry;
     }
   | { ok: false };
 
@@ -61,6 +64,6 @@ export async function loadTransactionForEditAction(
     payees,
     defaultCurrency,
     currencies,
-    unreadableText: unreadableTextOf(transaction),
+    unreadable: unreadableEntryOf(transaction),
   };
 }
