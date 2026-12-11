@@ -11,9 +11,11 @@ import {
   entryHint,
   entryKind,
   isAmountDerived,
+  lineErrorKey,
   openingPostings,
   postingsText,
   removalText,
+  unplacedErrors,
   withAddedPosting,
   type PostingRow,
 } from './recurringPostings';
@@ -163,6 +165,7 @@ const RecurringView = ({ rows, baseCurrency, accounts, paidFrom }: Props) => {
               posting={p}
               accounts={accounts}
               accountPlaceholder={accountPlaceholder(kind, i)}
+              error={state?.fieldErrors?.[lineErrorKey(i)]}
               amountDerived={isAmountDerived(postings, i)}
               onChange={(patch) => updatePosting(i, patch)}
               onRemove={postings.length > 2 ? () => removePosting(i) : null}
@@ -188,12 +191,13 @@ const RecurringView = ({ rows, baseCurrency, accounts, paidFrom }: Props) => {
         {state?.formError && (
           <p className="text-destructive text-sm">{state.formError}</p>
         )}
-        {state?.fieldErrors &&
-          Object.entries(state.fieldErrors).map(([field, message]) => (
+        {unplacedErrors(state?.fieldErrors, postings.length).map(
+          ([field, message]) => (
             <p key={field} className="text-destructive text-sm">
               {field}: {message}
             </p>
-          ))}
+          )
+        )}
         {/* A stopped save never reaches the server, so the last save's
             note would otherwise sit beside the refusal. */}
         {state?.ok && !saveError && (

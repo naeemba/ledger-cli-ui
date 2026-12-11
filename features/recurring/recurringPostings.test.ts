@@ -6,8 +6,10 @@ import {
   compileRecurringPostings,
   entryHint,
   isAmountDerived,
+  lineErrorKey,
   openingPostings,
   removalText,
+  unplacedErrors,
   withAddedPosting,
 } from './recurringPostings';
 import {
@@ -148,8 +150,8 @@ describe('compileRecurringPostings', () => {
       ok: true,
       postings: [
         { account: 'Expenses:Rent', amount: '900', currency: 'USD' },
-        { account: 'Expenses:Parking', amount: '50', currency: 'USD' },
         { account: 'Assets:Bank', amount: '', currency: '' },
+        { account: 'Expenses:Parking', amount: '50', currency: 'USD' },
       ],
     });
   });
@@ -216,8 +218,8 @@ describe('compileRecurringPostings', () => {
       ]);
       expect(compiled.ok && compiled.postings).toEqual([
         { account: 'Expenses:Rent', amount: '900', currency: 'USD' },
-        { account, amount: '-200', currency: 'USD' },
         { account: 'Assets:Bank', amount: '', currency: '' },
+        { account, amount: '-200', currency: 'USD' },
       ]);
     }
   );
@@ -241,18 +243,17 @@ describe('compileRecurringPostings', () => {
     });
   });
 
-  it("refuses a part of a bill paid in another currency than the bill's", () => {
-    // The second line would take the rest of the KIRT and be paid the USD.
-    expect(
-      compileRecurringPostings([
-        row('Expenses:Rent', '900', 'KIRT'),
-        row('Assets:Bank'),
-        row('Assets:Cash', '200', 'USD'),
-      ])
-    ).toEqual({
-      ok: false,
-      error:
-        "Pay the part from Assets:Cash in the bill's currency, KIRT, or use Add transaction.",
+  it('leaves a part in another spelling of the currency to the server', () => {
+    // Only ledger knows `AUD` is `AU$`: settleSplitBill reads it there.
+    const compiled = compileRecurringPostings([
+      row('Expenses:Rent', '900', 'AU$'),
+      row('Assets:Bank'),
+      row('Assets:Cash', '200', 'AUD'),
+    ]);
+    expect(compiled.ok && compiled.postings[2]).toEqual({
+      account: 'Assets:Cash',
+      amount: '-200',
+      currency: 'AUD',
     });
   });
 
@@ -343,6 +344,21 @@ describe('compileRecurringPostings', () => {
         { account: 'Assets:Bank', amount: '-100', currency: 'USD' },
       ],
     });
+  });
+});
+
+describe('the server refusals the form places', () => {
+  it('shows a refused amount under its line and the rest below the form', () => {
+    const fieldErrors = {
+      [lineErrorKey(2)]: 'Part is larger than the bill (900).',
+      schedule: 'Pick a schedule.',
+    };
+    expect(fieldErrors['postings.2.amount']).toBeDefined();
+    expect(unplacedErrors(fieldErrors, 3)).toEqual([
+      ['schedule', 'Pick a schedule.'],
+    ]);
+    // A refusal of a line the form no longer has stays in sight.
+    expect(unplacedErrors(fieldErrors, 2)).toHaveLength(2);
   });
 });
 
@@ -626,9 +642,9 @@ describe('compiled entries in a journal with several commodities', () => {
 
     expect(register.trim().split('\n')).toEqual([
       'Expenses:Rent 900 KIRT',
+      'Assets:Bank -650 KIRT',
       'Assets:Wallet -200 KIRT',
       'Liabilities:Card -50 KIRT',
-      'Assets:Bank -650 KIRT',
     ]);
     // 10000 to open, less the lunch of 5 and the bill's 650.
     expect(bank.trim().split('\n')[0]).toBe('9345 KIRT');

@@ -83,6 +83,25 @@ export const entryHint = (rows: PostingRow[]): string => {
   return 'Leave one amount blank to auto-balance, just like a normal transaction.';
 };
 
+/**
+ * Where the server puts its refusal of line `index`'s amount, which the form
+ * shows under that line: the saved postings keep the lines' order.
+ */
+export const lineErrorKey = (index: number): string =>
+  `postings.${index}.amount`;
+
+/** The server's refusals that no line shows. */
+export const unplacedErrors = (
+  fieldErrors: Record<string, string> | undefined,
+  lineCount: number
+): [string, string][] =>
+  Object.entries(fieldErrors ?? {}).filter(
+    ([field]) =>
+      !Array.from({ length: lineCount }, (_, i) => lineErrorKey(i)).includes(
+        field
+      )
+  );
+
 /** A line with nothing typed on it yet. */
 export const blankPosting = (currency: string): PostingRow => ({
   id: crypto.randomUUID(),
@@ -174,7 +193,8 @@ const refuseAmountAlone = (line: Line): string | null =>
     : null;
 
 // A line added to a bill under Assets or Liabilities is a second account
-// that pays part of it: typed positive like every line, booked negated.
+// that pays part of it: typed positive like every line, booked negated. The
+// server has ledger check it against the bill (settleSplitBill).
 const isSecondPayer = (line: Line): boolean =>
   isMoneyRole(classifyAccount(line.account));
 
@@ -183,24 +203,12 @@ const isSecondPayer = (line: Line): boolean =>
  * adapters book such a line as typed and drop one that is half filled, so
  * each of these would otherwise save an entry that is not what was typed.
  */
-const refuseItem = (
-  kind: EntryKind,
-  billCurrency: string,
-  line: Line
-): string | null => {
+const refuseItem = (line: Line): string | null => {
   if (!line.account) return refuseAmountAlone(line);
   if (classifyAccount(line.account) === 'income')
     return `${line.account} is an income account: save it as a recurring entry of its own.`;
   if (!isPositiveAmount(line.amount))
     return `Enter an amount for ${line.account} as a number like 500, with no sign, or remove the line.`;
-  // The second line takes what is left in the bill's currency, so a part
-  // paid in another one would be booked as that currency put into it.
-  if (
-    kind === 'expense' &&
-    isSecondPayer(line) &&
-    line.currency !== billCurrency
-  )
-    return `Pay the part from ${line.account} in the bill's currency, ${billCurrency}, or use Add transaction.`;
   return null;
 };
 
@@ -244,7 +252,7 @@ export const compileRecurringPostings = (
   if (!otherSide?.account || kindOfAccount(otherSide.account) !== null)
     return { ok: false, error: REFUSALS[kind].account };
   for (const line of items) {
-    const error = refuseItem(kind, entry.currency, line);
+    const error = refuseItem(line);
     if (error) return { ok: false, error };
   }
 
@@ -275,15 +283,20 @@ export const compileRecurringPostings = (
           },
           context
         );
-  // The income adapter puts the account paid into first. The upcoming list
-  // and the table below the form name an entry by its first posting, so the
-  // entry line goes back where it was typed.
+  // Saved in the order the lines are typed. The upcoming list and the table
+  // below the form name an entry by its first posting, and the server names
+  // a refused part by its posting's place, which the form shows on that line.
   const isEntryLine = (posting: Posting) => posting.account === entry.account;
+  const isOtherSide = (posting: Posting) =>
+    posting.account === otherSide.account;
   return {
     ok: true,
     postings: toSavedPostings([
       ...postings.filter(isEntryLine),
-      ...postings.filter((posting) => !isEntryLine(posting)),
+      ...postings.filter(isOtherSide),
+      ...postings.filter(
+        (posting) => !isEntryLine(posting) && !isOtherSide(posting)
+      ),
     ]),
   };
 };

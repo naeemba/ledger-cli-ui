@@ -15,9 +15,12 @@ import type { PaidFrom } from '@/features/notebook/notebookLedger';
 import RecurringPostingLine from '@/features/recurring/RecurringPostingLine';
 import {
   accountPlaceholder,
+  lineErrorKey,
   openingPostings,
   postingsText,
   removalText,
+  unplacedErrors,
+  withAddedPosting,
   type PostingRow,
 } from '@/features/recurring/recurringPostings';
 import {
@@ -100,10 +103,14 @@ const BudgetsView = ({
     postings,
     { budget: true }
   );
-  const updatePosting = (i: number, patch: Partial<PostingRow>) => {
+  const changePostings = (change: (current: PostingRow[]) => PostingRow[]) => {
     clearSaveError();
-    setPostings((ps) => ps.map((p, j) => (j === i ? { ...p, ...patch } : p)));
+    setPostings(change);
   };
+  const updatePosting = (i: number, patch: Partial<PostingRow>) =>
+    changePostings((ps) =>
+      ps.map((p, j) => (j === i ? { ...p, ...patch } : p))
+    );
 
   const accountsWithBudgetLines = new Set(
     lines.map((line) => line.postings[0]?.account)
@@ -172,7 +179,8 @@ const BudgetsView = ({
 
       <div className="space-y-2">
         {/* The allowance is for spending; the second line is what pays,
-            and its amount is worked out. */}
+            and its amount is worked out. A line added after it is one more
+            thing paid for, or an account that pays part of it. */}
         {postings.map((p, i) => (
           <RecurringPostingLine
             key={p.id ?? i}
@@ -185,12 +193,30 @@ const BudgetsView = ({
               i === 0 ? 'e.g. Groceries' : accountPlaceholder('expense', i)
             }
             amountPlaceholder="500.00"
+            error={state?.fieldErrors?.[lineErrorKey(i)]}
             amountDerived={i === 1}
             onChange={(patch) => updatePosting(i, patch)}
+            onRemove={
+              postings.length > 2
+                ? () => changePostings((ps) => ps.filter((_, j) => j !== i))
+                : null
+            }
           />
         ))}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            changePostings((ps) => withAddedPosting(ps, baseCurrency))
+          }
+        >
+          Add posting
+        </Button>
         <p className="text-muted-foreground text-xs">
-          Type the allowance: the second account is what pays for it.
+          Type the allowance: the second account is what pays for it. A line
+          added after it is one more thing paid for, or an account that pays
+          part of it.
         </p>
       </div>
 
@@ -203,12 +229,13 @@ const BudgetsView = ({
       {state?.formError && (
         <p className="text-destructive text-sm">{state.formError}</p>
       )}
-      {state?.fieldErrors &&
-        Object.entries(state.fieldErrors).map(([field, message]) => (
+      {unplacedErrors(state?.fieldErrors, postings.length).map(
+        ([field, message]) => (
           <p key={field} className="text-destructive text-sm">
             {field}: {message}
           </p>
-        ))}
+        )
+      )}
       {state?.ok && !saveError && (
         <p className="text-sm text-green-600">Budget saved.</p>
       )}

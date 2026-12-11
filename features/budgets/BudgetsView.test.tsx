@@ -181,6 +181,20 @@ describe('BudgetsView', () => {
     expect(amountInput(0)).not.toContain('disabled=""');
   });
 
+  it('offers a line for a second account that pays part of the budget', () => {
+    const markup = html(
+      <BudgetsView
+        report={emptyReport}
+        lines={[]}
+        baseCurrency="USD"
+        paidFrom={NO_EXPENSE_YET}
+        accounts={[]}
+      />
+    );
+    expect(markup).toContain('Add posting');
+    expect(markup).toContain('an account that pays part of it');
+  });
+
   it('lists a budget line saved earlier with two paying lines, with its delete button', () => {
     const markup = html(
       <BudgetsView

@@ -262,6 +262,15 @@ query. Verified by attempting (and failing) the candidate replacements.
   is not a directive, `apply account Personal` prefixes it
   (`Personal:Expenses:Fun`), and one inside a `comment` block is not
   declared. Verified on 3.4.1-20251025 (card 853648c8).
+- An amount-less posting whose transaction already balances is not booked:
+  `register` prints no row for it, so a split bill whose parts cover it
+  leaves its paying line out rather than at 0. The rows ledger fills in for
+  one lose the posting's own `; tag:` note, so `%(tag(...))` reads empty on
+  them. `settleSplitBill` reads both. Verified on 3.4.1 (card 15a1ef9a).
+- `budget --limit 'commodity == "X"'` stops with "Cannot convert a sequence
+  to an amount" on a transaction with an amount-less posting in the
+  period; leave the limit off and read the commodity's rows. Verified on
+  3.4.1 (card 15a1ef9a).
 
 ---
 
