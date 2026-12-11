@@ -95,6 +95,15 @@ const Combobox = ({
       />
       <CommandList>
         <CommandEmpty>{emptyMessage}</CommandEmpty>
+        <CommandGroup>
+          {options.map((opt) => (
+            <CommandItem key={opt} value={opt} onSelect={commit}>
+              {opt}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+        {/* Last, and ranked last by freeTextFilter: any existing match is the
+            default highlight, so Enter never starts a new account beside it. */}
         {freeText && (
           <CommandGroup>
             <CommandItem
@@ -105,13 +114,6 @@ const Combobox = ({
             </CommandItem>
           </CommandGroup>
         )}
-        <CommandGroup>
-          {options.map((opt) => (
-            <CommandItem key={opt} value={opt} onSelect={commit}>
-              {opt}
-            </CommandItem>
-          ))}
-        </CommandGroup>
       </CommandList>
     </>
   );

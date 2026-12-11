@@ -5,10 +5,11 @@ export const FREE_TEXT_ITEM_VALUE = '\u0000free-text';
 
 /**
  * cmdk's own ranking, with the "Use …" row kept below every option the text
- * matches. Ranked as typed, the row's value is the text itself, an exact match
- * that cmdk highlights over the real `Assets:Bank:Blubank` "Blubank" also
- * matches, so Enter would start a new account. Above zero, it still shows, and
- * is the one Enter picks, when no option matches.
+ * matches, even partly. Ranked as typed, the row's value is the text itself,
+ * an exact match that cmdk highlights over the real `Assets:Bank:Blubank`
+ * "Blubank" also matches, so Enter would post to a new `Assets:Blubank`.
+ * Above zero, it still shows, and is the one Enter picks, when no option
+ * matches.
  */
 export const freeTextFilter = (
   value: string,

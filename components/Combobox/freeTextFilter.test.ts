@@ -8,6 +8,14 @@ describe('freeTextFilter', () => {
     expect(option).toBeGreaterThan(useRow);
   });
 
+  it('ranks even a scattered partial match above the "Use …" row', () => {
+    const partial = freeTextFilter('Expenses:Food:Groceries', 'efg');
+    expect(partial).toBeGreaterThan(0);
+    expect(partial).toBeGreaterThan(
+      freeTextFilter(FREE_TEXT_ITEM_VALUE, 'efg')
+    );
+  });
+
   it('still shows the "Use …" row when nothing matches', () => {
     expect(freeTextFilter(FREE_TEXT_ITEM_VALUE, 'Brokerage')).toBeGreaterThan(
       0

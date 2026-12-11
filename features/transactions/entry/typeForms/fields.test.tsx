@@ -176,7 +176,7 @@ describe('fields primitives', () => {
       freeTextOption(typed, options, combobox.freeTextValue!);
 
     it('ranks the existing account a leaf name matches above "Use …", so Enter picks it', () => {
-      expect(offered('Blubank')).toBe('Blubank');
+      expect(offered('Blubank')).toBe('Assets:Blubank');
       expect(freeTextFilter('Assets:Bank:Blubank', 'Blubank')).toBeGreaterThan(
         freeTextFilter(FREE_TEXT_ITEM_VALUE, 'Blubank')
       );
