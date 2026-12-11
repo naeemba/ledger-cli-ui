@@ -191,6 +191,26 @@ describe('notebook ledger queries', () => {
     expect(lastPaidFrom(history).account).toBe('Assets:Bank');
   });
 
+  it('defaults to an equity account the newest expense was paid from', () =>
+    withLedgerJournal(
+      [
+        '2026/11/01 rent',
+        '    Expenses:Rent   100 USD',
+        '    Assets:Bank',
+        '',
+        '2026/12/01 supplies',
+        '    Expenses:Office   20 EUR',
+        '    Equity:Samin',
+        '',
+      ].join('\n'),
+      async (run) => {
+        expect(lastPaidFrom(await run(expenseHistoryArgs(true)))).toEqual({
+          account: 'Equity:Samin',
+          commodity: 'EUR',
+        });
+      }
+    ));
+
   it('reads a quoted commodity without its quotes', () =>
     withLedgerJournal(
       '2026/12/01 bazaar\n    Expenses:Food   10 "KIRT2"\n    Assets:Cash\n',
