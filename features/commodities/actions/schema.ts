@@ -60,3 +60,7 @@ export const raiseDecimalsSchema = z.object({
   symbol: z.string().trim().min(1).max(255),
   decimalPlaces: decimalPlacesSchema,
 });
+
+export const setNomarketSchema = raiseDecimalsSchema
+  .omit({ decimalPlaces: true })
+  .extend({ nomarket: z.boolean() });

@@ -83,7 +83,8 @@ const applySplices = (source: string, splices: Splice[]): string => {
  * CRUD over `commodity` directive blocks in the user's `definitions.ledger`.
  * Blocks found in other journal files (legacy `price-db.ledger`, hand-made
  * includes) are listed read-only, except that {@link raiseDecimals} may
- * rewrite their `format` line in place. Every mutation is verified with ledger
+ * rewrite their `format` line and {@link setNomarket} add or remove their
+ * `nomarket` line, in place. Every mutation is verified with ledger
  * and rolled back if the resulting file set does not parse.
  */
 export class CommodityDefinitionService {
@@ -238,6 +239,61 @@ export class CommodityDefinitionService {
               startLine: index,
               endLine: index,
               text: withDecimalPlaces(line, decimalPlaces),
+            },
+          ],
+        };
+      },
+      file
+    );
+  }
+
+  /**
+   * Adds or removes the `nomarket` line of `symbol`'s block in `file`,
+   * wherever the block lives, and touches nothing else. An added line goes
+   * last in the block, indented like the block's other lines.
+   */
+  async setNomarket(
+    userId: string,
+    file: string,
+    symbol: string,
+    nomarket: boolean
+  ): Promise<CommodityWriteResult> {
+    if (!isListedFile(file)) {
+      return { ok: false, message: `${file} is not editable` };
+    }
+    return this.mutate(
+      userId,
+      (blocks, current) => {
+        const target = blocks.find((block) => block.symbol === symbol);
+        if (!target) return { error: `${symbol} is not defined in ${file}` };
+        const lines = current.split('\n');
+        const body = lines
+          .slice(target.startLine + 1, target.endLine + 1)
+          .map((line, offset) => ({
+            line,
+            index: target.startLine + 1 + offset,
+          }));
+        if (!nomarket) {
+          return {
+            splices: body
+              .filter(({ line }) => /^\s+nomarket\s*$/.test(line))
+              .map(({ index }) => ({
+                startLine: index,
+                endLine: index,
+                text: null,
+              })),
+          };
+        }
+        if (target.nomarket) return { splices: [] };
+        const indent =
+          /^\s+/.exec(body.find(({ line }) => line.trim())?.line ?? '')?.[0] ??
+          '\t';
+        return {
+          splices: [
+            {
+              startLine: target.endLine,
+              endLine: target.endLine,
+              text: `${lines[target.endLine]}\n${indent}nomarket`,
             },
           ],
         };
