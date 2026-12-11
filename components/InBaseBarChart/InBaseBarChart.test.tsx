@@ -6,11 +6,15 @@ vi.mock('@/components/Chart', () => ({
   default: ({
     data,
     series,
+    height,
+    horizontalBars,
   }: {
     data: Record<string, string | number>[];
     series: { key: string }[];
+    height?: number;
+    horizontalBars?: boolean;
   }) => (
-    <ul>
+    <ul data-height={height} data-horizontal={horizontalBars}>
       {data.flatMap((point) =>
         series.map(({ key }) => (
           <li key={`${point.label}-${key}`}>
@@ -73,5 +77,24 @@ describe('InBaseBarChart', () => {
     );
     expect(out).toContain('<li>Jan.income=1234.56</li>');
     expect(out).toContain('<li>Jan.expenses=10</li>');
+  });
+
+  it('lays out one bar per row, sized by its rows, when asked', () => {
+    const bars = [
+      { label: 'Expenses:Rent', values: { amount: 10 }, inBaseCurrency: true },
+    ];
+    const series = [{ key: 'amount', label: 'Spend (USD)' }];
+    const horizontal = renderToStaticMarkup(
+      <InBaseBarChart
+        bars={bars}
+        series={series}
+        notChartedNote="Some are not charted."
+        horizontalBars
+      />
+    );
+    expect(horizontal).toContain('<ul data-horizontal="true">');
+    expect(html(bars)).toContain(
+      '<ul data-height="320" data-horizontal="false">'
+    );
   });
 });
