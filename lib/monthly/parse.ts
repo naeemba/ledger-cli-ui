@@ -1,4 +1,4 @@
-import { inBaseField } from '@/lib/balance/parse';
+import { displayedQuantity, inBaseField } from '@/lib/balance/parse';
 import { quotedCommodity } from '@/lib/ledger/valuation';
 import { monthsBackStart, toISODate } from '@/utils/date';
 import { totalLines } from '@/utils/totalLines';
@@ -50,11 +50,11 @@ const MONTHS_BACK = 36;
  *   rows it adds for months with no posting at all are dropped by the parser.
  * - Each chunk is `<month>|<account>|<in base>|<quantity>|<amount>`. The
  *   quantity comes from ledger, not a regex over the rendered amount, so a
- *   base written `1.234,56` reads right; it is empty for a multi-line amount,
- *   where `quantity()` has no single answer. The amount is scrubbed, as `%t`
- *   is, so a lot price never shows; `scrub` of a zero prints nothing, so a
- *   zero prints `0`. It goes last because an amount in several commodities
- *   spans several lines.
+ *   base written `1.234,56` reads right, and is rounded as the amount is
+ *   shown; it is empty for a multi-line amount, where `quantity()` has no
+ *   single answer. The amount is scrubbed, as `%t` is, so a lot price never
+ *   shows; `scrub` of a zero prints nothing, so a zero prints `0`. It goes
+ *   last because an amount in several commodities spans several lines.
  * - The window is `-b <first day of the month MONTHS_BACK - 1 back>`, NOT
  *   `-p 'last N months'`, which ends before the current month. `-e` is
  *   exclusive: the first of next month keeps this month whole and drops
@@ -86,7 +86,7 @@ const cashFlowArgs = (
     '--date-format',
     '%Y-%m-%d',
     '--format',
-    `NNN%D|%A|${inBaseField(currency, 'display_amount')}|%(to_string(display_amount) =~ /\\n/ ? "" : quantity(scrub(${amount})))|%(display_amount ? scrub(${amount}) : 0)\n`,
+    `NNN%D|%A|${inBaseField(currency, 'display_amount')}|%(to_string(display_amount) =~ /\\n/ ? "" : ${displayedQuantity(amount)})|%(display_amount ? scrub(${amount}) : 0)\n`,
   ];
 };
 

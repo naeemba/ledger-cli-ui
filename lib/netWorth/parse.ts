@@ -1,4 +1,4 @@
-import { inBaseField } from '@/lib/balance/parse';
+import { displayedQuantity, inBaseField } from '@/lib/balance/parse';
 import { toISODate } from '@/utils/date';
 
 /**
@@ -28,8 +28,8 @@ const monthOf = (day: Date): string =>
  * No `-b`: `%T` must accumulate from journal start (LEDGER-AUDIT #13).
  * Each chunk is `<month>|<in base>|<quantity>|%T`. The quantity comes from
  * ledger, not a regex over the rendered total, so a base written `1.234,56`
- * reads right; it is empty for a multi-line close, where `quantity()` has no
- * single answer. The total goes last because one holding a commodity ledger
+ * reads right, and is rounded as the total is shown; it is empty for a
+ * multi-line close, where `quantity()` has no single answer. The total goes last because one holding a commodity ledger
  * had no price for spans several lines.
  */
 export const netWorthRegisterArguments = (
@@ -48,7 +48,7 @@ export const netWorthRegisterArguments = (
   '--sort',
   'date',
   '--format',
-  `NNN%(format_date(date, "%Y/%m/01"))|${inBaseField(currency, 'display_total')}|%(to_string(display_total) =~ /\\n/ ? "" : quantity(scrub(display_total)))|%T\n`,
+  `NNN%(format_date(date, "%Y/%m/01"))|${inBaseField(currency, 'display_total')}|%(to_string(display_total) =~ /\\n/ ? "" : ${displayedQuantity('display_total')})|%T\n`,
 ];
 
 /**
