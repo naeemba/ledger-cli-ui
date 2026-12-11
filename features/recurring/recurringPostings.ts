@@ -24,7 +24,8 @@ type SavedPosting = Pick<Posting, 'account' | 'amount' | 'currency'>;
 
 /**
  * `lines` holds the form line each saved posting came from: a blank added
- * line saves nothing, and a bill's paying line can be left to ledger.
+ * line saves nothing, and a salary whose deductions cover it saves no
+ * receiving line.
  */
 type CompiledRecurring =
   | { ok: true; postings: SavedPosting[]; lines: number[] }
