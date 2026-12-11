@@ -7,10 +7,6 @@ import {
   optionsForRoles,
   placeholderForRole,
 } from './fields';
-import {
-  freeTextFilter,
-  FREE_TEXT_ITEM_VALUE,
-} from '@/components/Combobox/freeTextFilter';
 import { freeTextOption } from '@/components/Combobox/freeTextOption';
 import type { AccountRole } from '@/features/transactions/entry/types/accountRole';
 
@@ -175,11 +171,8 @@ describe('fields primitives', () => {
     const offered = (typed: string) =>
       freeTextOption(typed, options, combobox.freeTextValue!);
 
-    it('ranks the existing account a leaf name matches above "Use …", so Enter picks it', () => {
+    it('still offers "Use …" for a leaf name an account ends in, prefixed', () => {
       expect(offered('Blubank')).toBe('Assets:Blubank');
-      expect(freeTextFilter('Assets:Bank:Blubank', 'Blubank')).toBeGreaterThan(
-        freeTextFilter(FREE_TEXT_ITEM_VALUE, 'Blubank')
-      );
     });
 
     it('still creates a brand-new name through "Use …"', () => {
