@@ -55,6 +55,9 @@ const todayISO = (): string => {
 
 const initialState: TransactionActionState = { ok: false };
 
+/** The field errors FormLens renders inline, beside their fields. */
+const FORM_LENS_FIELDS = new Set(['date', 'payee', 'note', 'postings']);
+
 /** What "Save & add another" carries into the next entry. */
 type CarriedOver = { date: string; type: string | null };
 
@@ -167,8 +170,19 @@ const TransactionEntry = ({
   const fieldErrors = state?.fieldErrors;
   // The Raw and Types lenses render no field errors, so a refusal keyed only
   // by field (a bare amount's "Currency is required") would show nothing.
+  // The Form lens shows some inline; the alert leaves those out.
+  const notShownInline = Object.fromEntries(
+    Object.entries(fieldErrors ?? {}).filter(
+      ([key]) => active !== 'form' || !FORM_LENS_FIELDS.has(key)
+    )
+  );
+  const allShownInline =
+    Object.keys(fieldErrors ?? {}).length > 0 &&
+    Object.keys(notShownInline).length === 0;
   const saveError =
-    state === initialState || state.ok ? null : saveErrorMessage(state);
+    state === initialState || state.ok || (allShownInline && !state.formError)
+      ? null
+      : saveErrorMessage({ ...state, fieldErrors: notShownInline });
 
   return (
     <Card>

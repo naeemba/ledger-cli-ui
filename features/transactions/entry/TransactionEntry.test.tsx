@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi } from 'vitest';
 import type { TransactionActionState } from '../actions';
 import TransactionEntry from './TransactionEntry';
+import type { TabId } from '@/lib/transactions/entryTabs';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
@@ -196,13 +197,16 @@ describe('TransactionEntry', () => {
         { account: 'Assets:Cash', amount: '', currency: '' },
       ],
     };
-    const refuse = (state: TransactionActionState) => {
+    const refuse = (
+      state: TransactionActionState,
+      tabOrder: TabId[] = ['raw', 'form', 'types']
+    ) => {
       settled.state = state;
       try {
         return html(
           <TransactionEntry
             {...common}
-            tabOrder={['raw', 'form', 'types']}
+            tabOrder={tabOrder}
             initialDraft={rawEntry}
           />
         );
@@ -223,6 +227,33 @@ describe('TransactionEntry', () => {
       expect(refuse({ ok: false, formError: 'Journal is locked' })).toContain(
         'Journal is locked'
       );
+    });
+
+    it('leaves a field the Form tab shows inline out of the alert', () => {
+      const out = refuse(
+        {
+          ok: false,
+          fieldErrors: { payee: 'Payee contains forbidden characters' },
+        },
+        ['form', 'raw', 'types']
+      );
+      expect(out.split('Payee contains forbidden characters')).toHaveLength(2);
+      expect(out).not.toContain('role="alert"');
+    });
+
+    it('alerts on the Form tab for a field it does not show inline', () => {
+      const out = refuse(
+        {
+          ok: false,
+          fieldErrors: {
+            'payee': 'Payee contains forbidden characters',
+            'postings.0.currency': 'Currency is required',
+          },
+        },
+        ['form', 'raw', 'types']
+      );
+      expect(out).toContain('Currency is required');
+      expect(out.split('Payee contains forbidden characters')).toHaveLength(2);
     });
 
     it('shows nothing before the first save', () => {
