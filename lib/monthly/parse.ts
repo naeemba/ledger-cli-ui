@@ -6,10 +6,14 @@ import { totalLines } from '@/utils/totalLines';
 /**
  * One Cash Flow figure as ledger printed it: one line per commodity it had no
  * price for, `inBaseCurrency` false then. No lines when the month had no
- * posting on that side.
+ * posting on that side. `value` is its quantity, as ledger gives it, when the
+ * figure is wholly in the base currency (0 for no posting), and null
+ * otherwise, since a figure holding a commodity with no price is no one
+ * number.
  */
 export type CashFlowFigure = {
   lines: string[];
+  value: number | null;
   inBaseCurrency: boolean;
 };
 
@@ -22,7 +26,11 @@ export type CashFlowRow = {
   net: CashFlowFigure;
 };
 
-const NO_FIGURE: CashFlowFigure = { lines: [], inBaseCurrency: true };
+const NO_FIGURE: CashFlowFigure = {
+  lines: [],
+  value: 0,
+  inBaseCurrency: true,
+};
 
 const MONTHS_BACK = 36;
 
@@ -40,6 +48,13 @@ const MONTHS_BACK = 36;
  * - `--empty` keeps a month that totals zero, which `--collapse` drops: a
  *   month whose income equals its expenses shows a net of 0. The `<None>`
  *   rows it adds for months with no posting at all are dropped by the parser.
+ * - Each chunk is `<month>|<account>|<in base>|<quantity>|<amount>`. The
+ *   quantity comes from ledger, not a regex over the rendered amount, so a
+ *   base written `1.234,56` reads right; it is empty for a multi-line amount,
+ *   where `quantity()` has no single answer. The amount is scrubbed, as `%t`
+ *   is, so a lot price never shows; `scrub` of a zero prints nothing, so a
+ *   zero prints `0`. It goes last because an amount in several commodities
+ *   spans several lines.
  * - The window is `-b <first day of the month MONTHS_BACK - 1 back>`, NOT
  *   `-p 'last N months'`, which ends before the current month. `-e` is
  *   exclusive: the first of next month keeps this month whole and drops
@@ -55,7 +70,7 @@ const cashFlowArgs = (
   const nextMonth = toISODate(
     new Date(now.getFullYear(), now.getMonth() + 1, 1)
   );
-  const amount = negate ? '%(-display_amount)' : '%t';
+  const amount = negate ? '-display_amount' : 'display_amount';
   return [
     'reg',
     ...queries,
@@ -71,23 +86,24 @@ const cashFlowArgs = (
     '--date-format',
     '%Y-%m-%d',
     '--format',
-    `NNN%D|%A|${inBaseField(currency, 'display_amount')}|${amount}\n`,
+    `NNN%D|%A|${inBaseField(currency, 'display_amount')}|%(to_string(display_amount) =~ /\\n/ ? "" : quantity(scrub(${amount})))|%(display_amount ? scrub(${amount}) : 0)\n`,
   ];
 };
 
 /**
  * Parse `cashFlowArgs` output into each month's figure, every line of an
- * amount in several commodities kept. The amount goes last in each chunk
- * because such an amount spans several lines.
+ * amount in several commodities kept.
  */
 const parseCashFlowFigures = (stdout: string): Map<string, CashFlowFigure> => {
   const figures = new Map<string, CashFlowFigure>();
   for (const chunk of stdout.split('NNN')) {
-    const [month, account, inBase, amount] = chunk.split('|');
+    const [month, account, inBase, quantity, amount] = chunk.split('|');
     if (amount === undefined || account === '<None>') continue;
+    const inBaseCurrency = inBase === 'true';
     figures.set(month.trim(), {
       lines: totalLines(amount),
-      inBaseCurrency: inBase === 'true',
+      value: inBaseCurrency ? Number(quantity) : null,
+      inBaseCurrency,
     });
   }
   return figures;

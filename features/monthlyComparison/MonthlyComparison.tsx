@@ -1,22 +1,17 @@
 import CashFlowAmount from './CashFlowAmount';
 import { getCashFlow } from './MonthlyComparison.utils';
-import Chart from '@/components/Chart';
 import ExportButton from '@/components/ExportButton';
 import Help from '@/components/Help';
+import InBaseBarChart from '@/components/InBaseBarChart';
 import PageContainer from '@/components/PageContainer';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { TableScroll } from '@/components/ui/table';
 import { getBaseCurrency } from '@/lib/settings';
-import { parseAmountParts } from '@/utils/amountParts';
 import formatDate, { Format } from '@/utils/formatDate';
 
 const MonthlyComparison = async () => {
   const currency = await getBaseCurrency();
   const rows = await getCashFlow(currency);
-  // Only months ledger converted wholly can be drawn against one axis.
-  const charted = rows.filter(
-    (r) => r.income.inBaseCurrency && r.expenses.inBaseCurrency
-  );
 
   return (
     <PageContainer>
@@ -63,22 +58,25 @@ const MonthlyComparison = async () => {
                   </td>
                 </tr>
               ) : (
-                [...rows].reverse().map((r) => (
-                  <tr key={r.month}>
+                [...rows].reverse().map((row) => (
+                  <tr key={row.month}>
                     <td className="whitespace-nowrap">
-                      {formatDate(r.month, Format.MONTH_YEAR)}
-                    </td>
-                    <td className="text-right whitespace-nowrap">
-                      <CashFlowAmount figure={r.income} tone="text-positive" />
+                      {formatDate(row.month, Format.MONTH_YEAR)}
                     </td>
                     <td className="text-right whitespace-nowrap">
                       <CashFlowAmount
-                        figure={r.expenses}
+                        figure={row.income}
+                        tone="text-positive"
+                      />
+                    </td>
+                    <td className="text-right whitespace-nowrap">
+                      <CashFlowAmount
+                        figure={row.expenses}
                         tone="text-negative"
                       />
                     </td>
                     <td className="text-right whitespace-nowrap">
-                      <CashFlowAmount figure={r.net} />
+                      <CashFlowAmount figure={row.net} />
                     </td>
                   </tr>
                 ))
@@ -88,39 +86,19 @@ const MonthlyComparison = async () => {
         </TableScroll>
       </Card>
 
-      {charted.length < rows.length && (
-        <p className="text-xs text-muted-foreground">
-          Months with amounts that have no price in {currency} are not charted.
-        </p>
-      )}
-      {charted.length > 0 && (
-        <Card>
-          <CardContent>
-            <Chart
-              type="bar"
-              data={charted.map((r) => ({
-                month: formatDate(r.month, Format.SHORT_MONTH_YEAR),
-                income: parseAmountParts(r.income.lines[0] ?? '').signed,
-                expenses: parseAmountParts(r.expenses.lines[0] ?? '').signed,
-              }))}
-              xKey="month"
-              series={[
-                {
-                  key: 'income',
-                  label: 'Income',
-                  color: 'var(--positive)',
-                },
-                {
-                  key: 'expenses',
-                  label: 'Expenses',
-                  color: 'var(--negative)',
-                },
-              ]}
-              height={320}
-            />
-          </CardContent>
-        </Card>
-      )}
+      <InBaseBarChart
+        bars={rows.map((row) => ({
+          label: formatDate(row.month, Format.SHORT_MONTH_YEAR),
+          values: { income: row.income.value, expenses: row.expenses.value },
+          inBaseCurrency:
+            row.income.inBaseCurrency && row.expenses.inBaseCurrency,
+        }))}
+        series={[
+          { key: 'income', label: 'Income', color: 'var(--positive)' },
+          { key: 'expenses', label: 'Expenses', color: 'var(--negative)' },
+        ]}
+        notChartedNote={`Months with amounts that have no price in ${currency} are not charted.`}
+      />
     </PageContainer>
   );
 };

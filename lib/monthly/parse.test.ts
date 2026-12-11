@@ -60,9 +60,9 @@ describe('loadCashFlow window', () => {
     // Income shown positive; EUR 10 at 1.10 converted and summed by ledger.
     expect(rows[2]).toEqual({
       month: '2026-12-01',
-      income: { lines: ['USD 1000.00'], inBaseCurrency: true },
-      expenses: { lines: ['USD 37.98'], inBaseCurrency: true },
-      net: { lines: ['USD 962.02'], inBaseCurrency: true },
+      income: { lines: ['USD 1000.00'], value: 1000, inBaseCurrency: true },
+      expenses: { lines: ['USD 37.98'], value: 37.98, inBaseCurrency: true },
+      net: { lines: ['USD 962.02'], value: 962.02, inBaseCurrency: true },
     });
   });
 });
@@ -122,28 +122,36 @@ describe('loadCashFlow with an unpriced commodity', () => {
       // AAA has no price: each figure that holds it keeps it on its own line,
       // and the converted KIRT beside it is not read as the whole figure.
       '2026-01-01': {
-        income: { lines: ['5000 KIRT'], inBaseCurrency: true },
-        expenses: { lines: ['3 AAA', '1200 KIRT'], inBaseCurrency: false },
-        net: { lines: ['-3 AAA', '3800 KIRT'], inBaseCurrency: false },
+        income: { lines: ['5000 KIRT'], value: 5000, inBaseCurrency: true },
+        expenses: {
+          lines: ['3 AAA', '1200 KIRT'],
+          value: null,
+          inBaseCurrency: false,
+        },
+        net: {
+          lines: ['-3 AAA', '3800 KIRT'],
+          value: null,
+          inBaseCurrency: false,
+        },
       },
       // AUD priced through its alias AU$, USD at the month's last rate, and
       // no price move on earlier months' amounts added in.
       '2026-02-01': {
-        income: { lines: ['12000 KIRT'], inBaseCurrency: true },
-        expenses: { lines: ['840 KIRT'], inBaseCurrency: true },
-        net: { lines: ['11160 KIRT'], inBaseCurrency: true },
+        income: { lines: ['12000 KIRT'], value: 12000, inBaseCurrency: true },
+        expenses: { lines: ['840 KIRT'], value: 840, inBaseCurrency: true },
+        net: { lines: ['11160 KIRT'], value: 11160, inBaseCurrency: true },
       },
       // Income equals expenses: the month stays, its net 0.
       '2026-03-01': {
-        income: { lines: ['150 KIRT'], inBaseCurrency: true },
-        expenses: { lines: ['150 KIRT'], inBaseCurrency: true },
-        net: { lines: ['0'], inBaseCurrency: true },
+        income: { lines: ['150 KIRT'], value: 150, inBaseCurrency: true },
+        expenses: { lines: ['150 KIRT'], value: 150, inBaseCurrency: true },
+        net: { lines: ['0'], value: 0, inBaseCurrency: true },
       },
       // No income that month, and April, with no posting, is no row.
       '2026-05-01': {
-        income: { lines: [], inBaseCurrency: true },
-        expenses: { lines: ['50 KIRT'], inBaseCurrency: true },
-        net: { lines: ['-50 KIRT'], inBaseCurrency: true },
+        income: { lines: [], value: 0, inBaseCurrency: true },
+        expenses: { lines: ['50 KIRT'], value: 50, inBaseCurrency: true },
+        net: { lines: ['-50 KIRT'], value: -50, inBaseCurrency: true },
       },
     });
   });
@@ -154,7 +162,47 @@ describe('loadCashFlow with an unpriced commodity', () => {
       'month,income,expenses,net,currency\n' +
         '2026-01,5000 KIRT,3 AAA,-3 AAA,\n' +
         '2026-01,,1200 KIRT,3800 KIRT,\n' +
-        '2026-02,12000 KIRT,840 KIRT,11160 KIRT,KIRT\n'
+        '2026-02,12000,840,11160,KIRT\n'
     );
+  });
+});
+
+// A base written `1.000,00 EUR`, and a lot price on a commodity with no
+// market price: ACME has only its `{50,00 EUR}` annotation.
+const COMMA_JOURNAL = `commodity EUR
+    format 1.000,00 EUR
+commodity ACME
+
+2026/01/05 Salary
+    Assets:Bank      1.234,56 EUR
+    Income:Salary
+
+2026/01/10 Lunch
+    Expenses:Food    10,00 EUR
+    Assets:Bank
+
+2026/02/10 Gift
+    Expenses:Gifts   3 ACME {50,00 EUR}
+    Assets:Bank
+`;
+
+describe('loadCashFlow with a comma-decimal base and a lot price', () => {
+  it('takes each number from ledger, and no figure shows the lot price', async () => {
+    expect(byMonth(await cashFlow(COMMA_JOURNAL, 'EUR'))).toEqual({
+      '2026-01-01': {
+        income: {
+          lines: ['1.234,56 EUR'],
+          value: 1234.56,
+          inBaseCurrency: true,
+        },
+        expenses: { lines: ['10,00 EUR'], value: 10, inBaseCurrency: true },
+        net: { lines: ['1.224,56 EUR'], value: 1224.56, inBaseCurrency: true },
+      },
+      '2026-02-01': {
+        income: { lines: [], value: 0, inBaseCurrency: true },
+        expenses: { lines: ['3 ACME'], value: null, inBaseCurrency: false },
+        net: { lines: ['-3 ACME'], value: null, inBaseCurrency: false },
+      },
+    });
   });
 });

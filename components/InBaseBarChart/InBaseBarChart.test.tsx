@@ -16,7 +16,7 @@ const html = (bars: InBaseBar[]) =>
   renderToStaticMarkup(
     <InBaseBarChart
       bars={bars}
-      seriesLabel="Spend (USD)"
+      series={[{ key: 'amount', label: 'Spend (USD)' }]}
       notChartedNote="Some are not charted."
     />
   );
@@ -24,8 +24,12 @@ const html = (bars: InBaseBar[]) =>
 describe('InBaseBarChart', () => {
   it('leaves out a bar ledger had no price for, and says so', () => {
     const out = html([
-      { label: 'Expenses:Rent', amount: 'USD 10', inBaseCurrency: true },
-      { label: 'Expenses:Food', amount: '5 Kirt', inBaseCurrency: false },
+      { label: 'Expenses:Rent', values: { amount: 10 }, inBaseCurrency: true },
+      {
+        label: 'Expenses:Food',
+        values: { amount: null },
+        inBaseCurrency: false,
+      },
     ]);
     expect(out).toContain('<li>Expenses:Rent=10</li>');
     expect(out).not.toContain('Expenses:Food');
@@ -34,7 +38,7 @@ describe('InBaseBarChart', () => {
 
   it('charts every base-currency bar and adds no note', () => {
     const out = html([
-      { label: 'Expenses:Rent', amount: '-10 USD', inBaseCurrency: true },
+      { label: 'Expenses:Rent', values: { amount: -10 }, inBaseCurrency: true },
     ]);
     expect(out).toContain('<li>Expenses:Rent=-10</li>');
     expect(out).not.toContain('not charted');

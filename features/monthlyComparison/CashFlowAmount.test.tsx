@@ -9,7 +9,11 @@ describe('CashFlowAmount', () => {
   it('shows every commodity of a figure ledger could not convert, with its unit and a note', () => {
     const out = render(
       <CashFlowAmount
-        figure={{ lines: ['3 AAA', '1200 KIRT'], inBaseCurrency: false }}
+        figure={{
+          lines: ['3 AAA', '1200 KIRT'],
+          value: null,
+          inBaseCurrency: false,
+        }}
         tone="text-negative"
       />
     );
@@ -19,7 +23,7 @@ describe('CashFlowAmount', () => {
   });
 
   it('drops the unit of a converted figure, unless asked for it', () => {
-    const figure = { lines: ['1200 KIRT'], inBaseCurrency: true };
+    const figure = { lines: ['1200 KIRT'], value: 1200, inBaseCurrency: true };
     const out = render(<CashFlowAmount figure={figure} tone="text-positive" />);
     expect(out).toContain('1,200');
     expect(out).not.toContain('KIRT');
@@ -32,7 +36,7 @@ describe('CashFlowAmount', () => {
     expect(
       render(
         <CashFlowAmount
-          figure={{ lines: [], inBaseCurrency: true }}
+          figure={{ lines: [], value: 0, inBaseCurrency: true }}
           tone="text-positive"
         />
       )
