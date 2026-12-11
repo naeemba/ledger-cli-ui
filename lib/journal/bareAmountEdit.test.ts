@@ -23,6 +23,12 @@ const LUNCH = `2026-01-02 Lunch
     Assets:Bank
 `;
 
+// The aliased spelling, which ledger folds into KIRT.
+const KIRT_LUNCH = `2026-01-03 Kirt lunch
+    Expenses:Food    5 Kirt
+    Assets:Bank
+`;
+
 // Prices kept apart from the journal, declaring the aliased default.
 const PRICE_DB = `commodity USD
 commodity KIRT
@@ -46,7 +52,7 @@ describe('editing a commodity-less amount', () => {
     // not KIRT and not USD.
     for (const text of [LUNCH, `${saved}\n`]) {
       await withLedgerJournal(
-        `include price-db.ledger\n\n${text}\n2026-01-03 Kirt lunch\n    Expenses:Food    5 Kirt\n    Assets:Bank\n`,
+        `include price-db.ledger\n\n${text}\n${KIRT_LUNCH}`,
         async (run) => {
           expect(await run(COMMODITY_AND_QUANTITY)).toBe('|10\nKIRT|5\n');
         },
