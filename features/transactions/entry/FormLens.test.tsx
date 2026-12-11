@@ -72,6 +72,23 @@ describe('addedPostingCurrency', () => {
     ).toBe('EUR');
   });
 
+  it('follows an exchange\'s cost commodity, as its "+ item" does', () => {
+    expect(
+      addedPostingCurrency(
+        [
+          {
+            account: 'Assets:Cash',
+            amount: '100',
+            currency: 'EUR',
+            cost: { amount: '110', currency: 'USD' },
+          },
+          { account: 'Assets:Bank', amount: '-110', currency: 'USD' },
+        ],
+        'KIRT'
+      )
+    ).toBe('USD');
+  });
+
   it('falls back to the entry currency when the draft has none', () => {
     expect(
       addedPostingCurrency([{ account: '', amount: '', currency: '' }], 'KIRT')
