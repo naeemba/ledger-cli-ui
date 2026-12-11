@@ -20,6 +20,13 @@ export const MONEY_ROLES: AccountRole[] = ['asset', 'liability'];
 export const isMoneyRole = (role: AccountRole): boolean =>
   MONEY_ROLES.includes(role);
 
+// What money can be paid from or moved between: the money accounts, plus
+// equity, where an owner's or partner's own money is kept.
+export const FUNDING_ROLES: AccountRole[] = [...MONEY_ROLES, 'equity'];
+
+export const isFundingRole = (role: AccountRole): boolean =>
+  FUNDING_ROLES.includes(role);
+
 export const classifyAccount = (account: string): AccountRole => {
   const root = account.split(':')[0]?.trim() ?? '';
   return ROOT_TO_ROLE[root] ?? 'unknown';
