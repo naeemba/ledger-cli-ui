@@ -30,8 +30,9 @@ import { withPriceLock } from './lock';
 import type { ManualPriceRepository } from './manualRepository';
 import { buildPricedAt, type ManualPriceDraft } from './manualSchema';
 import type { CommodityMappingRepository } from './mappingRepository';
-import { probeName, readPriceHistory } from './priceHistory';
+import { readPriceHistory } from './priceHistory';
 import { commodityIdentity, pricingSymbol } from './pricingSymbol';
+import { probeName } from './probeName';
 import {
   fetchPricesUsd,
   PIVOT_SYMBOL,

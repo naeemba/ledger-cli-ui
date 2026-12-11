@@ -9,6 +9,7 @@ import {
   type PricePoint,
 } from './knownPrices';
 import { pricingSymbol } from './pricingSymbol';
+import { probeName } from './probeName';
 import type { CommodityPrice } from '@/db/schema';
 import type { JournalRepository } from '@/lib/journal/repository';
 import { runLedgerForUser } from '@/utils/runLedgerForUser';
@@ -17,23 +18,6 @@ import { runLedgerForUser } from '@/utils/runLedgerForUser';
 // pivot-priced fiat's history by valuing `1 <fiat>` at each pivot date.
 const FIAT_HISTORY_FORMAT =
   "%(format_date(date,'%Y-%m-%d'))|%(account)|%(quantity(scrub(display_amount)))|%(commodity(scrub(display_amount)))\n";
-
-// `ledger commodities` surrounds any name that is not a bare alphanumeric run
-// with double quotes (e.g. it prints `"1INCH"` for the digit-bearing 1inch
-// ticker — such names are only legal quoted in a journal anyway). Recover the
-// bare commodity name by stripping one surrounding quote pair, then reject
-// anything that still carries a quote or newline, which would let a crafted
-// holding break out of a throwaway probe journal. Returns `null` for an unsafe
-// name so callers skip it rather than emit an unparseable journal.
-export const probeName = (symbol: string): string | null => {
-  const stripped =
-    symbol.length >= 2 &&
-    ((symbol.startsWith('"') && symbol.endsWith('"')) ||
-      (symbol.startsWith("'") && symbol.endsWith("'")))
-      ? symbol.slice(1, -1)
-      : symbol;
-  return /["\n\r]/.test(stripped) ? null : stripped;
-};
 
 /**
  * `ledger prices` reads a bare argument as a regex over the priced commodity,
