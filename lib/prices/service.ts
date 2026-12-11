@@ -608,7 +608,9 @@ export class PriceService {
       held,
       PRICE_HISTORY_CONCURRENCY,
       async (symbol): Promise<KnownPrice> => {
-        const symbolNormalized = normalizeCommoditySymbol(symbol);
+        // Manual and fetched rows are keyed by the provider's symbol, which may
+        // be the journal's alias: a held `AU$` is priced as AUD.
+        const symbolNormalized = pricingSymbol(symbol, aliasMap);
 
         if (symbolNormalized && symbolNormalized === base) {
           return {
@@ -655,7 +657,7 @@ export class PriceService {
           stale: ageDays > STALE_THRESHOLD_DAYS,
           source: deriveSource({
             symbolNormalized,
-            quoteNormalized,
+            quoteNormalized: pricingSymbol(latest.quote, aliasMap),
             date: latest.date,
             base,
             manualKeys,

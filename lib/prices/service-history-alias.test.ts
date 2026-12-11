@@ -127,6 +127,31 @@ describe('price history of a commodity held under an aliased name', () => {
     expect(await knownRow('AU$')).toMatchObject({
       price: 0.625,
       quote: 'USD',
+      source: 'fetched',
+    });
+  });
+
+  it('labels a manual price set under the alias as manual', async () => {
+    await seed([]);
+    const result = await service.addManualPrices(USER, {
+      date: '2026-08-01',
+      time: '12:00',
+      utcOffsetMinutes: 0,
+      quote: 'USD',
+      rows: [
+        { symbol: 'AUD', price: 0.7 },
+        { symbol: 'KIRT', price: 0.02 },
+      ],
+    });
+    expect(result).toEqual({ ok: true });
+
+    expect(await knownRow('AU$')).toMatchObject({
+      price: 0.7,
+      source: 'manual',
+    });
+    expect(await knownRow('KIRT')).toMatchObject({
+      price: 0.02,
+      source: 'manual',
     });
   });
 });
