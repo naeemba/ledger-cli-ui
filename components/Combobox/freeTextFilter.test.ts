@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { FREE_TEXT_ITEM_VALUE, freeTextFilter } from './freeTextFilter';
+import { freeTextOption } from './freeTextOption';
 
 const useRow = (search: string) => freeTextFilter(FREE_TEXT_ITEM_VALUE, search);
 
 describe('freeTextFilter', () => {
-  it('ranks an option holding the text above the "Use …" row', () => {
+  it('defaults "blubank" to Assets:Bank:Blubank: a contiguous match, any case, beats "Use …"', () => {
     expect(freeTextFilter('Assets:Bank:Blubank', 'Blubank')).toBeGreaterThan(
       useRow('Blubank')
     );
@@ -16,10 +17,17 @@ describe('freeTextFilter', () => {
     );
   });
 
-  it('ranks even a scattered-only match above the "Use …" row', () => {
+  it('defaults "Rent" to Use "Expenses:Rent", Expenses:Restaurant listed below it', () => {
+    expect(
+      freeTextOption(
+        'Rent',
+        ['Expenses:Restaurant'],
+        (typed) => `Expenses:${typed}`
+      )
+    ).toBe('Expenses:Rent');
     const scattered = freeTextFilter('Expenses:Restaurant', 'Rent');
     expect(scattered).toBeGreaterThan(0);
-    expect(scattered).toBeGreaterThan(useRow('Rent'));
+    expect(scattered).toBeLessThan(useRow('Rent'));
   });
 
   it('still shows the "Use …" row when nothing matches', () => {
