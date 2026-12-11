@@ -11,7 +11,10 @@ export type CommoditySuggestion = {
 };
 
 export type MappingRow = {
+  /** The symbol the commodity is priced under, and the mapping's key (`AUD`). */
   symbol: string;
+  /** The journal's own name for it (`AU$` for `commodity AU$` / `alias AUD`). */
+  name: string;
   kind: string;
   providerId: string | null;
   source: string;

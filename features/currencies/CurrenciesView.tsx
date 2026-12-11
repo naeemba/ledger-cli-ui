@@ -19,16 +19,17 @@ function sortedRows(rows: MappingRow[]): MappingRow[] {
       return 2;
     };
     const difference = priorityOf(rowA) - priorityOf(rowB);
-    return difference !== 0
-      ? difference
-      : rowA.symbol.localeCompare(rowB.symbol);
+    return difference !== 0 ? difference : rowA.name.localeCompare(rowB.name);
   });
 }
 
 function mappedToLabel(row: MappingRow): string {
   if (row.kind === 'unmapped') return '';
-  if (row.providerId) return `${row.providerId} (${row.kind})`;
-  return `${row.symbol} (${row.kind})`;
+  // A fiat feed is keyed by the symbol itself: name it as the journal does.
+  if (row.providerId && row.providerId !== row.symbol) {
+    return `${row.providerId} (${row.kind})`;
+  }
+  return `${row.name} (${row.kind})`;
 }
 
 type Props = {
@@ -127,7 +128,7 @@ export default function CurrenciesView({ rows: initial }: Props) {
                     .join(' ')}
                 >
                   <td className="py-2 pr-4 font-mono font-medium">
-                    {row.symbol}
+                    {row.name}
                   </td>
                   <td className="py-2 pr-4">{row.inUse ? 'Yes' : 'No'}</td>
                   <td className="py-2 pr-4">
