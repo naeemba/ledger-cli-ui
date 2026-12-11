@@ -38,11 +38,11 @@ export const inBaseExpression = (
  * at its commodity's display precision, read back from its own rendering.
  * Plain `quantity()` keeps a conversion's every digit, so a figure shown as
  * `119,042.9090 KIRT` would read 119042.90904807435. A zero is 0 outright: a
- * zero balance renders empty, which `to_amount` cannot read. `amount` must
- * hold one commodity, as `quantity()` throws on more.
+ * zero balance renders empty, which `to_amount` cannot read. An amount in
+ * several commodities, which `quantity()` throws on, gives an empty field.
  */
 export const displayedQuantity = (amount: string): string =>
-  `((${amount}) ? quantity(to_amount(to_string(scrub(${amount})))) : 0)`;
+  `(to_string(${amount}) =~ /\\n/ ? "" : ((${amount}) ? quantity(to_amount(to_string(scrub(${amount})))) : 0))`;
 
 /** A format field that prints {@link inBaseExpression}: `true` or `false`. */
 export const inBaseField = (

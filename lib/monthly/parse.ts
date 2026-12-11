@@ -86,7 +86,7 @@ const cashFlowArgs = (
     '--date-format',
     '%Y-%m-%d',
     '--format',
-    `NNN%D|%A|${inBaseField(currency, 'display_amount')}|%(to_string(display_amount) =~ /\\n/ ? "" : ${displayedQuantity(amount)})|%(display_amount ? scrub(${amount}) : 0)\n`,
+    `NNN%D|%A|${inBaseField(currency, 'display_amount')}|%${displayedQuantity(amount)}|%(display_amount ? scrub(${amount}) : 0)\n`,
   ];
 };
 

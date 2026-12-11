@@ -48,7 +48,7 @@ export const netWorthRegisterArguments = (
   '--sort',
   'date',
   '--format',
-  `NNN%(format_date(date, "%Y/%m/01"))|${inBaseField(currency, 'display_total')}|%(to_string(display_total) =~ /\\n/ ? "" : ${displayedQuantity('display_total')})|%T\n`,
+  `NNN%(format_date(date, "%Y/%m/01"))|${inBaseField(currency, 'display_total')}|%${displayedQuantity('display_total')}|%T\n`,
 ];
 
 /**

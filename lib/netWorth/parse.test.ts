@@ -203,8 +203,8 @@ P 2026/11/01 BTC 1,00 EUR
 
   it('gives each close as the page shows it, never a conversion’s every digit', async () => {
     // KIRT shows 4 decimals (the Kirt posting), and USD converts at a rate
-    // that leaves more: 120.25 USD is 14,314,909.80725 KIRT, which ledger
-    // shows as .8072.
+    // that leaves more: 120.25 USD is 14,314,909.80725 KIRT, so the close,
+    // 10 KIRT more, is 14,314,919.80725, which ledger shows as .8072.
     const priceDb = `commodity KIRT
     alias Kirt
     default
