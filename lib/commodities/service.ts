@@ -16,6 +16,7 @@ import {
 } from '@/lib/journal/layout';
 import { withUserLock } from '@/lib/journal/mutex';
 import type { JournalRepository } from '@/lib/journal/repository';
+import { detectFirstPostingIndent } from '@/lib/journal/uid';
 import { verifyJournalParseable } from '@/lib/journal/verify';
 import { createLogger } from '@/lib/log';
 import { DEFINITIONS_BANNER } from '@/lib/prices/formatter';
@@ -266,28 +267,20 @@ export class CommodityDefinitionService {
       (blocks, current) => {
         const target = blocks.find((block) => block.symbol === symbol);
         if (!target) return { error: `${symbol} is not defined in ${file}` };
-        const lines = current.split('\n');
-        const body = lines
-          .slice(target.startLine + 1, target.endLine + 1)
-          .map((line, offset) => ({
-            line,
-            index: target.startLine + 1 + offset,
-          }));
         if (!nomarket) {
           return {
-            splices: body
-              .filter(({ line }) => /^\s+nomarket\s*$/.test(line))
-              .map(({ index }) => ({
-                startLine: index,
-                endLine: index,
-                text: null,
-              })),
+            splices: target.nomarketLines.map((index) => ({
+              startLine: index,
+              endLine: index,
+              text: null,
+            })),
           };
         }
         if (target.nomarket) return { splices: [] };
-        const indent =
-          /^\s+/.exec(body.find(({ line }) => line.trim())?.line ?? '')?.[0] ??
-          '\t';
+        const lines = current.split('\n');
+        const indent = detectFirstPostingIndent(
+          lines.slice(target.startLine, target.endLine + 1)
+        );
         return {
           splices: [
             {
@@ -387,6 +380,8 @@ export class CommodityDefinitionService {
       const blocks = parseCommodityBlocks(current);
       const outcome = change(blocks, current);
       if ('error' in outcome) return { ok: false, message: outcome.error };
+      // Already as asked (a stale page): nothing to write, rebuild or upload.
+      if (outcome.splices.length === 0) return { ok: true };
 
       const nextText = applySplices(current, outcome.splices);
 

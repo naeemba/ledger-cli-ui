@@ -61,6 +61,9 @@ export const raiseDecimalsSchema = z.object({
   decimalPlaces: decimalPlacesSchema,
 });
 
-export const setNomarketSchema = raiseDecimalsSchema
-  .omit({ decimalPlaces: true })
-  .extend({ nomarket: z.boolean() });
+export const setNomarketSchema = z.object({
+  file: z.string().min(1).max(255),
+  // As in raiseDecimalsSchema: only selects a block, never written.
+  symbol: z.string().trim().min(1).max(255),
+  nomarket: z.boolean(),
+});

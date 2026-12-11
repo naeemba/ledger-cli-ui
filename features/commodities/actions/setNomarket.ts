@@ -6,6 +6,7 @@ import { auditService, auditRequestMeta } from '@/lib/audit';
 import { requireUser } from '@/lib/auth/require-user';
 import { commodityDefinitionService } from '@/lib/commodities';
 import { rateLimit, WRITE, RATE_LIMIT_MESSAGE } from '@/lib/rate-limit';
+import { revalidatePath } from 'next/cache';
 
 /** Adds or removes a commodity's `nomarket` line in the file it is declared
  * in, whichever journal file that is. */
@@ -37,6 +38,7 @@ export async function setNomarketAction(
     ...(await auditRequestMeta()),
   });
   // Unticked, the commodity is priceable again: fetch its rate.
-  if (result.ok) afterCommodityChange(user.id);
+  if (result.ok && !nomarket) afterCommodityChange(user.id);
+  else if (result.ok) revalidatePath('/currencies');
   return result;
 }
