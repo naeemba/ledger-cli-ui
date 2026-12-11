@@ -83,6 +83,13 @@ const annotationSchema = z
   })
   .optional();
 
+/**
+ * The field a refusal of posting `index`'s amount is keyed by: the recurring
+ * and budget forms show it under the line that posting came from.
+ */
+export const lineErrorKey = (index: number): string =>
+  `postings.${index}.amount`;
+
 export const postingSchema = z
   .object({
     account: accountSchema,

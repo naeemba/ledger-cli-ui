@@ -10,6 +10,7 @@ import { incomeAdapter } from '@/features/transactions/entry/types/income';
 import { firstMoneyAccount } from '@/features/transactions/quickEntryKit';
 import type { ScheduleUnit } from '@/lib/journal/schedule';
 import type { Posting } from '@/lib/transactions/posting';
+import { lineErrorKey } from '@/lib/transactions/schema';
 
 /** One line of the form. `id` keys the line while the form is open. */
 export type PostingRow = {
@@ -21,8 +22,13 @@ export type PostingRow = {
 
 type SavedPosting = Pick<Posting, 'account' | 'amount' | 'currency'>;
 
+/**
+ * `lines` holds the form line each saved posting came from: a blank added
+ * line saves nothing, and a bill's paying line can be left to ledger.
+ */
 type CompiledRecurring =
-  { ok: true; postings: SavedPosting[] } | { ok: false; error: string };
+  | { ok: true; postings: SavedPosting[]; lines: number[] }
+  | { ok: false; error: string };
 
 type EntryKind = Extract<AccountRole, 'expense' | 'income'>;
 
@@ -84,31 +90,35 @@ export const entryHint = (rows: PostingRow[]): string => {
 };
 
 /**
- * Where the server puts its refusal of line `index`'s amount, which the form
- * shows under that line: the saved postings keep the lines' order.
+ * The server's refusals, placed: one of a saved posting's amount goes under
+ * the form line that posting came from (`lines`, from
+ * {@link compileRecurringPostings}), and the rest are listed below the form.
  */
-export const lineErrorKey = (index: number): string =>
-  `postings.${index}.amount`;
-
-/** The server's refusals that no line shows. */
-export const unplacedErrors = (
+export const placeErrors = (
   fieldErrors: Record<string, string> | undefined,
-  lineCount: number
-): [string, string][] => {
-  const placed = new Set(
-    Array.from({ length: lineCount }, (_, i) => lineErrorKey(i))
+  lines: number[]
+): { byLine: Map<number, string>; unplaced: [string, string][] } => {
+  const lineOfField = new Map(
+    lines.map((line, savedIndex) => [lineErrorKey(savedIndex), line])
   );
-  return Object.entries(fieldErrors ?? {}).filter(
-    ([field]) => !placed.has(field)
-  );
+  const byLine = new Map<number, string>();
+  const unplaced: [string, string][] = [];
+  for (const [field, message] of Object.entries(fieldErrors ?? {})) {
+    const line = lineOfField.get(field);
+    if (line === undefined) unplaced.push([field, message]);
+    else byLine.set(line, message);
+  }
+  return { byLine, unplaced };
 };
 
-/** The lines without line `i`; the first two always stay. */
+/** The lines without line `index`; the first two always stay. */
 export const withoutPosting = (
   postings: PostingRow[],
-  i: number
+  index: number
 ): PostingRow[] =>
-  postings.length > 2 ? postings.filter((_, j) => j !== i) : postings;
+  postings.length > 2
+    ? postings.filter((_, otherIndex) => otherIndex !== index)
+    : postings;
 
 /** A line with nothing typed on it yet. */
 export const blankPosting = (currency: string): PostingRow => ({
@@ -121,8 +131,10 @@ export const blankPosting = (currency: string): PostingRow => ({
 /** A saved entry's lines as its table row reads them. */
 export const postingsText = (postings: PostingRow[]): string =>
   postings
-    .map((p) =>
-      p.amount ? `${p.account} ${p.currency} ${p.amount}` : p.account
+    .map((posting) =>
+      posting.amount
+        ? `${posting.account} ${posting.currency} ${posting.amount}`
+        : posting.account
     )
     .join(' → ');
 
@@ -248,7 +260,11 @@ export const compileRecurringPostings = (
     const error = lines.slice(2).map(refuseAmountAlone).find(Boolean);
     return error
       ? { ok: false, error }
-      : { ok: true, postings: toSavedPostings(lines) };
+      : {
+          ok: true,
+          postings: toSavedPostings(lines),
+          lines: lines.flatMap((line, index) => (line.account ? [index] : [])),
+        };
   }
 
   const [entry, otherSide, ...items] = lines;
@@ -291,20 +307,37 @@ export const compileRecurringPostings = (
           },
           context
         );
-  // Saved in the order the lines are typed. The upcoming list and the table
-  // below the form name an entry by its first posting, and the server names
-  // a refused part by its posting's place, which the form shows on that line.
-  const place = (posting: Posting) =>
-    posting.account === entry.account
-      ? 0
-      : posting.account === otherSide.account
-        ? 1
-        : 2;
+  // Saved in the order the lines are typed: the upcoming list and the table
+  // below the form name an entry by its first posting. The adapters book the
+  // entry line, the added lines that are not blank in their order, and the
+  // other side; a bill puts the other side last, a salary first.
+  const kept = items.flatMap((line, index) =>
+    line.account ? [index + 2] : []
+  );
+  const count = kept.length;
+  const [entryPosting, otherSidePostings, itemPostings] =
+    kind === 'expense'
+      ? [postings[0], postings.slice(1 + count), postings.slice(1, 1 + count)]
+      : [
+          postings[postings.length - 1 - count],
+          postings.slice(0, postings.length - 1 - count),
+          postings.slice(postings.length - count),
+        ];
+  // A bill with added lines keeps its paying line amount-less even when its
+  // parts cover it: whether anything is left is ledger's to say, and the
+  // server drops the line when ledger leaves it nothing (settleSplitBill).
+  const otherSideSaved =
+    kind === 'expense' && count > 0
+      ? [{ account: otherSide.account, amount: '', currency: '' }]
+      : otherSidePostings;
   return {
     ok: true,
-    postings: toSavedPostings(
-      [...postings].sort((a, b) => place(a) - place(b))
-    ),
+    postings: toSavedPostings([
+      entryPosting,
+      ...otherSideSaved,
+      ...itemPostings,
+    ]),
+    lines: [0, ...(otherSideSaved.length > 0 ? [1] : []), ...kept],
   };
 };
 

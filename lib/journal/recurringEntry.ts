@@ -1,13 +1,19 @@
+import path from 'path';
 import 'server-only';
 import { journalConfinementRefusal } from './confinement';
 import { type RecurringCreateDraft, recurringCreateSchema } from './recurring';
 import type { JournalLayout, JournalRepository } from './repository';
+import { sanitizeLedgerError } from './verify';
 import {
   classifyAccount,
   isMoneyRole,
 } from '@/features/transactions/entry/types/accountRole';
 import { pullLocked } from '@/lib/storage';
-import { formatPosting, type PostingDraft } from '@/lib/transactions/schema';
+import {
+  formatPosting,
+  lineErrorKey,
+  type PostingDraft,
+} from '@/lib/transactions/schema';
 import { withLedgerJournal } from '@/utils/withLedgerJournal';
 
 type SplitPosting = Pick<PostingDraft, 'account' | 'amount' | 'currency'>;
@@ -16,17 +22,14 @@ type SettledSplit<P> =
   | { ok: true; postings: P[] }
   | { ok: false; fieldErrors: Record<string, string> };
 
-// Where the form shows a refusal: under the line whose amount it names
-// (lineErrorKey in features/recurring/recurringPostings.ts, which this file
-// cannot import without a cycle through lib/journal).
-const lineErrorKey = (index: number) => `postings.${index}.amount`;
-
 const PROBE_TAG = 'splitbillprobe';
-// One row per posting ledger books: the line it came from (empty on what
-// ledger fills in for the amount-less line), its commodity after the alias
-// map, and whether its amount is above zero, by ledger's own comparison.
+// One row per posting ledger books: the line it came from, whether ledger
+// worked its amount out (what it fills in for the amount-less line, under
+// whatever name the journal's aliases give that account), its commodity after
+// the alias map, and whether its amount is above zero, by ledger's own
+// comparison. A posting an automated transaction adds is neither.
 const PROBE_FORMAT =
-  '%(tag("line"))|%(account)|%(commodity(scrub(amount)))|%(scrub(amount) > 0)\n';
+  '%(tag("line"))|%(calculated)|%(commodity(scrub(amount)))|%(scrub(amount) > 0)\n';
 
 /**
  * A bill paid from the amount-less line and the parts typed on money
@@ -93,15 +96,18 @@ export const settleSplitBill = async <P extends SplitPosting>(
     .trim()
     .split('\n')
     .map((line) => {
-      const [tag, account, commodity, isPositive] = line.split('|');
-      return { tag, account, commodity, isPositive: isPositive === 'true' };
+      const [tag, isCalculated, commodity, isPositive] = line.split('|');
+      return {
+        tag,
+        isCalculated: isCalculated === 'true',
+        commodity,
+        isPositive: isPositive === 'true',
+      };
     });
   const commodityOf = (index: number) =>
     rows.find((row) => row.tag === String(index))?.commodity;
   const billCommodity = commodityOf(0);
-  const filled = rows.filter(
-    (row) => row.tag === '' && row.account === postings[remainder].account
-  );
+  const filled = rows.filter((row) => row.isCalculated);
 
   const fieldErrors: Record<string, string> = {};
   for (const index of parts) {
@@ -167,7 +173,19 @@ export const parseRecurringEntry = async (
   );
   if (formError)
     return { ok: false, reason: 'invalid', fieldErrors: {}, formError };
-  const settled = await settleSplitBill(layout, parsed.data.postings);
+  let settled: SettledSplit<(typeof parsed.data.postings)[number]>;
+  try {
+    settled = await settleSplitBill(layout, parsed.data.postings);
+  } catch (error) {
+    // A journal ledger cannot read refuses the save as appendBlock would.
+    const { stderr } = error as { stderr?: string };
+    return {
+      ok: false,
+      reason: 'invalid',
+      fieldErrors: {},
+      formError: `Ledger rejected the entry: ${sanitizeLedgerError(stderr ?? '', path.dirname(layout.mainPath))}`,
+    };
+  }
   if (!settled.ok)
     return { ok: false, reason: 'invalid', fieldErrors: settled.fieldErrors };
   return { ok: true, data: { ...parsed.data, postings: settled.postings } };

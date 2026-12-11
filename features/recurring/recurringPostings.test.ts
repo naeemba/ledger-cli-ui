@@ -6,10 +6,9 @@ import {
   compileRecurringPostings,
   entryHint,
   isAmountDerived,
-  lineErrorKey,
   openingPostings,
+  placeErrors,
   removalText,
-  unplacedErrors,
   withAddedPosting,
 } from './recurringPostings';
 import {
@@ -42,6 +41,7 @@ describe('compileRecurringPostings', () => {
         { account: 'Income:Salary', amount: '-5000', currency: 'USD' },
         { account: 'Assets:Bank', amount: '5000', currency: 'USD' },
       ],
+      lines: [0, 1],
     });
   });
 
@@ -71,6 +71,7 @@ describe('compileRecurringPostings', () => {
         { account: 'Assets:Bank', amount: '', currency: '' },
         { account: 'Expenses:Tax', amount: '1000', currency: 'USD' },
       ],
+      lines: [0, 1, 2],
     });
   });
 
@@ -136,6 +137,7 @@ describe('compileRecurringPostings', () => {
         { account: 'Expenses:Rent', amount: '900', currency: 'USD' },
         { account: 'Assets:Bank', amount: '-900', currency: 'USD' },
       ],
+      lines: [0, 1],
     });
   });
 
@@ -153,6 +155,46 @@ describe('compileRecurringPostings', () => {
         { account: 'Assets:Bank', amount: '', currency: '' },
         { account: 'Expenses:Parking', amount: '50', currency: 'USD' },
       ],
+      lines: [0, 1, 2],
+    });
+  });
+
+  it('keeps the paying line of a bill whose part covers it, for ledger to settle', () => {
+    expect(
+      compileRecurringPostings([
+        row('Expenses:Rent', '900'),
+        row('Assets:Bank'),
+        row('Assets:Wallet', '900'),
+      ])
+    ).toEqual({
+      ok: true,
+      postings: [
+        { account: 'Expenses:Rent', amount: '900', currency: 'USD' },
+        { account: 'Assets:Bank', amount: '', currency: '' },
+        { account: 'Assets:Wallet', amount: '-900', currency: 'USD' },
+      ],
+      lines: [0, 1, 2],
+    });
+  });
+
+  it('saves the lines in the order typed, and names the line each came from', () => {
+    expect(
+      compileRecurringPostings([
+        row('Expenses:Rent', '900'),
+        row('Assets:Bank'),
+        row(''),
+        row('Expenses:Parking', '50'),
+        row('Assets:Bank', '100'),
+      ])
+    ).toEqual({
+      ok: true,
+      postings: [
+        { account: 'Expenses:Rent', amount: '900', currency: 'USD' },
+        { account: 'Assets:Bank', amount: '', currency: '' },
+        { account: 'Expenses:Parking', amount: '50', currency: 'USD' },
+        { account: 'Assets:Bank', amount: '-100', currency: 'USD' },
+      ],
+      lines: [0, 1, 3, 4],
     });
   });
 
@@ -343,22 +385,23 @@ describe('compileRecurringPostings', () => {
         { account: 'Assets:Savings', amount: '100', currency: 'USD' },
         { account: 'Assets:Bank', amount: '-100', currency: 'USD' },
       ],
+      lines: [0, 1],
     });
   });
 });
 
 describe('the server refusals the form places', () => {
-  it('shows a refused amount under its line and the rest below the form', () => {
+  it('shows a refused amount under the line its posting came from and the rest below the form', () => {
     const fieldErrors = {
-      [lineErrorKey(2)]: 'Part is larger than the bill (900).',
-      schedule: 'Pick a schedule.',
+      'postings.2.amount': 'Part is larger than the bill (900).',
+      'schedule': 'Pick a schedule.',
     };
-    expect(fieldErrors['postings.2.amount']).toBeDefined();
-    expect(unplacedErrors(fieldErrors, 3)).toEqual([
-      ['schedule', 'Pick a schedule.'],
-    ]);
-    // A refusal of a line the form no longer has stays in sight.
-    expect(unplacedErrors(fieldErrors, 2)).toHaveLength(2);
+    expect(placeErrors(fieldErrors, [0, 1, 3])).toEqual({
+      byLine: new Map([[3, 'Part is larger than the bill (900).']]),
+      unplaced: [['schedule', 'Pick a schedule.']],
+    });
+    // A refusal of a posting the form's lines no longer save stays in sight.
+    expect(placeErrors(fieldErrors, [0, 1]).unplaced).toHaveLength(2);
   });
 });
 

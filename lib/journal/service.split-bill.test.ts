@@ -147,6 +147,47 @@ describe('JournalService: a bill split across paying accounts', () => {
     });
   });
 
+  it('keeps the paying line when the journal reaches it through an alias', async () => {
+    // ledger books the line under the account the alias names, not as typed.
+    await fs.writeFile(main(), `alias Assets:Checking=Assets:Bank\n${JOURNAL}`);
+    await push('test-user');
+    const compiled = compileRecurringPostings([
+      row('Expenses:Rent', '900', 'KIRT'),
+      row('Assets:Checking', '', ''),
+      row('Assets:Wallet', '200', 'KIRT'),
+    ]);
+    if (!compiled.ok) throw new Error(compiled.error);
+    const result = await service.addRecurring(
+      'test-user',
+      { schedule, postings: compiled.postings },
+      '2026-02-01'
+    );
+    expect(result.ok).toBe(true);
+    expect(await saved()).toEqual([
+      { account: 'Expenses:Rent', amount: '900', currency: 'KIRT' },
+      { account: 'Assets:Checking', amount: '', currency: '' },
+      { account: 'Assets:Wallet', amount: '-200', currency: 'KIRT' },
+    ]);
+  });
+
+  it("refuses the save with ledger's own message when it cannot read the journal", async () => {
+    const broken = `${JOURNAL}\n2026-01-03 Hand edit\n    Expenses:Food  5 Kirt\n    Assets:Bank   -4 Kirt\n`;
+    await fs.writeFile(main(), broken);
+    await push('test-user');
+    const result = await service.addRecurring(
+      'test-user',
+      { schedule, postings: splitBill('900', '200') },
+      '2026-02-01'
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.formError).toMatch(
+      /^Ledger rejected the entry: .*does not balance/s
+    );
+    expect(result.formError).not.toContain(dir());
+    expect(await fs.readFile(main(), 'utf-8')).toBe(broken);
+  });
+
   it('leaves a salary deduction larger than the income as it was', async () => {
     const result = await service.addRecurring(
       'test-user',
