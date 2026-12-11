@@ -11,11 +11,11 @@ import {
   loadShareLink,
   toSharedLink,
 } from '@/features/debtShare';
-import { isSafeLedgerArg } from '@/features/transactions/entry/typeForms/fixBalancePreview';
 import RegisterList from '@/features/transactions/row/RegisterList';
 import { requireUser } from '@/lib/auth/require-user';
 import { createLogger } from '@/lib/log';
 import { getBaseCurrency } from '@/lib/settings';
+import { isSafeLedgerArg } from '@/utils/isSafeLedgerArg';
 import { notFound, unstable_rethrow } from 'next/navigation';
 
 const log = createLogger('debts');
