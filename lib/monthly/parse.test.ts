@@ -210,7 +210,7 @@ describe('loadCashFlow with a comma-decimal base and a lot price', () => {
 describe('loadCashFlow at the base currency display precision', () => {
   it('gives each figure as the page shows it, never a conversion’s every digit', async () => {
     // KIRT shows 4 decimals (the Kirt posting), and USD converts at a rate
-    // that leaves more: 1.33 USD is 158,327.068902... KIRT.
+    // that leaves more: 1.33 USD is 158,327.06897 KIRT.
     const priceDb = `commodity KIRT
     alias Kirt
     default
