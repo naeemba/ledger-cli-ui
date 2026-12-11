@@ -27,7 +27,10 @@ export const STALE_THRESHOLD_DAYS = 7;
 
 export type PricePoint = { date: string; price: number; quote: string };
 
-export type PriceSource = 'fetched' | 'manual' | 'journal' | 'base' | 'none';
+// 'nomarket': no price row because ledger's `prices` report skips a commodity
+// declared `nomarket` (see lib/prices/nomarket.ts).
+export type PriceSource =
+  'fetched' | 'manual' | 'journal' | 'base' | 'none' | 'nomarket';
 
 export type KnownPrice = {
   symbol: string;

@@ -1,8 +1,8 @@
 import { PriceHistoryView } from '@/features/prices';
 import { requireUser } from '@/lib/auth/require-user';
-import { commodityDefinitionService } from '@/lib/commodities';
-import { unquote } from '@/lib/commodities/blocks';
 import { priceService } from '@/lib/prices';
+import { isNomarket } from '@/lib/prices/nomarket';
+import { getCommodityDeclarations } from '@/lib/settings/getCommodityDeclarations';
 import { notFound } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
@@ -19,16 +19,12 @@ const PriceHistoryPage = async ({
   const held = await priceService.listHeldCommodities(user.id);
   if (!held.includes(symbol)) notFound();
 
-  const [points, nomarketSymbols] = await Promise.all([
-    priceService.listPriceHistory(user.id, symbol),
-    commodityDefinitionService.nomarketSymbols(user.id),
-  ]);
+  const points = await priceService.listPriceHistory(user.id, symbol);
+  // Only an empty history needs the reason.
+  const nomarket =
+    points.length === 0 && isNomarket(symbol, await getCommodityDeclarations());
   return (
-    <PriceHistoryView
-      symbol={symbol}
-      points={points}
-      nomarket={nomarketSymbols.has(unquote(symbol))}
-    />
+    <PriceHistoryView symbol={symbol} points={points} nomarket={nomarket} />
   );
 };
 

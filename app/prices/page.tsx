@@ -1,9 +1,9 @@
 import { PricesTabs } from '@/features/prices';
 import { requireUser } from '@/lib/auth/require-user';
-import { commodityDefinitionService } from '@/lib/commodities';
-import { unquote } from '@/lib/commodities/blocks';
 import { priceService } from '@/lib/prices';
+import { markNomarket } from '@/lib/prices/nomarket';
 import { getBaseCurrency } from '@/lib/settings';
+import { getCommodityDeclarations } from '@/lib/settings/getCommodityDeclarations';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,23 +26,18 @@ const PricesPage = async ({
   // default), the same resolver every report page uses. Distinct from the USD
   // pricing base that prices are stored and fetched in.
   const displayCurrency = await getBaseCurrency();
-  const [known, prices, commodities, nomarketSymbols] = await Promise.all([
+  const [known, prices, commodities, declarations] = await Promise.all([
     baseMode
       ? priceService.listKnownPricesInBase(user.id, displayCurrency)
       : priceService.listKnownPrices(user.id),
     priceService.listManualPrices(user.id),
     priceService.listNormalizedSymbolsForUser(user.id),
-    commodityDefinitionService.nomarketSymbols(user.id),
+    getCommodityDeclarations(),
   ]);
-  // `ledger commodities` quotes a name like `"1INCH"`; the blocks do not.
-  const nomarket = known
-    .map((row) => row.symbol)
-    .filter((symbol) => nomarketSymbols.has(unquote(symbol)));
 
   return (
     <PricesTabs
-      known={known}
-      nomarket={nomarket}
+      known={markNomarket(known, declarations)}
       prices={prices}
       commodities={commodities}
       baseCurrency={displayCurrency}

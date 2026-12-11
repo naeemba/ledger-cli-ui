@@ -159,7 +159,7 @@ query. Verified by attempting (and failing) the candidate replacements.
   and `reg -X`'s `<Revalued>` rows land on the next price date (or today) for
   a `P` line with a time. The Prices page reads the flag off the commodity
   blocks and says why its date and history are missing
-  (`CommodityDefinitionService.nomarketSymbols`).
+  (`lib/prices/nomarket.ts`).
 - `-p 'last N months'` ends before the current month: on 2026/12/06,
   `last 36 months` is 2023/12 through 2026/11 and today's postings are left
   out. For a window that includes the current month pass `-b <first day of

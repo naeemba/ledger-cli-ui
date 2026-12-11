@@ -29,6 +29,8 @@ export type CommodityDeclarations = {
   aliasMap: Map<string, string>;
   /** The commodity a block marks `default` (as written, maybe an alias). */
   journalDefault: string | null;
+  /** Commodities a block marks `nomarket` (as written, maybe an alias). */
+  nomarket: string[];
 };
 
 /**
@@ -64,6 +66,7 @@ export const readCommodityDeclarations = async (
 
   const map = new Map<string, string>();
   let journalDefault: string | null = null;
+  const nomarket: string[] = [];
   const read = new Set<string>();
   for (const file of files) {
     if (!file || read.has(path.resolve(file))) continue;
@@ -72,11 +75,11 @@ export const readCommodityDeclarations = async (
     for (const [alias, commodity] of parseAliasMap(text)) {
       map.set(alias, commodity);
     }
-    journalDefault ??=
-      parseCommodityBlocks(text).find((block) => block.isDefault)?.symbol ??
-      null;
+    const blocks = parseCommodityBlocks(text);
+    journalDefault ??= blocks.find((block) => block.isDefault)?.symbol ?? null;
+    for (const block of blocks) if (block.nomarket) nomarket.push(block.symbol);
   }
-  return { aliasMap: map, journalDefault };
+  return { aliasMap: map, journalDefault, nomarket };
 };
 
 export const readCommodityAliasMap = async (

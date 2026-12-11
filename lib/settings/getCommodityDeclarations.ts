@@ -12,6 +12,7 @@ import { unstable_cache } from 'next/cache';
 const NONE: CommodityDeclarations = {
   aliasMap: new Map(),
   journalDefault: null,
+  nomarket: [],
 };
 
 // The header's currency picker asks on every page, so the read is cached per
@@ -21,11 +22,11 @@ const NONE: CommodityDeclarations = {
 const buildDeclarationsReader = (tag: string, fingerprint: string) =>
   unstable_cache(
     async (layout: JournalLayout) => {
-      const { aliasMap, journalDefault } = await readCommodityDeclarations(
+      const { aliasMap, ...rest } = await readCommodityDeclarations(
         journalRepository,
         layout
       );
-      return { aliases: [...aliasMap], journalDefault };
+      return { aliases: [...aliasMap], ...rest };
     },
     ['commodity-declarations', tag, fingerprint],
     { revalidate: 60, tags: [tag] }
@@ -42,11 +43,11 @@ export const getCommodityDeclarations = cache(
     try {
       const { fingerprint, layout } =
         await journalRepository.pullAndResolveLayout(user.id);
-      const { aliases, journalDefault } = await buildDeclarationsReader(
+      const { aliases, ...rest } = await buildDeclarationsReader(
         getJournalCacheTag(user.id),
         fingerprint
       )(layout);
-      return { aliasMap: new Map(aliases), journalDefault };
+      return { aliasMap: new Map(aliases), ...rest };
     } catch {
       return NONE;
     }

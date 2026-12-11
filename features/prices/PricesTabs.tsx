@@ -11,8 +11,6 @@ import type { KnownPrice } from '@/lib/prices';
 
 type Props = {
   known: KnownPrice[];
-  /** Held symbols the journal marks `nomarket`. */
-  nomarket: string[];
   prices: ManualPrice[];
   commodities: string[];
   baseCurrency: string;
@@ -26,7 +24,6 @@ const TABS = [
 
 export const PricesTabs = ({
   known,
-  nomarket,
   prices,
   commodities,
   baseCurrency,
@@ -47,7 +44,7 @@ export const PricesTabs = ({
       </header>
       <TabBar tabs={TABS} active={active} onSelect={setActive} />
       {active === 'known' ? (
-        <KnownPricesView rows={known} nomarket={nomarket} />
+        <KnownPricesView rows={known} />
       ) : (
         <>
           <p className="text-muted-foreground text-sm">

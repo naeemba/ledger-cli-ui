@@ -17,32 +17,21 @@ const row = (symbol: string, overrides: Partial<KnownPrice>): KnownPrice => ({
   ...overrides,
 });
 
-const notedSymbols = (rows: KnownPrice[], nomarket: string[]) =>
-  renderToStaticMarkup(<KnownPricesView rows={rows} nomarket={nomarket} />)
+const notedSymbols = (rows: KnownPrice[]) =>
+  renderToStaticMarkup(<KnownPricesView rows={rows} />)
     .split('<tr>')
     .filter((cells) => cells.includes(NOTE))
     .map((cells) => /href="\/prices\/([^"]+)"/.exec(cells)?.[1]);
 
 describe('the nomarket note', () => {
-  it('explains a nomarket row with no date, priced or not', () => {
+  it('explains a nomarket row, priced or not', () => {
     const rows = [
-      row('BTC', {}),
-      row('EUR', { price: 1.1, quote: 'KIRT', source: 'none' }),
-      row('KIRT', { price: 1, quote: 'KIRT', source: 'base' }),
-      row('AU$', {
-        price: 0.6,
-        quote: 'USD',
-        date: '2026-07-01',
-        ageDays: 3,
-        source: 'fetched',
-      }),
+      row('BTC', { source: 'nomarket' }),
+      row('EUR', { price: 1.1, quote: 'KIRT', source: 'nomarket' }),
       row('USD', {}),
     ];
-    // USD has no price but is not nomarket; KIRT is the base; AU$ has a date.
-    expect(notedSymbols(rows, ['BTC', 'EUR', 'KIRT', 'AU$'])).toEqual([
-      'BTC',
-      'EUR',
-    ]);
+    // USD has no price, but for another reason.
+    expect(notedSymbols(rows)).toEqual(['BTC', 'EUR']);
   });
 
   it('explains an empty history only for a nomarket commodity', () => {
