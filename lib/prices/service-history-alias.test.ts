@@ -49,8 +49,8 @@ describe('price history of a commodity held under an aliased name', () => {
   let ctx: TestDbContext;
   let service: PriceService;
 
-  const seed = async (prices: string[]) => {
-    await seedUser(ctx, USER, JOURNAL, 'USD');
+  const seed = async (prices: string[], journal = JOURNAL) => {
+    await seedUser(ctx, USER, journal, 'USD');
     await fs.writeFile(
       path.join(getJournalDir(USER), 'price-db.ledger'),
       ownerPriceDb(prices),
@@ -84,6 +84,29 @@ describe('price history of a commodity held under an aliased name', () => {
       { date: '2026-07-01', price: 0.01, quote: 'USD' },
     ]);
     expect(await knownRow('AU$')).toMatchObject({ price: 0.5, quote: 'USD' });
+  });
+
+  it('matches a quoted name and `$` exactly, quotes kept', async () => {
+    // `ledger prices` only reports commodities the journal posts.
+    await seed(
+      ['P 2026-07-01 "1INCH" 3 USD', 'P 2026-07-01 $ 0.9 USD'],
+      `${JOURNAL}
+2026-01-02 More holdings
+    Assets:Wallet          1 "1INCH"
+    Assets:Bank            1 $
+    Equity:Opening
+`
+    );
+
+    // `ledger commodities` prints `"1INCH"` with its quotes; the limit only
+    // matches if it keeps them.
+    expect(await service.listPriceHistory(USER, '"1INCH"')).toEqual([
+      { date: '2026-07-01', price: 3, quote: 'USD' },
+    ]);
+    // A bare `$` regex would match every price in the journal.
+    expect(await service.listPriceHistory(USER, '$')).toEqual([
+      { date: '2026-07-01', price: 0.9, quote: 'USD' },
+    ]);
   });
 
   it('values AU$ through the stored USDT → AUD pivot leg', async () => {
