@@ -100,8 +100,8 @@ export const extractInCommodity = (
  * The preview from {@link ownBalanceArgs}' output and, when there is a target
  * to aim at, {@link inCommodityArgs}' output (`null` when there is none). An
  * account holding none of the target commodity has no row to read, so the
- * adjustment is the target itself, shown with the unit as typed: ledger only
- * resolves an alias (`AUD` to `AU$`) on a posting, and there is none here.
+ * adjustment is the target itself, shown with the unit as typed, so an alias
+ * (`AUD` for `AU$`) is not resolved to ledger's canonical spelling here.
  */
 export const previewFrom = (
   ownStdout: string,
