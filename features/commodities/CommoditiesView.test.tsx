@@ -54,6 +54,11 @@ describe('CommoditiesView precision warning', () => {
     expect(html).toContain('>Raise to 8</button>');
   });
 
+  it('offers the nomarket toggle only on a row declared outside definitions.ledger', async () => {
+    expect(await render(DEFINITIONS, 'price-db.ledger')).toContain('No market');
+    expect(await render(DEFINITIONS)).not.toContain('No market');
+  });
+
   it('warns without the raise when the block has two format lines', async () => {
     const html = await render(
       DEFINITIONS.replace('\tnomarket', '\tformat BTC 1,000.00\n\tnomarket')

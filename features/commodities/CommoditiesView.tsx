@@ -3,6 +3,7 @@
 import { Fragment, useState } from 'react';
 import CommodityDialog, { type CommodityDialogMode } from './CommodityDialog';
 import DecimalsWarning from './DecimalsWarning';
+import NomarketToggle from './NomarketToggle';
 import { Button } from '@/components/ui/button';
 import { TableScroll } from '@/components/ui/table';
 import type { CommodityRow } from '@/lib/commodities';
@@ -116,9 +117,15 @@ export default function CommoditiesView({
                           {row.opaque ? 'Edit raw' : 'Edit'}
                         </Button>
                       ) : (
-                        <span className="text-muted-foreground text-xs">
-                          defined in {row.file}
-                        </span>
+                        <div className="flex flex-col gap-1">
+                          <span className="text-muted-foreground text-xs">
+                            defined in {row.file}
+                          </span>
+                          <NomarketToggle
+                            row={row}
+                            onChanged={() => router.refresh()}
+                          />
+                        </div>
                       )}
                     </td>
                   </tr>

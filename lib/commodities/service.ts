@@ -16,6 +16,7 @@ import {
 } from '@/lib/journal/layout';
 import { withUserLock } from '@/lib/journal/mutex';
 import type { JournalRepository } from '@/lib/journal/repository';
+import { detectFirstPostingIndent } from '@/lib/journal/uid';
 import { verifyJournalParseable } from '@/lib/journal/verify';
 import { createLogger } from '@/lib/log';
 import { DEFINITIONS_BANNER } from '@/lib/prices/formatter';
@@ -51,6 +52,9 @@ type Splice = {
   append?: string;
 };
 
+/** What a block edit hands back: the splices to apply, or why it refused. */
+type BlockChange = { splices: Splice[] } | { error: string };
+
 /** Applies line-span splices to `source`, bottom-up, so line numbers named
  * by earlier splices stay valid as later ones are applied. Everything
  * outside a spliced span — including content between and after blocks —
@@ -83,7 +87,8 @@ const applySplices = (source: string, splices: Splice[]): string => {
  * CRUD over `commodity` directive blocks in the user's `definitions.ledger`.
  * Blocks found in other journal files (legacy `price-db.ledger`, hand-made
  * includes) are listed read-only, except that {@link raiseDecimals} may
- * rewrite their `format` line in place. Every mutation is verified with ledger
+ * rewrite their `format` line and {@link setNomarket} add or remove their
+ * `nomarket` line, in place. Every mutation is verified with ledger
  * and rolled back if the resulting file set does not parse.
  */
 export class CommodityDefinitionService {
@@ -219,28 +224,82 @@ export class CommodityDefinitionService {
     symbol: string,
     decimalPlaces: number
   ): Promise<CommodityWriteResult> {
+    return this.mutateBlockIn(userId, file, symbol, (target, current) => {
+      const index = target.formatLine;
+      if (index === null) {
+        return { error: `${symbol} needs exactly one format line to raise` };
+      }
+      const line = current.split('\n')[index];
+      return {
+        splices: [
+          {
+            startLine: index,
+            endLine: index,
+            text: withDecimalPlaces(line, decimalPlaces),
+          },
+        ],
+      };
+    });
+  }
+
+  /**
+   * Adds or removes the `nomarket` line of `symbol`'s block in `file`,
+   * wherever the block lives, and touches nothing else. An added line goes
+   * last in the block, indented like the block's other lines.
+   */
+  async setNomarket(
+    userId: string,
+    file: string,
+    symbol: string,
+    nomarket: boolean
+  ): Promise<CommodityWriteResult> {
+    return this.mutateBlockIn(userId, file, symbol, (target, current) => {
+      if (!nomarket) {
+        return {
+          splices: target.nomarketLines.map((index) => ({
+            startLine: index,
+            endLine: index,
+            text: null,
+          })),
+        };
+      }
+      if (target.nomarket) return { splices: [] };
+      const lines = current.split('\n');
+      const indent = detectFirstPostingIndent(
+        lines.slice(target.startLine, target.endLine + 1)
+      );
+      return {
+        splices: [
+          {
+            startLine: target.endLine,
+            endLine: target.endLine,
+            text: `${lines[target.endLine]}\n${indent}nomarket`,
+          },
+        ],
+      };
+    });
+  }
+
+  /**
+   * An in-place edit of `symbol`'s block in `file`, whichever listed file
+   * that is: refuses an unlisted file and a symbol the file does not
+   * declare, then hands the block to `change` for its splices.
+   */
+  private mutateBlockIn(
+    userId: string,
+    file: string,
+    symbol: string,
+    change: (target: CommodityBlock, current: string) => BlockChange
+  ): Promise<CommodityWriteResult> {
     if (!isListedFile(file)) {
-      return { ok: false, message: `${file} is not editable` };
+      return Promise.resolve({ ok: false, message: `${file} is not editable` });
     }
     return this.mutate(
       userId,
       (blocks, current) => {
         const target = blocks.find((block) => block.symbol === symbol);
         if (!target) return { error: `${symbol} is not defined in ${file}` };
-        const index = target.formatLine;
-        if (index === null) {
-          return { error: `${symbol} needs exactly one format line to raise` };
-        }
-        const line = current.split('\n')[index];
-        return {
-          splices: [
-            {
-              startLine: index,
-              endLine: index,
-              text: withDecimalPlaces(line, decimalPlaces),
-            },
-          ],
-        };
+        return change(target, current);
       },
       file
     );
@@ -303,10 +362,7 @@ export class CommodityDefinitionService {
    */
   private mutate(
     userId: string,
-    change: (
-      blocks: CommodityBlock[],
-      current: string
-    ) => { splices: Splice[] } | { error: string },
+    change: (blocks: CommodityBlock[], current: string) => BlockChange,
     file: string = DEFINITIONS_NAME
   ): Promise<CommodityWriteResult> {
     return withUserLock(userId, async (): Promise<CommodityWriteResult> => {
@@ -331,6 +387,8 @@ export class CommodityDefinitionService {
       const blocks = parseCommodityBlocks(current);
       const outcome = change(blocks, current);
       if ('error' in outcome) return { ok: false, message: outcome.error };
+      // Already as asked (a stale page): nothing to write, rebuild or upload.
+      if (outcome.splices.length === 0) return { ok: true };
 
       const nextText = applySplices(current, outcome.splices);
 

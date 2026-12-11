@@ -16,6 +16,8 @@ export type CommodityBlock = CommodityDefinition & {
   /** Line index of the block's only `format` line; null when it has none,
    * more than one, or an unusable one. */
   formatLine: number | null;
+  /** Line indexes of the block's `nomarket` lines. */
+  nomarketLines: number[];
   startLine: number;
   endLine: number;
   opaque: boolean;
@@ -86,6 +88,7 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
         decimalPlaces: null,
         format: null,
         formatLine: null,
+        nomarketLines: [],
         nomarket: false,
         isDefault: false,
         startLine: index,
@@ -111,8 +114,11 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
       if (current.note) current.opaque = true;
       else current.note = argument;
     } else if (keyword === 'alias') current.aliases.push(unquote(argument));
-    else if (keyword === 'nomarket' && argument === '') current.nomarket = true;
-    else if (keyword === 'default' && argument === '') current.isDefault = true;
+    else if (keyword === 'nomarket' && argument === '') {
+      current.nomarket = true;
+      current.nomarketLines.push(index);
+    } else if (keyword === 'default' && argument === '')
+      current.isDefault = true;
     else if (keyword === 'format') {
       formatLines += 1;
       current.formatLine = null;
