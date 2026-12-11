@@ -27,8 +27,10 @@ export const unquote = (symbol: string): string =>
 
 // Ledger requires quoting when the symbol contains a digit or one of the
 // characters it tokenizes on: ledger 3.4.1 cannot parse `S&P 2`, `A(B 2`,
-// `A~B 2` or `AU-1 2` unquoted. `"` needs no quoting but is kept here, which
-// only quotes a symbol that would have parsed anyway.
+// `A~B 2` or `AU-1 2` unquoted. `"` is in the class only so a symbol holding
+// one is never treated as safe to write bare (`commodityName` keeps the
+// alias): ledger has no escape inside a quoted symbol, so neither form writes
+// it correctly, and the forms refuse it.
 export const needsQuoting = (symbol: string): boolean =>
   /[\s\d.,;:?!\-+*/^&|=<>{}[\]()@"~]/.test(symbol);
 
