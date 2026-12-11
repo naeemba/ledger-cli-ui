@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useOptimistic, useState, useTransition } from 'react';
 import { setNomarketAction } from './actions';
+import { Label } from '@/components/ui/label';
 import type { CommodityRow } from '@/lib/commodities';
 
 type Props = {
@@ -18,10 +19,12 @@ type Props = {
 export default function NomarketToggle({ row, onChanged }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const id = `nomarket-${row.file}-${row.symbol}`;
+  // Shows the requested value until the refreshed row replaces it.
+  const [checked, setChecked] = useOptimistic(row.nomarket);
 
   const toggle = (nomarket: boolean) =>
     startTransition(async () => {
+      setChecked(nomarket);
       const result = await setNomarketAction({
         file: row.file,
         symbol: row.symbol,
@@ -32,21 +35,20 @@ export default function NomarketToggle({ row, onChanged }: Props) {
         return;
       }
       setError(null);
-      onChanged();
+      startTransition(onChanged);
     });
 
   return (
     <div className="text-xs">
-      <label htmlFor={id} className="flex items-center gap-1">
+      <Label className="gap-1 text-xs font-normal">
         <input
-          id={id}
           type="checkbox"
-          checked={row.nomarket}
+          checked={checked}
           disabled={pending}
           onChange={(event) => toggle(event.target.checked)}
         />
         No market
-      </label>
+      </Label>
       {error && <p className="mt-1 text-destructive">{error}</p>}
     </div>
   );
