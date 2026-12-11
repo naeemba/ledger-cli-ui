@@ -4,6 +4,7 @@ import React from 'react';
 import { ExtraItemsField } from './entry/typeForms/ExtraItemsField';
 import { FixBalancePreviewLine } from './entry/typeForms/FixBalancePreviewLine';
 import { AccountField, AmountRow } from './entry/typeForms/fields';
+import { FUNDING_ROLES, MONEY_ROLES } from './entry/types/accountRole';
 import type { HeaderFields } from './entry/types/adapter';
 import { exchangeAdapter, type ExchangeFields } from './entry/types/exchange';
 import { expenseAdapter, type ExpenseFields } from './entry/types/expense';
@@ -76,7 +77,7 @@ export const expenseSpec: QuickEntrySpec<ExpenseFields> = {
       />
       <AccountField
         label="Paid from"
-        role={['asset', 'liability']}
+        role={FUNDING_ROLES}
         accounts={accounts}
         value={fields.paidFrom}
         onChange={(paidFrom) => update({ paidFrom })}
@@ -220,14 +221,14 @@ const transferSpec: QuickEntrySpec<TransferFields> = {
       />
       <AccountField
         label="From"
-        role={['asset', 'liability']}
+        role={FUNDING_ROLES}
         accounts={accounts}
         value={fields.from}
         onChange={(from) => update({ from })}
       />
       <AccountField
         label="To"
-        role={['asset', 'liability']}
+        role={MONEY_ROLES}
         accounts={accounts}
         value={fields.to}
         onChange={(to) => update({ to })}
@@ -273,7 +274,7 @@ const exchangeSpec: QuickEntrySpec<ExchangeFields> = {
       />
       <AccountField
         label="Paid from"
-        role={['asset', 'liability']}
+        role={FUNDING_ROLES}
         accounts={accounts}
         value={fields.gaveFrom}
         onChange={(gaveFrom) => update({ gaveFrom })}
