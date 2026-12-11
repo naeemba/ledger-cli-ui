@@ -24,7 +24,7 @@ export type PayeeRow = Pick<BalanceRow, 'amount' | 'otherAmounts'> & {
   inBaseCurrency: boolean;
   /**
    * Ledger's quantity of `amount`, a plain number whatever the commodity's
-   * display format. 0 when the payee is not wholly in the base currency.
+   * display format, rounded as `amount` is displayed. 0 when the payee is not wholly in the base currency.
    */
   quantity: number;
   /**
@@ -50,7 +50,8 @@ export type PayeeRow = Pick<BalanceRow, 'amount' | 'otherAmounts'> & {
  * Each record is `<payee>|<in base>|<quantity>|%t|%T`; the amounts go last
  * because one in several commodities spans several lines. The quantity is
  * asked of ledger only for an in-base row: `quantity` errors on an amount in
- * several commodities.
+ * several commodities. Round-tripping it through `to_string` rounds it at the
+ * base's display precision, so the chart matches the table.
  */
 export const payeeRegisterArgs = (
   currency: string,
@@ -69,7 +70,7 @@ export const payeeRegisterArgs = (
     [
       `${RECORD_SEPARATOR}%P`,
       inBaseField(currency, 'display_amount'),
-      `%(${inBaseExpression(currency, 'display_amount')} ? quantity(scrub(display_amount)) : 0)`,
+      `%(${inBaseExpression(currency, 'display_amount')} ? quantity(to_amount(to_string(scrub(display_amount)))) : 0)`,
       '%t',
       '%T\n',
     ].join(FIELD_SEPARATOR),
