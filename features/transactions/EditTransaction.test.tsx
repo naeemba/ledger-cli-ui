@@ -20,6 +20,7 @@ vi.mock('@/lib/settings', () => ({
     currencies: ['USD', 'KIRT', 'AU$'],
     base: 'USD',
   }),
+  getCommodityAliasMap: async () => new Map(),
   getEntryTabOrder: async () => [],
 }));
 // The journal's `default` commodity, as #195 reads it for a new transaction.

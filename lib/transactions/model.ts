@@ -1,4 +1,5 @@
 import type { ParsedBlock } from '@/lib/journal/parser';
+import { commodityName } from '@/lib/settings/commodityName';
 import type { TemplateDraft } from '@/lib/templates/schema';
 import { type Balance, computeBalance } from '@/lib/transactions/balance';
 import { carryAnnotations } from '@/lib/transactions/carryAnnotations.util';
@@ -208,6 +209,25 @@ export class Transaction {
       this.postings.map((p) => ({
         ...p,
         currency: p.currency || defaultCurrency,
+      }))
+    );
+  }
+
+  /**
+   * Name every posting's commodities as ledger prints them: an alias the
+   * journal wrote (`10 AUD`) becomes its commodity (`AU$`), the same commodity
+   * to ledger. Applied when a parsed transaction is loaded into the form.
+   */
+  withCommodityNames(aliasMap: ReadonlyMap<string, string>): Transaction {
+    const name = <T extends { currency: string }>(value: T): T => ({
+      ...value,
+      currency: commodityName(value.currency, aliasMap),
+    });
+    return this.replacePostings(
+      this.postings.map((p) => ({
+        ...name(p),
+        ...(p.cost ? { cost: name(p.cost) } : {}),
+        ...(p.assertion ? { assertion: name(p.assertion) } : {}),
       }))
     );
   }

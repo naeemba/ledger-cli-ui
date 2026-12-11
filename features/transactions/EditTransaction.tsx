@@ -6,7 +6,11 @@ import { getEntryCurrency } from './getEntryCurrency';
 import PageContainer from '@/components/PageContainer';
 import { requireUser } from '@/lib/auth/require-user';
 import { journalService } from '@/lib/journal';
-import { getAvailableCurrencies, getEntryTabOrder } from '@/lib/settings';
+import {
+  getAvailableCurrencies,
+  getCommodityAliasMap,
+  getEntryTabOrder,
+} from '@/lib/settings';
 import {
   getAccountSuggestions,
   getPayeeSuggestions,
@@ -18,12 +22,17 @@ const EditTransaction = async ({ uid }: { uid: string }) => {
   const tx = await journalService.findTransaction(user.id, uid);
   if (!tx) notFound();
 
-  const [{ currencies, base }, entryCurrency, tabOrder] = await Promise.all([
-    getAvailableCurrencies(),
-    getEntryCurrency(),
-    getEntryTabOrder(),
-  ]);
-  const initialDraft = tx.withDefaultCurrency(base).toWire('edit');
+  const [{ currencies, base }, aliasMap, entryCurrency, tabOrder] =
+    await Promise.all([
+      getAvailableCurrencies(),
+      getCommodityAliasMap(),
+      getEntryCurrency(),
+      getEntryTabOrder(),
+    ]);
+  const initialDraft = tx
+    .withCommodityNames(aliasMap)
+    .withDefaultCurrency(base)
+    .toWire('edit');
   // Carry the parser's canonical fingerprint through unchanged — never re-hash
   // a reconstruction of the transaction. The concurrency guard in performEdit
   // compares against this exact value (recomputed from the parsed postings), so

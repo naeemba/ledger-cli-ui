@@ -102,6 +102,41 @@ describe('Transaction.withDefaultCurrency', () => {
   });
 });
 
+describe('Transaction.withCommodityNames', () => {
+  it('names an alias by its commodity in amounts, costs and assertions', () => {
+    const t = Transaction.from(
+      transactionFixture({
+        postings: [
+          {
+            account: 'Expenses:Subs',
+            amount: '10',
+            currency: 'AUD',
+            cost: { amount: '900', currency: 'KIRT' },
+          },
+          {
+            account: 'Assets:Bank',
+            amount: '',
+            currency: '',
+            assertion: { amount: '50', currency: 'AUD' },
+          },
+        ],
+      })
+    ).withCommodityNames(
+      new Map([
+        ['AUD', 'AU$'],
+        ['KIRT', 'Kirt'],
+      ])
+    );
+    expect(t.postings[0]).toMatchObject({
+      currency: 'AU$',
+      cost: { amount: '900', currency: 'Kirt' },
+    });
+    expect(t.postings[1].currency).toBe('');
+    expect(t.postings[1].assertion).toEqual({ amount: '50', currency: 'AU$' });
+    expect(t.postings[1]).not.toHaveProperty('cost');
+  });
+});
+
 describe('Transaction.fromParsedBlock', () => {
   const block: Omit<ParsedBlock, 'unparsedLines'> = {
     uid: null,
