@@ -45,4 +45,21 @@ describe('RawLens', () => {
     );
     expect(out.toLowerCase()).not.toContain('could not parse');
   });
+
+  it('opens the given journal text, naming its unreadable line', () => {
+    const out = html(
+      <RawLens
+        draft={draft}
+        dispatch={() => {}}
+        openedText={[
+          '2026-06-29 * Whole Foods',
+          '    Expenses:Groceries  42.50 USD',
+          '    Assets:Checking  -42.50 USD  ; card',
+        ].join('\n')}
+      />
+    );
+    expect(out).toContain(
+      'Could not parse this line: &quot;Assets:Checking  -42.50 USD  ; card&quot;'
+    );
+  });
 });

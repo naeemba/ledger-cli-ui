@@ -35,6 +35,7 @@ import {
   serializeSchedule,
 } from './schedule';
 import { detectFirstPostingIndent, findUidInBlock, generateUid } from './uid';
+import { unreadableLineMessage, unreadableLines } from './unreadableLines';
 import { verifyJournalParseable } from './verify';
 import { encryptFile, isCiphertext } from '@/lib/crypto/fileCrypto';
 import { getSessionDek, LockedError } from '@/lib/crypto/sessionKeys';
@@ -706,23 +707,21 @@ export class JournalService {
       };
     }
     const tx = await this.repo.find(userId, input.uid);
-    if (!tx) {
+    const text = tx ? await this.repo.readFile(tx.file) : '';
+    const fileTxs = tx ? parseJournalFile(tx.file, text) : [];
+    const current = fileTxs.find((t) => t.uid === input.uid);
+    if (!tx || !current) {
       return {
         ok: false,
         reason: 'not-found',
         message: 'Transaction not found.',
       };
     }
-
-    const text = await this.repo.readFile(tx.file);
-    const fileTxs = parseJournalFile(tx.file, text);
-    const current = fileTxs.find((t) => t.uid === input.uid);
-    if (!current) {
-      return {
-        ok: false,
-        reason: 'not-found',
-        message: 'Transaction not found.',
-      };
+    // Writing the parsed transaction back would delete a line it left out.
+    const [unreadable] = unreadableLines(current.rawBlock);
+    if (unreadable !== undefined) {
+      const message = unreadableLineMessage(unreadable);
+      return { ok: false, reason: 'invalid', message };
     }
 
     // parseJournalFile already stamped the canonical fingerprint on `current`;

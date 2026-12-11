@@ -54,7 +54,13 @@ const roundTrips = (
   }
 };
 
-export function pickEditSurface(draft: DraftState): EditSurface {
+// `unreadableText` is set when a line of the entry did not parse: the draft
+// has left it out, so a typed form would save the entry without it.
+export function pickEditSurface(
+  draft: DraftState,
+  unreadableText?: string
+): EditSurface {
+  if (unreadableText !== undefined) return { kind: 'raw' };
   const detected = detectType(draft);
   if (!detected) return { kind: 'raw' };
   const spec = QUICK_ENTRY_SPECS.find((entry) => entry.kind === detected.id);

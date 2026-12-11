@@ -97,7 +97,7 @@ export default function TransactionEditDialog() {
       const ready = target.mode === 'duplicate' ? asDuplicate(result) : result;
       const draft = initDraft(ready.draft, ready.defaultCurrency);
       setLoaded(ready);
-      setSurface(pickEditSurface(draft));
+      setSurface(pickEditSurface(draft, ready.unreadableText));
     });
     return () => {
       cancelled = true;
@@ -215,6 +215,7 @@ function RawEditBody({
       <RawLens
         draft={draft}
         dispatch={dispatch}
+        openedText={loaded.unreadableText}
         onError={setRawError}
         onEditedChange={setTextEdited}
         accounts={loaded.accounts}
