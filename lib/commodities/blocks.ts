@@ -165,8 +165,8 @@ export const serializeCommodityBlock = (
 ): string => {
   const lines = [`commodity ${renderSymbol(definition.symbol)}`];
   if (definition.note) lines.push(`\tnote ${definition.note}`);
-  // ledger takes the rest of an `alias` line as the alias, quotes included:
-  // `alias "S&P"` would only match postings written `""S&P""`.
+  // ledger keeps an alias's quotes, so `alias "S&P"` registers `"S&P"`
+  // quotes and all, and no posting ever matches it.
   for (const alias of definition.aliases) {
     lines.push(`\talias ${alias}`);
   }
