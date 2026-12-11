@@ -219,15 +219,19 @@ export class Transaction {
    * to ledger. Applied when a parsed transaction is loaded into the form.
    */
   withCommodityNames(aliasMap: ReadonlyMap<string, string>): Transaction {
-    const name = <T extends { currency: string }>(value: T): T => ({
+    const withCommodityName = <T extends { currency: string }>(
+      value: T
+    ): T => ({
       ...value,
       currency: commodityName(value.currency, aliasMap),
     });
     return this.replacePostings(
-      this.postings.map((p) => ({
-        ...name(p),
-        ...(p.cost ? { cost: name(p.cost) } : {}),
-        ...(p.assertion ? { assertion: name(p.assertion) } : {}),
+      this.postings.map((posting) => ({
+        ...withCommodityName(posting),
+        ...(posting.cost ? { cost: withCommodityName(posting.cost) } : {}),
+        ...(posting.assertion
+          ? { assertion: withCommodityName(posting.assertion) }
+          : {}),
       }))
     );
   }

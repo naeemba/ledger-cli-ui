@@ -6,7 +6,7 @@ import { commodityMappingRepository } from '@/lib/prices';
 import { aliasesByCommodity } from '@/lib/prices/definitions';
 import { rateLimit, READ } from '@/lib/rate-limit';
 import { getAvailableCurrencies } from '@/lib/settings/getAvailableCurrencies';
-import { getCommodityAliasMap } from '@/lib/settings/getCommodityAliasMap';
+import { getCommodityAliasMap } from '@/lib/settings/getCommodityDeclarations';
 
 /**
  * The invariant-per-session inputs to a commodity search: the journal's own

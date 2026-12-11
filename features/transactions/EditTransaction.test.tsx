@@ -12,6 +12,7 @@ vi.mock('@/lib/journal', () => ({
       Transaction.of('2026-01-02', 'Lunch', 'none', '', [
         { account: 'Expenses:Food', amount: '5', currency: 'KIRT' },
         { account: 'Assets:Bank', amount: '', currency: '' },
+        { account: 'Expenses:Fees', amount: '1', currency: 'AUD' },
       ]),
   },
 }));
@@ -20,7 +21,7 @@ vi.mock('@/lib/settings', () => ({
     currencies: ['USD', 'KIRT', 'AU$'],
     base: 'USD',
   }),
-  getCommodityAliasMap: async () => new Map(),
+  getCommodityAliasMap: async () => new Map([['AUD', 'AU$']]),
   getEntryTabOrder: async () => [],
 }));
 // The journal's `default` commodity, as #195 reads it for a new transaction.
@@ -58,6 +59,11 @@ describe('EditTransaction', () => {
   // Bare amounts keep the base currency; only the added-posting fallback moved.
   it('stamps a bare posting with the base currency, not the journal default', async () => {
     const html = renderToStaticMarkup(await EditTransaction({ uid: 'uid' }));
-    expect(html).toMatch(/\|KIRT,USD<\/output>/);
+    expect(html).toMatch(/\|KIRT,USD,/);
+  });
+
+  it('loads an aliased posting under its commodity', async () => {
+    const html = renderToStaticMarkup(await EditTransaction({ uid: 'uid' }));
+    expect(html).toMatch(/,AU\$<\/output>/);
   });
 });

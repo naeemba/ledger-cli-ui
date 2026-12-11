@@ -4,7 +4,7 @@ import { cashArgs, holdingsArgs, type CashContext } from './cash';
 import { requireUser } from '@/lib/auth/require-user';
 import { env } from '@/lib/env';
 import { commodityMappingRepository } from '@/lib/prices';
-import { getCommodityDeclarations } from '@/lib/settings/getCommodityAliasMap';
+import { getCommodityDeclarations } from '@/lib/settings/getCommodityDeclarations';
 import runLedger from '@/utils/runLedger';
 
 /** The journal's commodities and what decides which of them are cash. */

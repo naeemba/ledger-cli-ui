@@ -135,6 +135,27 @@ describe('Transaction.withCommodityNames', () => {
     expect(t.postings[1].assertion).toEqual({ amount: '50', currency: 'AU$' });
     expect(t.postings[1]).not.toHaveProperty('cost');
   });
+
+  // A posting is written unquoted, and ledger 3.4.1 cannot parse `AU-1 2`.
+  it('keeps the alias of a commodity whose name needs quoting', () => {
+    const t = Transaction.from(
+      transactionFixture({
+        postings: [
+          { account: 'Assets:Other', amount: '2', currency: 'AUONE' },
+          { account: 'Assets:Vault', amount: '1', currency: 'GOLD' },
+        ],
+      })
+    ).withCommodityNames(
+      new Map([
+        ['AUONE', 'AU-1'],
+        ['GOLD', 'Gold Bar'],
+      ])
+    );
+    expect(t.postings.map((posting) => posting.currency)).toEqual([
+      'AUONE',
+      'GOLD',
+    ]);
+  });
 });
 
 describe('Transaction.fromParsedBlock', () => {

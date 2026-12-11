@@ -11,8 +11,5 @@ export { getAvailableCurrencies } from './getAvailableCurrencies';
 export { withDefaultCurrency } from './withDefaultCurrency';
 export { savedDefaultCurrency } from './savedDefaultCurrency';
 export { getMissingRateCommodities } from './getMissingRateCommodities';
-export {
-  getCommodityAliasMap,
-  getCommodityDeclarations,
-} from './getCommodityAliasMap';
+export { getCommodityAliasMap } from './getCommodityDeclarations';
 export { commodityName } from './commodityName';

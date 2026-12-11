@@ -1,11 +1,25 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getAvailableCurrencies } from './getAvailableCurrencies';
+import { withLedgerJournal } from '@/lib/test-utils/ledger';
 
-// What ledger 3.4.1 prints for `commodity AU$ / alias AUD` and
-// `commodity Kirt / alias KIRT`: the commodities, never their aliases.
-vi.mock('@/utils/runLedger', () => ({ default: async () => 'AU$\nKirt\n' }));
+// ledger lists a commodity by its own name, never its alias: the real binary
+// answers here, so a build that starts listing aliases fails this test.
+const JOURNAL = `commodity AU$
+    alias AUD
+commodity Kirt
+    alias KIRT
+
+2026-01-01 Opening
+    Assets:Bank    100 AUD
+    Assets:Kirt    5 KIRT
+    Equity:Opening
+`;
+
+vi.mock('@/utils/runLedger', () => ({
+  default: (args: string[]) => withLedgerJournal(JOURNAL, (run) => run(args)),
+}));
 vi.mock('./getBaseCurrency', () => ({ getBaseCurrency: async () => 'AUD' }));
-vi.mock('./getCommodityAliasMap', () => ({
+vi.mock('./getCommodityDeclarations', () => ({
   getCommodityAliasMap: async () =>
     new Map([
       ['AUD', 'AU$'],

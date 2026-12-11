@@ -2,7 +2,7 @@ import { cache } from 'react';
 import 'server-only';
 import { commodityName } from './commodityName';
 import { getBaseCurrency } from './getBaseCurrency';
-import { getCommodityAliasMap } from './getCommodityAliasMap';
+import { getCommodityAliasMap } from './getCommodityDeclarations';
 import { parseCommodityList } from './parseCommodityList';
 import runLedger from '@/utils/runLedger';
 
