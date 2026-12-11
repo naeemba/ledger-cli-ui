@@ -12,16 +12,22 @@ export type InBaseBar = {
 /**
  * One bar group per item, one bar per series. Only items ledger converted
  * whole to the base currency are plotted, and `notChartedNote` is shown
- * whenever one is left out.
+ * whenever one is left out. `horizontalBars` lays one bar per row with every
+ * label down the side, for labels too long to fit under a column.
+ * `keepLabelEnd` cuts a long label from the front, for account paths.
  */
 const InBaseBarChart = ({
   bars,
   series,
   notChartedNote,
+  horizontalBars = false,
+  keepLabelEnd = false,
 }: {
   bars: InBaseBar[];
   series: ChartSeries[];
   notChartedNote: string;
+  horizontalBars?: boolean;
+  keepLabelEnd?: boolean;
 }) => {
   const charted = bars.filter((bar) => bar.inBaseCurrency);
   return (
@@ -37,7 +43,9 @@ const InBaseBarChart = ({
               data={charted.map((bar) => ({ label: bar.label, ...bar.values }))}
               xKey="label"
               series={series}
-              height={320}
+              height={horizontalBars ? undefined : 320}
+              horizontalBars={horizontalBars}
+              keepLabelEnd={keepLabelEnd}
             />
           </CardContent>
         </Card>
