@@ -3,11 +3,21 @@ import { describe, it, expect, vi } from 'vitest';
 import InBaseBarChart, { type InBaseBar } from './InBaseBarChart';
 
 vi.mock('@/components/Chart', () => ({
-  default: ({ data }: { data: { label: string; amount: number }[] }) => (
+  default: ({
+    data,
+    series,
+  }: {
+    data: Record<string, string | number>[];
+    series: { key: string }[];
+  }) => (
     <ul>
-      {data.map((point) => (
-        <li key={point.label}>{`${point.label}=${point.amount}`}</li>
-      ))}
+      {data.flatMap((point) =>
+        series.map(({ key }) => (
+          <li key={`${point.label}-${key}`}>
+            {`${point.label}.${key}=${point[key]}`}
+          </li>
+        ))
+      )}
     </ul>
   ),
 }));
@@ -31,7 +41,7 @@ describe('InBaseBarChart', () => {
         inBaseCurrency: false,
       },
     ]);
-    expect(out).toContain('<li>Expenses:Rent=10</li>');
+    expect(out).toContain('<li>Expenses:Rent.amount=10</li>');
     expect(out).not.toContain('Expenses:Food');
     expect(out).toContain('Some are not charted.');
   });
@@ -40,7 +50,28 @@ describe('InBaseBarChart', () => {
     const out = html([
       { label: 'Expenses:Rent', values: { amount: -10 }, inBaseCurrency: true },
     ]);
-    expect(out).toContain('<li>Expenses:Rent=-10</li>');
+    expect(out).toContain('<li>Expenses:Rent.amount=-10</li>');
     expect(out).not.toContain('not charted');
+  });
+
+  it('passes every series and its value through to the chart', () => {
+    const out = renderToStaticMarkup(
+      <InBaseBarChart
+        bars={[
+          {
+            label: 'Jan',
+            values: { income: 1234.56, expenses: 10 },
+            inBaseCurrency: true,
+          },
+        ]}
+        series={[
+          { key: 'income', label: 'Income' },
+          { key: 'expenses', label: 'Expenses' },
+        ]}
+        notChartedNote="Some are not charted."
+      />
+    );
+    expect(out).toContain('<li>Jan.income=1234.56</li>');
+    expect(out).toContain('<li>Jan.expenses=10</li>');
   });
 });
