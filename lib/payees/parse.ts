@@ -23,6 +23,11 @@ export type PayeeRow = Pick<BalanceRow, 'amount' | 'otherAmounts'> & {
   payee: string;
   inBaseCurrency: boolean;
   /**
+   * Ledger's quantity of `amount`, a plain number whatever the commodity's
+   * display format. 0 when the payee is not wholly in the base currency.
+   */
+  quantity: number;
+  /**
    * Ledger's running total through this row. Payees wholly in the base
    * currency come first, so for one of those it is the total of it and every
    * such payee ranked above it.
@@ -42,8 +47,10 @@ export type PayeeRow = Pick<BalanceRow, 'amount' | 'otherAmounts'> & {
  * the balance reports are: `-X` in a register would price each one on its own
  * date and leave later rates out.
  *
- * Each record is `<payee>|<in base>|%t|%T`; the amounts go last because one
- * in several commodities spans several lines.
+ * Each record is `<payee>|<in base>|<quantity>|%t|%T`; the amounts go last
+ * because one in several commodities spans several lines. The quantity is
+ * asked of ledger only for an in-base row: `quantity` errors on an amount in
+ * several commodities.
  */
 export const payeeRegisterArgs = (
   currency: string,
@@ -62,6 +69,7 @@ export const payeeRegisterArgs = (
     [
       `${RECORD_SEPARATOR}%P`,
       inBaseField(currency, 'display_amount'),
+      `%(${inBaseExpression(currency, 'display_amount')} ? quantity(scrub(display_amount)) : 0)`,
       '%t',
       '%T\n',
     ].join(FIELD_SEPARATOR),
@@ -80,7 +88,7 @@ export const payeeRegisterArgs = (
 export const parsePayeeRows = (stdout: string): PayeeRow[] => {
   const rows: PayeeRow[] = [];
   for (const chunk of stdout.split(RECORD_SEPARATOR)) {
-    const [name, inBase, own, running] = chunk.split(FIELD_SEPARATOR);
+    const [name, inBase, quantity, own, running] = chunk.split(FIELD_SEPARATOR);
     const payee = name.trim();
     if (!payee || running === undefined || isPseudoPayee(payee)) continue;
     const [amount = '', ...otherAmounts] = totalLines(own);
@@ -89,6 +97,7 @@ export const parsePayeeRows = (stdout: string): PayeeRow[] => {
       amount,
       ...(otherAmounts.length > 0 && { otherAmounts }),
       inBaseCurrency: inBase === 'true',
+      quantity: Number(quantity),
       runningTotal: totalLines(running),
     };
     if (rowAmounts(row).some((line) => parseAmountParts(line).signed > 0)) {
@@ -96,4 +105,18 @@ export const parsePayeeRows = (stdout: string): PayeeRow[] => {
     }
   }
   return rows;
+};
+
+/**
+ * Split {@link parsePayeeRows}' rows for the page: the first `topN` payees
+ * ledger converted whole, ranked; every payee it could not convert; and the
+ * ranked payees' total, ledger's running total where the last of them ends.
+ */
+export const rankPayees = (rows: PayeeRow[], topN: number) => {
+  const ranked = rows.filter((row) => row.inBaseCurrency).slice(0, topN);
+  return {
+    ranked,
+    unconverted: rows.filter((row) => !row.inBaseCurrency),
+    total: ranked.at(-1)?.runningTotal ?? [],
+  };
 };

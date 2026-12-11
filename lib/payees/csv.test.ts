@@ -11,6 +11,7 @@ const payee = (
   amount: amounts[0],
   otherAmounts: amounts.slice(1),
   inBaseCurrency,
+  quantity: 0,
   runningTotal: [],
 });
 

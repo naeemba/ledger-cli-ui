@@ -12,11 +12,11 @@ import { rowAmounts } from '@/lib/balance/parse';
 import {
   payeeRegisterArgs,
   parsePayeeRows,
+  rankPayees,
   type PayeeRow,
 } from '@/lib/payees/parse';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency } from '@/lib/settings';
-import { parseAmountParts } from '@/utils/amountParts';
 import { parseISODate, toISODate } from '@/utils/date';
 import formatDate, { Format } from '@/utils/formatDate';
 import runLedger from '@/utils/runLedger';
@@ -24,11 +24,11 @@ import runLedger from '@/utils/runLedger';
 const TOP_N = 15;
 
 /** An amount ledger could not convert keeps its unit. */
-const payeeRow = (r: PayeeRow) => (
-  <tr key={r.payee}>
-    <td>{r.payee}</td>
-    <td className="text-right whitespace-nowrap">
-      <LedgerTotal lines={rowAmounts(r)} withUnit={!r.inBaseCurrency} />
+const payeeRow = (payee: PayeeRow) => (
+  <tr key={payee.payee}>
+    <td>{payee.payee}</td>
+    <td className="text-right whitespace-nowrap text-negative">
+      <LedgerTotal lines={rowAmounts(payee)} withUnit={!payee.inBaseCurrency} />
     </td>
   </tr>
 );
@@ -39,7 +39,7 @@ type Props = {
 };
 
 const Payees = async ({ from: fromParam, to: toParam }: Props) => {
-  const currency = (await getBaseCurrency()).toUpperCase();
+  const currency = await getBaseCurrency();
   const from = parseISODate(fromParam);
   const to = parseISODate(toParam);
   const user = await requireUser();
@@ -50,12 +50,11 @@ const Payees = async ({ from: fromParam, to: toParam }: Props) => {
     { sortByDate: false }
   );
 
-  const rows = parsePayeeRows(stdout);
-  // Ledger lists the payees it converted whole first, ranked.
-  const sorted = rows.filter((r) => r.inBaseCurrency).slice(0, TOP_N);
-  const unconverted = rows.filter((r) => !r.inBaseCurrency);
-  // Ledger's running total where the last ranked payee ends is their total.
-  const topTotal = sorted.at(-1)?.runningTotal ?? [];
+  const {
+    ranked: sorted,
+    unconverted,
+    total: topTotal,
+  } = rankPayees(parsePayeeRows(stdout), TOP_N);
 
   return (
     <PageContainer>
@@ -145,9 +144,9 @@ const Payees = async ({ from: fromParam, to: toParam }: Props) => {
           <CardContent>
             <Chart
               type="bar"
-              data={sorted.map((r) => ({
-                payee: r.payee,
-                total: parseAmountParts(r.amount).signed,
+              data={sorted.map((payee) => ({
+                payee: payee.payee,
+                total: payee.quantity,
               }))}
               xKey="payee"
               series={[

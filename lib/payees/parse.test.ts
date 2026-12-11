@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { parsePayeeRows, payeeRegisterArgs, type PayeeRow } from './parse';
+import {
+  parsePayeeRows,
+  payeeRegisterArgs,
+  rankPayees,
+  type PayeeRow,
+} from './parse';
 import {
   FIELD_SEPARATOR,
   RECORD_SEPARATOR,
@@ -15,9 +20,10 @@ const row = (
   payee: string,
   inBase: boolean,
   amount: string,
-  running = amount
+  running = amount,
+  quantity = 0
 ) =>
-  `${RECORD_SEPARATOR}${[payee, inBase, amount, running].join(FIELD_SEPARATOR)}\n`;
+  `${RECORD_SEPARATOR}${[payee, inBase, quantity, amount, running].join(FIELD_SEPARATOR)}\n`;
 
 /** Each payee with every amount ledger printed for it. */
 const amountsOf = (rows: PayeeRow[]) =>
@@ -30,26 +36,29 @@ describe('parsePayeeRows', () => {
 
   it('maps one row per payee, preserving ledger order', () => {
     const stdout =
-      row('Whole Foods', true, '$ 100.00') +
-      row('Amazon', true, '$ 20.00', '$ 120.00') +
-      row('Cafe', true, '$ 12.50', '$ 132.50');
+      row('Whole Foods', true, '$ 100.00', '$ 100.00', 100) +
+      row('Amazon', true, '$ 20.00', '$ 120.00', 20) +
+      row('Cafe', true, '$ 12.50', '$ 132.50', 12.5);
     expect(parsePayeeRows(stdout)).toEqual([
       {
         payee: 'Whole Foods',
         amount: '$ 100.00',
         inBaseCurrency: true,
+        quantity: 100,
         runningTotal: ['$ 100.00'],
       },
       {
         payee: 'Amazon',
         amount: '$ 20.00',
         inBaseCurrency: true,
+        quantity: 20,
         runningTotal: ['$ 120.00'],
       },
       {
         payee: 'Cafe',
         amount: '$ 12.50',
         inBaseCurrency: true,
+        quantity: 12.5,
         runningTotal: ['$ 132.50'],
       },
     ]);
@@ -83,6 +92,7 @@ describe('parsePayeeRows', () => {
         amount: '3 AAA',
         otherAmounts: ['1000 KIRT'],
         inBaseCurrency: false,
+        quantity: 0,
         runningTotal: ['3 AAA', '1000 KIRT'],
       },
     ]);
@@ -238,5 +248,44 @@ P 2026/01/01 AU$ 1000 KIRT
     ]);
     // Ledger's total of the ranked payees, read where the last one ends.
     expect(rows[1].runningTotal).toEqual(['2200 KIRT']);
+  });
+
+  it('ranks only the converted payees, up to the cap, and totals just those', async () => {
+    const rows = await withLedgerJournal(
+      JOURNAL,
+      async (run) =>
+        parsePayeeRows(
+          await run(payeeRegisterArgs('KIRT', '2026-02-01', '2026-02-28'))
+        ),
+      { 'price-db.ledger': PRICE_DB }
+    );
+    const { ranked, unconverted, total } = rankPayees(rows, 1);
+    expect(ranked.map((r) => r.payee)).toEqual(['Aussie']);
+    expect(unconverted.map((r) => r.payee)).toEqual(['Collector', 'Shop']);
+    // Stops at the cap: Grocer's 200 and the unconverted AAA/ZZZ stay out.
+    expect(total).toEqual(['2000 KIRT']);
+  });
+});
+
+describe('payeeRegisterArgs quantity', () => {
+  it('reads the number from ledger, not the decimal-comma rendering', async () => {
+    const journal = `commodity EUR
+    format 1.000,00 EUR
+
+2026/02/01 Big
+    Expenses:Food   1234,50 EUR
+    Assets:Cash
+
+2026/02/02 Grocer
+    Expenses:Food   2,50 EUR
+    Assets:Cash
+`;
+    const rows = await withLedgerJournal(journal, async (run) =>
+      parsePayeeRows(await run(payeeRegisterArgs('EUR')))
+    );
+    expect(rows.map((r) => [r.payee, r.amount, r.quantity])).toEqual([
+      ['Big', '1.234,50 EUR', 1234.5],
+      ['Grocer', '2,50 EUR', 2.5],
+    ]);
   });
 });
