@@ -1,5 +1,5 @@
 import type { DraftState } from '../draftReducer';
-import { classifyAccount } from './accountRole';
+import { classifyAccount, isFundingRole, isMoneyRole } from './accountRole';
 import {
   type HeaderFields,
   type TransactionTypeAdapter,
@@ -70,32 +70,29 @@ export const transferAdapter: TransactionTypeAdapter<TransferFields> = {
     const postings = draft.postings;
     if (postings.length < 2) return null;
     if (postings.some((p) => p.cost || p.assertion)) return null;
-    const assetOrLiabilityPostings = postings.filter((p) => {
-      const role = classifyAccount(p.account);
-      return role === 'asset' || role === 'liability';
-    });
+    const fundingPostings = postings.filter((p) =>
+      isFundingRole(classifyAccount(p.account))
+    );
     const expensePostings = postings.filter(
       (p) => classifyAccount(p.account) === 'expense'
     );
-    if (
-      assetOrLiabilityPostings.length + expensePostings.length !==
-      postings.length
-    )
+    if (fundingPostings.length + expensePostings.length !== postings.length)
       return null;
-    if (assetOrLiabilityPostings.length < 2) return null;
+    if (fundingPostings.length < 2) return null;
     const balanceKind = computeBalance(postings).kind;
     if (balanceKind !== 'balanced' && balanceKind !== 'auto-balance')
       return null;
-    const positives = assetOrLiabilityPostings.filter(
-      (p) => Number(p.amount) > 0
-    );
+    const positives = fundingPostings.filter((p) => Number(p.amount) > 0);
     if (positives.length !== 1) return null;
     const to = positives[0];
-    // `from` is the other asset/liability account. Its amount may be blank —
+    // Equity only ever funds a transfer: money moved into it is an owner's
+    // draw or an opening balance, not a move between your own accounts.
+    if (!isMoneyRole(classifyAccount(to.account))) return null;
+    // `from` is the other funding account. Its amount may be blank —
     // ledger auto-balances the outflow — so identify it by account, not by
     // sign (a `< 0` filter would miss the amount-less balancing posting).
     const from = singleAccount(
-      assetOrLiabilityPostings.filter((p) => p.account !== to.account)
+      fundingPostings.filter((p) => p.account !== to.account)
     );
     if (!from || from === to.account) return null;
     return {

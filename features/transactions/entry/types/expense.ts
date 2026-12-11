@@ -1,5 +1,5 @@
 import type { DraftState } from '../draftReducer';
-import { classifyAccount } from './accountRole';
+import { classifyAccount, isFundingRole } from './accountRole';
 import {
   type HeaderFields,
   type TransactionTypeAdapter,
@@ -73,10 +73,9 @@ export const expenseAdapter: TransactionTypeAdapter<ExpenseFields> = {
     const expensePostings = postings.filter(
       (p) => classifyAccount(p.account) === 'expense'
     );
-    const payingPostings = postings.filter((p) => {
-      const role = classifyAccount(p.account);
-      return role === 'asset' || role === 'liability';
-    });
+    const payingPostings = postings.filter((p) =>
+      isFundingRole(classifyAccount(p.account))
+    );
     if (expensePostings.length + payingPostings.length !== postings.length)
       return null;
     if (expensePostings.length < 1 || payingPostings.length < 1) return null;
