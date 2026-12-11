@@ -8,10 +8,13 @@ import { getCommodityAliasMap } from '@/lib/settings/getCommodityDeclarations';
 
 export async function listMappingsAction(): Promise<MappingRow[]> {
   const user = await requireUser();
-  const aliasMap = await getCommodityAliasMap();
-  const [mappings, symbols] = await Promise.all([
+  const aliasMapLoad = getCommodityAliasMap();
+  const [mappings, aliasMap, symbols] = await Promise.all([
     commodityMappingRepository.listForUser(user.id),
-    priceService.listNormalizedSymbolsForUser(user.id, aliasMap),
+    aliasMapLoad,
+    aliasMapLoad.then((aliasMap) =>
+      priceService.listNormalizedSymbolsForUser(user.id, aliasMap)
+    ),
   ]);
   const inUse = new Set(symbols);
   const bySymbol = new Map(
