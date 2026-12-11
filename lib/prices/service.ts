@@ -583,13 +583,20 @@ export class PriceService {
       knownAliasMap ?? this.aliasMapFor(userId),
     ]);
 
+    // Key provenance by the symbol each side is priced under, so a row saved
+    // under any of a commodity's names (`IRT` for `commodity Toman`) matches
+    // the held commodity.
+    const keyOf = (symbol: string, quote: string, date: string) =>
+      priceKey(
+        pricingSymbol(symbol, aliasMap) ?? symbol,
+        pricingSymbol(quote, aliasMap) ?? quote,
+        date
+      );
     const manualKeys = new Set(
-      manual.map((row) =>
-        priceKey(row.symbol, row.quote, utcDate(row.pricedAt))
-      )
+      manual.map((row) => keyOf(row.symbol, row.quote, utcDate(row.pricedAt)))
     );
     const fetchedKeys = new Set(
-      fetched.map((row) => priceKey(row.symbol, row.quote, row.fetchedDate))
+      fetched.map((row) => keyOf(row.symbol, row.quote, row.fetchedDate))
     );
     // A fiat priced by the Tether pivot has no `<fiat> → base` row of its own,
     // but its price IS fetched. Register the derived key (fiat, base, legDate)
