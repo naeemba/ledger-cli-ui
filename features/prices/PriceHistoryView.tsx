@@ -14,6 +14,7 @@ import { priceFormatter } from './format.util';
 import PageContainer from '@/components/PageContainer';
 import { TableScroll } from '@/components/ui/table';
 import type { PricePoint } from '@/lib/prices';
+import type { NomarketDeclaration } from '@/lib/prices/nomarket';
 import { normalizeCommoditySymbol } from '@/lib/prices/symbols';
 import Link from 'next/link';
 
@@ -21,7 +22,7 @@ type Props = {
   symbol: string;
   points: PricePoint[];
   /** Where the journal marks the commodity `nomarket`, if it does. */
-  nomarket?: { file: string | null };
+  nomarket?: NomarketDeclaration;
 };
 
 // Match the known-prices list, which renders the normalized quote (e.g. `$`

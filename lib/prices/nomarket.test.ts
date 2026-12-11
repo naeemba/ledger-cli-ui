@@ -74,7 +74,7 @@ describe('a commodity declared nomarket', () => {
     const rowOf = (symbol: string) => rows.find((row) => row.symbol === symbol);
     expect(rowOf('BTC')).toMatchObject({
       source: 'nomarket',
-      nomarketFile: 'price-db.ledger',
+      nomarket: { file: 'price-db.ledger' },
     });
     expect(rowOf('EUR')?.source).toBe('journal');
   });

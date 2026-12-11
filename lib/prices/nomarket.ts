@@ -4,6 +4,9 @@ import { commodityIdentity } from './pricingSymbol';
 import { unquote } from '@/lib/commodities/blocks';
 import { DEFINITIONS_NAME } from '@/lib/journal/layout';
 
+/** Where the `nomarket` flag lives; see nomarketDeclaration for `file`. */
+export type NomarketDeclaration = { file: string | null };
+
 type Declarations = Pick<CommodityDeclarations, 'aliasMap' | 'nomarket'>;
 
 /**
@@ -19,7 +22,7 @@ type Declarations = Pick<CommodityDeclarations, 'aliasMap' | 'nomarket'>;
 export const nomarketDeclaration = (
   symbol: string,
   { aliasMap, nomarket }: Declarations
-): { file: string | null } | undefined => {
+): NomarketDeclaration | undefined => {
   const identity = (name: string) =>
     commodityIdentity(unquote(name.trim()), aliasMap);
   const target = identity(symbol);
@@ -38,7 +41,5 @@ export const markNomarket = (
   rows.map((row) => {
     if (row.date !== null || row.source === 'base') return row;
     const declared = nomarketDeclaration(row.symbol, declarations);
-    return declared
-      ? { ...row, source: 'nomarket', nomarketFile: declared.file }
-      : row;
+    return declared ? { ...row, source: 'nomarket', nomarket: declared } : row;
   });

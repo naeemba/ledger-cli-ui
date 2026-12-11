@@ -1,3 +1,4 @@
+import type { NomarketDeclaration } from './nomarket';
 import { normalizeCommoditySymbol } from './symbols';
 
 /**
@@ -40,11 +41,8 @@ export type KnownPrice = {
   ageDays: number | null;
   stale: boolean;
   source: PriceSource;
-  /**
-   * On a 'nomarket' row: the file to hand-edit to drop the flag, or null when
-   * the Currencies page edits it (see nomarketDeclaration).
-   */
-  nomarketFile?: string | null;
+  /** On a 'nomarket' row: where the journal sets the flag. */
+  nomarket?: NomarketDeclaration;
 };
 
 export const priceKey = (symbol: string, quote: string, date: string): string =>

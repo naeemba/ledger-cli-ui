@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { KnownPricesView } from './KnownPricesView';
 import { PriceHistoryView } from './PriceHistoryView';
 import type { KnownPrice } from '@/lib/prices';
+import type { NomarketDeclaration } from '@/lib/prices/nomarket';
 
 const NOTE = 'marked nomarket — ledger hides any price history it has';
 
@@ -26,8 +27,13 @@ const notedSymbols = (rows: KnownPrice[]) =>
 describe('the nomarket note', () => {
   it('explains a nomarket row, priced or not', () => {
     const rows = [
-      row('BTC', { source: 'nomarket' }),
-      row('EUR', { price: 1.1, quote: 'KIRT', source: 'nomarket' }),
+      row('BTC', { source: 'nomarket', nomarket: { file: null } }),
+      row('EUR', {
+        price: 1.1,
+        quote: 'KIRT',
+        source: 'nomarket',
+        nomarket: { file: null },
+      }),
       row('USD', {}),
     ];
     // USD has no price, but for another reason.
@@ -35,7 +41,7 @@ describe('the nomarket note', () => {
   });
 
   it('explains an empty history only for a nomarket commodity', () => {
-    const page = (nomarket?: { file: string | null }) =>
+    const page = (nomarket?: NomarketDeclaration) =>
       renderToStaticMarkup(
         <PriceHistoryView symbol="BTC" points={[]} nomarket={nomarket} />
       );
@@ -47,7 +53,7 @@ describe('the nomarket note', () => {
     const note = (file: string | null) =>
       renderToStaticMarkup(
         <KnownPricesView
-          rows={[row('BTC', { source: 'nomarket', nomarketFile: file })]}
+          rows={[row('BTC', { source: 'nomarket', nomarket: { file } })]}
         />
       );
     expect(note(null)).toContain('href="/currencies"');
