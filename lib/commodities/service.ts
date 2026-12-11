@@ -52,6 +52,9 @@ type Splice = {
   append?: string;
 };
 
+/** What a block edit hands back: the splices to apply, or why it refused. */
+type BlockChange = { splices: Splice[] } | { error: string };
+
 /** Applies line-span splices to `source`, bottom-up, so line numbers named
  * by earlier splices stay valid as later ones are applied. Everything
  * outside a spliced span — including content between and after blocks —
@@ -286,10 +289,7 @@ export class CommodityDefinitionService {
     userId: string,
     file: string,
     symbol: string,
-    change: (
-      target: CommodityBlock,
-      current: string
-    ) => { splices: Splice[] } | { error: string }
+    change: (target: CommodityBlock, current: string) => BlockChange
   ): Promise<CommodityWriteResult> {
     if (!isListedFile(file)) {
       return Promise.resolve({ ok: false, message: `${file} is not editable` });
@@ -362,10 +362,7 @@ export class CommodityDefinitionService {
    */
   private mutate(
     userId: string,
-    change: (
-      blocks: CommodityBlock[],
-      current: string
-    ) => { splices: Splice[] } | { error: string },
+    change: (blocks: CommodityBlock[], current: string) => BlockChange,
     file: string = DEFINITIONS_NAME
   ): Promise<CommodityWriteResult> {
     return withUserLock(userId, async (): Promise<CommodityWriteResult> => {
