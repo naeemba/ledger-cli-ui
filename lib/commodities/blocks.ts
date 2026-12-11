@@ -26,12 +26,13 @@ export const unquote = (symbol: string): string =>
   symbol.replace(/^"(.*)"$/, '$1');
 
 // Ledger requires quoting when the symbol contains a digit or one of the
-// characters it tokenizes on (`invalid_chars` in ledger's commodity.cc):
-// ledger 3.4.1 cannot parse `S&P 2`, `A(B 2` or `AU-1 2` unquoted.
+// characters it tokenizes on: ledger 3.4.1 cannot parse `S&P 2`, `A(B 2`,
+// `A~B 2` or `AU-1 2` unquoted. `"` needs no quoting but is kept here, which
+// only quotes a symbol that would have parsed anyway.
 export const needsQuoting = (symbol: string): boolean =>
-  /[\s\d.,;:?!\-+*/^&|=<>{}[\]()@"]/.test(symbol);
+  /[\s\d.,;:?!\-+*/^&|=<>{}[\]()@"~]/.test(symbol);
 
-const renderSymbol = (symbol: string): string =>
+export const renderSymbol = (symbol: string): string =>
   needsQuoting(symbol) ? `"${symbol}"` : symbol;
 
 // Only a thousands-grouped sample is editable: serialization always emits
@@ -164,8 +165,10 @@ export const serializeCommodityBlock = (
 ): string => {
   const lines = [`commodity ${renderSymbol(definition.symbol)}`];
   if (definition.note) lines.push(`\tnote ${definition.note}`);
+  // ledger takes the rest of an `alias` line as the alias, quotes included:
+  // `alias "S&P"` would only match postings written `""S&P""`.
   for (const alias of definition.aliases) {
-    lines.push(`\talias ${renderSymbol(alias)}`);
+    lines.push(`\talias ${alias}`);
   }
   if (definition.decimalPlaces !== null) {
     const sample = formatSample(definition.decimalPlaces);

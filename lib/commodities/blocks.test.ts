@@ -124,6 +124,13 @@ describe('serializeCommodityBlock', () => {
     );
   });
 
+  // ledger keeps an alias's quotes, so `alias "S&P"` would not resolve.
+  it('writes aliases unquoted', () => {
+    expect(
+      serializeCommodityBlock({ ...base, aliases: ['S&P', 'AU-1'] })
+    ).toContain('\talias S&P\n\talias AU-1\n');
+  });
+
   it('rewrites only the number of an existing format line', () => {
     const raise = (text: string) => {
       const [block] = parseCommodityBlocks(text);
