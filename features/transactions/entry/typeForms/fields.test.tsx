@@ -7,6 +7,12 @@ import {
   optionsForRoles,
   placeholderForRole,
 } from './fields';
+import {
+  freeTextFilter,
+  FREE_TEXT_ITEM_VALUE,
+} from '@/components/Combobox/freeTextFilter';
+import { freeTextOption } from '@/components/Combobox/freeTextOption';
+import type { AccountRole } from '@/features/transactions/entry/types/accountRole';
 
 // The real Combobox, with the props of the last one rendered kept: its
 // "Use …" row only exists once the popup is open and typed into.
@@ -141,5 +147,45 @@ describe('fields primitives', () => {
     expect(combobox.freeTextValue?.('Dinner')).toBe('Dinner');
     expect(combobox.freeTextValue?.('groceries')).toBe('groceries');
     expect(combobox.freeTextValue?.('Expenses:Dinner')).toBe('Expenses:Dinner');
+  });
+
+  describe('over the accounts of a real journal, one of them nested', () => {
+    // SEVERAL_COMMODITIES_JOURNAL's accounts, with the nested bank account
+    // that "Blubank" was typed against live.
+    const accounts = [
+      'Assets:Bank',
+      'Assets:Bank:Blubank',
+      'Assets:Wallet',
+      'Equity:Opening',
+      'Expenses:Food',
+    ];
+    const role: AccountRole[] = ['asset', 'liability'];
+    const options = optionsForRoles(accounts, role);
+    const offered = (typed: string) => {
+      html(
+        <AccountField
+          label="Paid from"
+          role={role}
+          accounts={accounts}
+          value=""
+          onChange={() => {}}
+        />
+      );
+      return freeTextOption(typed, options, combobox.freeTextValue!);
+    };
+
+    it('ranks the existing account a leaf name matches above "Use …", so Enter picks it', () => {
+      expect(offered('Blubank')).toBe('Blubank');
+      expect(freeTextFilter('Assets:Bank:Blubank', 'Blubank')).toBeGreaterThan(
+        freeTextFilter(FREE_TEXT_ITEM_VALUE, 'Blubank')
+      );
+    });
+
+    it('still creates a brand-new name through "Use …"', () => {
+      expect(offered('Brokerage')).toBe('Assets:Brokerage');
+      expect(
+        options.some((option) => freeTextFilter(option, 'Brokerage') > 0)
+      ).toBe(false);
+    });
   });
 });

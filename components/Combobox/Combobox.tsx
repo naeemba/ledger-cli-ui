@@ -2,6 +2,7 @@
 
 import { ChevronsUpDown } from 'lucide-react';
 import * as React from 'react';
+import { FREE_TEXT_ITEM_VALUE, freeTextFilter } from './freeTextFilter';
 import { freeTextOption } from './freeTextOption';
 import { Button } from '@/components/ui/button';
 import {
@@ -96,7 +97,10 @@ const Combobox = ({
         <CommandEmpty>{emptyMessage}</CommandEmpty>
         {freeText && (
           <CommandGroup>
-            <CommandItem value={trimmed} onSelect={() => commit(freeText)}>
+            <CommandItem
+              value={FREE_TEXT_ITEM_VALUE}
+              onSelect={() => commit(freeText)}
+            >
               Use &quot;{freeText}&quot;
             </CommandItem>
           </CommandGroup>
@@ -127,6 +131,7 @@ const Combobox = ({
           onOpenChange={handleOpenChange}
           title={placeholder}
           description="Search the list or type a new value"
+          filter={freeTextFilter}
         >
           {list}
         </CommandDialog>
@@ -138,7 +143,7 @@ const Combobox = ({
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger render={trigger} />
       <PopoverContent className="w-(--anchor-width) min-w-56 p-0" align="start">
-        <Command>{list}</Command>
+        <Command filter={freeTextFilter}>{list}</Command>
       </PopoverContent>
     </Popover>
   );
