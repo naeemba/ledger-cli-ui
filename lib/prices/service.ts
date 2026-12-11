@@ -798,9 +798,11 @@ export class PriceService {
     // not normalize at all (`AU$`, which ledger echoes back as `AU$`). Comparing
     // raw or merely normalized names would null every row in those cases.
     const rawBase = targetCurrency ?? (await this.resolveBaseCurrency(userId));
-    const aliasMap = await this.aliasMapFor(userId);
+    const [aliasMap, raw] = await Promise.all([
+      this.aliasMapFor(userId),
+      this.listKnownPrices(userId),
+    ]);
     const base = commodityIdentity(rawBase, aliasMap);
-    const raw = await this.listKnownPrices(userId);
 
     // The base row is the target currency valued in itself, so represent it as
     // the identity `1 <target>` rather than its raw quote. For the USD default
@@ -909,10 +911,9 @@ export class PriceService {
 
     const valued = parseBaseBalance(stdout);
     return raw.map((row) => {
-      // An unprobed row is the target itself or an unsafe name (see toBaseRow).
-      const index = symbolIndex.get(row.symbol);
-      if (index === undefined) return toBaseRow(row);
-      const hit = valued.get(index);
+      // An unprobed (index -1) or unvalued row is the target itself or unpriced:
+      // toBaseRow tells them apart.
+      const hit = valued.get(symbolIndex.get(row.symbol) ?? -1);
       // Ledger emits `$` for dollar-denominated legs even when `base` is the
       // string `USD`, so match by identity — otherwise a genuinely
       // convertible holding would be reported as having no price. Only the price
@@ -920,7 +921,7 @@ export class PriceService {
       // base-quote row (ledger has no accessor for the selected price's date).
       return hit && commodityIdentity(hit.commodity, aliasMap) === base
         ? { ...row, price: hit.price, quote: base }
-        : { ...row, price: null, quote: null };
+        : toBaseRow(row);
     });
   }
 }
