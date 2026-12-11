@@ -532,23 +532,16 @@ export class PriceService {
       .filter((line) => line.length > 0);
   }
 
-  /**
-   * Full known price history for one held commodity, ascending by date. The
-   * caller (listKnownPrices) may pass the pivot legs and alias map it already
-   * loaded for its whole fan-out, so each held commodity does not reload them.
-   */
+  /** Full known price history for one held commodity, ascending by date. */
   async listPriceHistory(
     userId: string,
-    symbol: string,
-    pivotLegs?: CommodityPrice[],
-    aliasMap?: Map<string, string>
+    symbol: string
   ): Promise<PricePoint[]> {
     return readPriceHistory(userId, symbol, {
       journalRepo: this.deps.journalRepo,
       base: await this.resolveBaseCurrency(userId),
-      pivotLegs:
-        pivotLegs ?? (await this.deps.commodityRepo.listBySymbol(PIVOT_SYMBOL)),
-      aliasMap: aliasMap ?? (await this.aliasMapFor(userId)),
+      pivotLegs: () => this.deps.commodityRepo.listBySymbol(PIVOT_SYMBOL),
+      aliasMap: () => this.aliasMapFor(userId),
     });
   }
 
@@ -625,12 +618,13 @@ export class PriceService {
           };
         }
 
-        const history = await this.listPriceHistory(
-          userId,
-          symbol,
-          pivotLegs,
-          aliasMap
-        );
+        // pivotLegs and aliasMap are loaded once for the whole fan-out.
+        const history = await readPriceHistory(userId, symbol, {
+          journalRepo: this.deps.journalRepo,
+          base,
+          pivotLegs: async () => pivotLegs,
+          aliasMap: async () => aliasMap,
+        });
         const latest = latestGenuinePrice(history, base);
 
         if (!latest) {

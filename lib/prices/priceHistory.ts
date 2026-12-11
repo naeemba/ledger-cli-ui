@@ -43,11 +43,7 @@ export const probeName = (symbol: string): string | null => {
  * carries both quote characters and cannot be written as a string literal.
  */
 const exactCommodityLimit = (symbol: string): string[] | null => {
-  const quote = !symbol.includes("'")
-    ? "'"
-    : !symbol.includes('"')
-      ? '"'
-      : null;
+  const quote = ["'", '"'].find((character) => !symbol.includes(character));
   return quote ? ['--limit', `account == ${quote}${symbol}${quote}`] : null;
 };
 
@@ -55,10 +51,12 @@ type HistoryDeps = {
   journalRepo: JournalRepository;
   /** The pricing base every fetched price is stored in (USD). */
   base: string;
+  // Loaders, so a commodity with direct prices (the common case) never pays
+  // for the pivot fallback's inputs.
   /** Every stored `USDT → <quote>` pivot leg. */
-  pivotLegs: CommodityPrice[];
+  pivotLegs: () => Promise<CommodityPrice[]>;
   /** The journal's alias → commodity map (`AUD` → `AU$`). */
-  aliasMap: Map<string, string>;
+  aliasMap: () => Promise<Map<string, string>>;
 };
 
 /**
@@ -71,10 +69,14 @@ type HistoryDeps = {
 const fiatPivotHistory = async (
   userId: string,
   symbol: string,
-  { journalRepo, base, pivotLegs, aliasMap }: HistoryDeps
+  { journalRepo, base, ...load }: HistoryDeps
 ): Promise<PricePoint[]> => {
   const name = probeName(symbol);
   if (name === null) return [];
+  const [pivotLegs, aliasMap] = await Promise.all([
+    load.pivotLegs(),
+    load.aliasMap(),
+  ]);
 
   // Legs are stored under the provider's symbol, which may be the journal's
   // alias: `commodity AU$` / `alias AUD` holds AU$ and is priced by a
