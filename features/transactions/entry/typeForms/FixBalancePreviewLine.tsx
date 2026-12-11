@@ -41,9 +41,15 @@ export function FixBalancePreviewLine({
         trimmedAccount,
         targetAmount,
         targetCurrency
-      ).then((result) => {
-        if (id === requestId.current) setStored({ key, result });
-      });
+      ).then(
+        (result) => {
+          if (id === requestId.current) setStored({ key, result });
+        },
+        // The call itself failed (offline, or a redeploy dropped the action).
+        () => {
+          if (id === requestId.current) setStored({ key, result: 'failed' });
+        }
+      );
     }, 300);
     return () => clearTimeout(timer);
   }, [key, trimmedAccount, targetAmount, targetCurrency]);
