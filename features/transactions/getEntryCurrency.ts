@@ -2,7 +2,11 @@ import { cache } from 'react';
 import 'server-only';
 import { requireUser } from '@/lib/auth/require-user';
 import { commodityDefinitionService } from '@/lib/commodities';
-import { getBaseCurrency } from '@/lib/settings';
+import {
+  commodityName,
+  getBaseCurrency,
+  getCommodityAliasMap,
+} from '@/lib/settings';
 
 /**
  * The currency a new transaction starts in: the commodity the journal marks
@@ -10,9 +14,10 @@ import { getBaseCurrency } from '@/lib/settings';
  */
 export const getEntryCurrency = cache(async (): Promise<string> => {
   const user = await requireUser();
-  const [journalDefault, base] = await Promise.all([
+  const [journalDefault, base, aliasMap] = await Promise.all([
     commodityDefinitionService.defaultSymbol(user.id),
     getBaseCurrency(),
+    getCommodityAliasMap(),
   ]);
-  return journalDefault ?? base;
+  return journalDefault ?? commodityName(base, aliasMap);
 });

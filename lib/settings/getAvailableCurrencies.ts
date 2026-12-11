@@ -1,15 +1,24 @@
 import { cache } from 'react';
 import 'server-only';
+import { commodityName } from './commodityName';
 import { getBaseCurrency } from './getBaseCurrency';
+import { getCommodityAliasMap } from './getCommodityAliasMap';
 import { parseCommodityList } from './parseCommodityList';
 import runLedger from '@/utils/runLedger';
 
+/**
+ * The journal's commodities, base first. The base is named as ledger prints
+ * it: a base saved as an alias (`AUD`) comes back as its commodity (`AU$`), so
+ * a picker never offers both spellings.
+ */
 export const getAvailableCurrencies = cache(
   async (): Promise<{ currencies: string[]; base: string }> => {
-    const [stdout, base] = await Promise.all([
+    const [stdout, savedBase, aliasMap] = await Promise.all([
       runLedger(['commodities']),
       getBaseCurrency(),
+      getCommodityAliasMap(),
     ]);
+    const base = commodityName(savedBase, aliasMap);
     return { currencies: parseCommodityList(stdout, base), base };
   }
 );

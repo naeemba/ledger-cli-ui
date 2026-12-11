@@ -3,7 +3,8 @@ import BaseCurrencyPicker from './BaseCurrencyPicker';
 import { getOptionalUser } from '@/lib/auth/require-user';
 import {
   getAvailableCurrencies,
-  savedOrDefaultCurrency,
+  getCommodityAliasMap,
+  savedDefaultCurrency,
   userSettingRepository,
   withDefaultCurrency,
 } from '@/lib/settings';
@@ -11,18 +12,20 @@ import {
 const BaseCurrencyPickerSlot = async () => {
   const user = await getOptionalUser();
   if (!user) return null;
-  const [{ currencies, base }, row] = await Promise.all([
+  const [{ currencies, base }, aliasMap, row] = await Promise.all([
     getAvailableCurrencies(),
+    getCommodityAliasMap(),
     userSettingRepository.get(user.id),
   ]);
+  const { savedDefault, effective } = savedDefaultCurrency(
+    row?.baseCurrency,
+    aliasMap
+  );
   return (
     <BaseCurrencyPicker
       current={base}
-      available={withDefaultCurrency(
-        currencies,
-        savedOrDefaultCurrency(row?.baseCurrency)
-      )}
-      savedDefault={row?.baseCurrency ?? null}
+      available={withDefaultCurrency(currencies, effective)}
+      savedDefault={savedDefault}
     />
   );
 };
