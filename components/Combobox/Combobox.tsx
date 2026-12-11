@@ -102,8 +102,8 @@ const Combobox = ({
             </CommandItem>
           ))}
         </CommandGroup>
-        {/* Ranked by freeTextFilter below any option holding the typed text
-            unbroken, so Enter never starts a new account beside it. */}
+        {/* Last, and ranked by freeTextFilter below any option the text
+            matches, so Enter never starts a new account beside one. */}
         {freeText && (
           <CommandGroup>
             <CommandItem
