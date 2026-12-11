@@ -29,8 +29,9 @@ const monthOf = (day: Date): string =>
  * Each chunk is `<month>|<in base>|<quantity>|%T`. The quantity comes from
  * ledger, not a regex over the rendered total, so a base written `1.234,56`
  * reads right, and is rounded as the total is shown; it is empty for a
- * multi-line close, where `quantity()` has no single answer. The total goes last because one holding a commodity ledger
- * had no price for spans several lines.
+ * multi-line close, where `quantity()` has no single answer. The total goes
+ * last because one holding a commodity ledger had no price for spans several
+ * lines.
  */
 export const netWorthRegisterArguments = (
   currency: string,
