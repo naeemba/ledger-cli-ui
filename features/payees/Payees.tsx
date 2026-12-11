@@ -50,11 +50,10 @@ const Payees = async ({ from: fromParam, to: toParam }: Props) => {
     { sortByDate: false }
   );
 
-  const {
-    ranked: sorted,
-    unconverted,
-    total: topTotal,
-  } = rankPayees(parsePayeeRows(stdout), TOP_N);
+  const { ranked, unconverted, total } = rankPayees(
+    parsePayeeRows(stdout),
+    TOP_N
+  );
 
   return (
     <PageContainer>
@@ -80,10 +79,10 @@ const Payees = async ({ from: fromParam, to: toParam }: Props) => {
         </div>
         <div className="text-right">
           <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            Top {sorted.length} total
+            Top {ranked.length} total
           </div>
           <div className="text-2xl font-semibold tracking-tight">
-            <LedgerTotal lines={topTotal} />
+            <LedgerTotal lines={total} />
           </div>
         </div>
       </div>
@@ -112,7 +111,7 @@ const Payees = async ({ from: fromParam, to: toParam }: Props) => {
               </tr>
             </thead>
             <tbody>
-              {sorted.length === 0 && unconverted.length === 0 ? (
+              {ranked.length === 0 && unconverted.length === 0 ? (
                 <tr>
                   <td
                     colSpan={2}
@@ -123,7 +122,7 @@ const Payees = async ({ from: fromParam, to: toParam }: Props) => {
                 </tr>
               ) : (
                 <>
-                  {sorted.map(payeeRow)}
+                  {ranked.map(payeeRow)}
                   {unconverted.length > 0 && (
                     <tr>
                       <td colSpan={2} className="text-xs text-muted-foreground">
@@ -139,12 +138,12 @@ const Payees = async ({ from: fromParam, to: toParam }: Props) => {
         </TableScroll>
       </Card>
 
-      {sorted.length > 0 && (
+      {ranked.length > 0 && (
         <Card>
           <CardContent>
             <Chart
               type="bar"
-              data={sorted.map((payee) => ({
+              data={ranked.map((payee) => ({
                 payee: payee.payee,
                 total: payee.quantity,
               }))}
