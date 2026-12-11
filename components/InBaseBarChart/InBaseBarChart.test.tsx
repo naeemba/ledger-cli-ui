@@ -26,12 +26,13 @@ vi.mock('@/components/Chart', () => ({
   ),
 }));
 
-const html = (bars: InBaseBar[]) =>
+const html = (bars: InBaseBar[], horizontalBars?: boolean) =>
   renderToStaticMarkup(
     <InBaseBarChart
       bars={bars}
       series={[{ key: 'amount', label: 'Spend (USD)' }]}
       notChartedNote="Some are not charted."
+      horizontalBars={horizontalBars}
     />
   );
 
@@ -79,20 +80,11 @@ describe('InBaseBarChart', () => {
     expect(out).toContain('<li>Jan.expenses=10</li>');
   });
 
-  it('lays out one bar per row, sized by its rows, when asked', () => {
+  it('passes horizontalBars through and leaves the height to Chart', () => {
     const bars = [
       { label: 'Expenses:Rent', values: { amount: 10 }, inBaseCurrency: true },
     ];
-    const series = [{ key: 'amount', label: 'Spend (USD)' }];
-    const horizontal = renderToStaticMarkup(
-      <InBaseBarChart
-        bars={bars}
-        series={series}
-        notChartedNote="Some are not charted."
-        horizontalBars
-      />
-    );
-    expect(horizontal).toContain('<ul data-horizontal="true">');
+    expect(html(bars, true)).toContain('<ul data-horizontal="true">');
     expect(html(bars)).toContain(
       '<ul data-height="320" data-horizontal="false">'
     );

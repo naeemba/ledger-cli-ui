@@ -40,7 +40,6 @@ const InBaseBarChart = ({
               data={charted.map((bar) => ({ label: bar.label, ...bar.values }))}
               xKey="label"
               series={series}
-              // Horizontal bars size the chart to one row per bar.
               height={horizontalBars ? undefined : 320}
               horizontalBars={horizontalBars}
             />
