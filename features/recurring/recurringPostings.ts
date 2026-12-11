@@ -4,11 +4,13 @@ import {
   classifyAccount,
   isMoneyRole,
 } from '@/features/transactions/entry/types/accountRole';
+import { negateAmount } from '@/features/transactions/entry/types/amount';
 import { expenseAdapter } from '@/features/transactions/entry/types/expense';
 import { incomeAdapter } from '@/features/transactions/entry/types/income';
 import { firstMoneyAccount } from '@/features/transactions/quickEntryKit';
 import type { ScheduleUnit } from '@/lib/journal/schedule';
 import type { Posting } from '@/lib/transactions/posting';
+import { lineErrorKey } from '@/lib/transactions/schema';
 
 /** One line of the form. `id` keys the line while the form is open. */
 export type PostingRow = {
@@ -20,8 +22,14 @@ export type PostingRow = {
 
 type SavedPosting = Pick<Posting, 'account' | 'amount' | 'currency'>;
 
+/**
+ * `lines` holds the form line each saved posting came from: a blank added
+ * line saves nothing, and a salary whose deductions cover it saves no
+ * receiving line.
+ */
 type CompiledRecurring =
-  { ok: true; postings: SavedPosting[] } | { ok: false; error: string };
+  | { ok: true; postings: SavedPosting[]; lines: number[] }
+  | { ok: false; error: string };
 
 type EntryKind = Extract<AccountRole, 'expense' | 'income'>;
 
@@ -63,7 +71,7 @@ export const accountPlaceholder = (
       : 'Paid from, e.g. Checking';
   return kind === 'income'
     ? 'Deduction, e.g. Tax'
-    : 'Also paid for, e.g. Parking';
+    : 'Also paid for or from, e.g. Parking or Cash';
 };
 
 /**
@@ -74,13 +82,47 @@ export const accountPlaceholder = (
 export const entryHint = (rows: PostingRow[]): string => {
   const kind = entryKind(rows);
   if (kind === 'expense')
-    return 'Type the amount: it is paid from the second account, in the same currency. A line added after it is one more thing paid for.';
+    return 'Type the amount: it is paid from the second account, in the same currency. A line added after it is one more thing paid for, or an account that pays part of it.';
   if (kind === 'income')
     return 'Type the income: it lands in the second account, less any line added after it.';
   if (!rows[0]?.account.trim())
     return 'Pick what it is for on the first line, a bill under Expenses or a salary under Income: the second line is the account that pays or is paid into, and its amount is worked out.';
   return 'Leave one amount blank to auto-balance, just like a normal transaction.';
 };
+
+/**
+ * The server's refusals, placed: one of a saved posting's amount goes under
+ * the form line that posting came from (`lines`, from
+ * {@link compileRecurringPostings}), and the rest are listed below the form.
+ * With no `lines`, while the form's lines do not compile, a refusal of an
+ * amount is stale and not shown at all.
+ */
+export const placeErrors = (
+  fieldErrors: Record<string, string> | undefined,
+  lines: number[] | null
+): { byLine: Map<number, string>; unplaced: [string, string][] } => {
+  const lineOfField = new Map(
+    (lines ?? []).map((line, savedIndex) => [lineErrorKey(savedIndex), line])
+  );
+  const byLine = new Map<number, string>();
+  const unplaced: [string, string][] = [];
+  for (const [field, message] of Object.entries(fieldErrors ?? {})) {
+    if (!lines && /^postings\.\d+\.amount$/.test(field)) continue;
+    const line = lineOfField.get(field);
+    if (line === undefined) unplaced.push([field, message]);
+    else byLine.set(line, message);
+  }
+  return { byLine, unplaced };
+};
+
+/** The lines without line `index`; the first two always stay. */
+export const withoutPosting = (
+  postings: PostingRow[],
+  index: number
+): PostingRow[] =>
+  postings.length > 2
+    ? postings.filter((_, otherIndex) => otherIndex !== index)
+    : postings;
 
 /** A line with nothing typed on it yet. */
 export const blankPosting = (currency: string): PostingRow => ({
@@ -93,8 +135,10 @@ export const blankPosting = (currency: string): PostingRow => ({
 /** A saved entry's lines as its table row reads them. */
 export const postingsText = (postings: PostingRow[]): string =>
   postings
-    .map((p) =>
-      p.amount ? `${p.account} ${p.currency} ${p.amount}` : p.account
+    .map((posting) =>
+      posting.amount
+        ? `${posting.account} ${posting.currency} ${posting.amount}`
+        : posting.account
     )
     .join(' → ');
 
@@ -163,12 +207,6 @@ const REFUSALS: Record<EntryKind, { amount: string; account: string }> = {
   },
 };
 
-// A bill is paid from one account here. A second one would need its amount
-// typed negative, and typed positive it would be booked as money put into
-// that account, so the refusal says where a split can be entered.
-const ONE_PAYING_ACCOUNT =
-  'One paying account per bill; use Add transaction for a split.';
-
 type Line = Pick<PostingRow, 'account' | 'amount' | 'currency'>;
 
 // A name typed into the picker and not picked leaves a line like this, and
@@ -178,19 +216,20 @@ const refuseAmountAlone = (line: Line): string | null =>
     ? `Pick an account for the ${line.amount} on the added line, or remove the line.`
     : null;
 
+// A line added to a bill under Assets or Liabilities is a second account
+// that pays part of it: typed positive like every line, booked negated. The
+// server has ledger check it against the bill (settleSplitBill).
+const isSecondPayer = (line: Line): boolean =>
+  isMoneyRole(classifyAccount(line.account));
+
 /**
  * Why a line added after the first two cannot be saved, or null. The
  * adapters book such a line as typed and drop one that is half filled, so
  * each of these would otherwise save an entry that is not what was typed.
  */
-const refuseItem = (kind: EntryKind, line: Line): string | null => {
+const refuseItem = (line: Line): string | null => {
   if (!line.account) return refuseAmountAlone(line);
-  const role = classifyAccount(line.account);
-  // A minus on an expense account is a wrong amount, not a second payer.
-  const isSecondPayer =
-    isMoneyRole(role) || (role !== 'expense' && line.amount.startsWith('-'));
-  if (kind === 'expense' && isSecondPayer) return ONE_PAYING_ACCOUNT;
-  if (role === 'income')
+  if (classifyAccount(line.account) === 'income')
     return `${line.account} is an income account: save it as a recurring entry of its own.`;
   if (!isPositiveAmount(line.amount))
     return `Enter an amount for ${line.account} as a number like 500, with no sign, or remove the line.`;
@@ -204,13 +243,13 @@ const refuseItem = (kind: EntryKind, line: Line): string | null => {
  * and the account that pays takes it negated; an income account takes it
  * negated and the account it lands in takes it as typed. The second line's
  * own amount field is not read. A line after it is one more item: a second
- * thing the bill pays for, or a deduction (tax, a fee) from the salary; the
- * second line takes what is left. An entry under any other account is saved
- * as typed.
+ * thing the bill pays for or a second account that pays part of it, or a
+ * deduction (tax, a fee) from the salary; the second line is left for ledger
+ * to fill with what is left. An entry under any other account is saved as
+ * typed.
  *
  * Only what the form is about to save comes through here. An entry saved
- * earlier is never read back into the form, so one with two paying lines
- * keeps running as it was written.
+ * earlier is never read back into the form.
  */
 export const compileRecurringPostings = (
   rows: PostingRow[]
@@ -225,7 +264,11 @@ export const compileRecurringPostings = (
     const error = lines.slice(2).map(refuseAmountAlone).find(Boolean);
     return error
       ? { ok: false, error }
-      : { ok: true, postings: toSavedPostings(lines) };
+      : {
+          ok: true,
+          postings: toSavedPostings(lines),
+          lines: lines.flatMap((line, index) => (line.account ? [index] : [])),
+        };
   }
 
   const [entry, otherSide, ...items] = lines;
@@ -237,7 +280,7 @@ export const compileRecurringPostings = (
   if (!otherSide?.account || kindOfAccount(otherSide.account) !== null)
     return { ok: false, error: REFUSALS[kind].account };
   for (const line of items) {
-    const error = refuseItem(kind, line);
+    const error = refuseItem(line);
     if (error) return { ok: false, error };
   }
 
@@ -260,20 +303,45 @@ export const compileRecurringPostings = (
             amount: entry.amount,
             spentOn: entry.account,
             paidFrom: otherSide.account,
-            extraItems: items,
+            extraItems: items.map((line) =>
+              isSecondPayer(line)
+                ? { ...line, amount: negateAmount(line.amount) }
+                : line
+            ),
           },
           context
         );
-  // The income adapter puts the account paid into first. The upcoming list
-  // and the table below the form name an entry by its first posting, so the
-  // entry line goes back where it was typed.
-  const isEntryLine = (posting: Posting) => posting.account === entry.account;
+  // Saved in the order the lines are typed: the upcoming list and the table
+  // below the form name an entry by its first posting. The adapters book the
+  // entry line, the added lines that are not blank in their order, and the
+  // other side; a bill puts the other side last, a salary first.
+  const kept = items.flatMap((line, index) =>
+    line.account ? [index + 2] : []
+  );
+  const count = kept.length;
+  const [entryPosting, otherSidePostings, itemPostings] =
+    kind === 'expense'
+      ? [postings[0], postings.slice(1 + count), postings.slice(1, 1 + count)]
+      : [
+          postings[postings.length - 1 - count],
+          postings.slice(0, postings.length - 1 - count),
+          postings.slice(postings.length - count),
+        ];
+  // A bill with added lines keeps its paying line amount-less even when its
+  // parts cover it: whether anything is left is ledger's to say, and the
+  // server drops the line when ledger leaves it nothing (settleSplitBill).
+  const otherSideSaved =
+    kind === 'expense' && count > 0
+      ? [{ account: otherSide.account, amount: '', currency: '' }]
+      : otherSidePostings;
   return {
     ok: true,
     postings: toSavedPostings([
-      ...postings.filter(isEntryLine),
-      ...postings.filter((posting) => !isEntryLine(posting)),
+      entryPosting,
+      ...otherSideSaved,
+      ...itemPostings,
     ]),
+    lines: [0, ...(otherSideSaved.length > 0 ? [1] : []), ...kept],
   };
 };
 

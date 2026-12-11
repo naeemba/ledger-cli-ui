@@ -22,10 +22,10 @@ import { getJournalDirSize, journalQuotaBytes, journalQuotaMb } from './quota';
 import {
   formatRecurring,
   parseRecurringFile,
-  recurringCreateSchema,
   type ParsedRecurring,
   type RecurringDraft,
 } from './recurring';
+import { parseRecurringEntry } from './recurringEntry';
 import { JournalRepository } from './repository';
 import {
   dayBefore,
@@ -231,15 +231,8 @@ export class JournalService {
     rawDraft: unknown,
     today: string
   ): Promise<AddTransactionResult> {
-    const parsed = recurringCreateSchema.safeParse(rawDraft);
-    if (!parsed.success) {
-      const fieldErrors: Record<string, string> = {};
-      for (const issue of parsed.error.issues) {
-        const key = issue.path.join('.') || 'form';
-        if (!fieldErrors[key]) fieldErrors[key] = issue.message;
-      }
-      return { ok: false, reason: 'invalid', fieldErrors };
-    }
+    const parsed = await parseRecurringEntry(this.repo, userId, rawDraft);
+    if (!parsed.ok) return parsed;
 
     const uid = generateUid();
     const { schedule, ...rest } = parsed.data;
@@ -256,15 +249,8 @@ export class JournalService {
     userId: string,
     rawDraft: unknown
   ): Promise<AddTransactionResult> {
-    const parsed = recurringCreateSchema.safeParse(rawDraft);
-    if (!parsed.success) {
-      const fieldErrors: Record<string, string> = {};
-      for (const issue of parsed.error.issues) {
-        const key = issue.path.join('.') || 'form';
-        if (!fieldErrors[key]) fieldErrors[key] = issue.message;
-      }
-      return { ok: false, reason: 'invalid', fieldErrors };
-    }
+    const parsed = await parseRecurringEntry(this.repo, userId, rawDraft);
+    if (!parsed.ok) return parsed;
 
     const hasExpensesAccount = parsed.data.postings.some(
       (p) => p.account === 'Expenses' || p.account.startsWith('Expenses:')

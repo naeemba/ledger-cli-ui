@@ -163,8 +163,8 @@ describe('JournalService.addBudget / listBudgets', () => {
   });
 
   it('still lists a budget line saved earlier with two paying lines, as written', async () => {
-    // The form now takes one paying account per budget line. A line from
-    // before that is never read back into the form.
+    // Written with an amount on each paying line, as the form never writes
+    // one. A line saved earlier is never read back into the form.
     const file = path.join(getJournalDir('test-user'), 'main.ledger');
     const block = [
       '~ every 1 months from 2026/01/01',

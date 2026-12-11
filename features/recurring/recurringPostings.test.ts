@@ -7,6 +7,7 @@ import {
   entryHint,
   isAmountDerived,
   openingPostings,
+  placeErrors,
   removalText,
   withAddedPosting,
 } from './recurringPostings';
@@ -25,9 +26,6 @@ const row = (account: string, amount = '', currency = 'USD') => ({
   currency,
 });
 
-const ONE_PAYING_ACCOUNT =
-  'One paying account per bill; use Add transaction for a split.';
-
 describe('compileRecurringPostings', () => {
   it('books a salary typed as 5000 out of Income and into the account', () => {
     expect(
@@ -43,6 +41,7 @@ describe('compileRecurringPostings', () => {
         { account: 'Income:Salary', amount: '-5000', currency: 'USD' },
         { account: 'Assets:Bank', amount: '5000', currency: 'USD' },
       ],
+      lines: [0, 1],
     });
   });
 
@@ -72,6 +71,7 @@ describe('compileRecurringPostings', () => {
         { account: 'Assets:Bank', amount: '', currency: '' },
         { account: 'Expenses:Tax', amount: '1000', currency: 'USD' },
       ],
+      lines: [0, 1, 2],
     });
   });
 
@@ -137,6 +137,7 @@ describe('compileRecurringPostings', () => {
         { account: 'Expenses:Rent', amount: '900', currency: 'USD' },
         { account: 'Assets:Bank', amount: '-900', currency: 'USD' },
       ],
+      lines: [0, 1],
     });
   });
 
@@ -151,9 +152,49 @@ describe('compileRecurringPostings', () => {
       ok: true,
       postings: [
         { account: 'Expenses:Rent', amount: '900', currency: 'USD' },
-        { account: 'Expenses:Parking', amount: '50', currency: 'USD' },
         { account: 'Assets:Bank', amount: '', currency: '' },
+        { account: 'Expenses:Parking', amount: '50', currency: 'USD' },
       ],
+      lines: [0, 1, 2],
+    });
+  });
+
+  it('keeps the paying line of a bill whose part covers it, for ledger to settle', () => {
+    expect(
+      compileRecurringPostings([
+        row('Expenses:Rent', '900'),
+        row('Assets:Bank'),
+        row('Assets:Wallet', '900'),
+      ])
+    ).toEqual({
+      ok: true,
+      postings: [
+        { account: 'Expenses:Rent', amount: '900', currency: 'USD' },
+        { account: 'Assets:Bank', amount: '', currency: '' },
+        { account: 'Assets:Wallet', amount: '-900', currency: 'USD' },
+      ],
+      lines: [0, 1, 2],
+    });
+  });
+
+  it('saves the lines in the order typed, and names the line each came from', () => {
+    expect(
+      compileRecurringPostings([
+        row('Expenses:Rent', '900'),
+        row('Assets:Bank'),
+        row(''),
+        row('Expenses:Parking', '50'),
+        row('Assets:Bank', '100'),
+      ])
+    ).toEqual({
+      ok: true,
+      postings: [
+        { account: 'Expenses:Rent', amount: '900', currency: 'USD' },
+        { account: 'Assets:Bank', amount: '', currency: '' },
+        { account: 'Expenses:Parking', amount: '50', currency: 'USD' },
+        { account: 'Assets:Bank', amount: '-100', currency: 'USD' },
+      ],
+      lines: [0, 1, 3, 4],
     });
   });
 
@@ -209,26 +250,54 @@ describe('compileRecurringPostings', () => {
     });
   });
 
-  // A second paying account, however it is typed: under Assets or
-  // Liabilities, or with a minus on an account the form cannot classify.
-  it.each([
-    ['Assets:Cash', '-200'],
-    ['Assets:Cash', '200'],
-    ['Assets:Cash', ''],
-    ['Liabilities:Card', '200'],
-    ['Wallet:Cash', '-200'],
-  ])(
-    'tells a bill split with %s %s where a split can be entered',
-    (account, amount) => {
-      expect(
-        compileRecurringPostings([
-          row('Expenses:Rent', '900'),
-          row('Assets:Bank'),
-          row(account, amount),
-        ])
-      ).toEqual({ ok: false, error: ONE_PAYING_ACCOUNT });
+  it.each(['Assets:Cash', 'Liabilities:Card'])(
+    'takes the part of a bill typed on %s out of it, and leaves the rest to the second line',
+    (account) => {
+      const compiled = compileRecurringPostings([
+        row('Expenses:Rent', '900'),
+        row('Assets:Bank'),
+        row(account, '200'),
+      ]);
+      expect(compiled.ok && compiled.postings).toEqual([
+        { account: 'Expenses:Rent', amount: '900', currency: 'USD' },
+        { account: 'Assets:Bank', amount: '', currency: '' },
+        { account, amount: '-200', currency: 'USD' },
+      ]);
     }
   );
+
+  // Typed with a minus, or with none, on a paying line or one the form
+  // cannot classify: the form works the sign out, so neither is an amount.
+  it.each([
+    ['Assets:Cash', '-200'],
+    ['Assets:Cash', ''],
+    ['Wallet:Cash', '-200'],
+  ])('refuses a bill split with %s "%s", by name', (account, amount) => {
+    expect(
+      compileRecurringPostings([
+        row('Expenses:Rent', '900'),
+        row('Assets:Bank'),
+        row(account, amount),
+      ])
+    ).toEqual({
+      ok: false,
+      error: `Enter an amount for ${account} as a number like 500, with no sign, or remove the line.`,
+    });
+  });
+
+  it('leaves a part in another spelling of the currency to the server', () => {
+    // Only ledger knows `AUD` is `AU$`: settleSplitBill reads it there.
+    const compiled = compileRecurringPostings([
+      row('Expenses:Rent', '900', 'AU$'),
+      row('Assets:Bank'),
+      row('Assets:Cash', '200', 'AUD'),
+    ]);
+    expect(compiled.ok && compiled.postings[2]).toEqual({
+      account: 'Assets:Cash',
+      amount: '-200',
+      currency: 'AUD',
+    });
+  });
 
   it.each(['', '-1000'])('refuses a deduction of "%s", by name', (amount) => {
     expect(
@@ -316,6 +385,27 @@ describe('compileRecurringPostings', () => {
         { account: 'Assets:Savings', amount: '100', currency: 'USD' },
         { account: 'Assets:Bank', amount: '-100', currency: 'USD' },
       ],
+      lines: [0, 1],
+    });
+  });
+});
+
+describe('the server refusals the form places', () => {
+  it('shows a refused amount under the line its posting came from and the rest below the form', () => {
+    const fieldErrors = {
+      'postings.2.amount': 'Part is larger than the bill (900).',
+      'schedule': 'Pick a schedule.',
+    };
+    expect(placeErrors(fieldErrors, [0, 1, 3])).toEqual({
+      byLine: new Map([[3, 'Part is larger than the bill (900).']]),
+      unplaced: [['schedule', 'Pick a schedule.']],
+    });
+    // A refusal of a posting the form's lines no longer save stays in sight.
+    expect(placeErrors(fieldErrors, [0, 1]).unplaced).toHaveLength(2);
+    // While the lines do not compile, the refused amount is stale: not shown.
+    expect(placeErrors(fieldErrors, null)).toEqual({
+      byLine: new Map(),
+      unplaced: [['schedule', 'Pick a schedule.']],
     });
   });
 });
@@ -349,7 +439,7 @@ describe('what the form says about its lines', () => {
     expect(accountPlaceholder('income', 1)).toBe('Paid into, e.g. Checking');
     expect(accountPlaceholder(null, 1)).toBe('Paid from, e.g. Checking');
     expect(accountPlaceholder('expense', 2)).toBe(
-      'Also paid for, e.g. Parking'
+      'Also paid for or from, e.g. Parking or Cash'
     );
     expect(accountPlaceholder('income', 3)).toBe('Deduction, e.g. Tax');
   });
@@ -563,6 +653,102 @@ describe('compiled entries in a journal with several commodities', () => {
       'Assets:Bank -900 USD',
     ]);
     expect(bank.trim().split('\n')[0]).toBe('14995 KIRT');
+  });
+
+  it('books a bill split across three paying accounts, each typed positive', async () => {
+    // KIRT is the journal's aliased commodity: the opening balance is in
+    // KIRT, the lunch in `Kirt`, and the bill's parts must land with both.
+    const journal = [
+      SEVERAL_COMMODITIES_JOURNAL,
+      written('2026-02-03', [
+        row('Expenses:Rent', '900', 'KIRT'),
+        row('Assets:Bank', '', ''),
+        row('Assets:Wallet', '200', 'KIRT'),
+        row('Liabilities:Card', '50', 'KIRT'),
+      ]),
+    ].join('\n');
+
+    const [register, bank] = await withLedgerJournal(journal, (run) =>
+      Promise.all([
+        run([
+          'register',
+          '--begin',
+          '2026-02-01',
+          '--format',
+          '%(account) %(quantity(scrub(amount))) %(commodity(scrub(amount)))\n',
+        ]),
+        run([
+          'balance',
+          'Assets:Bank',
+          '--limit',
+          'commodity == "KIRT"',
+          '--format',
+          '%(quantity(scrub(display_total))) %(commodity(scrub(display_total)))\n',
+        ]),
+      ])
+    );
+
+    expect(register.trim().split('\n')).toEqual([
+      'Expenses:Rent 900 KIRT',
+      'Assets:Bank -650 KIRT',
+      'Assets:Wallet -200 KIRT',
+      'Liabilities:Card -50 KIRT',
+    ]);
+    // 10000 to open, less the lunch of 5 and the bill's 650.
+    expect(bank.trim().split('\n')[0]).toBe('9345 KIRT');
+  });
+
+  it('budgets a line split across two paying accounts', async () => {
+    const journal = [
+      SEVERAL_COMMODITIES_JOURNAL,
+      formatRecurring({
+        period: 'Monthly',
+        budget: true,
+        postings: compiledPostings([
+          row('Expenses:Food', '500', 'KIRT'),
+          row('Assets:Bank', '', ''),
+          row('Assets:Wallet', '100', 'KIRT'),
+        ]),
+      }),
+      '',
+      '2026-02-10 Groceries',
+      '    Expenses:Food    120 Kirt',
+      '    Assets:Bank',
+      '',
+    ].join('\n');
+
+    const [food, payers] = await withLedgerJournal(journal, (run) =>
+      Promise.all([
+        run(['budget', '^Expenses', '--period', '2026/02', '--flat']),
+        // What each paying account is budgeted to give. No commodity
+        // --limit: ledger cannot read the commodity of the groceries'
+        // auto-balanced line here and stops.
+        run(['budget', '^Assets', '--period', '2026/02', '--flat']),
+      ])
+    );
+
+    expect(food.trim().split(/\s+/)).toEqual([
+      '120',
+      'KIRT',
+      '500',
+      'KIRT',
+      '-380',
+      'KIRT',
+      '24%',
+      'Expenses:Food',
+    ]);
+    // Spent, budgeted, left, percent: the groceries, written in `Kirt`,
+    // came out of the bank, against its 400 KIRT of the line.
+    expect(
+      payers
+        .trim()
+        .split('\n')
+        .slice(0, 2)
+        .map((line) => line.trim().split(/\s+/))
+    ).toEqual([
+      ['-120', 'KIRT', '-400', 'KIRT', '280', 'KIRT', '30%', 'Assets:Bank'],
+      ['0', '-100', 'KIRT', '100', 'KIRT', '0', 'Assets:Wallet'],
+    ]);
   });
 
   it('budgets against a line saved with its paying side worked out', async () => {

@@ -2,7 +2,7 @@
 
 import { Trash2 } from 'lucide-react';
 import { useActionState, useState, useTransition } from 'react';
-import RecurringPostingLine from './RecurringPostingLine';
+import RecurringPostingLines from './RecurringPostingLines';
 import { createRecurringAction } from './actions/createRecurring';
 import { deleteRecurringAction } from './actions/deleteRecurring';
 import type { RecurringActionState } from './actions/types';
@@ -14,7 +14,6 @@ import {
   openingPostings,
   postingsText,
   removalText,
-  withAddedPosting,
   type PostingRow,
 } from './recurringPostings';
 import { useRecurringDraft, useResetAfterSave } from './useRecurringDraft';
@@ -88,14 +87,6 @@ const RecurringView = ({ rows, baseCurrency, accounts, paidFrom }: Props) => {
     clearSaveError();
     setPostings(change);
   };
-  const updatePosting = (i: number, patch: Partial<PostingRow>) =>
-    changePostings((ps) =>
-      ps.map((p, j) => (j === i ? { ...p, ...patch } : p))
-    );
-  const addPosting = () =>
-    changePostings((ps) => withAddedPosting(ps, baseCurrency));
-  const removePosting = (i: number) =>
-    changePostings((ps) => (ps.length > 2 ? ps.filter((_, j) => j !== i) : ps));
 
   return (
     <div className="space-y-8">
@@ -155,29 +146,16 @@ const RecurringView = ({ rows, baseCurrency, accounts, paidFrom }: Props) => {
           </div>
         </div>
 
-        <div className="space-y-2">
-          {postings.map((p, i) => (
-            <RecurringPostingLine
-              key={p.id ?? i}
-              index={i}
-              posting={p}
-              accounts={accounts}
-              accountPlaceholder={accountPlaceholder(kind, i)}
-              amountDerived={isAmountDerived(postings, i)}
-              onChange={(patch) => updatePosting(i, patch)}
-              onRemove={postings.length > 2 ? () => removePosting(i) : null}
-            />
-          ))}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={addPosting}
-          >
-            Add posting
-          </Button>
-          <p className="text-muted-foreground text-xs">{entryHint(postings)}</p>
-        </div>
+        <RecurringPostingLines
+          postings={postings}
+          onChange={changePostings}
+          baseCurrency={baseCurrency}
+          accounts={accounts}
+          accountPlaceholder={(index) => accountPlaceholder(kind, index)}
+          isAmountDerived={(index) => isAmountDerived(postings, index)}
+          hint={entryHint(postings)}
+          fieldErrors={state?.fieldErrors}
+        />
 
         {saveError && (
           <p role="alert" className="text-destructive text-sm">
@@ -188,12 +166,6 @@ const RecurringView = ({ rows, baseCurrency, accounts, paidFrom }: Props) => {
         {state?.formError && (
           <p className="text-destructive text-sm">{state.formError}</p>
         )}
-        {state?.fieldErrors &&
-          Object.entries(state.fieldErrors).map(([field, message]) => (
-            <p key={field} className="text-destructive text-sm">
-              {field}: {message}
-            </p>
-          ))}
         {/* A stopped save never reaches the server, so the last save's
             note would otherwise sit beside the refusal. */}
         {state?.ok && !saveError && (
