@@ -249,6 +249,12 @@ query. Verified by attempting (and failing) the candidate replacements.
   `--depth 1` prints nothing for `Liabilities`, `--depth 1 --empty` prints
   `Liabilities|0`. Verified on 3.4.1-20251025 (card
   429b18e5).
+- An account query is a regex, and it cannot be escaped to match one account
+  literally: the query lexer splits on `(`/`)` even when backslashed (`^Assets:Bank
+  \(Old\)$` errors with `Incomplete escape sequence`), and `--limit 'account =~
+  /…/'` matches nothing for the same name. To read one account's own total,
+  pass no query and look its row up by name under `--depth <its segment count>`
+  (`accountBalanceArgs`). Verified on 3.4.1-20251025 (card 56ae1125).
 - No report lists an account that is only declared. `accounts`, `accounts
   --empty`, `balance --empty --flat`, `select account from accounts` and
   `xml` all print only accounts a posting names, so `account
