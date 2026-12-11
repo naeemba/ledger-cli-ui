@@ -19,7 +19,7 @@ export type PeriodicBalance = {
  * The Periodic Balance range, page and CSV export alike: `start` and `end`
  * are the range as shown, both inclusive, valued at the end of the To day.
  */
-export const periodicBalanceRange = (
+export const periodicBalanceScope = (
   currency: string,
   start: string,
   end: string
@@ -43,7 +43,7 @@ export const periodicBalanceArgs = (
 ): string[] => [
   'bal',
   'Expenses',
-  ...periodicBalanceRange(currency, start, end),
+  ...periodicBalanceScope(currency, start, end),
   '--format',
   `NNN%A|${inBaseField(currency, 'display_amount')}|${inBaseField(currency, 'display_total')}|%t|%T\n`,
 ];

@@ -3,7 +3,7 @@ import {
   commodityAmountsCsv,
   parseByCommodity,
 } from './byCommodity';
-import { periodicBalanceRange } from './parsePeriodic';
+import { periodicBalanceScope } from './parsePeriodic';
 
 /**
  * The Periodic Balance CSV export's command: the page's period and valuation,
@@ -17,7 +17,7 @@ export const periodicBalanceExportArgs = (
 ): string[] => [
   'reg',
   'Expenses',
-  ...periodicBalanceRange(currency, start, end),
+  ...periodicBalanceScope(currency, start, end),
   '--subtotal',
   ...byCommodityOptions('%A'),
 ];
