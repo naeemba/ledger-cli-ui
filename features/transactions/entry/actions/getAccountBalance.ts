@@ -11,13 +11,15 @@ export async function getAccountBalance(
   account: string,
   currency: string
 ): Promise<string> {
-  const acct = account.trim();
-  const ccy = currency.trim();
-  if (!acct) return '0';
-  if (ccy !== '' && !isSafeLedgerArg(ccy)) return '0';
+  const trimmedAccount = account.trim();
+  const trimmedCurrency = currency.trim();
+  if (!trimmedAccount) return '0';
+  if (trimmedCurrency !== '' && !isSafeLedgerArg(trimmedCurrency)) return '0';
   try {
-    const stdout = await runLedger(accountBalanceArgs(acct, ccy));
-    return extractAccountBalance(stdout, acct);
+    const stdout = await runLedger(
+      accountBalanceArgs(trimmedAccount, trimmedCurrency)
+    );
+    return extractAccountBalance(stdout, trimmedAccount);
   } catch {
     return '0';
   }

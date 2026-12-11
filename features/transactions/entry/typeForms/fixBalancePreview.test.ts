@@ -11,7 +11,9 @@ describe('accountBalanceArgs against the real ledger', () => {
 2026/01/01 Fees
     Expenses:Fees:Bank          5.00 USD
     Expenses:FeesOther          7.00 USD
-    Assets:Bank (Old):Main     -2.00 EUR
+    Expenses:Food:Lunch         3.00 USD
+    Expenses:Food               1.00 USD
+    Assets:Bank (Old)          -2.00 EUR
     Assets:Checking
 
 P 2026/01/01 EUR 1.10 USD
@@ -28,12 +30,16 @@ P 2026/01/01 EUR 1.10 USD
       )
     );
 
-  it('reads a parent whose only child ledger folds it into', async () => {
-    expect(await balanceOf('Expenses:Fees', 'USD')).toBe('5.00');
+  it('reads 0 for a parent whose only child ledger folds it into', async () => {
+    expect(await balanceOf('Expenses:Fees', 'USD')).toBe('0');
   });
 
-  it('reads a top-level account over every account beneath it', async () => {
-    expect(await balanceOf('Expenses', 'USD')).toBe('12.00');
+  it("reads a parent's own postings, not its children's", async () => {
+    expect(await balanceOf('Expenses:Food', 'USD')).toBe('1.00');
+  });
+
+  it('reads 0 for a top-level account with no postings of its own', async () => {
+    expect(await balanceOf('Expenses', 'USD')).toBe('0');
   });
 
   it('reads an account whose name a regex would misread', async () => {

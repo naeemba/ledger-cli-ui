@@ -1,12 +1,14 @@
 import { parseBalanceRows } from '@/lib/balance/parse';
 
 /**
- * The `ledger` args that print `account`'s balance on a row of its own name.
- * No account query: ledger folds a parent with one child into the child's row
- * (`Expenses:Fees:Bank`, never `Expenses:Fees`), and a query is a regex whose
- * escaping ledger's query parser mangles (`Assets:Bank (Old)`). `--depth` at
- * the account's own depth rolls every deeper account up into it instead, so
- * its row always exists under its exact name.
+ * The `ledger` args that print `account`'s own amount on a row of its own
+ * name — the amount a balance assignment (`Account  = X`) settles against,
+ * which excludes sub-accounts. No account query: ledger folds a parent with
+ * one child into the child's row (`Expenses:Fees:Bank`, never
+ * `Expenses:Fees`), and a query is a regex whose escaping ledger's query
+ * parser mangles (`Assets:Bank (Old)`). `--depth` at the account's own depth
+ * keeps its row under its exact name, and `display_amount` (not `%T`) prints
+ * its own postings without the children rolled up beneath it.
  */
 export const accountBalanceArgs = (
   account: string,
@@ -15,7 +17,7 @@ export const accountBalanceArgs = (
   'balance',
   '--no-total',
   '--format',
-  '%A|%T\n',
+  '%A|%(display_amount)\n',
   '--depth',
   String(account.split(':').length),
   ...(currency ? ['-X', currency] : []),
