@@ -25,11 +25,16 @@ export type CommodityBlock = CommodityDefinition & {
 export const unquote = (symbol: string): string =>
   symbol.replace(/^"(.*)"$/, '$1');
 
-// Ledger requires quoting when the symbol contains digits or the characters
-// it tokenizes on.
-const needsQuoting = (symbol: string): boolean => /[\d.,;\s"-]/.test(symbol);
+// Ledger requires quoting when the symbol contains a digit or one of the
+// characters it tokenizes on: ledger 3.4.1 cannot parse `S&P 2`, `A(B 2`,
+// `A~B 2` or `AU-1 2` unquoted. `"` is in the class only so a symbol holding
+// one is never treated as safe to write bare (`commodityName` keeps the
+// alias): ledger has no escape inside a quoted symbol, so neither form writes
+// it correctly, and the forms refuse it.
+export const needsQuoting = (symbol: string): boolean =>
+  /[\s\d.,;:?!\-+*/^&|=<>{}[\]()@"~]/.test(symbol);
 
-const renderSymbol = (symbol: string): string =>
+export const renderSymbol = (symbol: string): string =>
   needsQuoting(symbol) ? `"${symbol}"` : symbol;
 
 // Only a thousands-grouped sample is editable: serialization always emits
@@ -162,8 +167,10 @@ export const serializeCommodityBlock = (
 ): string => {
   const lines = [`commodity ${renderSymbol(definition.symbol)}`];
   if (definition.note) lines.push(`\tnote ${definition.note}`);
+  // ledger keeps an alias's quotes, so `alias "S&P"` registers `"S&P"`
+  // quotes and all, and no posting ever matches it.
   for (const alias of definition.aliases) {
-    lines.push(`\talias ${renderSymbol(alias)}`);
+    lines.push(`\talias ${alias}`);
   }
   if (definition.decimalPlaces !== null) {
     const sample = formatSample(definition.decimalPlaces);

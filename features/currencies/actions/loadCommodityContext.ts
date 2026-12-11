@@ -2,12 +2,11 @@
 
 import type { JournalMapping } from './buildCommoditySuggestions';
 import { requireUser } from '@/lib/auth/require-user';
-import { journalRepository } from '@/lib/journal';
 import { commodityMappingRepository } from '@/lib/prices';
 import { aliasesByCommodity } from '@/lib/prices/definitions';
-import { readCommodityAliasMap } from '@/lib/prices/journalDeclarations';
 import { rateLimit, READ } from '@/lib/rate-limit';
 import { getAvailableCurrencies } from '@/lib/settings/getAvailableCurrencies';
+import { getCommodityAliasMap } from '@/lib/settings/getCommodityDeclarations';
 
 /**
  * The invariant-per-session inputs to a commodity search: the journal's own
@@ -32,11 +31,7 @@ export async function loadCommodityContextAction(): Promise<CommodityContext> {
   const [{ currencies }, mappings, aliasMap] = await Promise.all([
     getAvailableCurrencies(),
     commodityMappingRepository.mapForUser(user.id),
-    journalRepository
-      .ensureLayoutCached(user.id)
-      .then((layout) => readCommodityAliasMap(journalRepository, layout))
-      // Without them the picker still lists the journal's currencies.
-      .catch(() => new Map<string, string>()),
+    getCommodityAliasMap(),
   ]);
 
   return {

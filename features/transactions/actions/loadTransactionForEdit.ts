@@ -2,7 +2,7 @@
 
 import { requireUser } from '@/lib/auth/require-user';
 import { journalService } from '@/lib/journal';
-import { getAvailableCurrencies } from '@/lib/settings';
+import { getAvailableCurrencies, getCommodityAliasMap } from '@/lib/settings';
 import type { TransactionJSON } from '@/lib/transactions/model';
 import {
   getAccountSuggestions,
@@ -33,9 +33,10 @@ export async function loadTransactionForEditAction(
   const transaction = await journalService.findTransaction(user.id, uid);
   if (!transaction) return { ok: false };
 
-  const [{ currencies, base: defaultCurrency }, accounts, payees] =
+  const [{ currencies, base: defaultCurrency }, aliasMap, accounts, payees] =
     await Promise.all([
       getAvailableCurrencies(),
+      getCommodityAliasMap(),
       getAccountSuggestions(),
       getPayeeSuggestions(),
     ]);
@@ -44,7 +45,10 @@ export async function loadTransactionForEditAction(
   // guard in editTransaction recomputes and compares this exact value.
   return {
     ok: true,
-    draft: transaction.withDefaultCurrency(defaultCurrency).toWire('edit'),
+    draft: transaction
+      .withCommodityNames(aliasMap)
+      .withDefaultCurrency(defaultCurrency)
+      .toWire('edit'),
     fingerprint: transaction.fingerprint ?? '',
     accounts,
     payees,

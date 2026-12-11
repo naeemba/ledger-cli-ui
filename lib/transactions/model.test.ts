@@ -102,6 +102,68 @@ describe('Transaction.withDefaultCurrency', () => {
   });
 });
 
+describe('Transaction.withCommodityNames', () => {
+  it('names an alias by its commodity in amounts, costs and assertions', () => {
+    const t = Transaction.from(
+      transactionFixture({
+        postings: [
+          {
+            account: 'Expenses:Subs',
+            amount: '10',
+            currency: 'AUD',
+            cost: { amount: '900', currency: 'KIRT' },
+          },
+          {
+            account: 'Assets:Bank',
+            amount: '',
+            currency: '',
+            assertion: { amount: '50', currency: 'AUD' },
+          },
+        ],
+      })
+    ).withCommodityNames(
+      new Map([
+        ['AUD', 'AU$'],
+        ['KIRT', 'Kirt'],
+      ])
+    );
+    expect(t.postings[0]).toMatchObject({
+      currency: 'AU$',
+      cost: { amount: '900', currency: 'Kirt' },
+    });
+    expect(t.postings[1].currency).toBe('');
+    expect(t.postings[1].assertion).toEqual({ amount: '50', currency: 'AU$' });
+    expect(t.postings[1]).not.toHaveProperty('cost');
+  });
+
+  // A posting is written unquoted, and ledger 3.4.1 cannot parse `AU-1 2`, `S&P 2` or `~BTC 2`.
+  it('keeps the alias of a commodity whose name needs quoting', () => {
+    const t = Transaction.from(
+      transactionFixture({
+        postings: [
+          { account: 'Assets:Other', amount: '2', currency: 'AUONE' },
+          { account: 'Assets:Vault', amount: '1', currency: 'GOLD' },
+          { account: 'Assets:Broker', amount: '3', currency: 'SPX' },
+          { account: 'Assets:Wallet', amount: '4', currency: 'XBTC' },
+        ],
+      })
+    ).withCommodityNames(
+      new Map([
+        ['AUONE', 'AU-1'],
+        ['GOLD', 'Gold Bar'],
+        ['SPX', 'S&P'],
+        ['XBTC', '~BTC'],
+      ])
+    );
+    expect(t.postings.map((posting) => posting.currency)).toEqual([
+      'AUONE',
+      'GOLD',
+      'SPX',
+      'XBTC',
+    ]);
+  });
+});
+
 describe('Transaction.fromParsedBlock', () => {
   const block: Omit<ParsedBlock, 'unparsedLines'> = {
     uid: null,

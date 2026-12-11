@@ -9,5 +9,7 @@ export { getEntryTabOrder } from './getEntryTabOrder';
 export { getDashboardWidgets } from './getDashboardWidgets';
 export { getAvailableCurrencies } from './getAvailableCurrencies';
 export { withDefaultCurrency } from './withDefaultCurrency';
-export { savedOrDefaultCurrency } from './savedOrDefaultCurrency';
+export { savedDefaultCurrency } from './savedDefaultCurrency';
 export { getMissingRateCommodities } from './getMissingRateCommodities';
+export { getCommodityAliasMap } from './getCommodityDeclarations';
+export { commodityName } from './commodityName';

@@ -3,9 +3,8 @@ import 'server-only';
 import { cashArgs, holdingsArgs, type CashContext } from './cash';
 import { requireUser } from '@/lib/auth/require-user';
 import { env } from '@/lib/env';
-import { journalRepository } from '@/lib/journal';
 import { commodityMappingRepository } from '@/lib/prices';
-import { readCommodityDeclarations } from '@/lib/prices/journalDeclarations';
+import { getCommodityDeclarations } from '@/lib/settings/getCommodityDeclarations';
 import runLedger from '@/utils/runLedger';
 
 /** The journal's commodities and what decides which of them are cash. */
@@ -16,13 +15,7 @@ const loadCashContext = cache(
       // Same args as getAvailableCurrencies, so the two share a cached run;
       // its parsed list is not reused because it folds case-variants of the base.
       runLedger(['commodities']),
-      journalRepository
-        .ensureLayoutCached(user.id)
-        .then((layout) => readCommodityDeclarations(journalRepository, layout))
-        .catch(() => ({
-          aliasMap: new Map<string, string>(),
-          journalDefault: null,
-        })),
+      getCommodityDeclarations(),
       commodityMappingRepository.mapForUser(user.id),
     ]);
     return {

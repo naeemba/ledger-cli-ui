@@ -40,6 +40,7 @@ vi.mock('next/server', async (importOriginal) => ({
 }));
 vi.mock('@/lib/auth/require-user', () => ({
   requireUser: async () => ({ id: 'owner' }),
+  getOptionalUser: async () => ({ id: 'owner' }),
 }));
 vi.mock('@/lib/journal', () => ({
   journalRepository: new Proxy(
