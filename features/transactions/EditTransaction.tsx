@@ -45,7 +45,8 @@ const EditTransaction = async ({ uid }: { uid: string }) => {
         submitAction={updateTransactionAction}
         accounts={accounts}
         payees={payees}
-        // A posting added while editing starts where a new transaction does.
+        // Fallback for an added posting and for an empty type form when the
+        // draft carries no commodity; FormLens prefers the transaction's own.
         defaultCurrency={entryCurrency}
         currencies={currencies}
         tabOrder={tabOrder}

@@ -49,7 +49,7 @@ vi.mock('./entry/TransactionEntry', () => ({
 }));
 
 describe('EditTransaction', () => {
-  it('starts an added posting in the journal default, not the base currency', async () => {
+  it('hands the journal default to the entry form as its fallback commodity', async () => {
     const html = renderToStaticMarkup(await EditTransaction({ uid: 'uid' }));
     expect(html).toMatch(/<output>KIRT\|/);
   });
