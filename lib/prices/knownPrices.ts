@@ -1,3 +1,4 @@
+import type { NomarketDeclaration } from './nomarket';
 import { normalizeCommoditySymbol } from './symbols';
 
 /**
@@ -27,7 +28,10 @@ export const STALE_THRESHOLD_DAYS = 7;
 
 export type PricePoint = { date: string; price: number; quote: string };
 
-export type PriceSource = 'fetched' | 'manual' | 'journal' | 'base' | 'none';
+// 'nomarket': no price row because ledger's `prices` report skips a commodity
+// declared `nomarket` (see lib/prices/nomarket.ts).
+export type PriceSource =
+  'fetched' | 'manual' | 'journal' | 'base' | 'none' | 'nomarket';
 
 export type KnownPrice = {
   symbol: string;
@@ -37,6 +41,8 @@ export type KnownPrice = {
   ageDays: number | null;
   stale: boolean;
   source: PriceSource;
+  /** On a 'nomarket' row: where the journal sets the flag. */
+  nomarket?: NomarketDeclaration;
 };
 
 export const priceKey = (symbol: string, quote: string, date: string): string =>

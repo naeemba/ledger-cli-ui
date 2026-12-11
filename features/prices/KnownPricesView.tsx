@@ -1,5 +1,6 @@
 'use client';
 
+import { NomarketNote } from './NomarketNote';
 import { priceFormatter } from './format.util';
 import { TableScroll } from '@/components/ui/table';
 import type { KnownPrice } from '@/lib/prices';
@@ -13,6 +14,7 @@ const sourceLabel: Record<KnownPrice['source'], string> = {
   journal: 'Journal',
   base: 'Base',
   none: '—',
+  nomarket: '—',
 };
 
 const ageLabel = (row: KnownPrice): string => {
@@ -56,6 +58,9 @@ export const KnownPricesView = ({ rows }: Props) => (
                     >
                       {row.symbol}
                     </Link>
+                    {row.nomarket && (
+                      <NomarketNote files={row.nomarket.files} />
+                    )}
                   </td>
                   <td className="text-right tabular-nums whitespace-nowrap">
                     {row.price === null ? (

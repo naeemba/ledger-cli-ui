@@ -9,21 +9,28 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { NomarketNote } from './NomarketNote';
 import { priceFormatter } from './format.util';
 import PageContainer from '@/components/PageContainer';
 import { TableScroll } from '@/components/ui/table';
 import type { PricePoint } from '@/lib/prices';
+import type { NomarketDeclaration } from '@/lib/prices/nomarket';
 import { normalizeCommoditySymbol } from '@/lib/prices/symbols';
 import Link from 'next/link';
 
-type Props = { symbol: string; points: PricePoint[] };
+type Props = {
+  symbol: string;
+  points: PricePoint[];
+  /** Where the journal marks the commodity `nomarket`, if it does. */
+  nomarket?: NomarketDeclaration;
+};
 
 // Match the known-prices list, which renders the normalized quote (e.g. `$`
 // becomes `USD`) so the same commodity reads identically on both pages.
 const displayQuote = (raw: string): string =>
   raw ? (normalizeCommoditySymbol(raw) ?? raw) : raw;
 
-export const PriceHistoryView = ({ symbol, points }: Props) => {
+export const PriceHistoryView = ({ symbol, points, nomarket }: Props) => {
   const quote = displayQuote(points.at(-1)?.quote ?? '');
 
   return (
@@ -41,6 +48,7 @@ export const PriceHistoryView = ({ symbol, points }: Props) => {
       {points.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           Ledger has no price history for {symbol}.
+          {nomarket && <NomarketNote files={nomarket.files} />}
         </p>
       ) : (
         <>

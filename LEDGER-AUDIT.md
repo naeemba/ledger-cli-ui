@@ -153,6 +153,13 @@ query. Verified by attempting (and failing) the candidate replacements.
   price is listed under the commodity's own name. Match exactly with
   `--limit "account == '<name>'"`: in this report the account is the priced
   commodity as `ledger commodities` prints it (`lib/prices/priceHistory.ts`).
+- `ledger prices` and `ledger pricedb` list nothing for a commodity declared
+  `nomarket`, though `-X` still values it with those prices. No report gives
+  its price dates instead: `xml`, `select` and `pricemap` carry no history,
+  and `reg -X`'s `<Revalued>` rows land on the next price date (or today) for
+  a `P` line with a time. The Prices page reads the flag off the commodity
+  blocks and says why its date and history are missing
+  (`lib/prices/nomarket.ts`).
 - `-p 'last N months'` ends before the current month: on 2026/12/06,
   `last 36 months` is 2023/12 through 2026/11 and today's postings are left
   out. For a window that includes the current month pass `-b <first day of
