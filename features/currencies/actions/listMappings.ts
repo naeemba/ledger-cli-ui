@@ -3,12 +3,15 @@
 import type { MappingRow } from './types';
 import { requireUser } from '@/lib/auth/require-user';
 import { commodityMappingRepository, priceService } from '@/lib/prices';
+import { commodityIdentity } from '@/lib/prices/pricingSymbol';
+import { getCommodityAliasMap } from '@/lib/settings/getCommodityDeclarations';
 
 export async function listMappingsAction(): Promise<MappingRow[]> {
   const user = await requireUser();
+  const aliasMap = await getCommodityAliasMap();
   const [mappings, symbols] = await Promise.all([
     commodityMappingRepository.listForUser(user.id),
-    priceService.listNormalizedSymbolsForUser(user.id),
+    priceService.listNormalizedSymbolsForUser(user.id, aliasMap),
   ]);
   const inUse = new Set(symbols);
   const bySymbol = new Map(
@@ -20,6 +23,7 @@ export async function listMappingsAction(): Promise<MappingRow[]> {
     const mapping = bySymbol.get(symbol);
     return {
       symbol,
+      name: commodityIdentity(symbol, aliasMap),
       kind: mapping?.kind ?? 'unmapped',
       providerId: mapping?.providerId ?? null,
       source: mapping?.source ?? 'none',
