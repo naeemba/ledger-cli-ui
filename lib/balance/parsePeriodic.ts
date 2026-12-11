@@ -16,8 +16,23 @@ export type PeriodicBalance = {
 };
 
 /**
- * The Periodic Balance command, page and CSV export alike. `start` and `end`
+ * The Periodic Balance range, page and CSV export alike: `start` and `end`
  * are the range as shown, both inclusive, valued at the end of the To day.
+ */
+export const periodicBalanceRange = (
+  currency: string,
+  start: string,
+  end: string
+): string[] => [
+  '-b',
+  start,
+  '-e',
+  dayAfter(end),
+  ...valuedAtEndOf(currency, end),
+];
+
+/**
+ * The Periodic Balance page's command.
  * Each chunk is `<account>|<own in base>|<total in base>|%t|%T`; the two
  * amounts go last because one in several commodities spans several lines.
  */
@@ -28,11 +43,7 @@ export const periodicBalanceArgs = (
 ): string[] => [
   'bal',
   'Expenses',
-  '-b',
-  start,
-  '-e',
-  dayAfter(end),
-  ...valuedAtEndOf(currency, end),
+  ...periodicBalanceRange(currency, start, end),
   '--format',
   `NNN%A|${inBaseField(currency, 'display_amount')}|${inBaseField(currency, 'display_total')}|%t|%T\n`,
 ];

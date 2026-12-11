@@ -1,13 +1,34 @@
-import type { PayeeRow } from './parse';
-import { balanceRowsCsv } from '@/lib/balance/csv';
+import { isPseudoPayee } from '@/features/transactions/row/registerRows';
+import {
+  byCommodityOptions,
+  commodityAmountsCsv,
+  parseByCommodity,
+} from '@/lib/balance/byCommodity';
+import { payeeRegisterScope } from '@/lib/payees/parse';
 
 /**
- * One line per amount of each payee, as ledger rendered it. Only a payee
- * ledger converted whole gets the `currency` column.
+ * The Payees CSV export's command: the page's by-payee register, with one row per payee and commodity so every amount is a plain
+ * number beside its commodity. Each commodity's payees come ranked by spend.
  */
-export const payeeRowsToCsv = (rows: PayeeRow[], currency: string): string =>
-  balanceRowsCsv(
+export const payeeExportArgs = (
+  currency: string,
+  start?: string,
+  end?: string
+): string[] => [
+  ...payeeRegisterScope(currency, start, end),
+  '--sort',
+  '-display_amount',
+  ...byCommodityOptions('%P'),
+];
+
+/**
+ * The {@link payeeExportArgs} output as CSV, leaving out the revaluation
+ * pseudo-payee and any payee with no spend in a commodity (a refund).
+ */
+export const payeesCsv = (stdout: string): string =>
+  commodityAmountsCsv(
     ['payee', 'amount', 'currency'],
-    rows.map((row) => ({ ...row, account: row.payee })),
-    currency
+    parseByCommodity(stdout).filter(
+      (row) => !isPseudoPayee(row.name) && Number(row.quantity) > 0
+    )
   );

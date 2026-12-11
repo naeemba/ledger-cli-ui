@@ -1,45 +1,56 @@
 import { describe, it, expect } from 'vitest';
-import { payeeRowsToCsv } from './csv';
-import type { PayeeRow } from './parse';
+import { payeeExportArgs, payeesCsv } from './csv';
+import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { SEVERAL_COMMODITIES_JOURNAL } from '@/lib/test-utils/severalCommoditiesJournal';
 
-const payee = (
-  name: string,
-  amounts: string[],
-  inBaseCurrency = true
-): PayeeRow => ({
-  payee: name,
-  amount: amounts[0],
-  otherAmounts: amounts.slice(1),
-  inBaseCurrency,
-  quantity: 0,
-  runningTotal: [],
-});
+// USD converts to KIRT; EUR and AUD (typed for AU$) have no price.
+const JOURNAL = `P 2026/01/01 00:00:00 USD 1203.123 KIRT
+${SEVERAL_COMMODITIES_JOURNAL}
+2026-01-03 Claude subscription, paid by Bashir
+    Expenses:Software      60 USD
+    Assets:Bank
 
-describe('payeeRowsToCsv', () => {
-  it('emits only the header row for empty input', () => {
-    expect(payeeRowsToCsv([], 'USD')).toBe('payee,amount,currency\n');
-  });
+2026-01-04 Dinner
+    Expenses:Food          10 USD
+    Expenses:Food           4 EUR
+    Expenses:Fun           30 AUD
+    Assets:Bank
 
-  it('emits one row per payee, as ledger rendered the amount', () => {
-    expect(
-      payeeRowsToCsv(
-        [payee('Whole Foods', ['$ 100.00']), payee('Amazon', ['$ 20.50'])],
-        'USD'
-      )
-    ).toBe(
-      'payee,amount,currency\nWhole Foods,$ 100.00,USD\nAmazon,$ 20.50,USD\n'
+2026-01-05 Lunch
+    Expenses:Food          -2 EUR
+    Assets:Bank
+`;
+
+const exportOf = (journal: string, start?: string, end?: string) =>
+  withLedgerJournal(journal, (run) =>
+    run(payeeExportArgs('KIRT', start, end))
+  ).then(payeesCsv);
+
+describe('payee CSV export', () => {
+  // Dinner's 30 AUD is ledger's AU$, its 4 EUR has no price either, and
+  // Lunch's 5 Kirt is KIRT; Lunch's EUR refund is no spend.
+  it('writes one row per payee and commodity, the amount a plain number', async () => {
+    expect(await exportOf(JOURNAL, '2026-01-01', '2026-01-31')).toBe(
+      'payee,amount,currency\n' +
+        'Dinner,30,AU$\n' +
+        'Dinner,4,EUR\n' +
+        '"Claude subscription, paid by Bashir",72187,KIRT\n' +
+        'Dinner,12031,KIRT\n' +
+        'Lunch,5,KIRT\n'
     );
   });
 
-  it('keeps each unconverted amount with its own unit and no currency', () => {
-    expect(
-      payeeRowsToCsv([payee('Shop', ['3 AAA', '1000 KIRT'], false)], 'KIRT')
-    ).toBe('payee,amount,currency\nShop,3 AAA,\nShop,1000 KIRT,\n');
+  it('counts spending dated on the From and the To date only', async () => {
+    expect(await exportOf(JOURNAL, '2026-01-02', '2026-01-03')).toBe(
+      'payee,amount,currency\n' +
+        '"Claude subscription, paid by Bashir",72187,KIRT\n' +
+        'Lunch,5,KIRT\n'
+    );
   });
 
-  it('quotes a payee name containing a comma', () => {
-    expect(payeeRowsToCsv([payee('Smith, John', ['10 USD'])], 'USD')).toBe(
-      'payee,amount,currency\n"Smith, John",10 USD,USD\n'
+  it('writes only the header for a range with no spending', async () => {
+    expect(await exportOf(JOURNAL, '2027-01-01', '2027-01-31')).toBe(
+      'payee,amount,currency\n'
     );
   });
 });

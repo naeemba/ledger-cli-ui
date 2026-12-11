@@ -138,6 +138,11 @@ query. Verified by attempting (and failing) the candidate replacements.
   `%(filename)` prints empty and `%(xact.beg_line)` prints `0` once more than
   one posting is folded in. Put the key in `--group-by` instead; the group
   title keeps it. A transaction has no `pathname`: use `filename`.
+- `bal --group-by <expr>` segfaults. To get one quantity and commodity per
+  part of a multi-commodity balance, use `reg --subtotal` (per account) or
+  `reg --by-payee --collapse` (per payee) with `--group-by
+  'commodity(scrub(display_amount))'`: each group is in a single commodity,
+  so `quantity()` reads it (`lib/balance/byCommodity.ts`).
 - `reg -P -X <ccy>` segfaults on multi-commodity journals; adding
   `--collapse` avoids the crash.
 - `--sort '-amount'` under `-X` compares pre-conversion commodities; use
