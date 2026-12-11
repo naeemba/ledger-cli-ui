@@ -1,9 +1,14 @@
+import type { EditTransactionTarget } from './editTransactionStore';
 import type { DraftState } from './entry/draftReducer';
 import type { HeaderFields, TypeContext } from './entry/types/adapter';
 import { fixBalanceAdapter } from './entry/types/fixBalance';
 import { detectType } from './entry/types/registry';
 import { QUICK_ENTRY_SPECS, type QuickEntrySpec } from './quickEntrySpecs';
-import type { UnreadableEntry } from '@/lib/journal/unreadableEntry';
+import {
+  unreadableCopyMessage,
+  unreadableLineMessage,
+  type UnreadableEntry,
+} from '@/lib/journal/unreadableEntry';
 import type { Posting } from '@/lib/transactions/posting';
 
 export type EditSurface =
@@ -75,4 +80,20 @@ export function pickEditSurface(
   if (detected.id !== fixBalanceAdapter.id && !roundTrips(spec, fields, draft))
     return { kind: 'raw' };
   return { kind: 'type', spec, fields };
+}
+
+// How Raw shows an entry with an unreadable line. The server refuses any edit
+// of it, so an edit gets the text read-only with Save off; a copy stays
+// editable and is told which line it leaves out.
+export function unreadableView(
+  mode: EditTransactionTarget['mode'],
+  unreadable?: UnreadableEntry
+): { lockedText?: string; notice?: string } {
+  if (unreadable === undefined) return {};
+  if (mode === 'edit')
+    return {
+      lockedText: unreadable.text,
+      notice: unreadableLineMessage(unreadable.line),
+    };
+  return { notice: unreadableCopyMessage(unreadable.line) };
 }

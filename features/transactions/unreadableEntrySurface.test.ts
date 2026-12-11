@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { asDuplicate } from './duplicateDraft';
-import { pickEditSurface } from './editSurface';
+import { pickEditSurface, unreadableView } from './editSurface';
 import { initDraft } from './entry/draftReducer';
 import { parseJournalFile } from '@/lib/journal/parser';
 import {
@@ -83,6 +83,18 @@ describe('opening an entry with a line the parser cannot read', () => {
     expect(unreadableCopyMessage(copy.unreadable?.line ?? '')).toContain(
       'This copy leaves out a line the editor cannot read: "Expenses:Tip  0 KIRT  ; note"'
     );
+  });
+
+  it('shows an edit read-only and lets a copy be edited, each with its notice', () => {
+    const { unreadable } = open(UNREADABLE['an inline posting comment']);
+    expect(unreadableView('edit', unreadable)).toEqual({
+      lockedText: UNREADABLE['an inline posting comment'],
+      notice: unreadableLineMessage('    Expenses:Tip  0 KIRT  ; note'),
+    });
+    expect(unreadableView('duplicate', unreadable)).toEqual({
+      notice: unreadableCopyMessage('    Expenses:Tip  0 KIRT  ; note'),
+    });
+    expect(unreadableView('edit', undefined)).toEqual({});
   });
 
   it('reads an inline comment or an amount with an assertion as unreadable on the first posting', () => {

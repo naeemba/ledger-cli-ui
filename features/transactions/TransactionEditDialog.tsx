@@ -8,7 +8,11 @@ import {
   type LoadedTransaction,
 } from './actions';
 import { asDuplicate } from './duplicateDraft';
-import { pickEditSurface, type EditSurface } from './editSurface';
+import {
+  pickEditSurface,
+  unreadableView,
+  type EditSurface,
+} from './editSurface';
 import {
   closeEditTransaction,
   useEditTransactionTarget,
@@ -27,10 +31,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  unreadableCopyMessage,
-  unreadableLineMessage,
-} from '@/lib/journal/unreadableEntry';
 import { useRouter } from 'next/navigation';
 
 // Every place the dialog reads differently for a copy, in one spot.
@@ -41,8 +41,6 @@ const WORDING: Record<
     typeTitle?: (label: string) => string;
     rawTitle: string;
     saveLabel: string;
-    // Said when a line of the entry did not parse, naming it.
-    unreadable: (line: string) => string;
   }
 > = {
   edit: {
@@ -52,7 +50,6 @@ const WORDING: Record<
     },
     rawTitle: '✏️ Edit transaction',
     saveLabel: 'Save changes',
-    unreadable: unreadableLineMessage,
   },
   duplicate: {
     discard: {
@@ -62,7 +59,6 @@ const WORDING: Record<
     typeTitle: (label) => `📋 Duplicate ${label.toLowerCase()}`,
     rawTitle: '📋 Duplicate transaction',
     saveLabel: 'Save copy',
-    unreadable: unreadableCopyMessage,
   },
 };
 
@@ -167,13 +163,7 @@ export default function TransactionEditDialog() {
             loaded={loaded}
             seed={surface.seed}
             seedDirty={surface.seedDirty ?? false}
-            notice={
-              loaded.unreadable && wording.unreadable(loaded.unreadable.line)
-            }
-            // The server refuses any edit of the entry, so show it, not an editor.
-            lockedText={
-              lastMode === 'edit' ? loaded.unreadable?.text : undefined
-            }
+            {...unreadableView(lastMode, loaded.unreadable)}
             onSave={onSave}
             onDone={guard.close}
             onDirtyChange={guard.setDirty}
