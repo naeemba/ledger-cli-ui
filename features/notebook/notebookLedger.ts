@@ -184,8 +184,8 @@ export const monthViews = (stdout: string): TransactionRowView[] =>
 export type PaidFrom = { account: string; commodity: string };
 
 /**
- * The money account the newest expense was paid from and the commodity it was
- * paid in, or blanks if none: the entry line opens on both.
+ * The account (money or equity) the newest expense was paid from and the
+ * commodity it was paid in, or blanks if none: the entry line opens on both.
  */
 export const lastPaidFrom = (stdout: string): PaidFrom => {
   for (const line of newestFirst(stdout)) {
