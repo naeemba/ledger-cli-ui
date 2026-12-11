@@ -58,7 +58,9 @@ export const KnownPricesView = ({ rows }: Props) => (
                     >
                       {row.symbol}
                     </Link>
-                    {row.nomarket && <NomarketNote file={row.nomarket.file} />}
+                    {row.nomarket && (
+                      <NomarketNote files={row.nomarket.files} />
+                    )}
                   </td>
                   <td className="text-right tabular-nums whitespace-nowrap">
                     {row.price === null ? (

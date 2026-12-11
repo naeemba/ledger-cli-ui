@@ -2,10 +2,9 @@ import type { CommodityDeclarations } from './journalDeclarations';
 import type { KnownPrice } from './knownPrices';
 import { commodityIdentity } from './pricingSymbol';
 import { unquote } from '@/lib/commodities/blocks';
-import { DEFINITIONS_NAME } from '@/lib/journal/layout';
 
-/** Where the `nomarket` flag lives; see nomarketDeclaration for `file`. */
-export type NomarketDeclaration = { file: string | null };
+/** Every file whose `commodity` block sets the `nomarket` flag. */
+export type NomarketDeclaration = { files: string[] };
 
 type Declarations = Pick<CommodityDeclarations, 'aliasMap' | 'nomarket'>;
 
@@ -15,9 +14,9 @@ type Declarations = Pick<CommodityDeclarations, 'aliasMap' | 'nomarket'>;
  * `prices` report skips such a commodity, though `-X` still values it, so it
  * has no price date or history.
  *
- * `file` is the file to hand-edit, or null when the only block that sets the
- * flag is in definitions.ledger, which the Currencies page edits. A block
- * elsewhere wins: unticking the Currencies one would leave ledger's flag set.
+ * `files` lists every file with a block that sets the flag, each once: the
+ * Currencies page has a row per block, and ledger keeps the flag while any one
+ * of them still sets it.
  */
 export const nomarketDeclaration = (
   symbol: string,
@@ -30,7 +29,7 @@ export const nomarketDeclaration = (
     .filter((marked) => identity(marked.symbol) === target)
     .map((marked) => marked.file);
   if (files.length === 0) return undefined;
-  return { file: files.find((file) => file !== DEFINITIONS_NAME) ?? null };
+  return { files: [...new Set(files)] };
 };
 
 /** Marks a dateless, non-base row of a `nomarket` commodity as such. */

@@ -27,12 +27,15 @@ const notedSymbols = (rows: KnownPrice[]) =>
 describe('the nomarket note', () => {
   it('explains a nomarket row, priced or not', () => {
     const rows = [
-      row('BTC', { source: 'nomarket', nomarket: { file: null } }),
+      row('BTC', {
+        source: 'nomarket',
+        nomarket: { files: ['definitions.ledger'] },
+      }),
       row('EUR', {
         price: 1.1,
         quote: 'KIRT',
         source: 'nomarket',
-        nomarket: { file: null },
+        nomarket: { files: ['definitions.ledger'] },
       }),
       row('USD', {}),
     ];
@@ -45,20 +48,26 @@ describe('the nomarket note', () => {
       renderToStaticMarkup(
         <PriceHistoryView symbol="BTC" points={[]} nomarket={nomarket} />
       );
-    expect(page({ file: null })).toContain(NOTE);
+    expect(page({ files: ['definitions.ledger'] })).toContain(NOTE);
     expect(page()).not.toContain(NOTE);
   });
 
-  it('sends the owner to Currencies only for a block it can edit', () => {
-    const note = (file: string | null) =>
+  it('always sends the owner to Currencies, to every row that sets it', () => {
+    const note = (files: string[]) =>
       renderToStaticMarkup(
         <KnownPricesView
-          rows={[row('BTC', { source: 'nomarket', nomarket: { file } })]}
+          rows={[row('BTC', { source: 'nomarket', nomarket: { files } })]}
         />
       );
-    expect(note(null)).toContain('href="/currencies"');
-    const handKept = note('price-db.ledger');
-    expect(handKept).not.toContain('href="/currencies"');
-    expect(handKept).toContain('block in price-db.ledger');
+    const single = note(['price-db.ledger']);
+    expect(single).toContain('href="/currencies"');
+    expect(single).toContain('(its price-db.ledger row)');
+    expect(single).not.toContain('each of its rows');
+
+    const several = note(['definitions.ledger', 'price-db.ledger']);
+    expect(several).toContain('href="/currencies"');
+    expect(several).toContain(
+      'each of its rows on <a class="underline" href="/currencies">Currencies</a> (definitions.ledger, price-db.ledger)'
+    );
   });
 });

@@ -48,7 +48,7 @@ export const PriceHistoryView = ({ symbol, points, nomarket }: Props) => {
       {points.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           Ledger has no price history for {symbol}.
-          {nomarket && <NomarketNote file={nomarket.file} />}
+          {nomarket && <NomarketNote files={nomarket.files} />}
         </p>
       ) : (
         <>

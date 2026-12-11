@@ -74,7 +74,7 @@ describe('a commodity declared nomarket', () => {
     const rowOf = (symbol: string) => rows.find((row) => row.symbol === symbol);
     expect(rowOf('BTC')).toMatchObject({
       source: 'nomarket',
-      nomarket: { file: 'price-db.ledger' },
+      nomarket: { files: ['price-db.ledger'] },
     });
     expect(rowOf('EUR')?.source).toBe('journal');
   });
@@ -89,7 +89,7 @@ describe('nomarketDeclaration', () => {
     symbols.map((symbol) => ({ symbol, file: 'definitions.ledger' }));
 
   it('matches a commodity by any of its names, quoted or not', () => {
-    const editable = { file: null };
+    const editable = { files: ['definitions.ledger'] };
     expect(
       nomarketDeclaration('KIRT', { aliasMap, nomarket: marked('Kirt') })
     ).toEqual(editable);
@@ -104,13 +104,13 @@ describe('nomarketDeclaration', () => {
     ).toBeUndefined();
   });
 
-  it('names a hand-kept file over definitions.ledger', () => {
+  it('names every file that sets the flag, each once', () => {
     const nomarket = [
-      ...marked('BTC'),
+      ...marked('BTC', 'BTC'),
       { symbol: 'BTC', file: 'price-db.ledger' },
     ];
     expect(nomarketDeclaration('BTC', { aliasMap, nomarket })).toEqual({
-      file: 'price-db.ledger',
+      files: ['definitions.ledger', 'price-db.ledger'],
     });
   });
 });
