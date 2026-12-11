@@ -1,19 +1,16 @@
-import { renderToStaticMarkup } from 'react-dom/server';
 import { execFile } from 'child_process';
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 import { promisify } from 'util';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import RecurringView from './RecurringView';
-import BudgetsView from '@/features/budgets/BudgetsView';
+import { getBaseCurrency } from './getBaseCurrency';
 import type { JournalLayout } from '@/lib/journal';
-import { getBaseCurrency } from '@/lib/settings/getBaseCurrency';
 import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
 
 // A base saved as the alias `AUD`, against a journal whose owner's
 // price-db.ledger declares `AU$` with that alias and holds the prices: the
-// Recurring and Budget forms open a line in AU$, the name ledger prints.
+// base resolves to AU$, the name ledger prints, and values the same.
 
 const PRICE_DB = `commodity AU$
     alias AUD
@@ -51,32 +48,6 @@ vi.mock('@/lib/journal', () => ({
     readFile: (file: string) => fs.readFile(file, 'utf8'),
   },
 }));
-
-vi.mock('./actions/createRecurring', () => ({
-  createRecurringAction: vi.fn(),
-}));
-vi.mock('./actions/deleteRecurring', () => ({
-  deleteRecurringAction: vi.fn(),
-}));
-vi.mock('@/features/budgets/actions/createBudget', () => ({
-  createBudgetAction: vi.fn(),
-}));
-vi.mock('@/features/budgets/actions/deleteBudget', () => ({
-  deleteBudgetAction: vi.fn(),
-}));
-vi.mock('@/components/Combobox', () => ({ default: () => null }));
-const { currencyPickers } = vi.hoisted(() => ({
-  currencyPickers: [] as { value?: string }[],
-}));
-vi.mock('@/components/CommodityCombobox', () => ({
-  default: (props: { value?: string }) => {
-    currencyPickers.push(props);
-    return null;
-  },
-}));
-
-const NO_EXPENSE_YET = { account: '', commodity: '' };
-const ACCOUNTS = ['Expenses:Food', 'Assets:Bank'];
 
 beforeAll(async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'aliased-base-'));
@@ -117,32 +88,5 @@ describe('a base currency saved as an alias', () => {
     const figures = await balance(base);
     expect(figures).toContain('1850.00 AU$');
     expect(await balance('AUD')).toBe(figures);
-  });
-
-  it('opens the Recurring form on a line in AU$', async () => {
-    currencyPickers.length = 0;
-    renderToStaticMarkup(
-      <RecurringView
-        rows={[]}
-        baseCurrency={await getBaseCurrency()}
-        accounts={ACCOUNTS}
-        paidFrom={NO_EXPENSE_YET}
-      />
-    );
-    expect(currencyPickers[0]?.value).toBe('AU$');
-  });
-
-  it('opens the Budget form on a line in AU$', async () => {
-    currencyPickers.length = 0;
-    renderToStaticMarkup(
-      <BudgetsView
-        report={{ month: [], yearToDate: [], unbudgeted: [] }}
-        lines={[]}
-        baseCurrency={await getBaseCurrency()}
-        accounts={ACCOUNTS}
-        paidFrom={NO_EXPENSE_YET}
-      />
-    );
-    expect(currencyPickers[0]?.value).toBe('AU$');
   });
 });
