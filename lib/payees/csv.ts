@@ -22,13 +22,21 @@ export const payeeExportArgs = (
 ];
 
 /**
- * The {@link payeeExportArgs} output as CSV, leaving out the revaluation
- * pseudo-payee and any payee with no spend in a commodity (a refund).
+ * The {@link payeeExportArgs} output as CSV: the payees the Payees page lists,
+ * those with a spend in some commodity, with every commodity they have,
+ * refunds included, so each commodity's rows add up to what the page counts.
+ * Leaves out the revaluation pseudo-payee and a payee that only has refunds,
+ * as the page does.
  */
-export const payeesCsv = (stdout: string): string =>
-  commodityAmountsCsv(
-    ['payee', 'amount', 'currency'],
-    parseByCommodity(stdout).filter(
-      (row) => !isPseudoPayee(row.name) && Number(row.quantity) > 0
-    )
+export const payeesCsv = (stdout: string): string => {
+  const rows = parseByCommodity(stdout).filter(
+    (row) => !isPseudoPayee(row.name) && Number(row.quantity) !== 0
   );
+  const spenders = new Set(
+    rows.filter((row) => Number(row.quantity) > 0).map((row) => row.name)
+  );
+  return commodityAmountsCsv(
+    ['payee', 'amount', 'currency'],
+    rows.filter((row) => spenders.has(row.name))
+  );
+};
