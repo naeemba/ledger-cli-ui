@@ -86,7 +86,9 @@ export const transferAdapter: TransactionTypeAdapter<TransferFields> = {
     if (positives.length !== 1) return null;
     const to = positives[0];
     // Equity only ever funds a transfer: money moved into it is an owner's
-    // draw or an opening balance, not a move between your own accounts.
+    // draw or a liability's opening entry, not a move between your own
+    // accounts. An asset's opening entry takes money out of equity, so it
+    // opens here (openingEntryRoundTrip.test.ts).
     if (!isMoneyRole(classifyAccount(to.account))) return null;
     // `from` is the other funding account. Its amount may be blank —
     // ledger auto-balances the outflow — so identify it by account, not by
