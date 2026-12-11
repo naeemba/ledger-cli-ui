@@ -1,5 +1,7 @@
 import { PriceHistoryView } from '@/features/prices';
 import { requireUser } from '@/lib/auth/require-user';
+import { commodityDefinitionService } from '@/lib/commodities';
+import { unquote } from '@/lib/commodities/blocks';
 import { priceService } from '@/lib/prices';
 import { notFound } from 'next/navigation';
 
@@ -17,8 +19,17 @@ const PriceHistoryPage = async ({
   const held = await priceService.listHeldCommodities(user.id);
   if (!held.includes(symbol)) notFound();
 
-  const points = await priceService.listPriceHistory(user.id, symbol);
-  return <PriceHistoryView symbol={symbol} points={points} />;
+  const [points, nomarketSymbols] = await Promise.all([
+    priceService.listPriceHistory(user.id, symbol),
+    commodityDefinitionService.nomarketSymbols(user.id),
+  ]);
+  return (
+    <PriceHistoryView
+      symbol={symbol}
+      points={points}
+      nomarket={nomarketSymbols.has(unquote(symbol))}
+    />
+  );
 };
 
 export default PriceHistoryPage;

@@ -1,11 +1,16 @@
 'use client';
 
+import { NomarketNote } from './NomarketNote';
 import { priceFormatter } from './format.util';
 import { TableScroll } from '@/components/ui/table';
 import type { KnownPrice } from '@/lib/prices';
 import Link from 'next/link';
 
-type Props = { rows: KnownPrice[] };
+type Props = {
+  rows: KnownPrice[];
+  /** Held symbols the journal marks `nomarket`. */
+  nomarket: string[];
+};
 
 const sourceLabel: Record<KnownPrice['source'], string> = {
   fetched: 'Fetched',
@@ -22,7 +27,7 @@ const ageLabel = (row: KnownPrice): string => {
   return `${row.ageDays} days ago`;
 };
 
-export const KnownPricesView = ({ rows }: Props) => (
+export const KnownPricesView = ({ rows, nomarket }: Props) => (
   <div className="space-y-3">
     <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
       <TableScroll bleed={false}>
@@ -56,6 +61,9 @@ export const KnownPricesView = ({ rows }: Props) => (
                     >
                       {row.symbol}
                     </Link>
+                    {row.date === null &&
+                      row.source !== 'base' &&
+                      nomarket.includes(row.symbol) && <NomarketNote />}
                   </td>
                   <td className="text-right tabular-nums whitespace-nowrap">
                     {row.price === null ? (

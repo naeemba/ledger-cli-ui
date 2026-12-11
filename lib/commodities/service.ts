@@ -131,6 +131,27 @@ export class CommodityDefinitionService {
     );
   }
 
+  /**
+   * Commodities the journal marks `nomarket`, named as ledger names them. ledger
+   * 3.4.1's `prices` report skips every such commodity, so the Prices page has
+   * no date or history for it even though `-X` still values it. Like
+   * `defaultSymbol`, a block named by an alias is the commodity it folds into.
+   */
+  async nomarketSymbols(userId: string): Promise<Set<string>> {
+    const rows = await this.readRows(
+      await this.repo.ensureLayoutCached(userId)
+    );
+    return new Set(
+      rows
+        .filter((row) => row.nomarket)
+        .map(
+          (marked) =>
+            rows.find((row) => row.aliases.includes(marked.symbol))?.symbol ??
+            marked.symbol
+        )
+    );
+  }
+
   private async readRows(layout: { dir: string }): Promise<CommodityRow[]> {
     const entries = await fs.readdir(layout.dir).catch(() => [] as string[]);
     const files = await Promise.all(
