@@ -67,6 +67,26 @@ describe('JournalService.addTransaction', () => {
     if (!result.ok) expect(result.fieldErrors.date).toBeDefined();
   });
 
+  it('refuses a new expense with a commodity-less amount', async () => {
+    const userId = 'test-user';
+    await fs.mkdir(getJournalDir(userId), { recursive: true });
+    const result = await service.addTransaction(userId, {
+      date: '2024-09-01',
+      payee: 'lunch',
+      status: 'none',
+      postings: [
+        { account: 'Expenses:Food', amount: '10', currency: '' },
+        { account: 'Assets:Cash', amount: '-10', currency: '' },
+      ],
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.fieldErrors['postings.0.currency']).toBe(
+        'Currency is required'
+      );
+    }
+  });
+
   it('persists an added transaction to canonical storage', async () => {
     const userId = 'test-user';
     await fs.mkdir(getJournalDir(userId), { recursive: true });

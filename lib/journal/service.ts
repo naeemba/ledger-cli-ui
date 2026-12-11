@@ -43,7 +43,7 @@ import { listLocalRelPaths } from '@/lib/storage/manifest';
 import type { ParsedTransaction } from '@/lib/transactions/model';
 import {
   formatTransaction,
-  transactionDraftSchema,
+  transactionDraftSchemaFor,
   type TransactionDraft,
 } from '@/lib/transactions/schema';
 import { revalidatePath } from 'next/cache';
@@ -704,21 +704,6 @@ export class JournalService {
         message: 'Submitted uid does not match the transaction being edited.',
       };
     }
-    const parsedDraft = transactionDraftSchema.safeParse(input.draft);
-    if (!parsedDraft.success) {
-      const fieldErrors: Record<string, string> = {};
-      for (const issue of parsedDraft.error.issues) {
-        const key = issue.path.join('.') || 'form';
-        if (!fieldErrors[key]) fieldErrors[key] = issue.message;
-      }
-      return {
-        ok: false,
-        reason: 'invalid',
-        message: 'Validation failed.',
-        fieldErrors,
-      };
-    }
-
     const tx = await this.repo.find(userId, input.uid);
     if (!tx) {
       return {
@@ -746,6 +731,24 @@ export class JournalService {
         ok: false,
         reason: 'stale',
         message: 'This transaction was modified somewhere else.',
+      };
+    }
+
+    // An edit may keep a bare amount the transaction already held.
+    const parsedDraft = transactionDraftSchemaFor(current.postings).safeParse(
+      input.draft
+    );
+    if (!parsedDraft.success) {
+      const fieldErrors: Record<string, string> = {};
+      for (const issue of parsedDraft.error.issues) {
+        const key = issue.path.join('.') || 'form';
+        if (!fieldErrors[key]) fieldErrors[key] = issue.message;
+      }
+      return {
+        ok: false,
+        reason: 'invalid',
+        message: 'Validation failed.',
+        fieldErrors,
       };
     }
 

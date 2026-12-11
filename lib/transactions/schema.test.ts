@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { formatTransaction, transactionDraftSchema } from './schema';
+import {
+  formatTransaction,
+  transactionDraftSchema,
+  transactionDraftSchemaFor,
+} from './schema';
 
 describe('transactionDraftSchema — cost and assertion', () => {
   it('accepts an exchange transaction that balances on the cost currency', () => {
@@ -147,5 +151,62 @@ describe('formatTransaction with uid', () => {
       ],
     });
     expect(output.split('\n').some((l) => l.includes(':uid:'))).toBe(false);
+  });
+});
+
+describe('transactionDraftSchemaFor — commodity-less amounts', () => {
+  const bare = (account: string, amount: string) => ({
+    account,
+    amount,
+    currency: '',
+  });
+  const draft = (
+    postings: { account: string; amount: string; currency: string }[]
+  ) => ({
+    date: '2026-01-02',
+    payee: 'Lunch',
+    postings,
+  });
+  const currencyErrors = (
+    result: ReturnType<typeof transactionDraftSchema.safeParse>
+  ) =>
+    result.success
+      ? []
+      : result.error.issues
+          .filter((issue) => issue.path.at(-1) === 'currency')
+          .map((issue) => issue.path.join('.'));
+  const lunch = [
+    bare('Expenses:Food', '10'),
+    { account: 'Assets:Bank', amount: '', currency: '' },
+  ];
+
+  it('refuses a bare amount on a new entry', () => {
+    expect(
+      currencyErrors(transactionDraftSchema.safeParse(draft(lunch)))
+    ).toEqual(['postings.0.currency']);
+  });
+
+  it('accepts a bare amount the edited transaction already held', () => {
+    expect(
+      transactionDraftSchemaFor(lunch).safeParse(draft(lunch)).success
+    ).toBe(true);
+  });
+
+  it('refuses a bare amount the edited transaction did not hold bare', () => {
+    const edited = [bare('Expenses:Food', '12'), lunch[1]];
+    expect(
+      currencyErrors(transactionDraftSchemaFor(lunch).safeParse(draft(edited)))
+    ).toEqual(['postings.0.currency']);
+  });
+
+  it('lets one original bare amount cover only one edited posting', () => {
+    const edited = [
+      bare('Expenses:Food', '10'),
+      bare('Expenses:Fun', '10'),
+      lunch[1],
+    ];
+    expect(
+      currencyErrors(transactionDraftSchemaFor(lunch).safeParse(draft(edited)))
+    ).toEqual(['postings.1.currency']);
   });
 });

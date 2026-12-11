@@ -3,16 +3,16 @@ import { parseJournalFile } from './parser';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 import {
   formatTransaction,
-  transactionDraftSchema,
+  transactionDraftSchemaFor,
 } from '@/lib/transactions/schema';
 
 // What an edit saved unchanged writes back: the parsed transaction, loaded the
 // way the edit page and dialog load it (base USD stamped), validated and
-// formatted the way every write is.
+// formatted the way an edit is.
 const savedUnchanged = (journal: string): string => {
   const [transaction] = parseJournalFile('main.ledger', journal);
   return formatTransaction(
-    transactionDraftSchema.parse(
+    transactionDraftSchemaFor(transaction.postings).parse(
       transaction.withDefaultCurrency('USD').toWire('edit')
     )
   );
