@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 import type { SubmitAction, TransactionActionState } from '../actions';
+import { saveErrorMessage } from '../saveNewTransaction';
 import { FormLens } from './FormLens';
 import { RawLens } from './RawLens';
 import { TabBar } from './TabBar';
@@ -164,6 +165,10 @@ const TransactionEntry = ({
     draft.postings.filter((p) => p.account.trim() !== '').length >= 2;
 
   const fieldErrors = state?.fieldErrors;
+  // The Raw and Types lenses render no field errors, so a refusal keyed only
+  // by field (a bare amount's "Currency is required") would show nothing.
+  const saveError =
+    state === initialState || state?.ok ? null : saveErrorMessage(state);
 
   return (
     <Card>
@@ -243,9 +248,9 @@ const TransactionEntry = ({
               </AlertDescription>
             </Alert>
           ) : (
-            state?.formError && (
+            saveError && (
               <Alert variant="destructive">
-                <AlertDescription>{state.formError}</AlertDescription>
+                <AlertDescription>{saveError}</AlertDescription>
               </Alert>
             )
           )}
