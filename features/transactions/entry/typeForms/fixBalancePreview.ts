@@ -1,7 +1,18 @@
-import { parseBalanceRows } from '@/lib/balance/parse';
+import { parseBalanceRows, rowAmounts } from '@/lib/balance/parse';
+import { quotedCommodity } from '@/lib/ledger/valuation';
+
+/** What a balance assignment on an account would do, as ledger reads it. */
+export type FixBalancePreview = {
+  /** The account's own amounts, one per commodity, unconverted. */
+  now: string[];
+  /** Target minus the account's own amount in the target's commodity. */
+  adjustment: string | null;
+  /** What sub-accounts hold in the target's commodity, when not zero. */
+  children: string | null;
+};
 
 /**
- * The `ledger` args that print `account`'s own amount on a row of its own
+ * The `balance` args that print `account`'s own amount on a row of its own
  * name — the amount a balance assignment (`Account  = X`) settles against,
  * which excludes sub-accounts. No account query: ledger folds a parent with
  * one child into the child's row (`Expenses:Fees:Bank`, never
@@ -12,32 +23,76 @@ import { parseBalanceRows } from '@/lib/balance/parse';
  * keeps a row whose total is zero but whose own amount is not (a parent
  * cancelled by its sub-accounts), which `balance` would otherwise hide.
  */
-export const accountBalanceArgs = (
-  account: string,
-  currency: string
-): string[] => [
+const ownRowArgs = (account: string): string[] => [
   'balance',
   '--no-total',
   '--empty',
-  '--format',
-  '%A|%(display_amount)\n',
   '--depth',
   String(account.split(':').length),
-  ...(currency ? ['-X', currency] : []),
 ];
 
-/** Strip thousands separators and any non-numeric commodity token. */
-const toNumber = (raw: string): string => {
-  const cleaned = raw.replace(/,/g, '').replace(/[^0-9.\-]/g, '');
-  return cleaned === '' || cleaned === '-' ? '0' : cleaned;
+/**
+ * The account's own amounts in every commodity it holds, unconverted: a
+ * balance assignment changes one commodity and leaves the others alone, so
+ * a `-X` total would show a figure the assignment never touches.
+ */
+export const ownBalanceArgs = (account: string): string[] => [
+  ...ownRowArgs(account),
+  '--format',
+  '%A|%(display_amount)\n',
+];
+
+/**
+ * Only the postings in `currency` (an alias resolves: `AUD` matches `AU$`),
+ * then per row `<account>|<target - own>|<children>`: the adjustment ledger
+ * would book, and the sub-accounts' total (`display_total` less the row's own
+ * `display_amount`), empty when zero. `target` must already be a plain
+ * decimal (see {@link isPlainDecimal}): it is spliced into the expression.
+ */
+export const inCommodityArgs = (
+  account: string,
+  target: string,
+  currency: string
+): string[] => {
+  const unit = quotedCommodity(currency);
+  const children = '(display_total - display_amount)';
+  return [
+    ...ownRowArgs(account),
+    '--limit',
+    `commodity == commodity({1 ${unit}})`,
+    '--format',
+    `%A|%({${target} ${unit}} - display_amount)|%(${children} ? ${children} : "")\n`,
+  ];
 };
 
-export const extractAccountBalance = (
+/** A number ledger reads as an amount literal, and nothing else. */
+export const isPlainDecimal = (raw: string): boolean =>
+  /^-?\d+(\.\d+)?$/.test(raw);
+
+/** The account's own amounts from {@link ownBalanceArgs}' output. */
+export const extractOwnAmounts = (
   stdout: string,
   account: string
-): string => {
+): string[] => {
   const row = parseBalanceRows(stdout).find((r) => r.account === account);
-  return row ? toNumber(row.amount) : '0';
+  return row ? rowAmounts(row) : ['0'];
+};
+
+/**
+ * The adjustment and children's total from {@link inCommodityArgs}' output.
+ * No row means neither the account nor its children hold that commodity, so
+ * the adjustment is the target itself.
+ */
+export const extractInCommodity = (
+  stdout: string,
+  account: string
+): { adjustment: string; children: string | null } | null => {
+  const fields = stdout
+    .split('\n')
+    .map((line) => line.split('|'))
+    .find((f) => f.length === 3 && f[0] === account);
+  if (!fields) return null;
+  return { adjustment: fields[1].trim(), children: fields[2].trim() || null };
 };
 
 /** Reject argv flag-smuggling: a non-empty value that does not begin with '-'. */

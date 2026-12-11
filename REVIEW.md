@@ -280,7 +280,7 @@ magnitudeByCurrency sums posting amounts as floats and renders `amt.toFixed(2)`.
 
 **Severity:** MEDIUM · **Effort:** M (half day) · **Location:** `app/accounts/[account]/page.tsx:25`
 
-ledger treats the report query as a regular expression. The account drill-down passes the raw account name, so an account like `Expenses:Food (Eating Out)` (parens become a regex group) or anything with `+`, `.`, `$` matches the wrong accounts or nothing, rendering an empty register/balance for a real account; isValidAccount only rejects NUL/newline/leading '-'. (The fix-balance preview, getAccountBalance.ts, had the same problem; it no longer passes a query — see `accountBalanceArgs`, card 56ae1125.)
+ledger treats the report query as a regular expression. The account drill-down passes the raw account name, so an account like `Expenses:Food (Eating Out)` (parens become a regex group) or anything with `+`, `.`, `$` matches the wrong accounts or nothing, rendering an empty register/balance for a real account; isValidAccount only rejects NUL/newline/leading '-'. (The fix-balance preview, now getFixBalancePreview.ts, had the same problem; it no longer passes a query — see `ownBalanceArgs`, card 56ae1125.)
 
 ```
 ['register', account, '--format', 'NNN%D|%A|%P|%N|%X|%B|%C|%t|%T'],
