@@ -2,7 +2,8 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readCommodityDeclarations } from './journalDeclarations';
-import { isNomarket, markNomarket } from './nomarket';
+import type { KnownPrice } from './knownPrices';
+import { markNomarket, nomarketDeclaration } from './nomarket';
 import type { PriceService } from './service';
 import { makePriceService, seedUser } from './testHelpers';
 import { getJournalDir } from '@/lib/journal/layout';
@@ -56,7 +57,9 @@ describe('a commodity declared nomarket', () => {
       journalRepository,
       await journalRepository.ensureLayout(USER)
     );
-    expect(declarations.nomarket).toEqual(['BTC']);
+    expect(declarations.nomarket).toEqual([
+      { symbol: 'BTC', file: 'price-db.ledger' },
+    ]);
 
     // ledger's `prices` report skips BTC; EUR's identical P line shows.
     expect(await service.listPriceHistory(USER, 'BTC')).toEqual([]);
@@ -68,23 +71,80 @@ describe('a commodity declared nomarket', () => {
       await service.listKnownPrices(USER),
       declarations
     );
-    const sourceOf = (symbol: string) =>
-      rows.find((row) => row.symbol === symbol)?.source;
-    expect(sourceOf('BTC')).toBe('nomarket');
-    expect(sourceOf('EUR')).toBe('journal');
+    const rowOf = (symbol: string) => rows.find((row) => row.symbol === symbol);
+    expect(rowOf('BTC')).toMatchObject({
+      source: 'nomarket',
+      nomarketFile: 'price-db.ledger',
+    });
+    expect(rowOf('EUR')?.source).toBe('journal');
   });
 });
 
-describe('isNomarket', () => {
+describe('nomarketDeclaration', () => {
   const aliasMap = new Map([
     ['Kirt', 'KIRT'],
     ['AUD', 'AU$'],
   ]);
+  const marked = (...symbols: string[]) =>
+    symbols.map((symbol) => ({ symbol, file: 'definitions.ledger' }));
 
   it('matches a commodity by any of its names, quoted or not', () => {
-    expect(isNomarket('KIRT', { aliasMap, nomarket: ['Kirt'] })).toBe(true);
-    expect(isNomarket('AU$', { aliasMap, nomarket: ['AUD'] })).toBe(true);
-    expect(isNomarket('"1INCH"', { aliasMap, nomarket: ['1INCH'] })).toBe(true);
-    expect(isNomarket('EUR', { aliasMap, nomarket: ['BTC'] })).toBe(false);
+    const editable = { file: null };
+    expect(
+      nomarketDeclaration('KIRT', { aliasMap, nomarket: marked('Kirt') })
+    ).toEqual(editable);
+    expect(
+      nomarketDeclaration('AU$', { aliasMap, nomarket: marked('AUD') })
+    ).toEqual(editable);
+    expect(
+      nomarketDeclaration('"1INCH"', { aliasMap, nomarket: marked('1INCH') })
+    ).toEqual(editable);
+    expect(
+      nomarketDeclaration('EUR', { aliasMap, nomarket: marked('BTC') })
+    ).toBeUndefined();
+  });
+
+  it('names a hand-kept file over definitions.ledger', () => {
+    const nomarket = [
+      ...marked('BTC'),
+      { symbol: 'BTC', file: 'price-db.ledger' },
+    ];
+    expect(nomarketDeclaration('BTC', { aliasMap, nomarket })).toEqual({
+      file: 'price-db.ledger',
+    });
+  });
+});
+
+describe('markNomarket', () => {
+  const row = (overrides: Partial<KnownPrice>): KnownPrice => ({
+    symbol: 'USD',
+    price: null,
+    quote: null,
+    date: null,
+    ageDays: null,
+    stale: false,
+    source: 'none',
+    ...overrides,
+  });
+  const everything = {
+    aliasMap: new Map<string, string>(),
+    nomarket: ['USD', 'AU$'].map((symbol) => ({
+      symbol,
+      file: 'definitions.ledger',
+    })),
+  };
+
+  it('leaves the base row and a dated row alone', () => {
+    const rows = [
+      row({ source: 'base' }),
+      row({
+        symbol: 'AU$',
+        price: 0.66,
+        quote: 'USD',
+        date: '2026-07-01',
+        source: 'fetched',
+      }),
+    ];
+    expect(markNomarket(rows, everything)).toEqual(rows);
   });
 });

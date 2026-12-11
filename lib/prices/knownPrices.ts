@@ -40,6 +40,11 @@ export type KnownPrice = {
   ageDays: number | null;
   stale: boolean;
   source: PriceSource;
+  /**
+   * On a 'nomarket' row: the file to hand-edit to drop the flag, or null when
+   * the Currencies page edits it (see nomarketDeclaration).
+   */
+  nomarketFile?: string | null;
 };
 
 export const priceKey = (symbol: string, quote: string, date: string): string =>

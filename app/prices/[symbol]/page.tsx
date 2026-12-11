@@ -1,7 +1,7 @@
 import { PriceHistoryView } from '@/features/prices';
 import { requireUser } from '@/lib/auth/require-user';
 import { priceService } from '@/lib/prices';
-import { isNomarket } from '@/lib/prices/nomarket';
+import { nomarketDeclaration } from '@/lib/prices/nomarket';
 import { getCommodityDeclarations } from '@/lib/settings/getCommodityDeclarations';
 import { notFound } from 'next/navigation';
 
@@ -22,7 +22,9 @@ const PriceHistoryPage = async ({
   const points = await priceService.listPriceHistory(user.id, symbol);
   // Only an empty history needs the reason.
   const nomarket =
-    points.length === 0 && isNomarket(symbol, await getCommodityDeclarations());
+    points.length === 0
+      ? nomarketDeclaration(symbol, await getCommodityDeclarations())
+      : undefined;
   return (
     <PriceHistoryView symbol={symbol} points={points} nomarket={nomarket} />
   );

@@ -20,8 +20,8 @@ import Link from 'next/link';
 type Props = {
   symbol: string;
   points: PricePoint[];
-  /** The journal marks the commodity `nomarket`. */
-  nomarket: boolean;
+  /** Where the journal marks the commodity `nomarket`, if it does. */
+  nomarket?: { file: string | null };
 };
 
 // Match the known-prices list, which renders the normalized quote (e.g. `$`
@@ -47,7 +47,7 @@ export const PriceHistoryView = ({ symbol, points, nomarket }: Props) => {
       {points.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           Ledger has no price history for {symbol}.
-          {nomarket && <NomarketNote />}
+          {nomarket && <NomarketNote file={nomarket.file} />}
         </p>
       ) : (
         <>

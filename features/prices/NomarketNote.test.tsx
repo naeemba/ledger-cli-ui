@@ -4,7 +4,7 @@ import { KnownPricesView } from './KnownPricesView';
 import { PriceHistoryView } from './PriceHistoryView';
 import type { KnownPrice } from '@/lib/prices';
 
-const NOTE = 'marked nomarket — ledger hides its history';
+const NOTE = 'marked nomarket — ledger hides any price history it has';
 
 const row = (symbol: string, overrides: Partial<KnownPrice>): KnownPrice => ({
   symbol,
@@ -35,12 +35,24 @@ describe('the nomarket note', () => {
   });
 
   it('explains an empty history only for a nomarket commodity', () => {
-    const page = (nomarket: boolean) =>
+    const page = (nomarket?: { file: string | null }) =>
       renderToStaticMarkup(
         <PriceHistoryView symbol="BTC" points={[]} nomarket={nomarket} />
       );
-    expect(page(true)).toContain(NOTE);
-    expect(page(true)).toContain('href="/currencies"');
-    expect(page(false)).not.toContain(NOTE);
+    expect(page({ file: null })).toContain(NOTE);
+    expect(page()).not.toContain(NOTE);
+  });
+
+  it('sends the owner to Currencies only for a block it can edit', () => {
+    const note = (file: string | null) =>
+      renderToStaticMarkup(
+        <KnownPricesView
+          rows={[row('BTC', { source: 'nomarket', nomarketFile: file })]}
+        />
+      );
+    expect(note(null)).toContain('href="/currencies"');
+    const handKept = note('price-db.ledger');
+    expect(handKept).not.toContain('href="/currencies"');
+    expect(handKept).toContain('block in price-db.ledger');
   });
 });
