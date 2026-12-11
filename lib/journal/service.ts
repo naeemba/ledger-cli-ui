@@ -747,21 +747,34 @@ export class JournalService {
       }
       // Neither edit lens renders a per-posting error, so name the posting
       // whose amount lost (or never had) its commodity in the message itself.
-      const bareAccounts = parsedDraft.error.issues
-        .filter(
-          (issue) =>
-            issue.message === CURRENCY_REQUIRED &&
-            issue.path.length === 3 &&
-            issue.path[2] === 'currency'
-        )
-        .map((issue) => input.draft.postings[Number(issue.path[1])].account);
+      // A row whose account is still blank is named by its position.
+      const bareAccounts = [
+        ...new Set(
+          parsedDraft.error.issues
+            .filter(
+              (issue) =>
+                issue.message === CURRENCY_REQUIRED &&
+                issue.path.length === 3 &&
+                issue.path[2] === 'currency'
+            )
+            .map((issue) => {
+              const index = Number(issue.path[1]);
+              return (
+                input.draft.postings[index].account.trim() ||
+                `posting ${index + 1}`
+              );
+            })
+        ),
+      ];
       return {
         ok: false,
         reason: 'invalid',
         message:
-          bareAccounts.length > 0
-            ? `The amount on ${bareAccounts.join(', ')} needs a commodity.`
-            : 'Validation failed.',
+          bareAccounts.length === 0
+            ? 'Validation failed.'
+            : bareAccounts.length === 1
+              ? `The amount on ${bareAccounts[0]} needs a commodity.`
+              : `The amounts on ${bareAccounts.join(', ')} need a commodity.`,
         fieldErrors,
       };
     }

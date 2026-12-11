@@ -236,8 +236,12 @@ describe('JournalService.editTransaction', () => {
       '    Assets:Cash\n';
 
     // Writes LUNCH and submits it back as the edit page loads it, with the
-    // Expenses:Food amount set to `amount`.
-    const editLunchAmount = async (amount: string) => {
+    // Expenses:Food amount set to `amount`, plus any `extraPostings` modelled
+    // on that posting.
+    const editLunchAmount = async (
+      amount: string,
+      extraPostings: { account: string; amount: string }[] = []
+    ) => {
       const userId = 'test-user';
       const dir = getJournalDir(userId);
       await fs.mkdir(dir, { recursive: true });
@@ -246,6 +250,9 @@ describe('JournalService.editTransaction', () => {
       const [lunch] = parseJournalFile('main.ledger', LUNCH);
       const draft = lunch.withDefaultCurrency('USD').toWire('edit');
       draft.postings[0] = { ...draft.postings[0], amount };
+      for (const extra of extraPostings) {
+        draft.postings.push({ ...draft.postings[0], ...extra });
+      }
       const result = await service.editTransaction(userId, {
         kind: 'edit',
         uid: UID,
@@ -270,6 +277,17 @@ describe('JournalService.editTransaction', () => {
         reason: 'invalid',
         message: 'The amount on Expenses:Food needs a commodity.',
         fieldErrors: { 'postings.0.currency': 'Currency is required' },
+      });
+    });
+
+    it('names each bare posting once, by position when its account is blank', async () => {
+      const { result } = await editLunchAmount('12', [
+        { account: 'Expenses:Food', amount: '13' },
+        { account: '', amount: '5' },
+      ]);
+      expect(result).toMatchObject({
+        ok: false,
+        message: 'The amounts on Expenses:Food, posting 4 need a commodity.',
       });
     });
   });
