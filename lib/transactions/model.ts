@@ -199,15 +199,16 @@ export class Transaction {
   }
 
   /**
-   * Fill blank posting currencies with the user's default. Used when a parsed
-   * transaction (whose commodity-less postings carry an empty currency) is
-   * loaded into the editable form.
+   * Fill the blank currency of amount-less postings with the user's default.
+   * Used when a parsed transaction is loaded into the editable form. A bare
+   * amount ("10") keeps its empty currency: ledger reads it commodity-less,
+   * so stamping one would make a save rewrite it as `10 USD`.
    */
   withDefaultCurrency(defaultCurrency: string): Transaction {
     return this.replacePostings(
       this.postings.map((p) => ({
         ...p,
-        currency: p.currency || defaultCurrency,
+        currency: p.currency || (p.amount.trim() ? '' : defaultCurrency),
       }))
     );
   }

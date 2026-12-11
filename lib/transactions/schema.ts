@@ -90,18 +90,15 @@ const annotationSchema = z
 export const lineErrorKey = (index: number): string =>
   `postings.${index}.amount`;
 
-export const postingSchema = z
-  .object({
-    account: accountSchema,
-    amount: amountSchema,
-    currency: currencySchema,
-    cost: annotationSchema,
-    assertion: annotationSchema,
-  })
-  .refine((p) => p.amount === '' || p.currency.trim() !== '', {
-    message: 'Currency is required',
-    path: ['currency'],
-  });
+// A commodity-less amount is valid ledger ("10"), and an edit of one saves it
+// back as written, so the currency may be empty beside an amount.
+export const postingSchema = z.object({
+  account: accountSchema,
+  amount: amountSchema,
+  currency: currencySchema,
+  cost: annotationSchema,
+  assertion: annotationSchema,
+});
 
 export const transactionDraftSchema = z
   .object({
@@ -148,7 +145,7 @@ export const formatPosting = (p: PostingDraft): string => {
     return `${indent}${p.account}${pad(p.account)}${value}`;
   }
   if (p.amount === '') return `${indent}${p.account}`;
-  let value = `${p.currency} ${p.amount}`;
+  let value = p.currency ? `${p.currency} ${p.amount}` : p.amount;
   if (p.cost) value += ` @@ ${p.cost.currency} ${p.cost.amount}`;
   return `${indent}${p.account}${pad(p.account)}${value}`;
 };
