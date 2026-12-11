@@ -7,7 +7,7 @@ import { Field } from './entry/typeForms/fields';
 import type { HeaderFields } from './entry/types/adapter';
 import { resolvedPayee } from './quickEntryKit';
 import type { QuickEntrySpec } from './quickEntrySpecs';
-import { saveErrorMessage } from './saveNewTransaction';
+import { saveErrorMessage } from './saveErrorMessage';
 import { Button } from '@/components/ui/button';
 import {
   DialogContent,

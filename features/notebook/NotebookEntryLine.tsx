@@ -14,10 +14,8 @@ import {
 import type { ExpenseFields } from '@/features/transactions/entry/types/expense';
 import { leafOf, resolvedPayee } from '@/features/transactions/quickEntryKit';
 import { expenseSpec } from '@/features/transactions/quickEntrySpecs';
-import {
-  saveErrorMessage,
-  saveNewTransaction,
-} from '@/features/transactions/saveNewTransaction';
+import { saveErrorMessage } from '@/features/transactions/saveErrorMessage';
+import { saveNewTransaction } from '@/features/transactions/saveNewTransaction';
 import { useRouter } from 'next/navigation';
 
 // AmountInput keeps its own ref for the caret, so focus goes by id.

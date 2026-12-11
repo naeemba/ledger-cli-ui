@@ -18,7 +18,7 @@ import {
 import { RawLens } from './entry/RawLens';
 import { draftReducer, initDraft, type DraftState } from './entry/draftReducer';
 import { saveDialogDraft } from './saveDialogDraft';
-import { saveErrorMessage } from './saveNewTransaction';
+import { saveErrorMessage } from './saveErrorMessage';
 import { useDiscardGuard } from './useDiscardGuard';
 import { Button } from '@/components/ui/button';
 import {

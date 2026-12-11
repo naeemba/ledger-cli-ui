@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 import type { SubmitAction, TransactionActionState } from '../actions';
-import { saveErrorMessage } from '../saveNewTransaction';
+import { saveErrorMessage } from '../saveErrorMessage';
 import { FormLens } from './FormLens';
 import { RawLens } from './RawLens';
 import { TabBar } from './TabBar';
