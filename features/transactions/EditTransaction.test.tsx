@@ -57,6 +57,6 @@ describe('EditTransaction', () => {
   // Bare amounts keep the base currency; only the added-posting fallback moved.
   it('stamps a bare posting with the base currency, not the journal default', async () => {
     const html = renderToStaticMarkup(await EditTransaction({ uid: 'uid' }));
-    expect(html).toMatch(/\|(<!-- -->)?KIRT,USD<\/output>/);
+    expect(html).toMatch(/\|KIRT,USD<\/output>/);
   });
 });
