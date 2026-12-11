@@ -60,11 +60,4 @@ describe('editing a commodity-less amount', () => {
       );
     }
   });
-
-  it('saves it back bare when no default is declared', async () => {
-    const saved = savedUnchanged(LUNCH);
-    await withLedgerJournal(`commodity USD\n\n${saved}\n`, async (run) => {
-      expect(await run(COMMODITY_AND_QUANTITY)).toBe('|10\n');
-    });
-  });
 });

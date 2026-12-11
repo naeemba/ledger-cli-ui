@@ -42,6 +42,7 @@ import { pull, pullLocked, push, storageFailureMessage } from '@/lib/storage';
 import { listLocalRelPaths } from '@/lib/storage/manifest';
 import type { ParsedTransaction } from '@/lib/transactions/model';
 import {
+  CURRENCY_REQUIRED,
   formatTransaction,
   transactionDraftSchemaFor,
   type TransactionDraft,
@@ -744,10 +745,23 @@ export class JournalService {
         const key = issue.path.join('.') || 'form';
         if (!fieldErrors[key]) fieldErrors[key] = issue.message;
       }
+      // Neither edit lens renders a per-posting error, so name the posting
+      // whose amount lost (or never had) its commodity in the message itself.
+      const bareAccounts = parsedDraft.error.issues
+        .filter(
+          (issue) =>
+            issue.message === CURRENCY_REQUIRED &&
+            issue.path.length === 3 &&
+            issue.path[2] === 'currency'
+        )
+        .map((issue) => input.draft.postings[Number(issue.path[1])].account);
       return {
         ok: false,
         reason: 'invalid',
-        message: 'Validation failed.',
+        message:
+          bareAccounts.length > 0
+            ? `The amount on ${bareAccounts.join(', ')} needs a commodity.`
+            : 'Validation failed.',
         fieldErrors,
       };
     }

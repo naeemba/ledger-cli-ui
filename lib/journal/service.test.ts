@@ -3,6 +3,7 @@ import path from 'path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { fingerprintDraft } from './fingerprint';
 import { getJournalDir } from './layout';
+import { parseJournalFile } from './parser';
 import { JournalRepository } from './repository';
 import { JournalService } from './service';
 import { findUidInBlock } from '@/lib/journal/uid';
@@ -224,6 +225,53 @@ describe('JournalService.editTransaction', () => {
     expect(after).toContain('2024-09-02 coffee');
     expect(after).toContain('USD 4');
     expect(after.startsWith('; header comment\n\n')).toBe(true);
+  });
+
+  describe('a commodity-less amount', () => {
+    const UID = '01HZX5G5KJDS9HQRYK8E5T0DJC';
+    const LUNCH =
+      '2024-09-01 lunch\n' +
+      `    ; :uid: ${UID}\n` +
+      '    Expenses:Food    10\n' +
+      '    Assets:Cash\n';
+
+    // Writes LUNCH and submits it back as the edit page loads it, with the
+    // Expenses:Food amount set to `amount`.
+    const editLunchAmount = async (amount: string) => {
+      const userId = 'test-user';
+      const dir = getJournalDir(userId);
+      await fs.mkdir(dir, { recursive: true });
+      await fs.writeFile(path.join(dir, 'main.ledger'), LUNCH);
+      await push(userId);
+      const [lunch] = parseJournalFile('main.ledger', LUNCH);
+      const draft = lunch.withDefaultCurrency('USD').toWire('edit');
+      draft.postings[0] = { ...draft.postings[0], amount };
+      const result = await service.editTransaction(userId, {
+        kind: 'edit',
+        uid: UID,
+        expectedFingerprint: lunch.fingerprint!,
+        draft: { ...draft, uid: UID },
+      });
+      return { result, dir };
+    };
+
+    it('saves it back bare when left unchanged', async () => {
+      const { result, dir } = await editLunchAmount('10');
+      expect(result.ok).toBe(true);
+      expect(await fs.readFile(path.join(dir, 'main.ledger'), 'utf-8')).toMatch(
+        /Expenses:Food\s+10$/m
+      );
+    });
+
+    it('refuses a changed one, naming the posting', async () => {
+      const { result } = await editLunchAmount('12');
+      expect(result).toMatchObject({
+        ok: false,
+        reason: 'invalid',
+        message: 'The amount on Expenses:Food needs a commodity.',
+        fieldErrors: { 'postings.0.currency': 'Currency is required' },
+      });
+    });
   });
 
   it('returns stale when fingerprint does not match', async () => {

@@ -2,7 +2,7 @@ import type { ParsedBlock } from '@/lib/journal/parser';
 import type { TemplateDraft } from '@/lib/templates/schema';
 import { type Balance, computeBalance } from '@/lib/transactions/balance';
 import { carryAnnotations } from '@/lib/transactions/carryAnnotations.util';
-import type { Posting } from '@/lib/transactions/posting';
+import { isBare, type Posting } from '@/lib/transactions/posting';
 import type { TransactionDraft } from '@/lib/transactions/schema';
 
 export type { Posting } from '@/lib/transactions/posting';
@@ -208,7 +208,7 @@ export class Transaction {
     return this.replacePostings(
       this.postings.map((p) => ({
         ...p,
-        currency: p.currency || (p.amount.trim() ? '' : defaultCurrency),
+        currency: p.currency || (isBare(p) ? '' : defaultCurrency),
       }))
     );
   }

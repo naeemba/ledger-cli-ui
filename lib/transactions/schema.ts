@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isBare, type Posting } from '@/lib/transactions/posting';
 
 const ACCOUNT_MAX = 256;
 const PAYEE_MAX = 200;
@@ -73,13 +74,12 @@ const annotationAmountSchema = z
   .trim()
   .regex(/^-?\d+(\.\d+)?$/, 'Amount must be a number');
 
+export const CURRENCY_REQUIRED = 'Currency is required';
+
 const annotationSchema = z
   .object({
     amount: annotationAmountSchema,
-    currency: currencySchema.refine(
-      (s) => s.trim() !== '',
-      'Currency is required'
-    ),
+    currency: currencySchema.refine((s) => s.trim() !== '', CURRENCY_REQUIRED),
   })
   .optional();
 
@@ -98,14 +98,7 @@ const postingFieldsSchema = z.object({
   assertion: annotationSchema,
 });
 
-const CURRENCY_REQUIRED = 'Currency is required';
-
-type PostingAmount = { amount: string; currency: string };
-
-// A commodity-less amount ("10"). ledger keeps it on a line of its own, apart
-// from every commodity total (Safe to Spend, Net Worth).
-const isBare = (p: PostingAmount): boolean =>
-  p.amount !== '' && p.currency === '';
+type PostingAmount = Pick<Posting, 'amount' | 'currency'>;
 
 export const postingSchema = postingFieldsSchema.refine((p) => !isBare(p), {
   message: CURRENCY_REQUIRED,

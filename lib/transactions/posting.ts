@@ -8,3 +8,10 @@ export type Posting = {
   cost?: Annotation;
   assertion?: Annotation;
 };
+
+/**
+ * A commodity-less amount ("10"). ledger keeps it on a line of its own, apart
+ * from every commodity total (Safe to Spend, Net Worth).
+ */
+export const isBare = (p: Pick<Posting, 'amount' | 'currency'>): boolean =>
+  p.amount.trim() !== '' && p.currency.trim() === '';
