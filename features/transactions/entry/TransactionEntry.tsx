@@ -168,7 +168,7 @@ const TransactionEntry = ({
   // The Raw and Types lenses render no field errors, so a refusal keyed only
   // by field (a bare amount's "Currency is required") would show nothing.
   const saveError =
-    state === initialState || state?.ok ? null : saveErrorMessage(state);
+    state === initialState || state.ok ? null : saveErrorMessage(state);
 
   return (
     <Card>

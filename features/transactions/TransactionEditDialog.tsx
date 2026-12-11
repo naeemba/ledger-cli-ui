@@ -6,6 +6,7 @@ import { QuickTypeForm } from './QuickTypeForm';
 import {
   loadTransactionForEditAction,
   type LoadedTransaction,
+  type TransactionActionState,
 } from './actions';
 import { asDuplicate } from './duplicateDraft';
 import { pickEditSurface, type EditSurface } from './editSurface';
@@ -17,6 +18,7 @@ import {
 import { RawLens } from './entry/RawLens';
 import { draftReducer, initDraft, type DraftState } from './entry/draftReducer';
 import { saveDialogDraft } from './saveDialogDraft';
+import { saveErrorMessage } from './saveNewTransaction';
 import { useDiscardGuard } from './useDiscardGuard';
 import { Button } from '@/components/ui/button';
 import {
@@ -183,7 +185,7 @@ function RawEditBody({
   loaded: LoadedTransaction;
   seed?: DraftState;
   seedDirty: boolean;
-  onSave: (draft: DraftState) => Promise<{ ok: boolean; formError?: string }>;
+  onSave: (draft: DraftState) => Promise<TransactionActionState>;
   onDone: () => void;
   onDirtyChange: (dirty: boolean) => void;
 }) {
@@ -204,7 +206,7 @@ function RawEditBody({
     startTransition(async () => {
       const result = await onSave(draft);
       if (result.ok) onDone();
-      else setError(result.formError ?? 'Could not save.');
+      else setError(saveErrorMessage(result));
     });
 
   return (
