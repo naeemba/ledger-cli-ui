@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { FUNDING_ROLES, MONEY_ROLES } from '../types/accountRole';
 import { headerOf } from '../types/adapter';
 import { exchangeAdapter, type ExchangeFields } from '../types/exchange';
 import { ExtraItemsField } from './ExtraItemsField';
@@ -47,7 +48,7 @@ export function ExchangeForm({
         />
         <AccountField
           label="From"
-          role={['asset', 'liability']}
+          role={FUNDING_ROLES}
           accounts={accounts}
           value={fields.gaveFrom}
           onChange={(gaveFrom) => update({ ...fields, gaveFrom })}
@@ -64,7 +65,7 @@ export function ExchangeForm({
         />
         <AccountField
           label="Into"
-          role={['asset', 'liability']}
+          role={MONEY_ROLES}
           accounts={accounts}
           value={fields.gotInto}
           onChange={(gotInto) => update({ ...fields, gotInto })}

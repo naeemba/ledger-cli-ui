@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, it, expect, vi } from 'vitest';
+import { FUNDING_ROLES } from '../types/accountRole';
 import {
   Field,
   SectionLabel,
@@ -128,6 +129,20 @@ describe('fields primitives', () => {
       />
     );
     expect(combobox.freeTextValue?.('Blubank')).toBe('Assets:Blubank');
+  });
+
+  it('AccountField still creates a typed name as an asset when it also offers equity', () => {
+    html(
+      <AccountField
+        label="From"
+        role={FUNDING_ROLES}
+        accounts={['Assets:Bank', 'Equity:Samin']}
+        value=""
+        onChange={() => {}}
+      />
+    );
+    expect(combobox.freeTextValue?.('Blubank')).toBe('Assets:Blubank');
+    expect(combobox.freeTextValue?.('equity:samin')).toBe('Equity:Samin');
   });
 
   it('AccountField keeps a typed name as is when its roles mix money and spending', () => {
