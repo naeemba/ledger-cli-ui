@@ -47,11 +47,13 @@ export const editTransaction = async (
       message: 'Submitted uid does not match the transaction being edited.',
     };
   }
-  const tx = await repo.find(userId, input.uid);
-  const text = tx ? await repo.readFile(tx.file) : '';
-  const fileTxs = tx ? parseJournalFile(tx.file, text) : [];
-  const current = fileTxs.find((t) => t.uid === input.uid);
-  if (!tx || !current) {
+  const stored = await repo.find(userId, input.uid);
+  const text = stored ? await repo.readFile(stored.file) : '';
+  const fileTransactions = stored ? parseJournalFile(stored.file, text) : [];
+  const current = fileTransactions.find(
+    (transaction) => transaction.uid === input.uid
+  );
+  if (!stored || !current) {
     return {
       ok: false,
       reason: 'not-found',
@@ -131,13 +133,13 @@ export const editTransaction = async (
   const after = lines.slice(current.endLine).join('\n');
   const next =
     (before ? before + '\n' : '') + newBlock + (after ? '\n' + after : '');
-  await repo.writeFileAtomic(tx.file, next);
+  await repo.writeFileAtomic(stored.file, next);
 
   const { mainPath } = await repo.getLayout(userId);
   const verify = await verifyJournalParseable(mainPath);
   if (!verify.ok) {
     // Roll the file back to its pre-edit content so the journal stays parseable.
-    await repo.writeFileAtomic(tx.file, text);
+    await repo.writeFileAtomic(stored.file, text);
     return {
       ok: false,
       reason: 'parse-failed',
@@ -146,12 +148,12 @@ export const editTransaction = async (
   }
   try {
     await push(userId);
-  } catch (e) {
-    await repo.writeFileAtomic(tx.file, text); // restore pre-edit content
+  } catch (error) {
+    await repo.writeFileAtomic(stored.file, text); // restore pre-edit content
     return {
       ok: false,
       reason: 'stale',
-      message: storageFailureMessage(e),
+      message: storageFailureMessage(error),
     };
   }
   return { ok: true };
