@@ -7,7 +7,7 @@ import type { DraftStatus } from '../draftReducer';
 import {
   accountsForRole,
   accountUnderRole,
-  isMoneyRole,
+  isFundingRole,
   type AccountRole,
 } from '../types/accountRole';
 import Combobox from '@/components/Combobox';
@@ -73,7 +73,7 @@ export const newAccountRole = (
   role: AccountRole | AccountRole[]
 ): AccountRole => {
   const roles = Array.isArray(role) ? role : [role];
-  return roles.length > 1 && !roles.every(isMoneyRole)
+  return roles.length > 1 && !roles.every(isFundingRole)
     ? 'unknown'
     : primaryRole(role);
 };

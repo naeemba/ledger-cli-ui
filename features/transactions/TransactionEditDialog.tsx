@@ -9,7 +9,11 @@ import {
   type LoadedTransaction,
 } from './actions';
 import { asDuplicate } from './duplicateDraft';
-import { pickEditSurface, type EditSurface } from './editSurface';
+import {
+  pickEditSurface,
+  unreadableView,
+  type EditSurface,
+} from './editSurface';
 import {
   closeEditTransaction,
   useEditTransactionTarget,
@@ -95,7 +99,8 @@ export default function TransactionEditDialog() {
       const ready = target.mode === 'duplicate' ? asDuplicate(result) : result;
       const draft = initDraft(ready.draft, ready.defaultCurrency);
       setLoaded(ready);
-      setSurface(pickEditSurface(draft));
+      // Even a copy stays out of the forms: they would show it without the line.
+      setSurface(pickEditSurface(draft, ready.unreadable));
     });
     return () => {
       cancelled = true;
@@ -155,6 +160,7 @@ export default function TransactionEditDialog() {
             loaded={loaded}
             seed={surface.seed}
             seedDirty={surface.seedDirty ?? false}
+            {...unreadableView(lastMode, loaded.unreadable)}
             onSave={onSave}
             onDone={guard.close}
             onDirtyChange={guard.setDirty}

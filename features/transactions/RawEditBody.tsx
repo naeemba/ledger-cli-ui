@@ -2,10 +2,12 @@
 'use client';
 
 import { useEffect, useReducer, useState, useTransition } from 'react';
+import { UnreadableEntryView } from './UnreadableEntryView';
 import type { LoadedTransaction, TransactionActionState } from './actions';
 import { RawLens } from './entry/RawLens';
 import { draftReducer, initDraft, type DraftState } from './entry/draftReducer';
 import { saveErrorMessage } from './saveErrorMessage';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   DialogContent,
@@ -13,14 +15,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import type { UnreadableEntry } from '@/lib/journal/unreadableEntry';
 
-/** The edit dialog's Raw surface: the journal text of one transaction. */
+// The edit dialog's Raw view. With `locked` it shows the entry read-only and
+// keeps Save off, for an entry the server would refuse to save.
 export function RawEditBody({
   title,
   saveLabel,
   loaded,
   seed,
   seedDirty,
+  notice,
+  locked,
   onSave,
   onDone,
   onDirtyChange,
@@ -30,6 +36,9 @@ export function RawEditBody({
   loaded: LoadedTransaction;
   seed?: DraftState;
   seedDirty: boolean;
+  notice?: string;
+  // Shown read-only in place of the editor, with Save off.
+  locked?: UnreadableEntry;
   onSave: (draft: DraftState) => Promise<TransactionActionState>;
   onDone: () => void;
   onDirtyChange: (dirty: boolean) => void;
@@ -59,18 +68,30 @@ export function RawEditBody({
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
       </DialogHeader>
-      <RawLens
-        draft={draft}
-        dispatch={dispatch}
-        onError={setRawError}
-        onEditedChange={setTextEdited}
-        accounts={loaded.accounts}
-        payees={loaded.payees}
-        commodities={loaded.currencies}
-      />
+      {locked === undefined ? (
+        <RawLens
+          draft={draft}
+          dispatch={dispatch}
+          onError={setRawError}
+          onEditedChange={setTextEdited}
+          accounts={loaded.accounts}
+          payees={loaded.payees}
+          commodities={loaded.currencies}
+        />
+      ) : (
+        <UnreadableEntryView entry={locked} />
+      )}
+      {notice && (
+        <Alert>
+          <AlertDescription>{notice}</AlertDescription>
+        </Alert>
+      )}
       {error && <p className="text-sm text-destructive">{error}</p>}
       <DialogFooter showCloseButton>
-        <Button onClick={save} disabled={pending || rawError !== null}>
+        <Button
+          onClick={save}
+          disabled={pending || rawError !== null || locked !== undefined}
+        >
           {pending ? 'Saving…' : saveLabel}
         </Button>
       </DialogFooter>

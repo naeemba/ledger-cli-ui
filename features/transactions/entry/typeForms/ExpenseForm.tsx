@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { FUNDING_ROLES } from '../types/accountRole';
 import { headerOf } from '../types/adapter';
 import { expenseAdapter, type ExpenseFields } from '../types/expense';
 import { ExtraItemsField } from './ExtraItemsField';
@@ -52,7 +53,7 @@ export function ExpenseForm({
 
         <AccountField
           label="Paid from"
-          role={['asset', 'liability']}
+          role={FUNDING_ROLES}
           accounts={accounts}
           value={fields.paidFrom}
           onChange={(paidFrom) => update({ ...fields, paidFrom })}

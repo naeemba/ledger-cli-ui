@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { FUNDING_ROLES, MONEY_ROLES } from '../types/accountRole';
 import { headerOf } from '../types/adapter';
 import { transferAdapter, type TransferFields } from '../types/transfer';
 import { ExtraItemsField } from './ExtraItemsField';
@@ -52,7 +53,7 @@ export function TransferForm({
 
         <AccountField
           label="From"
-          role={['asset', 'liability']}
+          role={FUNDING_ROLES}
           accounts={accounts}
           value={fields.from}
           onChange={(from) => update({ ...fields, from })}
@@ -60,7 +61,7 @@ export function TransferForm({
 
         <AccountField
           label="To"
-          role={['asset', 'liability']}
+          role={MONEY_ROLES}
           accounts={accounts}
           value={fields.to}
           onChange={(to) => update({ ...fields, to })}

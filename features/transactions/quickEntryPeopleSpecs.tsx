@@ -7,7 +7,7 @@ import {
   ChoiceToggle,
   Field,
 } from './entry/typeForms/fields';
-import type { AccountRole } from './entry/types/accountRole';
+import { FUNDING_ROLES, type AccountRole } from './entry/types/accountRole';
 import type { HeaderFields } from './entry/types/adapter';
 import { exchangeAdapter } from './entry/types/exchange';
 import { transferAdapter } from './entry/types/transfer';
@@ -275,7 +275,7 @@ const SettleForm = ({
 
       <AccountField
         label={theyPaid ? 'Received into' : 'Paid from'}
-        role={MONEY_ROLES}
+        role={theyPaid ? MONEY_ROLES : FUNDING_ROLES}
         accounts={accounts}
         value={fields.cashAccount}
         onChange={(cashAccount) => update({ cashAccount })}
