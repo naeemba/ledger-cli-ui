@@ -4,14 +4,17 @@ import {
   isPseudoPayee,
 } from '@/features/transactions/row/registerRows';
 import {
+  byCommodityOptions,
+  parseByCommodity,
+  type CommodityAmount,
+} from '@/lib/balance/byCommodity';
+import {
   displayedQuantity,
   inBaseExpression,
   inBaseField,
-  rowAmounts,
   type BalanceRow,
 } from '@/lib/balance/parse';
 import { valuedAtEndOf } from '@/lib/ledger/valuation';
-import { parseAmountParts } from '@/utils/amountParts';
 import { dayAfter } from '@/utils/date';
 import { totalLines } from '@/utils/totalLines';
 
@@ -42,7 +45,7 @@ export type PayeeRow = Pick<BalanceRow, 'amount' | 'otherAmounts'> & {
  * range, `start` and `end` both inclusive, every posting valued at the end of
  * the To day.
  */
-export const payeeRegisterScope = (
+const payeeRegisterScope = (
   currency: string,
   start?: string,
   end?: string
@@ -55,6 +58,35 @@ export const payeeRegisterScope = (
   ...(start ? ['-b', start] : []),
   ...(end ? ['-e', dayAfter(end)] : []),
 ];
+
+/**
+ * The by-payee register with one row per payee and commodity, so every amount
+ * comes as ledger's quantity beside its commodity. Each commodity's payees
+ * come ranked by spend. The Payees CSV export is this; the page reads it for
+ * which payees spent anything.
+ */
+export const payeeByCommodityArgs = (
+  currency: string,
+  start?: string,
+  end?: string
+): string[] => [
+  ...payeeRegisterScope(currency, start, end),
+  '--sort',
+  '-display_amount',
+  ...byCommodityOptions('%P'),
+];
+
+/**
+ * The payees with a spend in some commodity, from {@link payeeByCommodityArgs}'
+ * rows: a positive quantity as ledger gives it, so a commodity named `1INCH`
+ * is never read as an amount. Leaves out the revaluation pseudo-payee.
+ */
+export const payeesWithSpend = (rows: CommodityAmount[]): Set<string> =>
+  new Set(
+    rows
+      .filter((row) => !isPseudoPayee(row.name) && Number(row.quantity) > 0)
+      .map((row) => row.name)
+  );
 
 /**
  * The Payees page's register.
@@ -74,7 +106,7 @@ export const payeeRegisterScope = (
  * several commodities. Round-tripping it through `to_string` rounds it at the
  * base's display precision, so the chart matches the table.
  */
-export const payeeRegisterArgs = (
+const payeeRegisterArgs = (
   currency: string,
   start?: string,
   end?: string
@@ -94,30 +126,50 @@ export const payeeRegisterArgs = (
 
 /**
  * Parse the output of the {@link payeeRegisterArgs} command, in ledger's
- * order. Drops the revaluation pseudo-payee and any payee with no positive
- * spend (a refund); keeps every commodity of an amount, so a spend ledger
- * could not convert is never read as the base currency.
+ * order, keeping only `spenders` (see {@link payeesWithSpend}), so a refund
+ * and the revaluation pseudo-payee drop out as they do from the CSV. Keeps
+ * every commodity of an amount, so a spend ledger could not convert is never
+ * read as the base currency.
  */
-export const parsePayeeRows = (stdout: string): PayeeRow[] => {
-  const rows: PayeeRow[] = [];
-  for (const chunk of stdout.split(RECORD_SEPARATOR)) {
+export const parsePayeeRows = (
+  stdout: string,
+  spenders: Set<string>
+): PayeeRow[] =>
+  stdout.split(RECORD_SEPARATOR).flatMap((chunk) => {
     const [name, inBase, quantity, own, running] = chunk.split(FIELD_SEPARATOR);
     const payee = name.trim();
-    if (!payee || running === undefined || isPseudoPayee(payee)) continue;
+    if (running === undefined || !spenders.has(payee)) return [];
     const [amount = '', ...otherAmounts] = totalLines(own);
-    const row: PayeeRow = {
-      payee,
-      amount,
-      ...(otherAmounts.length > 0 && { otherAmounts }),
-      inBaseCurrency: inBase === 'true',
-      quantity: Number(quantity),
-      runningTotal: totalLines(running),
-    };
-    if (rowAmounts(row).some((line) => parseAmountParts(line).signed > 0)) {
-      rows.push(row);
-    }
-  }
-  return rows;
+    return [
+      {
+        payee,
+        amount,
+        ...(otherAmounts.length > 0 && { otherAmounts }),
+        inBaseCurrency: inBase === 'true',
+        quantity: Number(quantity),
+        runningTotal: totalLines(running),
+      },
+    ];
+  });
+
+/**
+ * The Payees page's rows: both registers through `run`, the page's for the
+ * amounts and the per-commodity one for which payees spent anything.
+ */
+export const payeePageRows = async (
+  run: (args: string[]) => Promise<string>,
+  currency: string,
+  start?: string,
+  end?: string
+): Promise<PayeeRow[]> => {
+  const [register, byCommodity] = await Promise.all([
+    run(payeeRegisterArgs(currency, start, end)),
+    run(payeeByCommodityArgs(currency, start, end)),
+  ]);
+  return parsePayeeRows(
+    register,
+    payeesWithSpend(parseByCommodity(byCommodity))
+  );
 };
 
 /**
