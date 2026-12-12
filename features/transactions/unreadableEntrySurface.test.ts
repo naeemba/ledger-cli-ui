@@ -28,17 +28,17 @@ const open = (journal: string) => {
 // plain expense: without the guard, the Expense form opens on the two and a
 // save deletes the third.
 const UNREADABLE = {
-  'an inline posting comment': [
+  'a per-unit price': [
     '2026-12-01 Lunch',
     '    Expenses:Food  10 KIRT',
     '    Assets:Cash  -10 KIRT',
-    '    Expenses:Tip  0 KIRT  ; note',
+    '    Expenses:Tip  0 KIRT @ 1 USD',
   ].join('\n'),
-  'an amount with an assertion': [
+  'a lot price': [
     '2026-12-01 Lunch',
     '    Expenses:Food  649 Kirt',
     '    Assets:Cash  -649 Kirt',
-    '    Assets:Bank  0 Kirt = 15,124.1064 Kirt',
+    '    Assets:Bank  0 Kirt {1 USD}',
   ].join('\n'),
 };
 
@@ -60,10 +60,10 @@ describe('opening an entry with a line the parser cannot read', () => {
   }
 
   it('tells the editor and the copier which line is left out', () => {
-    const { unreadable } = open(UNREADABLE['an inline posting comment']);
+    const { unreadable } = open(UNREADABLE['a per-unit price']);
     if (!unreadable) throw new Error('expected an unreadable line');
     expect(unreadableLineMessage(unreadable.lines[0])).toContain(
-      '"Expenses:Tip  0 KIRT  ; note". Saving it here would delete that line'
+      '"Expenses:Tip  0 KIRT @ 1 USD". Saving it here would delete that line'
     );
     const copy = asDuplicate({
       ok: true,
@@ -81,23 +81,23 @@ describe('opening an entry with a line the parser cannot read', () => {
       unreadable,
     });
     expect(unreadableCopyMessage(copy.unreadable?.lines[0] ?? '')).toContain(
-      'This copy leaves out a line the editor cannot read: "Expenses:Tip  0 KIRT  ; note"'
+      'This copy leaves out a line the editor cannot read: "Expenses:Tip  0 KIRT @ 1 USD"'
     );
   });
 
   it('shows an edit read-only and lets a copy be edited, each with its notice', () => {
-    const { unreadable } = open(UNREADABLE['an inline posting comment']);
+    const { unreadable } = open(UNREADABLE['a per-unit price']);
     expect(unreadableView('edit', unreadable)).toEqual({ locked: unreadable });
     expect(unreadableView('duplicate', unreadable)).toEqual({
-      notice: unreadableCopyMessage('    Expenses:Tip  0 KIRT  ; note'),
+      notice: unreadableCopyMessage('    Expenses:Tip  0 KIRT @ 1 USD'),
     });
     expect(unreadableView('edit', undefined)).toEqual({});
   });
 
-  it('reads an inline comment or an amount with an assertion as unreadable on the first posting', () => {
+  it('reads a per-unit price or a lot price as unreadable on the first posting', () => {
     for (const line of [
-      '    Assets:Cash  -10 KIRT  ; note',
-      '    Assets:Bank  -649 Kirt = 15,124.1064 Kirt',
+      '    Assets:Cash  -10 KIRT @ 1 USD',
+      '    Assets:Bank  -649 Kirt {1 USD}',
     ]) {
       const { lines } = open(`2026-12-01 Entry\n${line}\n    Equity:X`);
       expect(lines).toEqual([line]);

@@ -18,9 +18,8 @@ const USER = 'test-user';
 // The posting each entry holds that the parser cannot read, so the parsed
 // transaction, and every draft an editor builds from it, leaves it out.
 const UNREADABLE = {
-  'an inline posting comment': '    Expenses:Tip  0 KIRT  ; note',
-  'an amount with an assertion':
-    '    Assets:Bank  -649 Kirt = 15,124.1064 Kirt',
+  'a per-unit price': '    Assets:Crypto  0 BTC @ 50000 KIRT',
+  'a lot price': '    Assets:Crypto  0 BTC {50000 KIRT}',
 };
 
 describe('editing an entry with a line the parser cannot read', () => {
