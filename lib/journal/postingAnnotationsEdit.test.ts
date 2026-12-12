@@ -117,6 +117,33 @@ describe('saving an entry whose postings carry comments, assertions or assignmen
     ).rejects.toThrow(/Balance assertion off/);
   });
 
+  it('refuses an edit that blanks a checked amount, leaving the file as it was', async () => {
+    const journal = await writeJournal(PAY_RENT);
+    const entry = parseJournalFile('main.ledger', journal).find(
+      (transaction) => transaction.uid === UID
+    )!;
+    const draft = entry.toWire('edit');
+    const result = await service.editTransaction(USER, {
+      kind: 'edit',
+      uid: UID,
+      expectedFingerprint: entry.fingerprint!,
+      draft: {
+        ...draft,
+        postings: draft.postings.map((posting) =>
+          posting.account === 'Assets:Bank'
+            ? { ...posting, amount: '', currency: '' }
+            : posting
+        ),
+      },
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      message:
+        'This line has a balance check (= Kirt 15124.1064); give it an amount or remove the check in Raw',
+    });
+    expect(await fs.readFile(file, 'utf-8')).toBe(journal);
+  });
+
   it('keeps a tag in a posting comment on that posting through an edit', async () => {
     const journal = await writeJournal(LUNCH);
     const tagged = (text: string) =>

@@ -1,11 +1,7 @@
 import type { DraftState, DraftStatus } from '../draftReducer';
 import { carryAnnotations } from '@/lib/transactions/carryAnnotations.util';
 import { Transaction } from '@/lib/transactions/model';
-import {
-  type Annotation,
-  isBalanceAssignment,
-  type Posting,
-} from '@/lib/transactions/posting';
+import { isBalanceAssignment, type Posting } from '@/lib/transactions/posting';
 
 export type TypeContext = { defaultCurrency: string };
 
@@ -42,6 +38,15 @@ const partOf = (posting: Posting): PostingParts => ({
     assertion: isBalanceAssignment(posting) ? undefined : posting.assertion,
   }),
 });
+
+/** The note with the comments of parts no posting took, one per line. */
+const noteWithComments = (
+  note: string,
+  parts: readonly PostingParts[]
+): string =>
+  [note, ...parts.flatMap((part) => part.comment ?? [])]
+    .filter(Boolean)
+    .join('\n');
 
 const hasParts = (part: PostingParts): boolean =>
   Boolean(part.comment || part.assertion);
@@ -80,7 +85,7 @@ const placeParts = (
   const renamed: PostingParts[] = [];
   for (const part of parts) {
     const index = postings.findIndex(
-      (posting, i) => free(i) && posting.account === part.account
+      (posting, index) => free(index) && posting.account === part.account
     );
     if (index === -1) renamed.push(part);
     else placed[index] = part;
@@ -88,7 +93,7 @@ const placeParts = (
   const leftOver: PostingParts[] = [];
   for (const part of renamed) {
     const index = postings.findIndex(
-      (posting, i) => free(i) && !accountsBefore.has(posting.account)
+      (posting, index) => free(index) && !accountsBefore.has(posting.account)
     );
     if (index === -1) leftOver.push(part);
     else placed[index] = part;
@@ -96,52 +101,25 @@ const placeParts = (
   return { placed, leftOver };
 };
 
-const assertionText = (assertion: Annotation): string =>
-  `= ${assertion.currency} ${assertion.amount}`;
-
-/**
- * Why a save is refused: the form left blank the amount of a posting that has
- * a balance assertion. Written out, it would become a balance assignment, and
- * dropping it would lose the check, so the person decides in Raw.
- */
-export const blankedAssertion = (
-  f: HeaderFields,
-  draft: DraftState
-): string | null => {
-  const { placed } = placeParts(f, draft.postings);
-  const index = draft.postings.findIndex((posting, i) => {
-    const part = placed[i];
-    return (
-      part?.assertion !== undefined &&
-      part.account === posting.account &&
-      posting.amount === ''
-    );
-  });
-  const assertion = placed[index]?.assertion;
-  if (!assertion) return null;
-  return `This line has a balance check (${assertionText(assertion)}); give it an amount or remove the check in Raw`;
-};
-
 /**
  * The entry a typed form compiles to, with each kept part back on its posting
  * (see {@link placeParts}). A comment follows its posting to a new account.
- * An assertion stays only on its own account and only on a posting with an
- * amount: on a blank one it would be a balance assignment, so the save is
- * refused instead (see {@link blankedAssertion}). A comment whose posting the
- * form removed lands on the entry's note rather than being dropped.
+ * An assertion stays only on its own account. On a blank posting it stays
+ * too, so no lens loses it: the entry then cannot be saved until the person
+ * gives the line an amount or removes the check (see `blankedAssertion` in
+ * registry.ts and the edit path's own refusal). A comment whose posting the form removed
+ * lands on the entry's note rather than being dropped.
  */
 export const compileWithPostingParts = (
   f: HeaderFields,
   postings: readonly Posting[]
 ): DraftState => {
   const { placed, leftOver } = placeParts(f, postings);
-  const kept = postings.map((posting, i) => {
-    const part = placed[i];
+  const kept = postings.map((posting, index) => {
+    const part = placed[index];
     if (!part || !hasParts(part)) return posting;
     const keepAssertion =
-      part.account === posting.account &&
-      posting.amount !== '' &&
-      !posting.assertion;
+      part.account === posting.account && !posting.assertion;
     return {
       ...posting,
       ...carryAnnotations({
@@ -150,11 +128,19 @@ export const compileWithPostingParts = (
       }),
     };
   });
-  const note = [f.note, ...leftOver.flatMap((part) => part.comment ?? [])]
-    .filter(Boolean)
-    .join('\n');
+  const note = noteWithComments(f.note, leftOver);
   return Transaction.fromHeader(
     { date: f.date, payee: f.payee, status: f.status, note, uid: f.uid },
     kept
   );
+};
+
+/**
+ * The header a form for a type other than the detected one starts from. Its
+ * postings play other roles, so no part is paired with them: each comment
+ * goes to the entry's note instead.
+ */
+export const headerForOtherType = (draft: DraftState): HeaderFields => {
+  const { postingParts, note, ...header } = headerOf(draft);
+  return { ...header, note: noteWithComments(note, postingParts ?? []) };
 };

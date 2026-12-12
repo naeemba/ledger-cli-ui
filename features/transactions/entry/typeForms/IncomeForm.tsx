@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { blankedAssertion, headerOf } from '../types/adapter';
+import { headerForOtherType } from '../types/adapter';
 import { incomeAdapter, type IncomeFields } from '../types/income';
 import { ExtraItemsField } from './ExtraItemsField';
 import { HeaderFieldsEditor } from './HeaderFields';
@@ -12,7 +12,6 @@ import type { TypeFormProps } from './props';
 export function IncomeForm({
   draft,
   dispatch,
-  onBlocked,
   accounts,
   payees,
   defaultCurrency,
@@ -22,15 +21,13 @@ export function IncomeForm({
     () =>
       incomeAdapter.detect(draft) ?? {
         ...incomeAdapter.emptyFields(ctx),
-        ...headerOf(draft),
+        ...headerForOtherType(draft),
       }
   );
 
   const update = (next: IncomeFields) => {
     setFields(next);
-    const state = incomeAdapter.compile(next, ctx);
-    dispatch({ type: 'replaceAll', state });
-    onBlocked?.(blankedAssertion(next, state));
+    dispatch({ type: 'replaceAll', state: incomeAdapter.compile(next, ctx) });
   };
 
   return (

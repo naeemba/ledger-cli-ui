@@ -15,7 +15,7 @@ import { RawLens } from './RawLens';
 import { TabBar } from './TabBar';
 import { TypeLens } from './TypeLens';
 import { draftReducer, initDraft, serializeDraftJson } from './draftReducer';
-import { detectType } from './types/registry';
+import { blankedAssertion, detectType } from './types/registry';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -90,8 +90,6 @@ const TransactionEntry = ({
     mode === 'edit' && !detectType(draft) ? 'form' : orderedTabs[0]
   );
   const [rawError, setRawError] = useState<string | null>(null);
-  // Set by a typed form whose entry cannot be saved as it stands.
-  const [typeBlock, setTypeBlock] = useState<string | null>(null);
   // Bumped by resetForm to remount the active lens. Each lens seeds local
   // useState from the draft only at mount (RawLens text, TypeLens picked, the
   // type forms' field state), so a plain draft replace leaves that state stale
@@ -115,7 +113,6 @@ const TransactionEntry = ({
       });
       setKeptType(type);
       setRawError(null);
-      setTypeBlock(null);
       setResetKey((k) => k + 1);
     },
     [defaultCurrency]
@@ -153,6 +150,9 @@ const TransactionEntry = ({
   }, []);
 
   const balanceKind = draft.balance().kind;
+  // A typed form that blanked a checked amount; other lenses show the check
+  // itself, and the edit path refuses it on save.
+  const typeBlock = active === 'types' ? blankedAssertion(draft) : null;
   const canSubmit =
     !isPending &&
     draft.date !== '' &&
@@ -160,7 +160,7 @@ const TransactionEntry = ({
     draft.postings.every((p) => p.account.trim() !== '') &&
     (balanceKind === 'balanced' || balanceKind === 'auto-balance') &&
     !(active === 'raw' && rawError !== null) &&
-    !(active === 'types' && typeBlock !== null);
+    typeBlock === null;
 
   const templateDraft: TemplateDraft = draft.toTemplate();
   const canSaveTemplate =
@@ -192,14 +192,7 @@ const TransactionEntry = ({
             />
           )}
 
-          <TabBar
-            tabs={tabs}
-            active={active}
-            onSelect={(id) => {
-              setActive(id);
-              setTypeBlock(null);
-            }}
-          />
+          <TabBar tabs={tabs} active={active} onSelect={setActive} />
 
           {active === 'types' && (
             <TypeLens
@@ -211,11 +204,10 @@ const TransactionEntry = ({
               defaultCurrency={defaultCurrency}
               currencies={currencies}
               emptyType={keptType}
-              onBlocked={setTypeBlock}
             />
           )}
 
-          {active === 'types' && typeBlock && (
+          {typeBlock && (
             <Alert variant="destructive">
               <AlertDescription>{typeBlock}</AlertDescription>
             </Alert>

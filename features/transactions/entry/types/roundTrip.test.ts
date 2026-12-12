@@ -12,10 +12,12 @@
 // pickEditSurface routing test in editSurface.test.ts.
 import { describe, expect, it } from 'vitest';
 import { initDraft } from '../draftReducer';
-import { blankedAssertion } from './adapter';
+import { headerForOtherType } from './adapter';
 import { exchangeAdapter } from './exchange';
 import { expenseAdapter } from './expense';
+import { fixBalanceAdapter } from './fixBalance';
 import { incomeAdapter } from './income';
+import { blankedAssertion } from './registry';
 import { transferAdapter } from './transfer';
 import type { Posting } from '@/lib/transactions/model';
 
@@ -241,54 +243,124 @@ describe('detect -> compile keeps what the form does not show', () => {
     ]);
   });
 
-  it('refuses a save that blanks the amount of a posting with a balance check', () => {
-    const fields = { ...paidFromCash(), amount: '' };
-    const compiled = expenseAdapter.compile(fields, ctx);
-    expect(blankedAssertion(fields, compiled)).toBe(
-      'This line has a balance check (= USD 15124.1064); give it an amount or remove the check in Raw'
-    );
-    // Neither dropped into an assignment nor written out as one.
-    expect(compiled.postings[1].assertion).toBeUndefined();
-  });
+  const blankAmount = {
+    expense: { amount: '' },
+    income: { amount: '' },
+    transfer: { amount: '' },
+    exchange: { gotAmount: '' },
+  };
+  for (const { adapter, postings } of cases) {
+    it(`${adapter.id}: refuses a save that blanks a checked amount, keeping the check`, () => {
+      const detected = adapter.detect(draftOf(postings));
+      if (!detected) throw new Error(`expected ${adapter.id} to be detected`);
+      const compiled = adapter.compile(
+        {
+          ...detected,
+          ...blankAmount[adapter.id as keyof typeof blankAmount],
+        } as never,
+        ctx
+      );
+      const checked = postings.find((p) => p.assertion)!;
+      const posting = compiled.postings.find(
+        (p) => p.account === checked.account
+      );
+      // Still on its line for Raw to show, and refused until it has an
+      // amount again or the check goes.
+      expect(posting).toMatchObject({
+        amount: '',
+        assertion: checked.assertion,
+      });
+      expect(blankedAssertion(compiled)).toBe(
+        `This line has a balance check (= ${checked.assertion!.currency} ${checked.assertion!.amount}); give it an amount or remove the check in Raw`
+      );
+    });
+  }
 
   it('lets a save through when the checked posting keeps its amount', () => {
-    const fields = { ...paidFromCash(), amount: '12' };
-    const compiled = expenseAdapter.compile(fields, ctx);
-    expect(blankedAssertion(fields, compiled)).toBeNull();
+    const compiled = expenseAdapter.compile(
+      { ...paidFromCash(), amount: '12' },
+      ctx
+    );
+    expect(blankedAssertion(compiled)).toBeNull();
     expect(compiled.postings[1].assertion).toEqual(bank);
   });
 
-  it('refuses a save whose added item leaves the checked paying line blank', () => {
-    const detected = expenseAdapter.detect(
-      draftOf([
-        { account: 'Expenses:Food', amount: '10', currency: 'USD' },
-        {
-          account: 'Assets:Bank',
-          amount: '-10',
-          currency: 'USD',
-          assertion: bank,
-        },
-      ])
+  it('lets Fix balance save the balance assignment it writes on purpose', () => {
+    const compiled = fixBalanceAdapter.compile(
+      {
+        ...fixBalanceAdapter.emptyFields(ctx),
+        date: '2026-07-14',
+        payee: 'Fix balance',
+        account: 'Assets:Bank',
+        targetAmount: '100',
+        targetCurrency: 'USD',
+      },
+      ctx
     );
-    if (!detected) throw new Error('expected expense to be detected');
+    expect(compiled.postings.some((p) => p.assertion)).toBe(true);
+    expect(blankedAssertion(compiled)).toBeNull();
+  });
+
+  it('refuses a save whose added item leaves the checked paying line blank', () => {
     const compiled = expenseAdapter.compile(
       {
-        ...detected,
+        ...paidFromCash(),
         extraItems: [{ account: 'Expenses:Tip', amount: '2', currency: 'USD' }],
       },
       ctx
     );
-    // An assertion on an amount-less line would set the bank balance, so
-    // the compiled line leaves it off and the save is refused.
-    const paying = compiled.postings.find((p) => p.account === 'Assets:Bank');
-    expect(paying).toEqual({
-      account: 'Assets:Bank',
-      amount: '',
-      currency: '',
-    });
-    expect(blankedAssertion(detected, compiled)).toMatch(
+    expect(
+      compiled.postings.find((p) => p.account === 'Assets:Cash')
+    ).toMatchObject({ amount: '', assertion: bank });
+    expect(blankedAssertion(compiled)).toMatch(
       /^This line has a balance check \(= USD 15124\.1064\)/
     );
+  });
+
+  it('moves the comment of a line the form removed to the note', () => {
+    const detected = expenseAdapter.detect(
+      draftOf([
+        { account: 'Expenses:Food', amount: '10', currency: 'USD' },
+        {
+          account: 'Expenses:Tip',
+          amount: '2',
+          currency: 'USD',
+          comment: 'for the waiter',
+        },
+        { account: 'Assets:Cash', amount: '', currency: '' },
+      ])
+    );
+    if (!detected) throw new Error('expected expense to be detected');
+    const compiled = expenseAdapter.compile(
+      { ...detected, extraItems: [] },
+      ctx
+    );
+    expect(compiled.note).toBe('for the waiter');
+    expect(compiled.postings.some((p) => p.comment)).toBe(false);
+  });
+
+  it('puts comments on the note, not on a line of another role, when the type changes', () => {
+    const draft = draftOf([
+      {
+        account: 'Expenses:Food',
+        amount: '10',
+        currency: 'USD',
+        comment: ':food:',
+      },
+      { account: 'Assets:Bank', amount: '-10', currency: 'USD' },
+    ]);
+    const compiled = transferAdapter.compile(
+      {
+        ...transferAdapter.emptyFields(ctx),
+        ...headerForOtherType(draft),
+        amount: '10',
+        from: 'Assets:Bank',
+        to: 'Assets:Savings',
+      },
+      ctx
+    );
+    expect(compiled.note).toBe(':food:');
+    expect(compiled.postings.some((p) => p.comment)).toBe(false);
   });
 
   it('leaves a balance assignment to the raw editor', () => {

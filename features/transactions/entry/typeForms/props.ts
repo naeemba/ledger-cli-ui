@@ -9,6 +9,4 @@ export type TypeFormProps = {
   defaultCurrency: string;
   /** Commodities already used in the journal, for currency autocomplete. */
   currencies?: string[];
-  /** Why the form's entry cannot be saved as it stands, or null when it can. */
-  onBlocked?: (reason: string | null) => void;
 };

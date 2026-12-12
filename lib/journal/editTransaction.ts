@@ -5,7 +5,9 @@ import type { JournalRepository } from './repository';
 import { unreadableLineMessage } from './unreadableEntry';
 import { verifyJournalParseable } from './verify';
 import { pull, push, storageFailureMessage } from '@/lib/storage';
+import { isBalanceAssignment, type Posting } from '@/lib/transactions/posting';
 import {
+  blankedBalanceCheckMessage,
   CURRENCY_REQUIRED,
   formatTransaction,
   transactionDraftSchemaFor,
@@ -30,12 +32,38 @@ export type WriteResult =
     };
 
 /**
+ * The balance check an edit would turn into a balance assignment: a posting
+ * the stored entry checks after an amount, now with the check and no amount.
+ * An assignment the entry already had is left alone.
+ */
+const blankedBalanceCheck = (
+  stored: readonly Posting[],
+  edited: readonly Posting[]
+): Posting['assertion'] => {
+  const assigned = new Set(
+    stored.filter(isBalanceAssignment).map((posting) => posting.account)
+  );
+  const checkedAfterAmount = new Set(
+    stored
+      .filter(
+        (posting) =>
+          posting.assertion !== undefined && !assigned.has(posting.account)
+      )
+      .map((posting) => posting.account)
+  );
+  return edited.find(
+    (posting) =>
+      isBalanceAssignment(posting) && checkedAfterAmount.has(posting.account)
+  )?.assertion;
+};
+
+/**
  * Replace one transaction's block in its file with the edited draft, verify
  * the journal still parses, and push; the file is rolled back on any failure.
  * The caller holds the user's lock and invalidates the cache on success.
  */
 export const editTransaction = async (
-  repo: JournalRepository,
+  repository: JournalRepository,
   userId: string,
   input: WriteEditInput
 ): Promise<WriteResult> => {
@@ -47,8 +75,8 @@ export const editTransaction = async (
       message: 'Submitted uid does not match the transaction being edited.',
     };
   }
-  const stored = await repo.find(userId, input.uid);
-  const text = stored ? await repo.readFile(stored.file) : '';
+  const stored = await repository.find(userId, input.uid);
+  const text = stored ? await repository.readFile(stored.file) : '';
   const fileTransactions = stored ? parseJournalFile(stored.file, text) : [];
   const current = fileTransactions.find(
     (transaction) => transaction.uid === input.uid
@@ -121,6 +149,15 @@ export const editTransaction = async (
     };
   }
 
+  const blanked = blankedBalanceCheck(
+    current.postings,
+    parsedDraft.data.postings
+  );
+  if (blanked) {
+    const message = blankedBalanceCheckMessage(blanked);
+    return { ok: false, reason: 'invalid', message };
+  }
+
   // Saved unchanged: the file keeps the entry exactly as written (its date
   // separator, amount layout and padding), which formatting it would not.
   if (fingerprintDraft(parsedDraft.data) === current.fingerprint) {
@@ -133,13 +170,13 @@ export const editTransaction = async (
   const after = lines.slice(current.endLine).join('\n');
   const next =
     (before ? before + '\n' : '') + newBlock + (after ? '\n' + after : '');
-  await repo.writeFileAtomic(stored.file, next);
+  await repository.writeFileAtomic(stored.file, next);
 
-  const { mainPath } = await repo.getLayout(userId);
+  const { mainPath } = await repository.getLayout(userId);
   const verify = await verifyJournalParseable(mainPath);
   if (!verify.ok) {
     // Roll the file back to its pre-edit content so the journal stays parseable.
-    await repo.writeFileAtomic(stored.file, text);
+    await repository.writeFileAtomic(stored.file, text);
     return {
       ok: false,
       reason: 'parse-failed',
@@ -149,7 +186,7 @@ export const editTransaction = async (
   try {
     await push(userId);
   } catch (error) {
-    await repo.writeFileAtomic(stored.file, text); // restore pre-edit content
+    await repository.writeFileAtomic(stored.file, text); // restore pre-edit content
     return {
       ok: false,
       reason: 'stale',

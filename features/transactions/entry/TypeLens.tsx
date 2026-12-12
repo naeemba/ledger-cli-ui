@@ -53,10 +53,7 @@ export function TypeLens(props: Props): React.JSX.Element {
             size="sm"
             variant={selectedId === a.id ? 'default' : 'outline'}
             disabled={chipsDisabled}
-            onClick={() => {
-              setPicked(a.id);
-              formProps.onBlocked?.(null);
-            }}
+            onClick={() => setPicked(a.id)}
           >
             <span aria-hidden className="mr-1">
               {a.icon}

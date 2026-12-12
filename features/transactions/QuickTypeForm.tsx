@@ -4,7 +4,8 @@ import { useEffect, useState, useTransition } from 'react';
 import type { TransactionActionState } from './actions';
 import type { DraftState } from './entry/draftReducer';
 import { Field } from './entry/typeForms/fields';
-import { blankedAssertion, type HeaderFields } from './entry/types/adapter';
+import type { HeaderFields } from './entry/types/adapter';
+import { blankedAssertion } from './entry/types/registry';
 import { resolvedPayee } from './quickEntryKit';
 import type { QuickEntrySpec } from './quickEntrySpecs';
 import { saveErrorMessage } from './saveNewTransaction';
@@ -75,7 +76,7 @@ export function QuickTypeForm({
     const invalid = spec.validate(fields);
     if (invalid) return setError(invalid);
     const draft = compile();
-    const blocked = blankedAssertion(fields, draft);
+    const blocked = blankedAssertion(draft);
     if (blocked) return setError(blocked);
     startTransition(async () => {
       const result = await onSave(draft);

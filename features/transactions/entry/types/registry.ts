@@ -6,7 +6,8 @@ import { expenseAdapter } from './expense';
 import { fixBalanceAdapter } from './fixBalance';
 import { incomeAdapter } from './income';
 import { transferAdapter } from './transfer';
-import { isBare } from '@/lib/transactions/posting';
+import { isBalanceAssignment, isBare } from '@/lib/transactions/posting';
+import { blankedBalanceCheckMessage } from '@/lib/transactions/schema';
 
 export const TYPE_ADAPTERS: readonly TransactionTypeAdapter<unknown>[] = [
   expenseAdapter,
@@ -29,4 +30,19 @@ export const detectType = (
     if (fields) return { id: adapter.id, fields };
   }
   return null;
+};
+
+/**
+ * Why a typed form's entry cannot be saved: a posting kept its balance check
+ * but the form left its amount blank. Detect turns away a balance
+ * assignment, so outside Fix balance, which writes one on purpose, such a
+ * posting in a typed form's entry is always one whose amount the form
+ * blanked.
+ */
+export const blankedAssertion = (draft: DraftState): string | null => {
+  if (fixBalanceAdapter.detect(draft)) return null;
+  const blanked = draft.postings.find(isBalanceAssignment);
+  return blanked?.assertion
+    ? blankedBalanceCheckMessage(blanked.assertion)
+    : null;
 };

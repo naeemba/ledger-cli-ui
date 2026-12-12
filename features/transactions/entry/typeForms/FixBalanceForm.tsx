@@ -3,7 +3,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { ALL_ROLES } from '../types/accountRole';
-import { headerOf } from '../types/adapter';
+import { headerForOtherType } from '../types/adapter';
 import { fixBalanceAdapter, type FixBalanceFields } from '../types/fixBalance';
 import { FixBalancePreviewLine } from './FixBalancePreviewLine';
 import { HeaderFieldsEditor } from './HeaderFields';
@@ -22,7 +22,7 @@ export function FixBalanceForm({
     () =>
       fixBalanceAdapter.detect(draft) ?? {
         ...fixBalanceAdapter.emptyFields(ctx),
-        ...headerOf(draft),
+        ...headerForOtherType(draft),
       }
   );
   const update = (next: FixBalanceFields) => {

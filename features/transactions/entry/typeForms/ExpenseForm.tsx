@@ -3,7 +3,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { FUNDING_ROLES } from '../types/accountRole';
-import { blankedAssertion, headerOf } from '../types/adapter';
+import { headerForOtherType } from '../types/adapter';
 import { expenseAdapter, type ExpenseFields } from '../types/expense';
 import { ExtraItemsField } from './ExtraItemsField';
 import { HeaderFieldsEditor } from './HeaderFields';
@@ -13,7 +13,6 @@ import type { TypeFormProps } from './props';
 export function ExpenseForm({
   draft,
   dispatch,
-  onBlocked,
   accounts,
   payees,
   defaultCurrency,
@@ -23,15 +22,13 @@ export function ExpenseForm({
     () =>
       expenseAdapter.detect(draft) ?? {
         ...expenseAdapter.emptyFields(ctx),
-        ...headerOf(draft),
+        ...headerForOtherType(draft),
       }
   );
 
   const update = (next: ExpenseFields) => {
     setFields(next);
-    const state = expenseAdapter.compile(next, ctx);
-    dispatch({ type: 'replaceAll', state });
-    onBlocked?.(blankedAssertion(next, state));
+    dispatch({ type: 'replaceAll', state: expenseAdapter.compile(next, ctx) });
   };
 
   return (

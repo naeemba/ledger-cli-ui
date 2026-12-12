@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { isBare, type Posting } from '@/lib/transactions/posting';
+import {
+  type Annotation,
+  isBare,
+  type Posting,
+} from '@/lib/transactions/posting';
 
 const ACCOUNT_MAX = 256;
 const PAYEE_MAX = 200;
@@ -176,6 +180,19 @@ export type PostingDraft = z.infer<typeof postingSchema>;
 
 const ACCOUNT_COLUMN = 48;
 
+/** A balance assertion as the journal writes it: `= USD 100`. */
+const assertionText = (assertion: Annotation): string =>
+  `= ${assertion.currency} ${assertion.amount}`;
+
+/**
+ * Why a save is refused: a posting with a balance check lost its amount.
+ * Written out it would be a balance assignment, which sets the balance rather
+ * than checking it, and dropping the check would lose it, so the person
+ * decides in Raw.
+ */
+export const blankedBalanceCheckMessage = (assertion: Annotation): string =>
+  `This line has a balance check (${assertionText(assertion)}); give it an amount or remove the check in Raw`;
+
 /** A note or posting comment as indented `; ` lines, blank lines dropped. */
 export const commentLines = (text: string | undefined): string[] =>
   (text ?? '')
@@ -194,9 +211,7 @@ export const formatPosting = (p: PostingDraft): string => {
     amount = p.currency ? `${p.currency} ${p.amount}` : p.amount;
     if (p.cost) amount += ` @@ ${p.cost.currency} ${p.cost.amount}`;
   }
-  const assertion = p.assertion
-    ? `= ${p.assertion.currency} ${p.assertion.amount}`
-    : '';
+  const assertion = p.assertion ? assertionText(p.assertion) : '';
   const value = [amount, assertion].filter(Boolean).join(' ');
   // The first comment line stays inline; ledger keeps the lines below on the
   // posting too.

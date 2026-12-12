@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { FUNDING_ROLES, MONEY_ROLES } from '../types/accountRole';
-import { blankedAssertion, headerOf } from '../types/adapter';
+import { headerForOtherType } from '../types/adapter';
 import { exchangeAdapter, type ExchangeFields } from '../types/exchange';
 import { ExtraItemsField } from './ExtraItemsField';
 import { HeaderFieldsEditor } from './HeaderFields';
@@ -12,7 +12,6 @@ import type { TypeFormProps } from './props';
 export function ExchangeForm({
   draft,
   dispatch,
-  onBlocked,
   accounts,
   payees,
   defaultCurrency,
@@ -22,14 +21,12 @@ export function ExchangeForm({
     () =>
       exchangeAdapter.detect(draft) ?? {
         ...exchangeAdapter.emptyFields(ctx),
-        ...headerOf(draft),
+        ...headerForOtherType(draft),
       }
   );
   const update = (next: ExchangeFields) => {
     setFields(next);
-    const state = exchangeAdapter.compile(next, ctx);
-    dispatch({ type: 'replaceAll', state });
-    onBlocked?.(blankedAssertion(next, state));
+    dispatch({ type: 'replaceAll', state: exchangeAdapter.compile(next, ctx) });
   };
 
   return (
