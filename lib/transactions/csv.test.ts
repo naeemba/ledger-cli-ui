@@ -49,4 +49,20 @@ describe('transactionsToCsv', () => {
     // header,date,payee,status,(empty note),(empty uid),A,(empty amount),(empty currency)
     expect(lines[1]).toBe("2024-09-01,Trader Joe's,none,,,A,,");
   });
+
+  it('writes a quoted commodity without its quotes, and a formula payee as text', () => {
+    const csv = transactionsToCsv([
+      tx({
+        payee: '=HYPERLINK("http://x")',
+        postings: [
+          { account: 'Assets:Wallet', amount: '5', currency: '"1INCH"' },
+          { account: 'Equity', amount: '-5', currency: '"1INCH"' },
+        ],
+      }),
+    ]);
+    const lines = csv.trim().split('\n');
+    expect(lines[1]).toContain(`"'=HYPERLINK(""http://x"")"`);
+    expect(lines[1].endsWith(',Assets:Wallet,5,1INCH')).toBe(true);
+    expect(lines[2].endsWith(',Equity,-5,1INCH')).toBe(true);
+  });
 });

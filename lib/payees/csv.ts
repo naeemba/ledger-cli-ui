@@ -16,6 +16,6 @@ export const payeesCsv = (stdout: string): string => {
   const spenders = payeesWithSpend(rows);
   return commodityAmountsCsv(
     ['payee', 'amount', 'currency'],
-    rows.filter((row) => spenders.has(row.name) && Number(row.quantity) !== 0)
+    rows.filter((row) => spenders.has(row.name))
   );
 };

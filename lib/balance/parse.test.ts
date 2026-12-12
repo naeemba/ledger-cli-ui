@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { balanceArgs, parseBalanceRows } from './parse';
+import { parseBalanceRows } from './parse';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 import { SEVERAL_COMMODITIES_JOURNAL } from '@/lib/test-utils/severalCommoditiesJournal';
 
@@ -60,41 +60,5 @@ Liabilities:Card|-200.00
     expect(
       parseBalanceRows('junk-no-pipe\nAssets:Checking|1,234.50\n')
     ).toEqual([{ account: 'Assets:Checking', amount: '1,234.50' }]);
-  });
-});
-
-describe('balanceArgs', () => {
-  // Valued at the end of `end`: the rate fetched that evening counts (USD12),
-  // the 2027/01/01 one, dated where -e points, does not (USD20). ledger
-  // prints a commodity it only met in a price with no space.
-  const JOURNAL = `P 2026/01/01 EUR USD 1.10
-P 2026/12/31 18:00:00 EUR USD 1.20
-P 2027/01/01 EUR USD 2
-
-2026/12/31 last day
-    Assets:Cash   EUR 10
-    Equity:Opening
-
-2027/01/01 after
-    Assets:Cash   EUR 99
-    Equity:Opening
-`;
-
-  it('counts the end date and values it at the end of that day', async () => {
-    const stdout = await withLedgerJournal(JOURNAL, (run) =>
-      run(balanceArgs('USD', undefined, '2026-12-31'))
-    );
-    expect(parseBalanceRows(stdout)).toEqual([
-      { account: 'Assets:Cash', amount: 'USD12', inBaseCurrency: true },
-    ]);
-  });
-
-  it('runs with a base currency that holds a quote', async () => {
-    const stdout = await withLedgerJournal(JOURNAL, (run) =>
-      run(balanceArgs('U"SD', undefined, '2026-12-31'))
-    );
-    expect(parseBalanceRows(stdout)).toEqual([
-      { account: 'Assets:Cash', amount: 'EUR 10', inBaseCurrency: false },
-    ]);
   });
 });

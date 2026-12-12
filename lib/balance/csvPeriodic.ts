@@ -1,5 +1,5 @@
 import {
-  byCommodityOptions,
+  byAccountAndCommodity,
   commodityAmountsCsv,
   parseByCommodity,
 } from './byCommodity';
@@ -18,13 +18,12 @@ export const periodicBalanceExportArgs = (
   'reg',
   'Expenses',
   ...periodicBalanceScope(currency, start, end),
-  '--subtotal',
-  ...byCommodityOptions('%A'),
+  ...byAccountAndCommodity(),
 ];
 
 /** The {@link periodicBalanceExportArgs} output as CSV, net-zero spends left out. */
 export const periodicBalanceCsv = (stdout: string): string =>
   commodityAmountsCsv(
     ['account', 'spend', 'currency'],
-    parseByCommodity(stdout).filter((row) => Number(row.quantity) !== 0)
+    parseByCommodity(stdout)
   );

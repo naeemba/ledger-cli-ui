@@ -1,3 +1,4 @@
+import { unquote } from '@/lib/commodities/blocks';
 import { formatRow } from '@/lib/csv';
 
 const COLUMNS = [
@@ -29,7 +30,13 @@ export const portfolioRowsToCsv = (
   const lines = [COLUMNS.join(',')];
   for (const r of rows) {
     lines.push(
-      formatRow([r.account, r.commodity, r.quantity, r.value.trim(), currency])
+      formatRow([
+        r.account,
+        unquote(r.commodity),
+        r.quantity,
+        r.value.trim(),
+        currency,
+      ])
     );
   }
   return lines.join('\n') + '\n';

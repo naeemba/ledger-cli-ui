@@ -1,5 +1,6 @@
 import type { PersonDebt } from '@/features/debts';
 import { directionLabel } from '@/features/debts/parse';
+import { unquote } from '@/lib/commodities/blocks';
 import { formatRow } from '@/lib/csv';
 
 const COLUMNS = ['person', 'direction', 'net', 'currency'] as const;
@@ -15,7 +16,7 @@ export const debtsRowsToCsv = (debts: PersonDebt[]): string => {
           debt.person,
           directionLabel(row.direction),
           row.amount,
-          row.commodity,
+          unquote(row.commodity),
         ])
       );
     }

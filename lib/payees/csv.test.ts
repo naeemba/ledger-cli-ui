@@ -1,12 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { payeesCsv } from './csv';
 import { payeeByCommodityArgs, payeePageRows } from './parse';
-import {
-  byCommodityOptions,
-  parseByCommodity,
-} from '@/lib/balance/byCommodity';
 import { rowAmounts } from '@/lib/balance/parse';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { csvAmounts, ledgerTotals } from '@/lib/test-utils/ledgerTotals';
 import { SEVERAL_COMMODITIES_JOURNAL } from '@/lib/test-utils/severalCommoditiesJournal';
 
 // USD converts to KIRT; EUR and AUD (typed for AU$) have no price.
@@ -59,40 +56,25 @@ describe('payee CSV export', () => {
 2026-01-07 Return
     Expenses:Fees          -1 USDT
     Assets:Bank
+
+2026-01-07 Coffee
+    Expenses:Food           3 EUR
+    Assets:Bank
 `;
     expect(await exportOf(refundOnly, '2026-01-07', '2026-01-07')).toBe(
-      'payee,amount,currency\n'
+      'payee,amount,currency\nCoffee,3,EUR\n'
     );
   });
 
   // Ledger adds up each side: the page's amounts as it rendered them, and the
   // export's rows as quantity and commodity.
-  const ledgerTotals = (amounts: string[]) =>
-    withLedgerJournal(
-      amounts
-        .map(
-          (amount) => `2026-01-01 Total\n    Totals    ${amount}\n    Equity\n`
-        )
-        .join('\n'),
-      (run) => run(['reg', 'Totals', '--subtotal', ...byCommodityOptions('%A')])
-    ).then((stdout) =>
-      parseByCommodity(stdout).map(
-        (total) => `${total.quantity} ${total.commodity}`
-      )
-    );
-
   it('adds up, per commodity, to what the Payees page counts', async () => {
     const page = await withLedgerJournal(JOURNAL, (run) =>
       payeePageRows(run, 'KIRT', '2026-01-01', '2026-01-31')
     );
-    const csvRows = (await exportOf(JOURNAL, '2026-01-01', '2026-01-31'))
-      .trim()
-      .split('\n')
-      .slice(1)
-      .map((line) => {
-        const [quantity, commodity] = line.split(',').slice(-2);
-        return `${quantity} "${commodity}"`;
-      });
+    const csvRows = csvAmounts(
+      await exportOf(JOURNAL, '2026-01-01', '2026-01-31')
+    );
     const pageTotals = await ledgerTotals(page.flatMap(rowAmounts));
     expect(pageTotals).toContain('-3 USDT');
     expect(await ledgerTotals(csvRows)).toEqual(pageTotals);

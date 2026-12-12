@@ -156,11 +156,13 @@ describe('loadCashFlow with an unpriced commodity', () => {
     });
   });
 
+  // `-3 AAA` is text, not a number, so a spreadsheet would run it as a
+  // formula: it gets the leading `'` every such cell does.
   it('exports every amount, the currency only where all of a month converted', async () => {
     const rows = await cashFlow(JOURNAL, 'KIRT', PRICE_DB);
     expect(cashFlowRowsToCsv(rows.slice(0, 2), 'KIRT')).toBe(
       'month,income,expenses,net,currency\n' +
-        '2026-01,5000 KIRT,3 AAA,-3 AAA,\n' +
+        "2026-01,5000 KIRT,3 AAA,'-3 AAA,\n" +
         '2026-01,,1200 KIRT,3800 KIRT,\n' +
         '2026-02,12000,840,11160,KIRT\n'
     );

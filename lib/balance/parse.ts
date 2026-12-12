@@ -1,5 +1,4 @@
-import { quotedCommodity, valuedAtEndOf } from '@/lib/ledger/valuation';
-import { dayAfter } from '@/utils/date';
+import { quotedCommodity } from '@/lib/ledger/valuation';
 
 export type BalanceRow = {
   account: string;
@@ -63,10 +62,12 @@ export const inBaseExpression = (
  * Plain `quantity()` keeps a conversion's every digit, so a figure shown as
  * `119,042.9090 KIRT` would read 119042.90904807435. A zero is 0 outright: a
  * zero balance renders empty, which `to_amount` cannot read. An amount in
- * several commodities, which `quantity()` throws on, gives an empty field.
+ * several commodities, which `quantity()` throws on, gives an empty field;
+ * the test is on the scrubbed amount, so lots of one commodity (`2 BTC
+ * [2026/01/01]` beside `3 BTC [2026/01/05]`) merge and read as `5`.
  */
 export const displayedQuantity = (amount: string): string =>
-  `(${spansCommodities(amount)} ? "" : ((${amount}) ? quantity(to_amount(to_string(scrub(${amount})))) : 0))`;
+  `(${spansCommodities(`scrub(${amount})`)} ? "" : ((${amount}) ? quantity(to_amount(to_string(scrub(${amount})))) : 0))`;
 
 /** A format field that prints {@link inBaseExpression}: `true` or `false`. */
 export const inBaseField = (
@@ -117,25 +118,3 @@ export const parseBalanceRows = (stdout: string): BalanceRow[] => {
 export const rowAmounts = (
   row: Pick<BalanceRow, 'amount' | 'otherAmounts'>
 ): string[] => [row.amount, ...(row.otherAmounts ?? [])];
-
-/**
- * The balance CSV export's command. `end` is the last day counted, and the
- * balance is valued at the end of it.
- */
-export const balanceArgs = (
-  currency: string,
-  start?: string,
-  end?: string
-): string[] => {
-  const args = [
-    'balance',
-    'Assets',
-    'Liabilities',
-    ...valuedAtEndOf(currency, end),
-    '--format',
-    balanceFormat(currency),
-  ];
-  if (start) args.push('-b', start);
-  if (end) args.push('-e', dayAfter(end));
-  return args;
-};

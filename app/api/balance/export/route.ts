@@ -1,6 +1,5 @@
 import { requireUser } from '@/lib/auth/require-user';
-import { balanceRowsToCsv } from '@/lib/balance/csv';
-import { balanceArgs, parseBalanceRows } from '@/lib/balance/parse';
+import { balanceCsv, balanceExportArgs } from '@/lib/balance/csv';
 import { csvDownload } from '@/lib/csv';
 import { createLogger } from '@/lib/log';
 import { getBaseCurrency } from '@/lib/settings';
@@ -20,11 +19,10 @@ export async function GET(req: NextRequest): Promise<Response> {
     const start = parseISODateStrict(sp.get('start'));
     const end = parseISODateStrict(sp.get('end'));
     const base = await getBaseCurrency();
-    const stdout = await runLedger(balanceArgs(base, start, end));
-    return csvDownload(
-      balanceRowsToCsv(parseBalanceRows(stdout), base),
-      'balance'
-    );
+    const stdout = await runLedger(balanceExportArgs(base, start, end), {
+      sortByDate: false,
+    });
+    return csvDownload(balanceCsv(stdout), 'balance');
   } catch (e) {
     if (e instanceof RangeError) {
       return NextResponse.json(

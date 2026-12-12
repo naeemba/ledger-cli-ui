@@ -21,6 +21,21 @@ describe('escapeField', () => {
   it('quotes a field containing CR', () => {
     expect(escapeField('line1\rline2')).toBe('"line1\rline2"');
   });
+  it('turns a would-be formula into text', () => {
+    expect(escapeField('=HYPERLINK("http://x","click")')).toBe(
+      `"'=HYPERLINK(""http://x"",""click"")"`
+    );
+    expect(escapeField('+SUM(A1)')).toBe("'+SUM(A1)");
+    expect(escapeField('-2+3')).toBe("'-2+3");
+    expect(escapeField('@cmd')).toBe("'@cmd");
+    expect(escapeField('\t=1')).toBe("'\t=1");
+  });
+  it('leaves a plain number alone, negative or not', () => {
+    expect(escapeField('-5')).toBe('-5');
+    expect(escapeField('-0.00000001')).toBe('-0.00000001');
+    expect(escapeField('+12')).toBe('+12');
+    expect(escapeField('-1,234.50')).toBe('"-1,234.50"');
+  });
 });
 
 describe('formatRow', () => {

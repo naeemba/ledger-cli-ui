@@ -54,4 +54,23 @@ describe('portfolioRowsToCsv', () => {
         'Assets:Crypto,BTC,0.05,,USD\n'
     );
   });
+
+  it('writes a quoted commodity without its quotes', () => {
+    expect(
+      portfolioRowsToCsv(
+        [
+          {
+            account: 'Assets:Crypto',
+            commodity: '"1INCH"',
+            quantity: '5',
+            value: '',
+          },
+        ],
+        'USD'
+      )
+    ).toBe(
+      'account,commodity,quantity,value,currency\n' +
+        'Assets:Crypto,1INCH,5,,USD\n'
+    );
+  });
 });

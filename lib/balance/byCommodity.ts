@@ -3,6 +3,7 @@ import {
   RECORD_SEPARATOR,
 } from '@/features/transactions/row/registerRows';
 import { displayedQuantity } from '@/lib/balance/parse';
+import { unquote } from '@/lib/commodities/blocks';
 import { formatRow } from '@/lib/csv';
 
 /** The commodity a posting's amount is shown in, after any conversion. */
@@ -31,6 +32,18 @@ export const byCommodityOptions = (name: '%A' | '%P'): string[] => [
   ].join(FIELD_SEPARATOR)}\n`,
 ];
 
+/**
+ * Register options for one record per account and commodity: `--subtotal`
+ * collapses each account to one posting per commodity group, so the plain
+ * number and the commodity both come from ledger, and the records of a
+ * commodity add up to the balance report's total in it. Run it with
+ * `sortByDate: false`.
+ */
+export const byAccountAndCommodity = (): string[] => [
+  '--subtotal',
+  ...byCommodityOptions('%A'),
+];
+
 export type CommodityAmount = {
   name: string;
   /** Ledger's quantity verbatim, e.g. `72146.3009` or `0.00000001`. */
@@ -46,19 +59,28 @@ export const parseByCommodity = (stdout: string): CommodityAmount[] =>
       .split('\n')[0]
       .split(FIELD_SEPARATOR)
       .map((field) => field.trim());
+    // Ledger quotes a commodity such as `"1INCH"`; keep the name alone.
     return name && commodity !== undefined
-      ? [{ name, quantity, commodity }]
+      ? [{ name, quantity, commodity: unquote(commodity) }]
       : [];
   });
 
-/** A CSV of `<name>,<quantity>,<commodity>` lines under `columns`. */
+/**
+ * A CSV of `<name>,<quantity>,<commodity>` lines under `columns`, an amount
+ * that nets to nothing left out. A quantity ledger could not read stays as a
+ * blank cell rather than vanishing.
+ */
 export const commodityAmountsCsv = (
   columns: readonly [string, string, string],
   amounts: CommodityAmount[]
 ): string =>
   [
     columns.join(','),
-    ...amounts.map((amount) =>
-      formatRow([amount.name, amount.quantity, amount.commodity])
-    ),
+    ...amounts
+      .filter(
+        (amount) => amount.quantity === '' || Number(amount.quantity) !== 0
+      )
+      .map((amount) =>
+        formatRow([amount.name, amount.quantity, amount.commodity])
+      ),
   ].join('\n') + '\n';
