@@ -119,7 +119,7 @@ const render = () => {
 
 describe('RawEditBody', () => {
   it("shows the server's reason when a Duplicate is refused for a missing currency", async () => {
-    expect(render()).not.toContain(CURRENCY_REQUIRED);
+    expect(render()).not.toContain('Currency is required');
     page.clickSave!();
     await page.transition;
 
