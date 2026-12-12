@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, it, expect, vi } from 'vitest';
+import { beforeAll, describe, it, expect, vi } from 'vitest';
 import {
   Field,
   SectionLabel,
@@ -7,6 +7,8 @@ import {
   optionsForRoles,
   placeholderForRole,
 } from './fields';
+import { freeTextOption } from '@/components/Combobox/freeTextOption';
+import type { AccountRole } from '@/features/transactions/entry/types/accountRole';
 
 // The real Combobox, with the props of the last one rendered kept: its
 // "Use …" row only exists once the popup is open and typed into.
@@ -141,5 +143,40 @@ describe('fields primitives', () => {
     expect(combobox.freeTextValue?.('Dinner')).toBe('Dinner');
     expect(combobox.freeTextValue?.('groceries')).toBe('groceries');
     expect(combobox.freeTextValue?.('Expenses:Dinner')).toBe('Expenses:Dinner');
+  });
+
+  describe('over the accounts of a real journal, one of them nested', () => {
+    // SEVERAL_COMMODITIES_JOURNAL's accounts, with the nested bank account
+    // that "Blubank" was typed against live.
+    const accounts = [
+      'Assets:Bank',
+      'Assets:Bank:Blubank',
+      'Assets:Wallet',
+      'Equity:Opening',
+      'Expenses:Food',
+    ];
+    const role: AccountRole[] = ['asset', 'liability'];
+    const options = optionsForRoles(accounts, role);
+    beforeAll(() => {
+      html(
+        <AccountField
+          label="Paid from"
+          role={role}
+          accounts={accounts}
+          value=""
+          onChange={() => {}}
+        />
+      );
+    });
+    const offered = (typed: string) =>
+      freeTextOption(typed, options, combobox.freeTextValue!);
+
+    it('still offers "Use …" for a leaf name an account ends in, prefixed', () => {
+      expect(offered('Blubank')).toBe('Assets:Blubank');
+    });
+
+    it('still creates a brand-new name through "Use …"', () => {
+      expect(offered('Brokerage')).toBe('Assets:Brokerage');
+    });
   });
 });
