@@ -72,5 +72,46 @@ describe('editing an entry with a line the parser cannot read', () => {
       });
       expect(await fs.readFile(file, 'utf-8')).toBe(journal);
     });
+
+    // Delete is the way out until the parser reads the line: delete the
+    // entry, then add it again.
+    it(`deletes an entry with ${name}, exactly its own lines`, async () => {
+      const before = [
+        '2026-11-30 Breakfast',
+        '    Expenses:Food  5 KIRT',
+        '    Assets:Cash',
+      ];
+      const lunch = [
+        '2026-12-01 Lunch',
+        `    ; :uid: ${UID}`,
+        '    Expenses:Food  649 KIRT',
+        '    Assets:Cash  -649 KIRT',
+        line,
+      ];
+      const after = [
+        '2026-12-02 Dinner',
+        '    Expenses:Food  7 KIRT',
+        '    Assets:Cash',
+        '',
+      ];
+      const journal = [...before, '', ...lunch, '', ...after].join('\n');
+      const file = path.join(getJournalDir(USER), 'main.ledger');
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, journal);
+      await push(USER);
+
+      const parsed = parseJournalFile('main.ledger', journal);
+      const entry = parsed.find((transaction) => transaction.uid === UID)!;
+      const result = await service.deleteTransaction(USER, {
+        kind: 'delete',
+        uid: UID,
+        expectedFingerprint: entry.fingerprint!,
+      });
+
+      expect(result.ok).toBe(true);
+      expect(await fs.readFile(file, 'utf-8')).toBe(
+        [...before, '', ...after].join('\n')
+      );
+    });
   }
 });
