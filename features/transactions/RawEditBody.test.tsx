@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RawEditBody } from './RawEditBody';
 import { saveDialogDraft } from './saveDialogDraft';
 import { CURRENCY_REQUIRED } from '@/lib/transactions/schema';
@@ -13,6 +13,11 @@ const page = vi.hoisted(() => ({
   clickSave: undefined as (() => void) | undefined,
   transition: undefined as Promise<void> | undefined,
 }));
+beforeEach(() => {
+  page.state = [];
+  page.clickSave = undefined;
+  page.transition = undefined;
+});
 
 vi.mock('react', async (importOriginal) => {
   const react = await importOriginal<typeof import('react')>();
