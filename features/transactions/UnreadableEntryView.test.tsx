@@ -25,9 +25,11 @@ describe('UnreadableEntryView', () => {
       '    Expenses:Tip  0 KIRT  ; note',
     ]);
     expect(html).toContain('aria-label="Line the editor cannot read"');
-    // Every line is there, in order, so the entry can be added back as is.
-    const [, pre] = html.match(/<pre[^>]*>([\s\S]*?)<\/pre>/)!;
-    expect(pre.replace(/<[^>]+>/g, '')).toBe(LUNCH);
+    // The readable lines come first, as written and unmarked, so the entry
+    // can be added back as is.
+    expect(html).toMatch(
+      /<pre[^>]*>2026-12-01 Lunch\n {4}Expenses:Food {2}10 KIRT\n<mark/
+    );
     expect(html).toContain(
       'This entry has a line the editor cannot read: &quot;Assets:Cash  -10 KIRT  ; paid cash&quot;'
     );
