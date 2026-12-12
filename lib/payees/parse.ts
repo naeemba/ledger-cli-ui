@@ -65,7 +65,7 @@ const payeeRegisterScope = (
  * come ranked by spend. The Payees CSV export is this; the page reads it for
  * which payees spent anything.
  */
-export const payeeExportArgs = (
+export const payeeByCommodityArgs = (
   currency: string,
   start?: string,
   end?: string
@@ -77,7 +77,7 @@ export const payeeExportArgs = (
 ];
 
 /**
- * The payees with a spend in some commodity, from {@link payeeExportArgs}'
+ * The payees with a spend in some commodity, from {@link payeeByCommodityArgs}'
  * rows: a positive quantity as ledger gives it, so a commodity named `1INCH`
  * is never read as an amount. Leaves out the revaluation pseudo-payee.
  */
@@ -164,7 +164,7 @@ export const payeePageRows = async (
 ): Promise<PayeeRow[]> => {
   const [register, byCommodity] = await Promise.all([
     run(payeeRegisterArgs(currency, start, end)),
-    run(payeeExportArgs(currency, start, end)),
+    run(payeeByCommodityArgs(currency, start, end)),
   ]);
   return parsePayeeRows(
     register,

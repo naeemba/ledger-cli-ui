@@ -5,7 +5,7 @@ import {
 import { payeesWithSpend } from '@/lib/payees/parse';
 
 /**
- * The `payeeExportArgs` output as CSV: the payees the Payees page lists,
+ * The `payeeByCommodityArgs` output as CSV: the payees the Payees page lists,
  * those with a spend in some commodity, with every commodity they have,
  * refunds included, so each commodity's rows add up to what the page counts.
  * Leaves out the revaluation pseudo-payee and a payee that only has refunds,

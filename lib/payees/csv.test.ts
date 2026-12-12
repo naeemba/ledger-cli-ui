@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { payeesCsv } from './csv';
-import { payeeExportArgs, payeePageRows } from './parse';
+import { payeeByCommodityArgs, payeePageRows } from './parse';
 import {
   byCommodityOptions,
   parseByCommodity,
@@ -34,7 +34,7 @@ ${SEVERAL_COMMODITIES_JOURNAL}
 
 const exportOf = (journal: string, start?: string, end?: string) =>
   withLedgerJournal(journal, (run) =>
-    run(payeeExportArgs('KIRT', start, end))
+    run(payeeByCommodityArgs('KIRT', start, end))
   ).then(payeesCsv);
 
 describe('payee CSV export', () => {

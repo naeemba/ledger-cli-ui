@@ -2,7 +2,7 @@ import { requireUser } from '@/lib/auth/require-user';
 import { csvDownload } from '@/lib/csv';
 import { createLogger } from '@/lib/log';
 import { payeesCsv } from '@/lib/payees/csv';
-import { payeeExportArgs } from '@/lib/payees/parse';
+import { payeeByCommodityArgs } from '@/lib/payees/parse';
 import { getBaseCurrency } from '@/lib/settings';
 import { parseISODateStrict } from '@/utils/date';
 import runLedger from '@/utils/runLedger';
@@ -20,7 +20,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     const start = parseISODateStrict(sp.get('start'));
     const end = parseISODateStrict(sp.get('end'));
     const base = await getBaseCurrency();
-    const stdout = await runLedger(payeeExportArgs(base, start, end), {
+    const stdout = await runLedger(payeeByCommodityArgs(base, start, end), {
       sortByDate: false,
     });
     return csvDownload(payeesCsv(stdout), 'payees');
