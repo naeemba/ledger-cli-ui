@@ -251,16 +251,6 @@ describe('detect -> compile keeps what the form does not show', () => {
     expect(compiled.postings[1].assertion).toBeUndefined();
   });
 
-  it('refuses a save whose added item leaves the checked posting to auto-balance', () => {
-    const fields = {
-      ...paidFromCash(),
-      extraItems: [{ account: 'Expenses:Tip', amount: '2', currency: 'USD' }],
-    };
-    expect(
-      blankedAssertion(fields, expenseAdapter.compile(fields, ctx))
-    ).toMatch(/^This line has a balance check/);
-  });
-
   it('lets a save through when the checked posting keeps its amount', () => {
     const fields = { ...paidFromCash(), amount: '12' };
     const compiled = expenseAdapter.compile(fields, ctx);
@@ -268,7 +258,7 @@ describe('detect -> compile keeps what the form does not show', () => {
     expect(compiled.postings[1].assertion).toEqual(bank);
   });
 
-  it('drops an assertion from a paying line the form leaves blank', () => {
+  it('refuses a save whose added item leaves the checked paying line blank', () => {
     const detected = expenseAdapter.detect(
       draftOf([
         { account: 'Expenses:Food', amount: '10', currency: 'USD' },
@@ -288,13 +278,17 @@ describe('detect -> compile keeps what the form does not show', () => {
       },
       ctx
     );
-    // An assertion on an amount-less line would set the bank balance.
+    // An assertion on an amount-less line would set the bank balance, so
+    // the compiled line leaves it off and the save is refused.
     const paying = compiled.postings.find((p) => p.account === 'Assets:Bank');
     expect(paying).toEqual({
       account: 'Assets:Bank',
       amount: '',
       currency: '',
     });
+    expect(blankedAssertion(detected, compiled)).toMatch(
+      /^This line has a balance check \(= USD 15124\.1064\)/
+    );
   });
 
   it('leaves a balance assignment to the raw editor', () => {
