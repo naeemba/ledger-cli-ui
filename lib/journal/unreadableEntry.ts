@@ -5,17 +5,13 @@ import type { Transaction } from '@/lib/transactions/model';
  * such line, as written. Its parsed postings leave those lines out, so a form,
  * or the postings formatted back, would save the entry without them.
  */
-export type UnreadableEntry = {
-  text: string;
-  lines: readonly [string, ...string[]];
-};
+export type UnreadableEntry = { text: string; lines: readonly string[] };
 
 export const unreadableEntryOf = (
   transaction: Transaction
 ): UnreadableEntry | undefined => {
-  const [first, ...rest] = transaction.unparsedLines ?? [];
-  if (first === undefined) return undefined;
-  const lines = [first, ...rest] as const;
+  const lines = transaction.unparsedLines ?? [];
+  if (lines.length === 0) return undefined;
   return { text: transaction.rawBlock ?? lines.join('\n'), lines };
 };
 
