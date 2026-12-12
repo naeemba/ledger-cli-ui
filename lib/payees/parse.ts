@@ -45,7 +45,7 @@ export type PayeeRow = Pick<BalanceRow, 'amount' | 'otherAmounts'> & {
  * range, `start` and `end` both inclusive, every posting valued at the end of
  * the To day.
  */
-export const payeeRegisterScope = (
+const payeeRegisterScope = (
   currency: string,
   start?: string,
   end?: string
@@ -106,7 +106,7 @@ export const payeesWithSpend = (rows: CommodityAmount[]): Set<string> =>
  * several commodities. Round-tripping it through `to_string` rounds it at the
  * base's display precision, so the chart matches the table.
  */
-export const payeeRegisterArgs = (
+const payeeRegisterArgs = (
   currency: string,
   start?: string,
   end?: string
