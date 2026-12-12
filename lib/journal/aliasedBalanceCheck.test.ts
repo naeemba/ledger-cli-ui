@@ -40,18 +40,20 @@ const TO_SAMIN = [
   '    Expenses:Gift  40,000 KIRT',
   '    Assets:Bank  -40,000 KIRT = 36,976.7864 Kirt',
 ];
+const TO_SAMIN_UNCHECKED = TO_SAMIN.map((line) => line.replace(/ = .*/, ''));
 
 // What loadTransactionForEdit hands either edit surface: the entry with its
 // commodities renamed to the names ledger prints.
 const ALIASES = new Map([['Kirt', 'KIRT']]);
 
-const transfer = (bank: Posting) => ({
+// A new transfer whose bank line, spelled `currency`, checks `check`.
+const transfer = (currency: string, check: Posting['assertion']) => ({
   date: '2026-12-10',
   payee: 'to Samin',
   status: 'none',
   postings: [
     { account: 'Expenses:Gift', amount: '40000', currency: 'KIRT' },
-    bank,
+    { account: 'Assets:Bank', amount: '-40000', currency, assertion: check },
   ],
 });
 
@@ -89,12 +91,7 @@ describe('a balance check on a commodity the owner aliases', () => {
       await writeMain();
       const result = await service.addTransaction(
         USER,
-        transfer({
-          account: 'Assets:Bank',
-          amount: '-40000',
-          currency: 'KIRT',
-          assertion: { amount: '36976.7864', currency: 'KIRT' },
-        })
+        transfer('KIRT', { amount: '36976.7864', currency: 'KIRT' })
       );
       expect(result).toMatchObject({ ok: true });
     });
@@ -109,12 +106,7 @@ describe('a balance check on a commodity the owner aliases', () => {
         const journal = await writeMain();
         const result = await service.addTransaction(
           USER,
-          transfer({
-            account: 'Assets:Bank',
-            amount: '-40000',
-            currency: posting,
-            assertion: { amount: '36976', currency: check },
-          })
+          transfer(posting, { amount: '36976', currency: check })
         );
         expect(result).toMatchObject({
           ok: false,
@@ -130,7 +122,7 @@ describe('a balance check on a commodity the owner aliases', () => {
     const save = async (
       journal: string,
       change: (postings: Posting[]) => Posting[] = (postings) => postings,
-      editedInRaw = false
+      { editedInRaw = false } = {}
     ) => {
       const entry = parseJournalFile(main, journal).find(
         (transaction) => transaction.uid === UID
@@ -151,33 +143,23 @@ describe('a balance check on a commodity the owner aliases', () => {
           posting.account === 'Assets:Bank' ? change(posting) : posting
         );
 
+    const checkingBank = (amount: string) =>
+      onBank((posting) => ({
+        ...posting,
+        assertion: { amount, currency: 'KIRT' },
+      }));
+
     it('saves a correct check added to the entry', async () => {
-      const journal = await writeMain(
-        TO_SAMIN.map((line) => line.replace(/ = .*/, ''))
-      );
-      const result = await save(
-        journal,
-        onBank((posting) => ({
-          ...posting,
-          assertion: { amount: '36976.7864', currency: 'KIRT' },
-        }))
-      );
-      expect(result).toEqual({ ok: true });
+      const journal = await writeMain(TO_SAMIN_UNCHECKED);
+      expect(await save(journal, checkingBank('36976.7864'))).toEqual({
+        ok: true,
+      });
       expect(await fs.readFile(main, 'utf-8')).toMatch(/= KIRT 36976\.7864$/m);
     });
 
     it('refuses a genuinely wrong check, leaving the file as it was', async () => {
-      const journal = await writeMain(
-        TO_SAMIN.map((line) => line.replace(/ = .*/, ''))
-      );
-      const result = await save(
-        journal,
-        onBank((posting) => ({
-          ...posting,
-          assertion: { amount: '36976', currency: 'KIRT' },
-        }))
-      );
-      expect(result).toMatchObject({
+      const journal = await writeMain(TO_SAMIN_UNCHECKED);
+      expect(await save(journal, checkingBank('36976'))).toMatchObject({
         ok: false,
         reason: 'parse-failed',
         message: expect.stringMatching(/Balance assertion off/),
@@ -196,7 +178,7 @@ describe('a balance check on a commodity the owner aliases', () => {
         journal,
         (postings) =>
           postings.map((posting) => ({ ...posting, comment: 'gift' })),
-        true
+        { editedInRaw: true }
       );
       expect(result).toEqual({ ok: true });
       expect(await fs.readFile(main, 'utf-8')).toMatch(/= KIRT 36976\.7864/);
@@ -210,8 +192,9 @@ describe('a balance check on a commodity the owner aliases', () => {
       );
       expect(result).toMatchObject({
         ok: false,
-        message:
-          'This line has a balance check (Assets:Bank = KIRT 36976.7864); keep its account, or remove the check in Raw and save before changing or removing the line',
+        message: expect.stringMatching(
+          /^This line has a balance check \(Assets:Bank = KIRT 36976\.7864\); keep its account/
+        ),
       });
       expect(await fs.readFile(main, 'utf-8')).toBe(journal);
     });

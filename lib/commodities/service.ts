@@ -17,7 +17,7 @@ import {
 import { withUserLock } from '@/lib/journal/mutex';
 import type { JournalRepository } from '@/lib/journal/repository';
 import { detectFirstPostingIndent } from '@/lib/journal/uid';
-import { verifyJournalParseable } from '@/lib/journal/verify';
+import { verifyUserJournal } from '@/lib/journal/verify';
 import { createLogger } from '@/lib/log';
 import { DEFINITIONS_BANNER } from '@/lib/prices/formatter';
 import { pull, push, storageFailureMessage } from '@/lib/storage';
@@ -427,11 +427,9 @@ export class CommodityDefinitionService {
           message: 'Could not rebuild the price file, so nothing was saved.',
         };
       }
-      const priceFiles = await this.repo.ensureLayout(userId);
-      const verify = await verifyJournalParseable(
-        layout.mainPath,
-        priceFiles.priceDbPath,
-        priceFiles.userPriceDbPath
+      // Read again: the rebuild may have written the generated price file.
+      const verify = await verifyUserJournal(
+        await this.repo.ensureLayout(userId)
       );
       if (!verify.ok) {
         await restore();

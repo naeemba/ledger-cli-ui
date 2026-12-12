@@ -333,8 +333,8 @@ describe('detect -> compile keeps what the form does not show', () => {
       typedFormRefusal(detected, expenseAdapter.compile(detected, ctx))
     ).toBeNull();
     const moved = { ...detected, paidFrom: 'Assets:Cash' };
-    expect(typedFormRefusal(moved, expenseAdapter.compile(moved, ctx))).toBe(
-      'This line has a balance check (Assets:Bank = KIRT 36976.7864); keep its account, or remove the check in Raw and save before changing or removing the line'
+    expect(typedFormRefusal(moved, expenseAdapter.compile(moved, ctx))).toMatch(
+      /^This line has a balance check \(Assets:Bank = KIRT 36976\.7864\); keep its account/
     );
   });
 

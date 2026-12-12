@@ -4,12 +4,10 @@ import { parseJournalFile } from './parser';
 import type { JournalRepository } from './repository';
 import { unreadableLineMessage } from './unreadableEntry';
 import { verifyUserJournal } from './verify';
-import { readCommodityDeclarations } from '@/lib/prices/journalDeclarations';
+import { readCommodityAliasMap } from '@/lib/prices/journalDeclarations';
 import { pull, push, storageFailureMessage } from '@/lib/storage';
-import {
-  balanceChecks,
-  droppedBalanceCheck,
-} from '@/lib/transactions/balanceChecks';
+import { droppedBalanceCheck } from '@/lib/transactions/balanceChecks';
+import { Transaction } from '@/lib/transactions/model';
 import {
   CURRENCY_REQUIRED,
   formatTransaction,
@@ -130,22 +128,29 @@ export const editTransaction = async (
 
   // Every lens and the edit dialog land here, so a check the entry had is
   // never dropped by a path that did not show it. Both edit surfaces load the
-  // entry with its commodities renamed (`Kirt` to `KIRT`), so the file's
-  // entry is compared under the same names, or an unchanged check would read
-  // as changed.
-  const aliasMap = balanceChecks(current.postings).length
-    ? (
-        await readCommodityDeclarations(
-          repository,
-          await repository.getLayout(userId)
-        )
-      ).aliasMap
-    : new Map<string, string>();
-  const dropped = droppedBalanceCheck(
-    current.withCommodityNames(aliasMap).postings,
+  // entry with its commodities renamed (`Kirt` to `KIRT`): what the file's
+  // spelling refuses is judged again with both sides under ledger's names.
+  const checkOptions = { editedInRaw: input.editedInRaw };
+  let dropped = droppedBalanceCheck(
+    current.postings,
     parsedDraft.data.postings,
-    { editedInRaw: input.editedInRaw }
+    checkOptions
   );
+  if (dropped) {
+    const aliasMap = await readCommodityAliasMap(
+      repository,
+      await repository.getLayout(userId)
+    );
+    const draft = Transaction.from({
+      ...parsedDraft.data,
+      note: parsedDraft.data.note ?? '',
+    });
+    dropped = droppedBalanceCheck(
+      current.withCommodityNames(aliasMap).postings,
+      draft.withCommodityNames(aliasMap).postings,
+      checkOptions
+    );
+  }
   if (dropped) return { ok: false, reason: 'invalid', message: dropped };
 
   // Saved unchanged: the file keeps the entry exactly as written (its date
@@ -162,7 +167,7 @@ export const editTransaction = async (
     (before ? before + '\n' : '') + newBlock + (after ? '\n' + after : '');
   await repository.writeFileAtomic(stored.file, next);
 
-  const verify = await verifyUserJournal(repository, userId);
+  const verify = await verifyUserJournal(await repository.getLayout(userId));
   if (!verify.ok) {
     // Roll the file back to its pre-edit content so the journal stays parseable.
     await repository.writeFileAtomic(stored.file, text);

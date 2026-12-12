@@ -3,7 +3,7 @@ import path from 'path';
 import { promisify } from 'util';
 import { journalConfinementRefusal } from './confinement';
 import { isInsideDirectory } from './layout';
-import type { JournalRepository } from './repository';
+import type { JournalLayout } from './repository';
 import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
 
 const execFileP = promisify(execFile);
@@ -178,11 +178,12 @@ export const verifyJournalParseable = async (
  * `alias Kirt`); without it ledger takes `Kirt` and `KIRT` for two
  * commodities, and a balance check that a read passes fails the save.
  */
-export const verifyUserJournal = async (
-  repository: JournalRepository,
-  userId: string
-): Promise<VerifyResult> => {
-  const { mainPath, priceDbPath, userPriceDbPath } =
-    await repository.getLayout(userId);
-  return verifyJournalParseable(mainPath, priceDbPath, userPriceDbPath);
-};
+export const verifyUserJournal = ({
+  mainPath,
+  priceDbPath,
+  userPriceDbPath,
+}: Pick<
+  JournalLayout,
+  'mainPath' | 'priceDbPath' | 'userPriceDbPath'
+>): Promise<VerifyResult> =>
+  verifyJournalParseable(mainPath, priceDbPath, userPriceDbPath);
