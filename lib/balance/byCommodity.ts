@@ -3,6 +3,7 @@ import {
   RECORD_SEPARATOR,
 } from '@/features/transactions/row/registerRows';
 import { displayedQuantity } from '@/lib/balance/parse';
+import { unquote } from '@/lib/commodities/blocks';
 import { formatRow } from '@/lib/csv';
 
 /** The commodity a posting's amount is shown in, after any conversion. */
@@ -51,7 +52,11 @@ export const parseByCommodity = (stdout: string): CommodityAmount[] =>
       : [];
   });
 
-/** A CSV of `<name>,<quantity>,<commodity>` lines under `columns`. */
+/**
+ * A CSV of `<name>,<quantity>,<commodity>` lines under `columns`. Ledger
+ * prints a commodity it must quote (`"1INCH"`) with its quotes; the cell
+ * gets the name alone.
+ */
 export const commodityAmountsCsv = (
   columns: readonly [string, string, string],
   amounts: CommodityAmount[]
@@ -59,6 +64,6 @@ export const commodityAmountsCsv = (
   [
     columns.join(','),
     ...amounts.map((amount) =>
-      formatRow([amount.name, amount.quantity, amount.commodity])
+      formatRow([amount.name, amount.quantity, unquote(amount.commodity)])
     ),
   ].join('\n') + '\n';

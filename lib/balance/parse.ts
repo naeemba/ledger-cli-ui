@@ -1,5 +1,4 @@
-import { quotedCommodity, valuedAtEndOf } from '@/lib/ledger/valuation';
-import { dayAfter } from '@/utils/date';
+import { quotedCommodity } from '@/lib/ledger/valuation';
 
 export type BalanceRow = {
   account: string;
@@ -93,25 +92,3 @@ export const parseBalanceRows = (stdout: string): BalanceRow[] => {
 export const rowAmounts = (
   row: Pick<BalanceRow, 'amount' | 'otherAmounts'>
 ): string[] => [row.amount, ...(row.otherAmounts ?? [])];
-
-/**
- * The balance CSV export's command. `end` is the last day counted, and the
- * balance is valued at the end of it.
- */
-export const balanceArgs = (
-  currency: string,
-  start?: string,
-  end?: string
-): string[] => {
-  const args = [
-    'balance',
-    'Assets',
-    'Liabilities',
-    ...valuedAtEndOf(currency, end),
-    '--format',
-    balanceFormat(currency),
-  ];
-  if (start) args.push('-b', start);
-  if (end) args.push('-e', dayAfter(end));
-  return args;
-};

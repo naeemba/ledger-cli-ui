@@ -1,5 +1,13 @@
-import { balanceRowsCsv } from '@/lib/balance/csv';
-import type { BalanceRow } from '@/lib/balance/parse';
+import {
+  accountBalancesByCommodity,
+  accountBalancesCsv,
+} from '@/lib/balance/csv';
 
-export const accountsRowsToCsv = (rows: BalanceRow[], currency: string) =>
-  balanceRowsCsv(['account', 'balance', 'currency'], rows, currency);
+/** The Accounts CSV export's command: every account, valued now. */
+export const accountsExportArgs = (currency: string): string[] => [
+  'reg',
+  ...accountBalancesByCommodity(currency),
+];
+
+export const accountsCsv = (stdout: string): string =>
+  accountBalancesCsv(['account', 'balance', 'currency'], stdout);

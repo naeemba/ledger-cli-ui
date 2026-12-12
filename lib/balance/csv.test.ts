@@ -1,71 +1,89 @@
 import { describe, it, expect } from 'vitest';
-import { balanceRowsToCsv } from './csv';
-import { balanceArgs, parseBalanceRows } from './parse';
+import { balanceCsv, balanceExportArgs } from './csv';
+import { parseBalanceRows, rowAmounts } from './parse';
+import { BALANCE_JOURNAL as JOURNAL } from '@/lib/test-utils/balanceJournal';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { csvAmounts, ledgerTotals } from '@/lib/test-utils/ledgerTotals';
 
-describe('balanceRowsToCsv', () => {
-  it('emits only the header row for empty input', () => {
-    expect(balanceRowsToCsv([], 'USD')).toBe('account,amount,currency\n');
-  });
+const exportOf = (start?: string, end?: string) =>
+  withLedgerJournal(JOURNAL, (run) =>
+    run(balanceExportArgs('KIRT', start, end))
+  ).then(balanceCsv);
 
-  it('emits one row per balance row', () => {
-    expect(
-      balanceRowsToCsv(
-        [
-          {
-            account: 'Assets:Checking',
-            amount: '1234.50',
-            inBaseCurrency: true,
-          },
-          { account: 'Total', amount: '6034.50', inBaseCurrency: true },
-        ],
-        'USD'
-      )
-    ).toBe(
-      'account,amount,currency\nAssets:Checking,1234.50,USD\nTotal,6034.50,USD\n'
+describe('balance CSV export', () => {
+  it('writes one row per account and commodity, the amount a plain number', async () => {
+    expect(await exportOf(undefined, '2026-01-31')).toBe(
+      'account,amount,currency\n' +
+        'Assets:Bank,5,1INCH\n' +
+        'Assets:Bank,300,AU$\n' +
+        'Assets:Wallet,2,BTC\n' +
+        'Assets:Bank,500,EUR\n' +
+        'Assets:Bank,1213118,KIRT\n' +
+        'Liabilities:Card,-48125,KIRT\n'
     );
   });
 
-  it('quotes commas in the amount field', () => {
-    expect(
-      balanceRowsToCsv(
-        [{ account: 'Assets:X', amount: '1,234.50', inBaseCurrency: true }],
-        'USD'
-      )
-    ).toBe('account,amount,currency\nAssets:X,"1,234.50",USD\n');
-  });
-
-  it('names no currency on a mixed balance, whatever order ledger prints it in', () => {
-    expect(
-      balanceRowsToCsv(
-        [
-          {
-            account: 'Assets:Bank',
-            amount: '300 AU$',
-            otherAmounts: ['5 KIRT', '1000 USD'],
-            inBaseCurrency: false,
-          },
-        ],
-        'USD'
-      )
-    ).toBe(
-      'account,amount,currency\nAssets:Bank,300 AU$,\nAssets:Bank,5 KIRT,\nAssets:Bank,1000 USD,\n'
+  it('counts the From and the To day only, valued at the end of the To day', async () => {
+    expect(await exportOf('2026-01-02', '2026-01-02')).toBe(
+      'account,amount,currency\nAssets:Bank,-5,KIRT\n'
+    );
+    expect(await exportOf('2026-01-03', '2026-02-01')).toBe(
+      'account,amount,currency\nAssets:Bank,5,1INCH\nLiabilities:Card,-52000,KIRT\n'
     );
   });
 
-  it('names no currency on a lone commodity ledger had no price for', async () => {
-    const stdout = await withLedgerJournal(
-      `2026-01-01 Open
-    Assets:Bank   1000 USD
-    Assets:Cash    300 AUD
+  // The Balance page's own command; its total is the footer row.
+  it('adds up, per commodity, to the total the Balance page shows', async () => {
+    const page = await withLedgerJournal(JOURNAL, (run) =>
+      run([
+        'balance',
+        'Assets',
+        'Liabilities',
+        '-X',
+        'KIRT',
+        '--format',
+        '%A|%T\n',
+      ])
+    ).then(parseBalanceRows);
+    const total = page.find((row) => row.account === 'Total');
+    const csvTotals = await ledgerTotals(csvAmounts(await exportOf()));
+    expect(csvTotals).toContain('5 1INCH');
+    expect(csvTotals).toEqual(rowAmounts(total!));
+  });
+});
+
+describe('balanceExportArgs', () => {
+  // Valued at the end of `end`: the rate fetched that evening counts (USD12),
+  // the 2027/01/01 one, dated where -e points, does not (USD20). ledger
+  // prints a commodity it only met in a price with no space.
+  const PRICED = `P 2026/01/01 EUR USD 1.10
+P 2026/12/31 18:00:00 EUR USD 1.20
+P 2027/01/01 EUR USD 2
+
+2026/12/31 last day
+    Assets:Cash   EUR 10
     Equity:Opening
-`,
-      (run) => run(balanceArgs('USD'))
+
+2027/01/01 after
+    Assets:Cash   EUR 99
+    Equity:Opening
+`;
+
+  it('counts the end date and values it at the end of that day', async () => {
+    const stdout = await withLedgerJournal(PRICED, (run) =>
+      run(balanceExportArgs('USD', undefined, '2026-12-31'))
     );
-    expect(balanceRowsToCsv(parseBalanceRows(stdout), 'USD')).toBe(
-      'account,amount,currency\nAssets,300 AUD,\nAssets,1000 USD,\n' +
-        'Assets:Bank,1000 USD,USD\nAssets:Cash,300 AUD,\n' +
-        'Total,300 AUD,\nTotal,1000 USD,\n'
+    expect(balanceCsv(stdout)).toBe(
+      'account,amount,currency\nAssets:Cash,12,USD\n'
+    );
+  });
+
+  it('runs with a base currency that holds a quote', async () => {
+    const stdout = await withLedgerJournal(PRICED, (run) =>
+      run(balanceExportArgs('U"SD', undefined, '2026-12-31'))
+    );
+    expect(balanceCsv(stdout)).toBe(
+      'account,amount,currency\nAssets:Cash,10,EUR\n'
     );
   });
 });
