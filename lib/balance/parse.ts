@@ -20,6 +20,15 @@ export type BalanceRow = {
 };
 
 /**
+ * A ledger expression, true when `value` holds more than one commodity. A
+ * balance prints one line per commodity, but rounded a part too small to show
+ * drops out: 0.0012 KIRT beside 5 EUR prints as `5 EUR` alone, and
+ * `commodity()` still throws on it. Unrounded, every part prints.
+ */
+const spansCommodities = (value: string): string =>
+  `to_string(unrounded(${value})) =~ /\\n/`;
+
+/**
  * A ledger expression, true when ledger finds `value` (`display_total` or
  * `display_amount`) wholly in `base`, or zero. A balance in several
  * commodities prints over several lines, the one thing `commodity()` cannot
@@ -31,7 +40,7 @@ export const inBaseExpression = (
   base: string,
   value: 'display_total' | 'display_amount'
 ): string =>
-  `(to_string(${value}) =~ /\\n/ ? false : !${value} or commodity(scrub(${value})) == commodity({1 ${quotedCommodity(base)}}))`;
+  `(${spansCommodities(value)} ? false : !${value} or commodity(scrub(${value})) == commodity({1 ${quotedCommodity(base)}}))`;
 
 /**
  * A ledger expression for `amount`'s quantity as ledger displays it: rounded
@@ -42,7 +51,7 @@ export const inBaseExpression = (
  * several commodities, which `quantity()` throws on, gives an empty field.
  */
 export const displayedQuantity = (amount: string): string =>
-  `(to_string(${amount}) =~ /\\n/ ? "" : ((${amount}) ? quantity(to_amount(to_string(scrub(${amount})))) : 0))`;
+  `(${spansCommodities(amount)} ? "" : ((${amount}) ? quantity(to_amount(to_string(scrub(${amount})))) : 0))`;
 
 /** A format field that prints {@link inBaseExpression}: `true` or `false`. */
 export const inBaseField = (
