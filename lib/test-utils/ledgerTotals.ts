@@ -1,5 +1,5 @@
 import {
-  byCommodityOptions,
+  byAccountAndCommodity,
   parseByCommodity,
 } from '@/lib/balance/byCommodity';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
@@ -17,7 +17,7 @@ export const ledgerTotals = (amounts: string[]): Promise<string[]> =>
         (amount) => `2026-01-01 Total\n    Totals    ${amount}\n    Equity\n`
       )
       .join('\n'),
-    (run) => run(['reg', 'Totals', '--subtotal', ...byCommodityOptions('%A')])
+    (run) => run(['reg', 'Totals', ...byAccountAndCommodity()])
   ).then((stdout) =>
     parseByCommodity(stdout).map(
       (total) => `${total.quantity} ${total.commodity}`

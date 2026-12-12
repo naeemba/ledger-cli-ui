@@ -1,22 +1,10 @@
 import {
-  byCommodityOptions,
+  byAccountAndCommodity,
   commodityAmountsCsv,
   parseByCommodity,
 } from './byCommodity';
 import { valuedAtEndOf } from '@/lib/ledger/valuation';
 import { dayAfter } from '@/utils/date';
-
-/**
- * Register options for one record per account and commodity: `--subtotal`
- * collapses each account to one posting per commodity group, so the plain
- * number and the commodity both come from ledger, and the records of a
- * commodity add up to the balance report's total in it. Run it with
- * `sortByDate: false`.
- */
-export const byAccountAndCommodity = (): string[] => [
-  '--subtotal',
-  ...byCommodityOptions('%A'),
-];
 
 /**
  * The Balance CSV export's command: Assets and Liabilities, `start` and `end`

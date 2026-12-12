@@ -38,10 +38,12 @@ export const inBaseExpression = (
  * Plain `quantity()` keeps a conversion's every digit, so a figure shown as
  * `119,042.9090 KIRT` would read 119042.90904807435. A zero is 0 outright: a
  * zero balance renders empty, which `to_amount` cannot read. An amount in
- * several commodities, which `quantity()` throws on, gives an empty field.
+ * several commodities, which `quantity()` throws on, gives an empty field;
+ * the test is on the scrubbed amount, so lots of one commodity (`2 BTC
+ * [2026/01/01]` beside `3 BTC [2026/01/05]`) merge and read as `5`.
  */
 export const displayedQuantity = (amount: string): string =>
-  `(to_string(${amount}) =~ /\\n/ ? "" : ((${amount}) ? quantity(to_amount(to_string(scrub(${amount})))) : 0))`;
+  `(to_string(scrub(${amount})) =~ /\\n/ ? "" : ((${amount}) ? quantity(to_amount(to_string(scrub(${amount})))) : 0))`;
 
 /** A format field that prints {@link inBaseExpression}: `true` or `false`. */
 export const inBaseField = (

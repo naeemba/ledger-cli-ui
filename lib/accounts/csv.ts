@@ -1,8 +1,8 @@
 import {
+  byAccountAndCommodity,
   commodityAmountsCsv,
   parseByCommodity,
 } from '@/lib/balance/byCommodity';
-import { byAccountAndCommodity } from '@/lib/balance/csv';
 import { valuedAtEndOf } from '@/lib/ledger/valuation';
 
 /** The Accounts CSV export's command: every account, valued now. */

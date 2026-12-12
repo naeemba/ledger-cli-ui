@@ -16,10 +16,13 @@ describe('accounts CSV export', () => {
       'account,balance,currency\n' +
         'Assets:Bank,5,1INCH\n' +
         'Equity:Opening,-5,1INCH\n' +
+        'Assets:Broker,8,AAPL\n' +
+        'Equity:Opening,-8,AAPL\n' +
         'Assets:Bank,300,AU$\n' +
         'Equity:Opening,-300,AU$\n' +
+        'Assets:Broker,5,BTC\n' +
         'Assets:Wallet,2,BTC\n' +
-        'Equity:Opening,-2,BTC\n' +
+        'Equity:Opening,-7,BTC\n' +
         'Assets:Bank,500,EUR\n' +
         'Equity:Opening,-500,EUR\n' +
         'Assets:Bank,1309995,KIRT\n' +

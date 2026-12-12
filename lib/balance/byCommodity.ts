@@ -32,6 +32,18 @@ export const byCommodityOptions = (name: '%A' | '%P'): string[] => [
   ].join(FIELD_SEPARATOR)}\n`,
 ];
 
+/**
+ * Register options for one record per account and commodity: `--subtotal`
+ * collapses each account to one posting per commodity group, so the plain
+ * number and the commodity both come from ledger, and the records of a
+ * commodity add up to the balance report's total in it. Run it with
+ * `sortByDate: false`.
+ */
+export const byAccountAndCommodity = (): string[] => [
+  '--subtotal',
+  ...byCommodityOptions('%A'),
+];
+
 export type CommodityAmount = {
   name: string;
   /** Ledger's quantity verbatim, e.g. `72146.3009` or `0.00000001`. */
@@ -55,7 +67,8 @@ export const parseByCommodity = (stdout: string): CommodityAmount[] =>
 
 /**
  * A CSV of `<name>,<quantity>,<commodity>` lines under `columns`, an amount
- * that nets to nothing left out.
+ * that nets to nothing left out. A quantity ledger could not read stays as a
+ * blank cell rather than vanishing.
  */
 export const commodityAmountsCsv = (
   columns: readonly [string, string, string],
@@ -64,7 +77,9 @@ export const commodityAmountsCsv = (
   [
     columns.join(','),
     ...amounts
-      .filter((amount) => Number(amount.quantity) !== 0)
+      .filter(
+        (amount) => amount.quantity === '' || Number(amount.quantity) !== 0
+      )
       .map((amount) =>
         formatRow([amount.name, amount.quantity, amount.commodity])
       ),

@@ -15,7 +15,9 @@ describe('balance CSV export', () => {
     expect(await exportOf(undefined, '2026-01-31')).toBe(
       'account,amount,currency\n' +
         'Assets:Bank,5,1INCH\n' +
+        'Assets:Broker,8,AAPL\n' +
         'Assets:Bank,300,AU$\n' +
+        'Assets:Broker,5,BTC\n' +
         'Assets:Wallet,2,BTC\n' +
         'Assets:Bank,500,EUR\n' +
         'Assets:Bank,1213118,KIRT\n' +
@@ -28,7 +30,7 @@ describe('balance CSV export', () => {
       'account,amount,currency\nAssets:Bank,-5,KIRT\n'
     );
     expect(await exportOf('2026-01-03', '2026-02-01')).toBe(
-      'account,amount,currency\nAssets:Bank,5,1INCH\nLiabilities:Card,-52000,KIRT\n'
+      'account,amount,currency\nAssets:Bank,5,1INCH\nAssets:Broker,8,AAPL\nAssets:Broker,5,BTC\nLiabilities:Card,-52000,KIRT\n'
     );
   });
 
