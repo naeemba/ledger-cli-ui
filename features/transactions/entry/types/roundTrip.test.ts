@@ -19,6 +19,7 @@ import { fixBalanceAdapter } from './fixBalance';
 import { incomeAdapter } from './income';
 import { blankedAssertion, typedFormRefusal } from './registry';
 import { transferAdapter } from './transfer';
+import { parseJournalFile } from '@/lib/journal/parser';
 import type { Posting } from '@/lib/transactions/model';
 
 const ctx = { defaultCurrency: 'USD' };
@@ -309,6 +310,31 @@ describe('detect -> compile keeps what the form does not show', () => {
     const fields = { ...paidFromCash(), paidFrom: 'Assets:Bank' };
     expect(typedFormRefusal(fields, expenseAdapter.compile(fields, ctx))).toBe(
       'This line has a balance check (Assets:Cash = USD 15124.1064); keep its account, or remove the check in Raw and save before changing or removing the line'
+    );
+  });
+
+  // The journal spells the check with an alias; the edit loads it renamed.
+  it('judges a check the journal spells with an alias as the edit loads it', () => {
+    const [entry] = parseJournalFile(
+      'main.ledger',
+      [
+        '2026/12/10 to Samin',
+        '    Expenses:Gift  40,000 KIRT',
+        '    Assets:Bank  -40,000 KIRT = 36,976.7864 Kirt',
+        '',
+      ].join('\n')
+    );
+    const loaded = entry
+      .withCommodityNames(new Map([['Kirt', 'KIRT']]))
+      .toWire('edit');
+    const detected = expenseAdapter.detect(draftOf(loaded.postings));
+    if (!detected) throw new Error('expected expense to be detected');
+    expect(
+      typedFormRefusal(detected, expenseAdapter.compile(detected, ctx))
+    ).toBeNull();
+    const moved = { ...detected, paidFrom: 'Assets:Cash' };
+    expect(typedFormRefusal(moved, expenseAdapter.compile(moved, ctx))).toBe(
+      'This line has a balance check (Assets:Bank = KIRT 36976.7864); keep its account, or remove the check in Raw and save before changing or removing the line'
     );
   });
 

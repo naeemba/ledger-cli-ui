@@ -3,9 +3,13 @@ import { fingerprintDraft } from './fingerprint';
 import { parseJournalFile } from './parser';
 import type { JournalRepository } from './repository';
 import { unreadableLineMessage } from './unreadableEntry';
-import { verifyJournalParseable } from './verify';
+import { verifyUserJournal } from './verify';
+import { readCommodityDeclarations } from '@/lib/prices/journalDeclarations';
 import { pull, push, storageFailureMessage } from '@/lib/storage';
-import { droppedBalanceCheck } from '@/lib/transactions/balanceChecks';
+import {
+  balanceChecks,
+  droppedBalanceCheck,
+} from '@/lib/transactions/balanceChecks';
 import {
   CURRENCY_REQUIRED,
   formatTransaction,
@@ -125,9 +129,20 @@ export const editTransaction = async (
   }
 
   // Every lens and the edit dialog land here, so a check the entry had is
-  // never dropped by a path that did not show it.
+  // never dropped by a path that did not show it. Both edit surfaces load the
+  // entry with its commodities renamed (`Kirt` to `KIRT`), so the file's
+  // entry is compared under the same names, or an unchanged check would read
+  // as changed.
+  const aliasMap = balanceChecks(current.postings).length
+    ? (
+        await readCommodityDeclarations(
+          repository,
+          await repository.getLayout(userId)
+        )
+      ).aliasMap
+    : new Map<string, string>();
   const dropped = droppedBalanceCheck(
-    current.postings,
+    current.withCommodityNames(aliasMap).postings,
     parsedDraft.data.postings,
     { editedInRaw: input.editedInRaw }
   );
@@ -147,8 +162,7 @@ export const editTransaction = async (
     (before ? before + '\n' : '') + newBlock + (after ? '\n' + after : '');
   await repository.writeFileAtomic(stored.file, next);
 
-  const { mainPath } = await repository.getLayout(userId);
-  const verify = await verifyJournalParseable(mainPath);
+  const verify = await verifyUserJournal(repository, userId);
   if (!verify.ok) {
     // Roll the file back to its pre-edit content so the journal stays parseable.
     await repository.writeFileAtomic(stored.file, text);
