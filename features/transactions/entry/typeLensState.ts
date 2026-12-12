@@ -4,6 +4,7 @@ import { isEmptyDraft } from './typeForms/isEmptyDraft';
 import { detectType, TYPE_ADAPTERS } from './types/registry';
 import {
   balanceChecks,
+  type CheckedLine,
   typeChangeBalanceCheckMessage,
 } from '@/lib/transactions/balanceChecks';
 
@@ -44,11 +45,22 @@ export const resolveTypeLensState = (
 };
 
 /**
- * Why the user may not switch the draft to another type: the new type's form
- * rebuilds every posting, so a balance check on one would be dropped.
- * Comments are fine to move; they land on the note.
+ * Why the user may not switch to type `id`: the new type's form rebuilds
+ * every posting, so a balance check on one would be dropped. The entry's
+ * starting checks count too, so moving a checked line away first does not
+ * clear the way. Comments are fine to move; they land on the note. Picking
+ * the type already shown changes nothing.
  */
-export const typeChangeRefusal = (draft: DraftState): string | null => {
-  const [check] = balanceChecks(draft.postings);
+export const typeChangeRefusal = (
+  id: string,
+  selectedId: string | null,
+  draft: DraftState,
+  startingPostings: readonly CheckedLine[] = []
+): string | null => {
+  if (id === selectedId) return null;
+  const [check] = [
+    ...balanceChecks(startingPostings),
+    ...balanceChecks(draft.postings),
+  ];
   return check ? typeChangeBalanceCheckMessage(check) : null;
 };

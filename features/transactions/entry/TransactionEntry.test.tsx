@@ -170,4 +170,36 @@ describe('TransactionEntry', () => {
     expect(typesIdx).toBeLessThan(formIdx);
     expect(formIdx).toBeLessThan(rawIdx);
   });
+
+  it('keeps Save on for a prefilled entry with balance assignments on Types', () => {
+    const out = html(
+      <TransactionEntry
+        {...common}
+        tabOrder={['types', 'form', 'raw']}
+        initialDraft={{
+          date: '2026-12-06',
+          payee: 'move BTC to Tangem Third',
+          status: 'none',
+          postings: [
+            {
+              account: 'Assets:Crypto:Tangem:First',
+              amount: '',
+              currency: '',
+              assertion: { amount: '0', currency: 'BTC' },
+            },
+            {
+              account: 'Assets:Crypto:Tangem:Third',
+              amount: '',
+              currency: '',
+              assertion: { amount: '1.02943231', currency: 'BTC' },
+            },
+            { account: 'Expenses:Fees', amount: '', currency: '' },
+          ],
+        }}
+      />
+    );
+    expect(out).not.toContain('balance check');
+    expect(out).toContain('>Add transaction<');
+    expect(out).not.toMatch(/<button[^>]*disabled=""[^>]*>Add transaction/);
+  });
 });

@@ -39,9 +39,44 @@ describe('droppedBalanceCheck', () => {
     );
   });
 
-  it('lets the check itself go when its line stays, as Raw removes it', () => {
+  it('lets Raw remove the check itself when its line stays', () => {
+    expect(
+      droppedBalanceCheck(before, withBank({ assertion: undefined }), {
+        editedInRaw: true,
+      })
+    ).toBeNull();
+  });
+
+  it('refuses any other path that removes the check from a kept line', () => {
     expect(
       droppedBalanceCheck(before, withBank({ assertion: undefined }))
+    ).toBe(
+      'This line has a balance check (Assets:Bank = USD 1000); only Raw can remove it'
+    );
+  });
+
+  it('refuses removing a checked line while another line stays on its account', () => {
+    const fee: Posting = {
+      account: 'Assets:Bank',
+      amount: '-1',
+      currency: 'USD',
+    };
+    expect(
+      droppedBalanceCheck([...before, fee], [before[0], fee], {
+        editedInRaw: true,
+      })
+    ).toBe(
+      'This line has a balance check (Assets:Bank = USD 1000); keep its account, or remove the check in Raw and save before changing or removing the line'
+    );
+  });
+
+  it('lets Raw change the value of a check on its line', () => {
+    expect(
+      droppedBalanceCheck(
+        before,
+        withBank({ assertion: { amount: '990', currency: 'USD' } }),
+        { editedInRaw: true }
+      )
     ).toBeNull();
   });
 

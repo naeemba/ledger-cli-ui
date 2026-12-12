@@ -285,6 +285,26 @@ describe('detect -> compile keeps what the form does not show', () => {
     expect(compiled.postings[1].assertion).toEqual(bank);
   });
 
+  it('leaves alone a balance assignment the entry started with', () => {
+    const tangem = draftOf([
+      {
+        account: 'Assets:Crypto:Tangem:First',
+        amount: '',
+        currency: '',
+        assertion: { amount: '0', currency: 'BTC' },
+      },
+      {
+        account: 'Assets:Crypto:Tangem:Third',
+        amount: '',
+        currency: '',
+        assertion: { amount: '1.02943231', currency: 'BTC' },
+      },
+      { account: 'Expenses:Fees', amount: '', currency: '' },
+    ]);
+    expect(blankedAssertion(tangem, tangem.postings)).toBeNull();
+    expect(blankedAssertion(tangem)).toMatch(/^This line has a balance check/);
+  });
+
   it('refuses a save that moves a checked line to another account', () => {
     const fields = { ...paidFromCash(), paidFrom: 'Assets:Bank' };
     expect(typedFormRefusal(fields, expenseAdapter.compile(fields, ctx))).toBe(

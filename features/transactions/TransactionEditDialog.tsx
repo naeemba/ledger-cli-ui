@@ -107,9 +107,15 @@ export default function TransactionEditDialog() {
     };
   }, [target]);
 
-  const onSave = async (draft: DraftState) => {
+  const save = (editedInRaw: boolean) => async (draft: DraftState) => {
     if (!loaded || !target) return { ok: false as const };
-    return saveDialogDraft(target, loaded, draft, () => router.refresh());
+    return saveDialogDraft(
+      target,
+      loaded,
+      draft,
+      () => router.refresh(),
+      editedInRaw
+    );
   };
 
   return (
@@ -143,7 +149,7 @@ export default function TransactionEditDialog() {
             accounts={loaded.accounts}
             defaultCurrency={loaded.defaultCurrency}
             initialFields={surface.fields}
-            onSave={onSave}
+            onSave={save(false)}
             onSwitchToRaw={(draft, dirty) =>
               setSurface({ kind: 'raw', seed: draft, seedDirty: dirty })
             }
@@ -161,7 +167,7 @@ export default function TransactionEditDialog() {
             seed={surface.seed}
             seedDirty={surface.seedDirty ?? false}
             {...unreadableView(lastMode, loaded.unreadable)}
-            onSave={onSave}
+            onSave={save(true)}
             onDone={guard.close}
             onDirtyChange={guard.setDirty}
           />

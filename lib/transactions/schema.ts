@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  type Annotation,
+  assertionText,
   isBare,
   type Posting,
 } from '@/lib/transactions/posting';
@@ -179,10 +179,6 @@ export type TransactionDraft = z.infer<typeof transactionDraftSchema>;
 export type PostingDraft = z.infer<typeof postingSchema>;
 
 const ACCOUNT_COLUMN = 48;
-
-/** A balance assertion as the journal writes it: `= USD 100`. */
-export const assertionText = (assertion: Annotation): string =>
-  `= ${assertion.currency} ${assertion.amount}`;
 
 /** A note or posting comment as indented `; ` lines, blank lines dropped. */
 export const commentLines = (text: string | undefined): string[] =>

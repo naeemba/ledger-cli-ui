@@ -8,6 +8,7 @@ import { incomeAdapter } from './income';
 import { transferAdapter } from './transfer';
 import {
   blankedBalanceCheckMessage,
+  type CheckedLine,
   droppedBalanceCheck,
 } from '@/lib/transactions/balanceChecks';
 import { isBalanceAssignment, isBare } from '@/lib/transactions/posting';
@@ -38,13 +39,22 @@ export const detectType = (
 /**
  * Why a typed form's entry cannot be saved: a posting kept its balance check
  * but the form left its amount blank. Detect turns away a balance
- * assignment, so outside Fix balance, which writes one on purpose, such a
- * posting in a typed form's entry is always one whose amount the form
- * blanked.
+ * assignment, so a new one in a typed form's entry, outside Fix balance
+ * (which writes one on purpose), is always a line whose amount the form
+ * blanked. An assignment the entry started with is not the form's doing.
  */
-export const blankedAssertion = (draft: DraftState): string | null => {
+export const blankedAssertion = (
+  draft: DraftState,
+  startingPostings: readonly CheckedLine[] = []
+): string | null => {
   if (fixBalanceAdapter.detect(draft)) return null;
-  const blanked = draft.postings.find(isBalanceAssignment);
+  const assignedAtStart = new Set(
+    startingPostings.filter(isBalanceAssignment).map((line) => line.account)
+  );
+  const blanked = draft.postings.find(
+    (posting) =>
+      isBalanceAssignment(posting) && !assignedAtStart.has(posting.account)
+  );
   return blanked?.assertion
     ? blankedBalanceCheckMessage(blanked.assertion)
     : null;

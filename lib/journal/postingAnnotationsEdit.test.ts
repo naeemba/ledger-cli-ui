@@ -121,7 +121,8 @@ describe('saving an entry whose postings carry comments, assertions or assignmen
   // Saves PAY_RENT with its bank line changed by `bankLine`, or removed.
   const saveBankLine = async (
     journal: string,
-    bankLine: ((posting: Posting) => Posting) | null
+    bankLine: ((posting: Posting) => Posting) | null,
+    editedInRaw = false
   ) => {
     const entry = parseJournalFile('main.ledger', journal).find(
       (transaction) => transaction.uid === UID
@@ -131,6 +132,7 @@ describe('saving an entry whose postings carry comments, assertions or assignmen
       kind: 'edit',
       uid: UID,
       expectedFingerprint: entry.fingerprint!,
+      editedInRaw,
       draft: {
         ...draft,
         postings: draft.postings.flatMap((posting) =>
@@ -172,12 +174,24 @@ describe('saving an entry whose postings carry comments, assertions or assignmen
     });
   }
 
-  it('saves an edit that removes the check and keeps its line, as Raw does', async () => {
+  const withoutCheck = ({ assertion: _, ...posting }: Posting) => posting;
+
+  it('saves a Raw edit that removes the check and keeps its line', async () => {
     const journal = await writeJournal(PAY_RENT);
-    expect(
-      await saveBankLine(journal, ({ assertion: _, ...posting }) => posting)
-    ).toEqual({ ok: true });
+    expect(await saveBankLine(journal, withoutCheck, true)).toEqual({
+      ok: true,
+    });
     expect(await fs.readFile(file, 'utf-8')).not.toContain('=');
+  });
+
+  it('refuses the same removal from any surface but Raw', async () => {
+    const journal = await writeJournal(PAY_RENT);
+    expect(await saveBankLine(journal, withoutCheck)).toMatchObject({
+      ok: false,
+      message:
+        'This line has a balance check (Assets:Bank = Kirt 15124.1064); only Raw can remove it',
+    });
+    expect(await fs.readFile(file, 'utf-8')).toBe(journal);
   });
 
   it('keeps a tag in a posting comment on that posting through an edit', async () => {

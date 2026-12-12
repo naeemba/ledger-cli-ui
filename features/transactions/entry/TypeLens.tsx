@@ -15,14 +15,18 @@ import {
 } from './typeLensState';
 import { TYPE_ADAPTERS } from './types/registry';
 import { Button } from '@/components/ui/button';
+import type { CheckedLine } from '@/lib/transactions/balanceChecks';
 
 type Props = TypeFormProps & {
   /** The type an empty draft opens in, instead of the first one. */
   emptyType?: string | null;
+  /** The postings the entry started with, whose balance checks a type
+   *  change may not drop. */
+  startingPostings?: readonly CheckedLine[];
 };
 
 export function TypeLens(props: Props): React.JSX.Element {
-  const { draft, emptyType, ...formProps } = props;
+  const { draft, emptyType, startingPostings, ...formProps } = props;
   const [picked, setPicked] = useState<string | null>(() =>
     initialPickForDraft(draft, emptyType)
   );
@@ -31,7 +35,7 @@ export function TypeLens(props: Props): React.JSX.Element {
   const [switchRefusal, setSwitchRefusal] = useState<string | null>(null);
 
   const pick = (id: string) => {
-    const refusal = id === selectedId ? null : typeChangeRefusal(draft);
+    const refusal = typeChangeRefusal(id, selectedId, draft, startingPostings);
     setSwitchRefusal(refusal);
     if (!refusal) setPicked(id);
   };

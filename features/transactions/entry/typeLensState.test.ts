@@ -110,8 +110,9 @@ describe('initialPickForDraft', () => {
 });
 
 describe('typeChangeRefusal', () => {
-  it('refuses a type change when a line has a balance check', () => {
-    const draft = initDraft(
+  const bankCheck = { amount: '100', currency: 'USD' };
+  const checkedDraft = () =>
+    initDraft(
       {
         date: '2026-07-05',
         payee: 'Cafe',
@@ -121,18 +122,35 @@ describe('typeChangeRefusal', () => {
             account: 'Assets:Checking',
             amount: '-5',
             currency: 'USD',
-            assertion: { amount: '100', currency: 'USD' },
+            assertion: bankCheck,
           },
         ],
       },
       'USD'
     );
-    expect(typeChangeRefusal(draft)).toBe(
+
+  it('refuses a type change when a line has a balance check', () => {
+    expect(typeChangeRefusal('transfer', 'expense', checkedDraft())).toBe(
       'This line has a balance check (Assets:Checking = USD 100); remove the check in Raw and save before changing the type'
     );
   });
 
+  it('refuses it when the entry started with a check the form already moved away', () => {
+    expect(
+      typeChangeRefusal(
+        'transfer',
+        'expense',
+        expenseDraft(),
+        checkedDraft().postings
+      )
+    ).toMatch(/^This line has a balance check \(Assets:Checking = USD 100\)/);
+  });
+
+  it('lets the type already shown be picked again', () => {
+    expect(typeChangeRefusal('expense', 'expense', checkedDraft())).toBeNull();
+  });
+
   it('lets a type change through when no line has one', () => {
-    expect(typeChangeRefusal(expenseDraft())).toBeNull();
+    expect(typeChangeRefusal('transfer', 'expense', expenseDraft())).toBeNull();
   });
 });

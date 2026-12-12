@@ -152,12 +152,16 @@ const TransactionEntry = ({
 
   const balanceKind = draft.balance().kind;
   // An edit may not drop a balance check the entry had, from any lens (the
-  // edit path refuses it too); a typed form may not leave a blank checked
-  // line in a new entry either.
+  // edit path refuses it too; only Raw may remove one); a typed form may not
+  // leave a blank checked line in a new entry either.
+  const startingPostings = initialDraft?.postings ?? [];
   const saveRefusal =
-    (mode === 'edit' && initialDraft
-      ? droppedBalanceCheck(initialDraft.postings, draft.postings)
-      : null) ?? (active === 'types' ? blankedAssertion(draft) : null);
+    (mode === 'edit'
+      ? droppedBalanceCheck(startingPostings, draft.postings, {
+          editedInRaw: active === 'raw',
+        })
+      : null) ??
+    (active === 'types' ? blankedAssertion(draft, startingPostings) : null);
   const canSubmit =
     !isPending &&
     draft.date !== '' &&
@@ -197,6 +201,8 @@ const TransactionEntry = ({
             />
           )}
 
+          <input type="hidden" name="editedIn" value={active} />
+
           <TabBar tabs={tabs} active={active} onSelect={setActive} />
 
           {active === 'types' && (
@@ -209,6 +215,7 @@ const TransactionEntry = ({
               defaultCurrency={defaultCurrency}
               currencies={currencies}
               emptyType={keptType}
+              startingPostings={startingPostings}
             />
           )}
 

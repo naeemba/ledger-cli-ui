@@ -18,6 +18,8 @@ export type WriteEditInput = {
   uid: string;
   expectedFingerprint: string;
   draft: TransactionDraft;
+  /** Saved from Raw, the one surface that may remove a balance check. */
+  editedInRaw?: boolean;
 };
 
 export type WriteResult =
@@ -126,7 +128,8 @@ export const editTransaction = async (
   // never dropped by a path that did not show it.
   const dropped = droppedBalanceCheck(
     current.postings,
-    parsedDraft.data.postings
+    parsedDraft.data.postings,
+    { editedInRaw: input.editedInRaw }
   );
   if (dropped) return { ok: false, reason: 'invalid', message: dropped };
 
