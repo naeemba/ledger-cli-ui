@@ -204,6 +204,35 @@ describe('detect -> compile keeps what the form does not show', () => {
     });
   });
 
+  it('drops an assertion from a paying line the form leaves blank', () => {
+    const detected = expenseAdapter.detect(
+      draftOf([
+        { account: 'Expenses:Food', amount: '10', currency: 'USD' },
+        {
+          account: 'Assets:Bank',
+          amount: '-10',
+          currency: 'USD',
+          assertion: bank,
+        },
+      ])
+    );
+    if (!detected) throw new Error('expected expense to be detected');
+    const compiled = expenseAdapter.compile(
+      {
+        ...detected,
+        extraItems: [{ account: 'Expenses:Tip', amount: '2', currency: 'USD' }],
+      },
+      ctx
+    );
+    // An assertion on an amount-less line would set the bank balance.
+    const paying = compiled.postings.find((p) => p.account === 'Assets:Bank');
+    expect(paying).toEqual({
+      account: 'Assets:Bank',
+      amount: '',
+      currency: '',
+    });
+  });
+
   it('leaves a balance assignment to the raw editor', () => {
     expect(
       transferAdapter.detect(
