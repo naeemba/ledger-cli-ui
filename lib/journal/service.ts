@@ -8,7 +8,11 @@ import {
   type AddTransactionResult,
   type AddTransactionsResult,
 } from './appendTransactions';
-import { fingerprintDraft } from './fingerprint';
+import {
+  editTransaction,
+  type WriteEditInput,
+  type WriteResult,
+} from './editTransaction';
 import {
   DEFAULT_MAIN,
   GENERATED_PRICE_DB_NAME,
@@ -36,7 +40,6 @@ import {
   serializeSchedule,
 } from './schedule';
 import { detectFirstPostingIndent, findUidInBlock, generateUid } from './uid';
-import { unreadableLineMessage } from './unreadableEntry';
 import { verifyJournalParseable } from './verify';
 import { encryptFile, isCiphertext } from '@/lib/crypto/fileCrypto';
 import { getSessionDek, LockedError } from '@/lib/crypto/sessionKeys';
@@ -44,9 +47,7 @@ import { pull, pullLocked, push, storageFailureMessage } from '@/lib/storage';
 import { listLocalRelPaths } from '@/lib/storage/manifest';
 import type { ParsedTransaction } from '@/lib/transactions/model';
 import {
-  CURRENCY_REQUIRED,
   formatTransaction,
-  transactionDraftSchemaFor,
   type TransactionDraft,
 } from '@/lib/transactions/schema';
 import { revalidatePath } from 'next/cache';
@@ -55,16 +56,10 @@ export type {
   AddTransactionResult,
   AddTransactionsResult,
 } from './appendTransactions';
+export type { WriteEditInput, WriteResult } from './editTransaction';
 
 const HEADER_START_REGEX = /^\d{4}[-/]\d{2}[-/]\d{2}/;
 const PATH_TRAVERSAL = /(^|[/\\])\.\.([/\\]|$)/;
-
-export type WriteEditInput = {
-  kind: 'edit';
-  uid: string;
-  expectedFingerprint: string;
-  draft: TransactionDraft;
-};
 
 export type WriteDeleteInput = {
   kind: 'delete';
@@ -74,16 +69,6 @@ export type WriteDeleteInput = {
 };
 
 export type WriteInput = WriteEditInput | WriteDeleteInput;
-
-export type WriteResult =
-  | { ok: true }
-  | {
-      ok: false;
-      reason:
-        'not-found' | 'stale' | 'invalid' | 'parse-failed' | 'write-failed';
-      message: string;
-      fieldErrors?: Record<string, string>;
-    };
 
 export type RecurringOccurrenceInput = {
   uid: string;
@@ -187,7 +172,11 @@ export class JournalService {
     userId: string,
     input: WriteEditInput
   ): Promise<WriteResult> {
-    return withUserLock(userId, () => this.performEdit(userId, input));
+    return withUserLock(userId, async () => {
+      const result = await editTransaction(this.repo, userId, input);
+      if (result.ok) invalidateCache(userId);
+      return result;
+    });
   }
 
   async deleteTransaction(
@@ -694,129 +683,6 @@ export class JournalService {
   }
 
   // ---- internals ------------------------------------------------------------
-
-  private async performEdit(
-    userId: string,
-    input: WriteEditInput
-  ): Promise<WriteResult> {
-    await pull(userId);
-    if (input.uid !== input.draft.uid) {
-      return {
-        ok: false,
-        reason: 'invalid',
-        message: 'Submitted uid does not match the transaction being edited.',
-      };
-    }
-    const tx = await this.repo.find(userId, input.uid);
-    const text = tx ? await this.repo.readFile(tx.file) : '';
-    const fileTxs = tx ? parseJournalFile(tx.file, text) : [];
-    const current = fileTxs.find((t) => t.uid === input.uid);
-    if (!tx || !current) {
-      return {
-        ok: false,
-        reason: 'not-found',
-        message: 'Transaction not found.',
-      };
-    }
-    // Writing the parsed transaction back would delete a line it left out.
-    const [unreadable] = current.unparsedLines ?? [];
-    if (unreadable !== undefined) {
-      const message = unreadableLineMessage(unreadable);
-      return { ok: false, reason: 'invalid', message };
-    }
-
-    // parseJournalFile already stamped the canonical fingerprint on `current`;
-    // reuse it rather than recomputing the same hash from a rebuilt draft.
-    if (current.fingerprint !== input.expectedFingerprint) {
-      return {
-        ok: false,
-        reason: 'stale',
-        message: 'This transaction was modified somewhere else.',
-      };
-    }
-
-    // An edit may keep a bare amount the transaction already held.
-    const parsedDraft = transactionDraftSchemaFor(current.postings).safeParse(
-      input.draft
-    );
-    if (!parsedDraft.success) {
-      const fieldErrors: Record<string, string> = {};
-      for (const issue of parsedDraft.error.issues) {
-        const key = issue.path.join('.') || 'form';
-        if (!fieldErrors[key]) fieldErrors[key] = issue.message;
-      }
-      // Neither edit lens renders a per-posting error, so name the posting
-      // whose amount lost (or never had) its commodity in the message itself.
-      // A row whose account is still blank is named by its position.
-      const bareAccounts = [
-        ...new Set(
-          parsedDraft.error.issues
-            .filter(
-              (issue) =>
-                issue.message === CURRENCY_REQUIRED &&
-                issue.path.length === 3 &&
-                issue.path[2] === 'currency'
-            )
-            .map((issue) => {
-              const index = Number(issue.path[1]);
-              return (
-                input.draft.postings[index].account.trim() ||
-                `posting ${index + 1}`
-              );
-            })
-        ),
-      ];
-      return {
-        ok: false,
-        reason: 'invalid',
-        message:
-          bareAccounts.length === 0
-            ? 'Validation failed.'
-            : bareAccounts.length === 1
-              ? `The amount on ${bareAccounts[0]} needs a commodity.`
-              : `The amounts on ${bareAccounts.join(', ')} need a commodity.`,
-        fieldErrors,
-      };
-    }
-
-    // Saved unchanged: the file keeps the entry exactly as written (its date
-    // separator, amount layout and padding), which formatting it would not.
-    if (fingerprintDraft(parsedDraft.data) === current.fingerprint) {
-      return { ok: true };
-    }
-
-    const newBlock = formatTransaction(parsedDraft.data);
-    const lines = text.split('\n');
-    const before = lines.slice(0, current.startLine - 1).join('\n');
-    const after = lines.slice(current.endLine).join('\n');
-    const next =
-      (before ? before + '\n' : '') + newBlock + (after ? '\n' + after : '');
-    await this.repo.writeFileAtomic(tx.file, next);
-
-    const { mainPath } = await this.repo.getLayout(userId);
-    const verify = await verifyJournalParseable(mainPath);
-    if (!verify.ok) {
-      // Roll the file back to its pre-edit content so the journal stays parseable.
-      await this.repo.writeFileAtomic(tx.file, text);
-      return {
-        ok: false,
-        reason: 'parse-failed',
-        message: `Ledger rejected the edit: ${verify.message}`,
-      };
-    }
-    try {
-      await push(userId);
-    } catch (e) {
-      await this.repo.writeFileAtomic(tx.file, text); // restore pre-edit content
-      return {
-        ok: false,
-        reason: 'stale',
-        message: storageFailureMessage(e),
-      };
-    }
-    invalidateCache(userId);
-    return { ok: true };
-  }
 
   private async performDelete(
     userId: string,
