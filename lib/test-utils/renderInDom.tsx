@@ -8,17 +8,16 @@ import { afterEach } from 'vitest';
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-let root: Root | undefined;
+const roots: Root[] = [];
 afterEach(() => {
-  act(() => root?.unmount());
-  root = undefined;
+  act(() => roots.splice(0).forEach((root) => root.unmount()));
   document.body.innerHTML = '';
 });
 
 export const renderInDom = async (node: React.ReactNode) => {
-  const mounted = createRoot(
+  const root = createRoot(
     document.body.appendChild(document.createElement('div'))
   );
-  root = mounted;
-  await act(async () => mounted.render(node));
+  roots.push(root);
+  await act(async () => root.render(node));
 };
