@@ -42,9 +42,6 @@ export const withoutDatedAssertions = <P extends Posting>(
   const isFixBalance = postings.every(
     (posting) => posting.amount.trim() === ''
   );
-  return postings.map(({ assertion, ...posting }) =>
-    isFixBalance && assertion
-      ? ({ ...posting, assertion } as P)
-      : (posting as P)
-  );
+  if (isFixBalance) return [...postings];
+  return postings.map(({ assertion: _dropped, ...posting }) => posting as P);
 };
