@@ -40,7 +40,7 @@ import {
   serializeSchedule,
 } from './schedule';
 import { detectFirstPostingIndent, findUidInBlock, generateUid } from './uid';
-import { verifyJournalParseable } from './verify';
+import { verifyUserJournal } from './verify';
 import { encryptFile, isCiphertext } from '@/lib/crypto/fileCrypto';
 import { getSessionDek, LockedError } from '@/lib/crypto/sessionKeys';
 import { pull, pullLocked, push, storageFailureMessage } from '@/lib/storage';
@@ -337,7 +337,7 @@ export class JournalService {
       ].join('\n');
       await this.repo.writeFileAtomic(current.file, next);
 
-      const verify = await verifyJournalParseable(mainPath);
+      const verify = await verifyUserJournal(this.repo, userId);
       if (!verify.ok) {
         await this.repo.writeFileAtomic(current.file, text);
         return {
@@ -512,7 +512,7 @@ export class JournalService {
         };
       }
 
-      const verify = await verifyJournalParseable(mainPath);
+      const verify = await verifyUserJournal(this.repo, userId);
       if (!verify.ok) {
         for (const [file, snapshot] of snapshots) {
           await this.repo.writeFileAtomic(file, snapshot);
@@ -581,7 +581,7 @@ export class JournalService {
       invalidateCache(userId);
       // No rollback on parse failure for imports — too much state to undo.
       // Surface the error so the user can re-upload a clean journal.
-      const verify = await verifyJournalParseable(mainPath);
+      const verify = await verifyUserJournal(this.repo, userId);
       try {
         await push(userId);
       } catch (e) {
@@ -662,7 +662,7 @@ export class JournalService {
       invalidateCache(userId);
       // No rollback on parse failure for imports — too much state to undo.
       // Surface the error so the user can re-upload a clean journal.
-      const verify = await verifyJournalParseable(path.join(dir, mainFile));
+      const verify = await verifyUserJournal(this.repo, userId);
       try {
         await push(userId);
       } catch (e) {
@@ -732,8 +732,7 @@ export class JournalService {
     ].join('\n');
     await this.repo.writeFileAtomic(tx.file, next);
 
-    const { mainPath } = await this.repo.getLayout(userId);
-    const verify = await verifyJournalParseable(mainPath);
+    const verify = await verifyUserJournal(this.repo, userId);
     if (!verify.ok) {
       // Roll back so the journal stays parseable.
       await this.repo.writeFileAtomic(tx.file, text);

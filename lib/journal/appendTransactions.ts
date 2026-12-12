@@ -3,7 +3,7 @@ import { withUserLock } from './mutex';
 import { getJournalDirSize, journalQuotaBytes, journalQuotaMb } from './quota';
 import type { JournalRepository } from './repository';
 import { generateUid } from './uid';
-import { verifyJournalParseable } from './verify';
+import { verifyUserJournal } from './verify';
 import { pull, push, storageFailureMessage } from '@/lib/storage';
 import {
   formatTransaction,
@@ -70,7 +70,7 @@ export const appendBlock = (
     }
     // ledger is the authority on what the block says: a bad amount or period
     // expression fails `ledger stats` here and the write rolls back.
-    const verify = await verifyJournalParseable(mainPath);
+    const verify = await verifyUserJournal(repository, userId);
     if (!verify.ok) {
       await repository.writeFileAtomic(mainPath, snapshot);
       return {
