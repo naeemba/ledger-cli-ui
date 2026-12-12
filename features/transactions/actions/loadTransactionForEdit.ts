@@ -2,6 +2,10 @@
 
 import { requireUser } from '@/lib/auth/require-user';
 import { journalService } from '@/lib/journal';
+import {
+  unreadableEntryOf,
+  type UnreadableEntry,
+} from '@/lib/journal/unreadableEntry';
 import { getAvailableCurrencies, getCommodityAliasMap } from '@/lib/settings';
 import type { TransactionJSON } from '@/lib/transactions/model';
 import {
@@ -18,6 +22,12 @@ export type LoadTransactionForEditResult =
       payees: string[];
       defaultCurrency: string;
       currencies: string[];
+      /**
+       * Set only when a line of the entry does not parse. The parsed draft
+       * leaves that line out, so the dialog keeps it out of the forms and
+       * names the line.
+       */
+      unreadable?: UnreadableEntry;
     }
   | { ok: false };
 
@@ -54,5 +64,6 @@ export async function loadTransactionForEditAction(
     payees,
     defaultCurrency,
     currencies,
+    unreadable: unreadableEntryOf(transaction),
   };
 }

@@ -203,6 +203,7 @@ export const parseJournalFile = (
           note: block.note ?? '',
           postings: block.postings,
           rawBlock: blockLines.join('\n'),
+          unparsedLines: block.unparsedLines,
           fingerprint,
         }) as ParsedTransaction
       );

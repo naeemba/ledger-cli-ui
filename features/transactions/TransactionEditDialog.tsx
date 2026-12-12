@@ -1,28 +1,30 @@
 // features/transactions/TransactionEditDialog.tsx
 'use client';
 
-import { useEffect, useReducer, useState, useTransition } from 'react';
+import { useEffect, useState } from 'react';
 import { QuickTypeForm } from './QuickTypeForm';
+import { RawEditBody } from './RawEditBody';
 import {
   loadTransactionForEditAction,
   type LoadedTransaction,
 } from './actions';
 import { asDuplicate } from './duplicateDraft';
-import { pickEditSurface, type EditSurface } from './editSurface';
+import {
+  pickEditSurface,
+  unreadableView,
+  type EditSurface,
+} from './editSurface';
 import {
   closeEditTransaction,
   useEditTransactionTarget,
   type EditTransactionTarget,
 } from './editTransactionStore';
-import { RawLens } from './entry/RawLens';
-import { draftReducer, initDraft, type DraftState } from './entry/draftReducer';
+import { initDraft, type DraftState } from './entry/draftReducer';
 import { saveDialogDraft } from './saveDialogDraft';
 import { useDiscardGuard } from './useDiscardGuard';
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -97,7 +99,8 @@ export default function TransactionEditDialog() {
       const ready = target.mode === 'duplicate' ? asDuplicate(result) : result;
       const draft = initDraft(ready.draft, ready.defaultCurrency);
       setLoaded(ready);
-      setSurface(pickEditSurface(draft));
+      // Even a copy stays out of the forms: they would show it without the line.
+      setSurface(pickEditSurface(draft, ready.unreadable));
     });
     return () => {
       cancelled = true;
@@ -157,6 +160,7 @@ export default function TransactionEditDialog() {
             loaded={loaded}
             seed={surface.seed}
             seedDirty={surface.seedDirty ?? false}
+            {...unreadableView(lastMode, loaded.unreadable)}
             onSave={onSave}
             onDone={guard.close}
             onDirtyChange={guard.setDirty}
@@ -165,68 +169,5 @@ export default function TransactionEditDialog() {
       </Dialog>
       {guard.confirmDialog}
     </>
-  );
-}
-
-function RawEditBody({
-  title,
-  saveLabel,
-  loaded,
-  seed,
-  seedDirty,
-  onSave,
-  onDone,
-  onDirtyChange,
-}: {
-  title: string;
-  saveLabel: string;
-  loaded: LoadedTransaction;
-  seed?: DraftState;
-  seedDirty: boolean;
-  onSave: (draft: DraftState) => Promise<{ ok: boolean; formError?: string }>;
-  onDone: () => void;
-  onDirtyChange: (dirty: boolean) => void;
-}) {
-  const [start] = useState(
-    () => seed ?? initDraft(loaded.draft, loaded.defaultCurrency)
-  );
-  const [draft, dispatch] = useReducer(draftReducer, start);
-  // Dirty when the type form handed over edits, or the raw text changed at
-  // all, even while it does not parse yet.
-  const [textEdited, setTextEdited] = useState(false);
-  const dirty = seedDirty || textEdited;
-  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
-  const [rawError, setRawError] = useState<string | null>(null);
-  const [error, setError] = useState<string>();
-  const [pending, startTransition] = useTransition();
-
-  const save = () =>
-    startTransition(async () => {
-      const result = await onSave(draft);
-      if (result.ok) onDone();
-      else setError(result.formError ?? 'Could not save.');
-    });
-
-  return (
-    <DialogContent>
-      <DialogHeader>
-        <DialogTitle>{title}</DialogTitle>
-      </DialogHeader>
-      <RawLens
-        draft={draft}
-        dispatch={dispatch}
-        onError={setRawError}
-        onEditedChange={setTextEdited}
-        accounts={loaded.accounts}
-        payees={loaded.payees}
-        commodities={loaded.currencies}
-      />
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      <DialogFooter showCloseButton>
-        <Button onClick={save} disabled={pending || rawError !== null}>
-          {pending ? 'Saving…' : saveLabel}
-        </Button>
-      </DialogFooter>
-    </DialogContent>
   );
 }

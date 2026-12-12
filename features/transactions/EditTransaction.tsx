@@ -1,10 +1,12 @@
 import 'server-only';
+import { UnreadableEntryView } from './UnreadableEntryView';
 import { updateTransactionAction } from './actions';
 import TransactionEntry from './entry/TransactionEntry';
 import { getEntryCurrency } from './getEntryCurrency';
 import PageContainer from '@/components/PageContainer';
 import { requireUser } from '@/lib/auth/require-user';
 import { journalService } from '@/lib/journal';
+import { unreadableEntryOf } from '@/lib/journal/unreadableEntry';
 import {
   getAvailableCurrencies,
   getCommodityAliasMap,
@@ -20,6 +22,17 @@ const EditTransaction = async ({ uid }: { uid: string }) => {
   const user = await requireUser();
   const tx = await journalService.findTransaction(user.id, uid);
   if (!tx) notFound();
+
+  // The server refuses any edit of an entry with a line the parser cannot
+  // read, so show it as the dialog does rather than a form that cannot save.
+  const unreadable = unreadableEntryOf(tx);
+  if (unreadable)
+    return (
+      <PageContainer>
+        <h1 className="text-2xl font-semibold">Edit transaction</h1>
+        <UnreadableEntryView entry={unreadable} />
+      </PageContainer>
+    );
 
   const [{ currencies, base }, aliasMap, entryCurrency, tabOrder] =
     await Promise.all([

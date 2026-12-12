@@ -1,8 +1,13 @@
+import type { EditTransactionTarget } from './editTransactionStore';
 import type { DraftState } from './entry/draftReducer';
 import type { HeaderFields, TypeContext } from './entry/types/adapter';
 import { fixBalanceAdapter } from './entry/types/fixBalance';
 import { detectType } from './entry/types/registry';
 import { QUICK_ENTRY_SPECS, type QuickEntrySpec } from './quickEntrySpecs';
+import {
+  unreadableCopyMessage,
+  type UnreadableEntry,
+} from '@/lib/journal/unreadableEntry';
 import type { Posting } from '@/lib/transactions/posting';
 
 export type EditSurface =
@@ -54,7 +59,13 @@ const roundTrips = (
   }
 };
 
-export function pickEditSurface(draft: DraftState): EditSurface {
+// `unreadable` is set when a line of the entry did not parse: the draft
+// has left it out, so a typed form would save the entry without it.
+export function pickEditSurface(
+  draft: DraftState,
+  unreadable?: UnreadableEntry
+): EditSurface {
+  if (unreadable !== undefined) return { kind: 'raw' };
   const detected = detectType(draft);
   if (!detected) return { kind: 'raw' };
   const spec = QUICK_ENTRY_SPECS.find((entry) => entry.kind === detected.id);
@@ -68,4 +79,16 @@ export function pickEditSurface(draft: DraftState): EditSurface {
   if (detected.id !== fixBalanceAdapter.id && !roundTrips(spec, fields, draft))
     return { kind: 'raw' };
   return { kind: 'type', spec, fields };
+}
+
+// How Raw shows an entry with an unreadable line. The server refuses any edit
+// of it, so an edit gets the text read-only with Save off; a copy stays
+// editable and is told which line it leaves out.
+export function unreadableView(
+  mode: EditTransactionTarget['mode'],
+  unreadable?: UnreadableEntry
+): { locked?: UnreadableEntry; notice?: string } {
+  if (unreadable === undefined) return {};
+  if (mode === 'edit') return { locked: unreadable };
+  return { notice: unreadableCopyMessage(unreadable.lines[0]) };
 }
