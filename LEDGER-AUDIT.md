@@ -145,6 +145,10 @@ query. Verified by attempting (and failing) the candidate replacements.
   `reg --by-payee --collapse` (per payee) with `--group-by
   'commodity(scrub(display_amount))'`: each group is in a single commodity,
   so `quantity()` reads it (`lib/balance/byCommodity.ts`).
+- `commodity()` returns a commodity ledger must quote with its quotes
+  (`"1INCH"`), while a rendered amount (`%T`) prints it bare (`5 1INCH`).
+  Strip the quotes before a commodity reaches a CSV cell or is compared with
+  a rendered amount (`unquote` in `lib/commodities/blocks.ts`).
 - `reg -P -X <ccy>` segfaults on multi-commodity journals; adding
   `--collapse` avoids the crash.
 - `--sort '-amount'` under `-X` compares pre-conversion commodities; use

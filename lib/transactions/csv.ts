@@ -1,3 +1,4 @@
+import { unquote } from '@/lib/commodities/blocks';
 import { formatRow } from '@/lib/csv';
 import type { TransactionData } from '@/lib/transactions/model';
 
@@ -33,7 +34,7 @@ export const transactionsToCsv = (txs: readonly TransactionData[]): string => {
           t.uid,
           p.account,
           p.amount,
-          p.currency,
+          unquote(p.currency),
         ])
       );
     }

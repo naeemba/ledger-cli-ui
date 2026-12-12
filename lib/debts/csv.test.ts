@@ -59,4 +59,10 @@ describe('debtsRowsToCsv', () => {
       'person,direction,net,currency\nGita,you owe,GBP 20.00,GBP\nGita,owes you,Kirt 6758,Kirt\n'
     );
   });
+
+  it('writes a quoted commodity without its quotes', () => {
+    expect(debtsRowsToCsv([debt({ amount: '5', commodity: '"1INCH"' })])).toBe(
+      'person,direction,net,currency\nAlex,owes you,5,1INCH\n'
+    );
+  });
 });
