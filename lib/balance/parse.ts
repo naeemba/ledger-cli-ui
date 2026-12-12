@@ -12,9 +12,11 @@ export type BalanceRow = {
    */
   otherAmounts?: string[];
   /**
-   * Read from a `balanceFormat(base)` run: ledger found the whole balance in
-   * `base` (or zero). False for a commodity it had no price for, alone or
-   * beside others. Unset under a plain `%A|%T` format.
+   * Read from a `balanceFormat(base)` run: what ledger shows of the balance
+   * is all in `base` (or zero). A part too small to display does not count
+   * (see `spansCommodities`), so this is not an exact converted total. False
+   * for a commodity it had no price for, alone or beside others. Unset under
+   * a plain `%A|%T` format.
    */
   inBaseCurrency?: boolean;
 };
@@ -40,10 +42,12 @@ const displayedCommodity = (value: string): string =>
   `commodity(to_amount(to_string(scrub(${value}))))`;
 
 /**
- * A ledger expression, true when ledger finds `value` (`display_total` or
- * `display_amount`) wholly in `base`, or zero. A balance in several
- * commodities prints over several lines, the one thing `commodity()` cannot
- * take, so that case is caught first and is never all in `base`. `{1 "base"}`
+ * A ledger expression, true when what ledger shows of `value`
+ * (`display_total` or `display_amount`) is all in `base`, or zero. A part
+ * too small to display does not count ({@link spansCommodities}). A balance
+ * in several commodities prints over several lines, the one thing
+ * `commodity()` cannot take, so that case is caught first and is never all in
+ * `base`. `{1 "base"}`
  * is an amount literal, so ledger resolves an alias (`AUD` is `AU$`); unlike
  * `to_amount()` it leaves the commodity's print style alone.
  */
