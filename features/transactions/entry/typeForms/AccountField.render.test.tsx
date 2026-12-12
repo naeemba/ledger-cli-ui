@@ -1,15 +1,9 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { FUNDING_ROLES, type AccountRole } from '../types/accountRole';
 import { AccountField } from './fields';
-
-// The real picker, opened and typed into: what Enter would pick is the row
-// cmdk highlights.
-(
-  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
+import { renderInDom } from '@/lib/test-utils/renderInDom';
 
 const accounts = [
   'Assets:Bank',
@@ -20,30 +14,19 @@ const accounts = [
   'Expenses:Restaurant',
 ];
 
-let root: Root | undefined;
-afterEach(() => {
-  act(() => root?.unmount());
-  root = undefined;
-  document.body.innerHTML = '';
-});
-
 const typeInto = async (
   label: string,
   role: AccountRole | AccountRole[],
   typed: string
 ) => {
-  const container = document.body.appendChild(document.createElement('div'));
-  root = createRoot(container);
-  await act(async () =>
-    root!.render(
-      <AccountField
-        label={label}
-        role={role}
-        accounts={accounts}
-        value=""
-        onChange={() => {}}
-      />
-    )
+  await renderInDom(
+    <AccountField
+      label={label}
+      role={role}
+      accounts={accounts}
+      value=""
+      onChange={() => {}}
+    />
   );
   await act(async () =>
     document.querySelector<HTMLElement>('[role="combobox"]')!.click()
@@ -64,6 +47,8 @@ const typeInto = async (
   };
 };
 
+// The real picker, opened and typed into: what Enter would pick is the row
+// cmdk highlights.
 describe('AccountField, typed into', () => {
   it('highlights "Use …" for a new name above an account matching scattered letters', async () => {
     const picker = await typeInto('Category', 'expense', 'Rent');
