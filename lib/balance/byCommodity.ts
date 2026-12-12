@@ -47,15 +47,15 @@ export const parseByCommodity = (stdout: string): CommodityAmount[] =>
       .split('\n')[0]
       .split(FIELD_SEPARATOR)
       .map((field) => field.trim());
+    // Ledger quotes a commodity such as `"1INCH"`; keep the name alone.
     return name && commodity !== undefined
-      ? [{ name, quantity, commodity }]
+      ? [{ name, quantity, commodity: unquote(commodity) }]
       : [];
   });
 
 /**
- * A CSV of `<name>,<quantity>,<commodity>` lines under `columns`. Ledger
- * prints a commodity it must quote (`"1INCH"`) with its quotes; the cell
- * gets the name alone.
+ * A CSV of `<name>,<quantity>,<commodity>` lines under `columns`, an amount
+ * that nets to nothing left out.
  */
 export const commodityAmountsCsv = (
   columns: readonly [string, string, string],
@@ -63,7 +63,9 @@ export const commodityAmountsCsv = (
 ): string =>
   [
     columns.join(','),
-    ...amounts.map((amount) =>
-      formatRow([amount.name, amount.quantity, unquote(amount.commodity)])
-    ),
+    ...amounts
+      .filter((amount) => Number(amount.quantity) !== 0)
+      .map((amount) =>
+        formatRow([amount.name, amount.quantity, amount.commodity])
+      ),
   ].join('\n') + '\n';

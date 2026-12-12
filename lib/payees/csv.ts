@@ -31,7 +31,7 @@ export const payeeExportArgs = (
  */
 export const payeesCsv = (stdout: string): string => {
   const rows = parseByCommodity(stdout).filter(
-    (row) => !isPseudoPayee(row.name) && Number(row.quantity) !== 0
+    (row) => !isPseudoPayee(row.name)
   );
   const spenders = new Set(
     rows.filter((row) => Number(row.quantity) > 0).map((row) => row.name)

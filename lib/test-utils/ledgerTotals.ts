@@ -2,7 +2,6 @@ import {
   byCommodityOptions,
   parseByCommodity,
 } from '@/lib/balance/byCommodity';
-import { unquote } from '@/lib/commodities/blocks';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 
 /**
@@ -21,7 +20,7 @@ export const ledgerTotals = (amounts: string[]): Promise<string[]> =>
     (run) => run(['reg', 'Totals', '--subtotal', ...byCommodityOptions('%A')])
   ).then((stdout) =>
     parseByCommodity(stdout).map(
-      (total) => `${total.quantity} ${unquote(total.commodity)}`
+      (total) => `${total.quantity} ${total.commodity}`
     )
   );
 
