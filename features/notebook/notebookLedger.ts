@@ -5,7 +5,10 @@ import {
   isPersonAccount,
   parseNet,
 } from '@/features/debts/parse';
-import { classifyAccount } from '@/features/transactions/entry/types/accountRole';
+import {
+  classifyAccount,
+  isFundingRole,
+} from '@/features/transactions/entry/types/accountRole';
 import {
   FIELD_SEPARATOR,
   RECORD_SEPARATOR,
@@ -181,8 +184,8 @@ export const monthViews = (stdout: string): TransactionRowView[] =>
 export type PaidFrom = { account: string; commodity: string };
 
 /**
- * The money account the newest expense was paid from and the commodity it was
- * paid in, or blanks if none: the entry line opens on both.
+ * The account (money or equity) the newest expense was paid from and the
+ * commodity it was paid in, or blanks if none: the entry line opens on both.
  */
 export const lastPaidFrom = (stdout: string): PaidFrom => {
   for (const line of newestFirst(stdout)) {
@@ -190,7 +193,7 @@ export const lastPaidFrom = (stdout: string): PaidFrom => {
     const role = classifyAccount(account);
     // A person's debt account sits beside an expense someone else paid for
     // you; it is not an account you pay from, so it never becomes the default.
-    if ((role === 'asset' || role === 'liability') && !isPersonAccount(account))
+    if (isFundingRole(role) && !isPersonAccount(account))
       // Ledger quotes a commodity with a digit in it; the form holds it bare.
       return { account, commodity: unquote(commodity) };
   }

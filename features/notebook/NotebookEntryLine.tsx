@@ -11,6 +11,7 @@ import {
   CurrencyCombobox,
   Field,
 } from '@/features/transactions/entry/typeForms/fields';
+import { FUNDING_ROLES } from '@/features/transactions/entry/types/accountRole';
 import type { ExpenseFields } from '@/features/transactions/entry/types/expense';
 import { leafOf, resolvedPayee } from '@/features/transactions/quickEntryKit';
 import { expenseSpec } from '@/features/transactions/quickEntrySpecs';
@@ -135,7 +136,7 @@ export default function NotebookEntryLine({
       <div className="grid gap-3 sm:grid-cols-2">
         <AccountField
           label="Paid from"
-          role={['asset', 'liability']}
+          role={FUNDING_ROLES}
           accounts={accounts}
           value={fields.paidFrom}
           onChange={(paidFrom) => update({ paidFrom })}

@@ -145,4 +145,40 @@ describe('detectType with extra items', () => {
     );
     expect(detectType(transaction)?.id).toBe('exchange');
   });
+
+  it('routes an entry paid from an equity account to its form', () => {
+    const fromSamin = (postings: object[]) =>
+      detectType(
+        draft([
+          ...postings,
+          { account: 'Equity:Samin', amount: '', currency: '' },
+        ])
+      )?.id;
+    expect(
+      fromSamin([{ account: 'Expenses:Food', amount: '10', currency: 'USD' }])
+    ).toBe('expense');
+    expect(
+      fromSamin([{ account: 'Assets:Bank', amount: '10', currency: 'USD' }])
+    ).toBe('transfer');
+    expect(
+      fromSamin([
+        {
+          account: 'Assets:Crypto',
+          amount: '0.1',
+          currency: 'BTC',
+          cost: { amount: '5000', currency: 'USD' },
+        },
+      ])
+    ).toBe('exchange');
+  });
+  it('leaves money moved into an equity account to the raw editor', () => {
+    expect(
+      detectType(
+        draft([
+          { account: 'Equity:Samin', amount: '10', currency: 'USD' },
+          { account: 'Assets:Bank', amount: '-10', currency: 'USD' },
+        ])
+      )
+    ).toBeNull();
+  });
 });

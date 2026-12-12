@@ -1,6 +1,6 @@
 // features/transactions/entry/types/exchange.ts
 import type { DraftState } from '../draftReducer';
-import { classifyAccount } from './accountRole';
+import { classifyAccount, isFundingRole } from './accountRole';
 import {
   type HeaderFields,
   type TransactionTypeAdapter,
@@ -89,10 +89,9 @@ export const exchangeAdapter: TransactionTypeAdapter<ExchangeFields> = {
     const expensePostings = rest.filter(
       (p) => classifyAccount(p.account) === 'expense'
     );
-    const gavePostings = rest.filter((p) => {
-      const role = classifyAccount(p.account);
-      return role === 'asset' || role === 'liability';
-    });
+    const gavePostings = rest.filter((p) =>
+      isFundingRole(classifyAccount(p.account))
+    );
     if (expensePostings.length + gavePostings.length !== rest.length)
       return null;
     if (gavePostings.length < 1) return null;
