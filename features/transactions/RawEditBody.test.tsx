@@ -1,72 +1,18 @@
-import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+// @vitest-environment happy-dom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RawEditBody } from './RawEditBody';
 import { saveDialogDraft } from './saveDialogDraft';
+import { Dialog } from '@/components/ui/dialog';
 import { CURRENCY_REQUIRED } from '@/lib/transactions/schema';
 
-// A static render cannot click or re-render, so state lives here across
-// renders, Save's handler is caught off the button, and a transition runs at
-// once with its promise kept to await.
-const page = vi.hoisted(() => ({
-  state: [] as unknown[],
-  nextSlot: 0,
-  clickSave: undefined as (() => void) | undefined,
-  transition: undefined as Promise<void> | undefined,
-}));
-beforeEach(() => {
-  page.state = [];
-  page.clickSave = undefined;
-  page.transition = undefined;
-});
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
-vi.mock('react', async (importOriginal) => {
-  const react = await importOriginal<typeof import('react')>();
-  return {
-    ...react,
-    useState: (initial: unknown) => {
-      const slot = page.nextSlot++;
-      if (!(slot in page.state))
-        page.state[slot] = typeof initial === 'function' ? initial() : initial;
-      return [
-        page.state[slot],
-        (value: unknown) => {
-          page.state[slot] = value;
-        },
-      ];
-    },
-    useTransition: () => [
-      false,
-      (run: () => Promise<void>) => {
-        page.transition = run();
-      },
-    ],
-  };
-});
-vi.mock('@/components/ui/button', () => ({
-  Button: ({
-    onClick,
-    children,
-  }: {
-    onClick: () => void;
-    children: React.ReactNode;
-  }) => {
-    if (children === 'Save copy') page.clickSave = onClick;
-    return <button>{children}</button>;
-  },
-}));
-// The dialog portals its content, which a static render leaves out.
-vi.mock('@/components/ui/dialog', () => {
-  const Pass = ({ children }: { children?: React.ReactNode }) => (
-    <div>{children}</div>
-  );
-  return {
-    DialogContent: Pass,
-    DialogFooter: Pass,
-    DialogHeader: Pass,
-    DialogTitle: Pass,
-  };
-});
-vi.mock('./entry/RawLens', () => ({ RawLens: () => null }));
+// CodeMirror re-enters its own update on happy-dom's selection events.
+vi.mock('./entry/LedgerEditor', () => ({ LedgerEditor: () => null }));
 // The server's refusal of a copy whose amount has no commodity: by field
 // alone, with no form error.
 vi.mock('./actions', () => ({
@@ -95,36 +41,53 @@ const copy = {
   currencies: ['USD'],
 };
 
-const render = () => {
-  page.nextSlot = 0;
-  return renderToStaticMarkup(
-    <RawEditBody
-      title="📋 Duplicate transaction"
-      saveLabel="Save copy"
-      loaded={copy}
-      seedDirty={false}
-      onSave={(draft) =>
-        saveDialogDraft(
-          { mode: 'duplicate', uid: 'uid-1' },
-          copy,
-          draft,
-          vi.fn()
-        )
-      }
-      onDone={vi.fn()}
-      onDirtyChange={vi.fn()}
-    />
+let root: Root | undefined;
+afterEach(() => {
+  act(() => root?.unmount());
+  root = undefined;
+  document.body.innerHTML = '';
+});
+
+const renderDuplicate = async () => {
+  const container = document.body.appendChild(document.createElement('div'));
+  root = createRoot(container);
+  await act(async () =>
+    root!.render(
+      <Dialog open>
+        <RawEditBody
+          title="📋 Duplicate transaction"
+          saveLabel="Save copy"
+          loaded={copy}
+          seedDirty={false}
+          onSave={(draft) =>
+            saveDialogDraft(
+              { mode: 'duplicate', uid: 'uid-1' },
+              copy,
+              draft,
+              vi.fn()
+            )
+          }
+          onDone={vi.fn()}
+          onDirtyChange={vi.fn()}
+        />
+      </Dialog>
+    )
   );
 };
 
+const saveCopy = () =>
+  [...document.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Save copy'
+  )!;
+
 describe('RawEditBody', () => {
   it("shows the server's reason when a Duplicate is refused for a missing currency", async () => {
-    expect(render()).not.toContain('Currency is required');
-    page.clickSave!();
-    await page.transition;
+    await renderDuplicate();
+    expect(document.body.textContent).not.toContain(CURRENCY_REQUIRED);
 
-    const out = render();
-    expect(out).toContain('Currency is required');
-    expect(out).not.toContain('Could not save');
+    await act(async () => saveCopy().click());
+
+    expect(document.body.textContent).toContain(CURRENCY_REQUIRED);
+    expect(document.body.textContent).not.toContain('Could not save');
   });
 });
