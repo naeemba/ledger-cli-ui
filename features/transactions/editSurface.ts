@@ -6,7 +6,6 @@ import { detectType } from './entry/types/registry';
 import { QUICK_ENTRY_SPECS, type QuickEntrySpec } from './quickEntrySpecs';
 import {
   unreadableCopyMessage,
-  unreadableLineMessage,
   type UnreadableEntry,
 } from '@/lib/journal/unreadableEntry';
 import type { Posting } from '@/lib/transactions/posting';
@@ -88,12 +87,8 @@ export function pickEditSurface(
 export function unreadableView(
   mode: EditTransactionTarget['mode'],
   unreadable?: UnreadableEntry
-): { lockedText?: string; notice?: string } {
+): { locked?: UnreadableEntry; notice?: string } {
   if (unreadable === undefined) return {};
-  if (mode === 'edit')
-    return {
-      lockedText: unreadable.text,
-      notice: unreadableLineMessage(unreadable.line),
-    };
-  return { notice: unreadableCopyMessage(unreadable.line) };
+  if (mode === 'edit') return { locked: unreadable };
+  return { notice: unreadableCopyMessage(unreadable.lines[0]) };
 }

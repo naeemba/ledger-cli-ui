@@ -2,6 +2,7 @@
 'use client';
 
 import { useEffect, useReducer, useState, useTransition } from 'react';
+import { UnreadableEntryView } from './UnreadableEntryView';
 import type { LoadedTransaction } from './actions';
 import { RawLens } from './entry/RawLens';
 import { draftReducer, initDraft, type DraftState } from './entry/draftReducer';
@@ -13,8 +14,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import type { UnreadableEntry } from '@/lib/journal/unreadableEntry';
 
-// The edit dialog's Raw view. With lockedText it shows the entry read-only and
+// The edit dialog's Raw view. With `locked` it shows the entry read-only and
 // keeps Save off, for an entry the server would refuse to save.
 export function RawEditBody({
   title,
@@ -23,7 +25,7 @@ export function RawEditBody({
   seed,
   seedDirty,
   notice,
-  lockedText,
+  locked,
   onSave,
   onDone,
   onDirtyChange,
@@ -35,7 +37,7 @@ export function RawEditBody({
   seedDirty: boolean;
   notice?: string;
   // Shown read-only in place of the editor, with Save off.
-  lockedText?: string;
+  locked?: UnreadableEntry;
   onSave: (draft: DraftState) => Promise<{ ok: boolean; formError?: string }>;
   onDone: () => void;
   onDirtyChange: (dirty: boolean) => void;
@@ -65,7 +67,7 @@ export function RawEditBody({
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
       </DialogHeader>
-      {lockedText === undefined ? (
+      {locked === undefined ? (
         <RawLens
           draft={draft}
           dispatch={dispatch}
@@ -76,12 +78,10 @@ export function RawEditBody({
           commodities={loaded.currencies}
         />
       ) : (
-        <pre className="overflow-x-auto rounded-md border bg-muted p-3 font-mono text-sm">
-          {lockedText}
-        </pre>
+        <UnreadableEntryView entry={locked} />
       )}
       {notice && (
-        <Alert variant={lockedText === undefined ? 'default' : 'destructive'}>
+        <Alert>
           <AlertDescription>{notice}</AlertDescription>
         </Alert>
       )}
@@ -89,7 +89,7 @@ export function RawEditBody({
       <DialogFooter showCloseButton>
         <Button
           onClick={save}
-          disabled={pending || rawError !== null || lockedText !== undefined}
+          disabled={pending || rawError !== null || locked !== undefined}
         >
           {pending ? 'Saving…' : saveLabel}
         </Button>

@@ -54,7 +54,7 @@ describe('opening an entry with a line the parser cannot read', () => {
       expect(pickEditSurface(draft, unreadable)).toEqual({ kind: 'raw' });
       expect(unreadable).toEqual({
         text: journal,
-        line: journal.split('\n')[3],
+        lines: [journal.split('\n')[3]],
       });
     });
   }
@@ -62,7 +62,7 @@ describe('opening an entry with a line the parser cannot read', () => {
   it('tells the editor and the copier which line is left out', () => {
     const { unreadable } = open(UNREADABLE['an inline posting comment']);
     if (!unreadable) throw new Error('expected an unreadable line');
-    expect(unreadableLineMessage(unreadable.line)).toContain(
+    expect(unreadableLineMessage(unreadable.lines[0])).toContain(
       '"Expenses:Tip  0 KIRT  ; note". Saving it here would delete that line'
     );
     const copy = asDuplicate({
@@ -80,17 +80,14 @@ describe('opening an entry with a line the parser cannot read', () => {
       currencies: [],
       unreadable,
     });
-    expect(unreadableCopyMessage(copy.unreadable?.line ?? '')).toContain(
+    expect(unreadableCopyMessage(copy.unreadable?.lines[0] ?? '')).toContain(
       'This copy leaves out a line the editor cannot read: "Expenses:Tip  0 KIRT  ; note"'
     );
   });
 
   it('shows an edit read-only and lets a copy be edited, each with its notice', () => {
     const { unreadable } = open(UNREADABLE['an inline posting comment']);
-    expect(unreadableView('edit', unreadable)).toEqual({
-      lockedText: UNREADABLE['an inline posting comment'],
-      notice: unreadableLineMessage('    Expenses:Tip  0 KIRT  ; note'),
-    });
+    expect(unreadableView('edit', unreadable)).toEqual({ locked: unreadable });
     expect(unreadableView('duplicate', unreadable)).toEqual({
       notice: unreadableCopyMessage('    Expenses:Tip  0 KIRT  ; note'),
     });

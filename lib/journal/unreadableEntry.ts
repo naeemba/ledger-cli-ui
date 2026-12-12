@@ -1,18 +1,22 @@
 import type { Transaction } from '@/lib/transactions/model';
 
 /**
- * An entry with a line the parser could not read: its journal text and the
- * first such line. Its parsed postings leave that line out, so a form, or the
- * postings formatted back, would save the entry without it.
+ * An entry with a line the parser could not read: its journal text and every
+ * such line, as written. Its parsed postings leave those lines out, so a form,
+ * or the postings formatted back, would save the entry without them.
  */
-export type UnreadableEntry = { text: string; line: string };
+export type UnreadableEntry = {
+  text: string;
+  lines: readonly [string, ...string[]];
+};
 
 export const unreadableEntryOf = (
   transaction: Transaction
 ): UnreadableEntry | undefined => {
-  const [line] = transaction.unparsedLines ?? [];
-  if (line === undefined) return undefined;
-  return { text: transaction.rawBlock ?? line, line };
+  const [first, ...rest] = transaction.unparsedLines ?? [];
+  if (first === undefined) return undefined;
+  const lines = [first, ...rest] as const;
+  return { text: transaction.rawBlock ?? lines.join('\n'), lines };
 };
 
 export const unreadableLineMessage = (line: string): string =>

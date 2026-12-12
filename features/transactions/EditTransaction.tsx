@@ -1,15 +1,12 @@
 import 'server-only';
+import { UnreadableEntryView } from './UnreadableEntryView';
 import { updateTransactionAction } from './actions';
 import TransactionEntry from './entry/TransactionEntry';
 import { getEntryCurrency } from './getEntryCurrency';
 import PageContainer from '@/components/PageContainer';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { requireUser } from '@/lib/auth/require-user';
 import { journalService } from '@/lib/journal';
-import {
-  unreadableEntryOf,
-  unreadableLineMessage,
-} from '@/lib/journal/unreadableEntry';
+import { unreadableEntryOf } from '@/lib/journal/unreadableEntry';
 import {
   getAvailableCurrencies,
   getCommodityAliasMap,
@@ -33,14 +30,7 @@ const EditTransaction = async ({ uid }: { uid: string }) => {
     return (
       <PageContainer>
         <h1 className="text-2xl font-semibold">Edit transaction</h1>
-        <pre className="overflow-x-auto rounded-md border bg-muted p-3 font-mono text-sm">
-          {unreadable.text}
-        </pre>
-        <Alert variant="destructive">
-          <AlertDescription>
-            {unreadableLineMessage(unreadable.line)}
-          </AlertDescription>
-        </Alert>
+        <UnreadableEntryView entry={unreadable} />
       </PageContainer>
     );
 
