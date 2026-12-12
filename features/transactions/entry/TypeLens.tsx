@@ -8,7 +8,11 @@ import { FixBalanceForm } from './typeForms/FixBalanceForm';
 import { IncomeForm } from './typeForms/IncomeForm';
 import { TransferForm } from './typeForms/TransferForm';
 import type { TypeFormProps } from './typeForms/props';
-import { initialPickForDraft, resolveTypeLensState } from './typeLensState';
+import {
+  initialPickForDraft,
+  resolveTypeLensState,
+  typeChangeRefusal,
+} from './typeLensState';
 import { TYPE_ADAPTERS } from './types/registry';
 import { Button } from '@/components/ui/button';
 
@@ -24,6 +28,13 @@ export function TypeLens(props: Props): React.JSX.Element {
   );
 
   const { selectedId, chipsDisabled } = resolveTypeLensState(draft, picked);
+  const [switchRefusal, setSwitchRefusal] = useState<string | null>(null);
+
+  const pick = (id: string) => {
+    const refusal = id === selectedId ? null : typeChangeRefusal(draft);
+    setSwitchRefusal(refusal);
+    if (!refusal) setPicked(id);
+  };
 
   const renderForm = () => {
     const shared = { draft, ...formProps };
@@ -53,7 +64,7 @@ export function TypeLens(props: Props): React.JSX.Element {
             size="sm"
             variant={selectedId === a.id ? 'default' : 'outline'}
             disabled={chipsDisabled}
-            onClick={() => setPicked(a.id)}
+            onClick={() => pick(a.id)}
           >
             <span aria-hidden className="mr-1">
               {a.icon}
@@ -62,6 +73,12 @@ export function TypeLens(props: Props): React.JSX.Element {
           </Button>
         ))}
       </div>
+
+      {switchRefusal && (
+        <p role="alert" className="text-sm text-destructive">
+          {switchRefusal}
+        </p>
+      )}
 
       {chipsDisabled ? (
         <p className="text-sm text-muted-foreground">

@@ -17,7 +17,7 @@ import { exchangeAdapter } from './exchange';
 import { expenseAdapter } from './expense';
 import { fixBalanceAdapter } from './fixBalance';
 import { incomeAdapter } from './income';
-import { blankedAssertion } from './registry';
+import { blankedAssertion, typedFormRefusal } from './registry';
 import { transferAdapter } from './transfer';
 import type { Posting } from '@/lib/transactions/model';
 
@@ -283,6 +283,40 @@ describe('detect -> compile keeps what the form does not show', () => {
     );
     expect(blankedAssertion(compiled)).toBeNull();
     expect(compiled.postings[1].assertion).toEqual(bank);
+  });
+
+  it('refuses a save that moves a checked line to another account', () => {
+    const fields = { ...paidFromCash(), paidFrom: 'Assets:Bank' };
+    expect(typedFormRefusal(fields, expenseAdapter.compile(fields, ctx))).toBe(
+      'This line has a balance check (Assets:Cash = USD 15124.1064); keep its account, or remove the check in Raw and save before changing or removing the line'
+    );
+  });
+
+  it('refuses a save that removes a checked line', () => {
+    const detected = expenseAdapter.detect(
+      draftOf([
+        { account: 'Expenses:Food', amount: '10', currency: 'USD' },
+        {
+          account: 'Expenses:Tip',
+          amount: '2',
+          currency: 'USD',
+          assertion: { amount: '40', currency: 'USD' },
+        },
+        { account: 'Assets:Cash', amount: '', currency: '' },
+      ])
+    );
+    if (!detected) throw new Error('expected expense to be detected');
+    const fields = { ...detected, extraItems: [] };
+    expect(
+      typedFormRefusal(fields, expenseAdapter.compile(fields, ctx))
+    ).toMatch(/^This line has a balance check \(Expenses:Tip = USD 40\)/);
+  });
+
+  it('lets a save through that keeps every checked line', () => {
+    const fields = { ...paidFromCash(), payee: 'Lunch' };
+    expect(
+      typedFormRefusal(fields, expenseAdapter.compile(fields, ctx))
+    ).toBeNull();
   });
 
   it('lets Fix balance save the balance assignment it writes on purpose', () => {

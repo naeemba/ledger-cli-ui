@@ -25,8 +25,9 @@ export const isBare = (p: Pick<Posting, 'amount' | 'currency'>): boolean =>
  * A balance assignment (`Account  = 10 USD`, no amount): ledger sets the
  * posting's amount to whatever brings the balance there.
  */
-export const isBalanceAssignment = (p: Posting): boolean =>
-  p.assertion !== undefined && p.amount.trim() === '';
+export const isBalanceAssignment = (
+  p: Pick<Posting, 'assertion'> & { amount?: string }
+): boolean => p.assertion !== undefined && p.amount?.trim() === '';
 
 /**
  * A balance assertion describes the balance on its entry's date, so an entry

@@ -1,13 +1,16 @@
 // features/transactions/entry/types/registry.ts
 import type { DraftState } from '../draftReducer';
-import type { TransactionTypeAdapter } from './adapter';
+import type { HeaderFields, TransactionTypeAdapter } from './adapter';
 import { exchangeAdapter } from './exchange';
 import { expenseAdapter } from './expense';
 import { fixBalanceAdapter } from './fixBalance';
 import { incomeAdapter } from './income';
 import { transferAdapter } from './transfer';
+import {
+  blankedBalanceCheckMessage,
+  droppedBalanceCheck,
+} from '@/lib/transactions/balanceChecks';
 import { isBalanceAssignment, isBare } from '@/lib/transactions/posting';
-import { blankedBalanceCheckMessage } from '@/lib/transactions/schema';
 
 export const TYPE_ADAPTERS: readonly TransactionTypeAdapter<unknown>[] = [
   expenseAdapter,
@@ -46,3 +49,14 @@ export const blankedAssertion = (draft: DraftState): string | null => {
     ? blankedBalanceCheckMessage(blanked.assertion)
     : null;
 };
+
+/**
+ * Why a typed form's entry cannot be saved: it blanked a checked amount, or
+ * moved or removed a checked line (its kept parts say which lines had one).
+ */
+export const typedFormRefusal = (
+  fields: HeaderFields,
+  draft: DraftState
+): string | null =>
+  droppedBalanceCheck(fields.postingParts ?? [], draft.postings) ??
+  blankedAssertion(draft);

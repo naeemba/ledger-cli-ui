@@ -181,17 +181,8 @@ export type PostingDraft = z.infer<typeof postingSchema>;
 const ACCOUNT_COLUMN = 48;
 
 /** A balance assertion as the journal writes it: `= USD 100`. */
-const assertionText = (assertion: Annotation): string =>
+export const assertionText = (assertion: Annotation): string =>
   `= ${assertion.currency} ${assertion.amount}`;
-
-/**
- * Why a save is refused: a posting with a balance check lost its amount.
- * Written out it would be a balance assignment, which sets the balance rather
- * than checking it, and dropping the check would lose it, so the person
- * decides in Raw.
- */
-export const blankedBalanceCheckMessage = (assertion: Annotation): string =>
-  `This line has a balance check (${assertionText(assertion)}); give it an amount or remove the check in Raw`;
 
 /** A note or posting comment as indented `; ` lines, blank lines dropped. */
 export const commentLines = (text: string | undefined): string[] =>

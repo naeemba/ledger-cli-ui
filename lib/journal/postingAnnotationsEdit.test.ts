@@ -12,6 +12,7 @@ import {
   type TestDbContext,
 } from '@/lib/test-utils/db';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import type { Posting } from '@/lib/transactions/posting';
 
 const UID = '01HZX5G5KJDS9HQRYK8E5T0DJC';
 const USER = 'test-user';
@@ -117,31 +118,66 @@ describe('saving an entry whose postings carry comments, assertions or assignmen
     ).rejects.toThrow(/Balance assertion off/);
   });
 
-  it('refuses an edit that blanks a checked amount, leaving the file as it was', async () => {
-    const journal = await writeJournal(PAY_RENT);
+  // Saves PAY_RENT with its bank line changed by `bankLine`, or removed.
+  const saveBankLine = async (
+    journal: string,
+    bankLine: ((posting: Posting) => Posting) | null
+  ) => {
     const entry = parseJournalFile('main.ledger', journal).find(
       (transaction) => transaction.uid === UID
     )!;
     const draft = entry.toWire('edit');
-    const result = await service.editTransaction(USER, {
+    return service.editTransaction(USER, {
       kind: 'edit',
       uid: UID,
       expectedFingerprint: entry.fingerprint!,
       draft: {
         ...draft,
-        postings: draft.postings.map((posting) =>
-          posting.account === 'Assets:Bank'
-            ? { ...posting, amount: '', currency: '' }
-            : posting
+        postings: draft.postings.flatMap((posting) =>
+          posting.account !== 'Assets:Bank'
+            ? [posting]
+            : bankLine
+              ? [bankLine(posting)]
+              : // An entry keeps two lines: cash pays in its place.
+                [{ account: 'Assets:Cash', amount: '', currency: '' }]
         ),
       },
     });
-    expect(result).toMatchObject({
-      ok: false,
-      message:
-        'This line has a balance check (= Kirt 15124.1064); give it an amount or remove the check in Raw',
+  };
+
+  for (const [name, bankLine, message] of [
+    [
+      'blanks a checked amount',
+      (posting: Posting) => ({ ...posting, amount: '', currency: '' }),
+      'This line has a balance check (= Kirt 15124.1064); give it an amount or remove the check in Raw',
+    ],
+    [
+      'moves a checked line to another account',
+      (posting: Posting) => ({ ...posting, account: 'Assets:Cash' }),
+      'This line has a balance check (Assets:Bank = Kirt 15124.1064); keep its account, or remove the check in Raw and save before changing or removing the line',
+    ],
+    [
+      'removes a checked line',
+      null,
+      'This line has a balance check (Assets:Bank = Kirt 15124.1064); keep its account, or remove the check in Raw and save before changing or removing the line',
+    ],
+  ] as const) {
+    it(`refuses an edit that ${name}, leaving the file as it was`, async () => {
+      const journal = await writeJournal(PAY_RENT);
+      expect(await saveBankLine(journal, bankLine)).toMatchObject({
+        ok: false,
+        message,
+      });
+      expect(await fs.readFile(file, 'utf-8')).toBe(journal);
     });
-    expect(await fs.readFile(file, 'utf-8')).toBe(journal);
+  }
+
+  it('saves an edit that removes the check and keeps its line, as Raw does', async () => {
+    const journal = await writeJournal(PAY_RENT);
+    expect(
+      await saveBankLine(journal, ({ assertion: _, ...posting }) => posting)
+    ).toEqual({ ok: true });
+    expect(await fs.readFile(file, 'utf-8')).not.toContain('=');
   });
 
   it('keeps a tag in a posting comment on that posting through an edit', async () => {

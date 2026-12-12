@@ -1,7 +1,11 @@
 // features/transactions/entry/typeLensState.test.ts
 import { describe, it, expect } from 'vitest';
 import { initDraft } from './draftReducer';
-import { initialPickForDraft, resolveTypeLensState } from './typeLensState';
+import {
+  initialPickForDraft,
+  resolveTypeLensState,
+  typeChangeRefusal,
+} from './typeLensState';
 import { expenseAdapter } from './types/expense';
 
 const ctx = { defaultCurrency: 'USD' };
@@ -102,5 +106,33 @@ describe('initialPickForDraft', () => {
 
   it('seeds nothing for an unrecognized draft', () => {
     expect(initialPickForDraft(unrecognizedDraft())).toBe(null);
+  });
+});
+
+describe('typeChangeRefusal', () => {
+  it('refuses a type change when a line has a balance check', () => {
+    const draft = initDraft(
+      {
+        date: '2026-07-05',
+        payee: 'Cafe',
+        postings: [
+          { account: 'Expenses:Food', amount: '5', currency: 'USD' },
+          {
+            account: 'Assets:Checking',
+            amount: '-5',
+            currency: 'USD',
+            assertion: { amount: '100', currency: 'USD' },
+          },
+        ],
+      },
+      'USD'
+    );
+    expect(typeChangeRefusal(draft)).toBe(
+      'This line has a balance check (Assets:Checking = USD 100); remove the check in Raw and save before changing the type'
+    );
+  });
+
+  it('lets a type change through when no line has one', () => {
+    expect(typeChangeRefusal(expenseDraft())).toBeNull();
   });
 });

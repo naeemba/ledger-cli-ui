@@ -5,9 +5,8 @@ import type { JournalRepository } from './repository';
 import { unreadableLineMessage } from './unreadableEntry';
 import { verifyJournalParseable } from './verify';
 import { pull, push, storageFailureMessage } from '@/lib/storage';
-import { isBalanceAssignment, type Posting } from '@/lib/transactions/posting';
+import { droppedBalanceCheck } from '@/lib/transactions/balanceChecks';
 import {
-  blankedBalanceCheckMessage,
   CURRENCY_REQUIRED,
   formatTransaction,
   transactionDraftSchemaFor,
@@ -30,32 +29,6 @@ export type WriteResult =
       message: string;
       fieldErrors?: Record<string, string>;
     };
-
-/**
- * The balance check an edit would turn into a balance assignment: a posting
- * the stored entry checks after an amount, now with the check and no amount.
- * An assignment the entry already had is left alone.
- */
-const blankedBalanceCheck = (
-  stored: readonly Posting[],
-  edited: readonly Posting[]
-): Posting['assertion'] => {
-  const assigned = new Set(
-    stored.filter(isBalanceAssignment).map((posting) => posting.account)
-  );
-  const checkedAfterAmount = new Set(
-    stored
-      .filter(
-        (posting) =>
-          posting.assertion !== undefined && !assigned.has(posting.account)
-      )
-      .map((posting) => posting.account)
-  );
-  return edited.find(
-    (posting) =>
-      isBalanceAssignment(posting) && checkedAfterAmount.has(posting.account)
-  )?.assertion;
-};
 
 /**
  * Replace one transaction's block in its file with the edited draft, verify
@@ -149,14 +122,13 @@ export const editTransaction = async (
     };
   }
 
-  const blanked = blankedBalanceCheck(
+  // Every lens and the edit dialog land here, so a check the entry had is
+  // never dropped by a path that did not show it.
+  const dropped = droppedBalanceCheck(
     current.postings,
     parsedDraft.data.postings
   );
-  if (blanked) {
-    const message = blankedBalanceCheckMessage(blanked);
-    return { ok: false, reason: 'invalid', message };
-  }
+  if (dropped) return { ok: false, reason: 'invalid', message: dropped };
 
   // Saved unchanged: the file keeps the entry exactly as written (its date
   // separator, amount layout and padding), which formatting it would not.

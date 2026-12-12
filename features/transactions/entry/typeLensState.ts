@@ -2,6 +2,10 @@
 import type { DraftState } from './draftReducer';
 import { isEmptyDraft } from './typeForms/isEmptyDraft';
 import { detectType, TYPE_ADAPTERS } from './types/registry';
+import {
+  balanceChecks,
+  typeChangeBalanceCheckMessage,
+} from '@/lib/transactions/balanceChecks';
 
 /**
  * The type to preselect when the Types tab first mounts for a draft. A
@@ -37,4 +41,14 @@ export const resolveTypeLensState = (
   const chipsDisabled =
     picked === null && !isEmptyDraft(draft) && detected === null;
   return { selectedId, chipsDisabled };
+};
+
+/**
+ * Why the user may not switch the draft to another type: the new type's form
+ * rebuilds every posting, so a balance check on one would be dropped.
+ * Comments are fine to move; they land on the note.
+ */
+export const typeChangeRefusal = (draft: DraftState): string | null => {
+  const [check] = balanceChecks(draft.postings);
+  return check ? typeChangeBalanceCheckMessage(check) : null;
 };

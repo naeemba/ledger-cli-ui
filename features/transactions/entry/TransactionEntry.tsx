@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import SaveAsTemplateButton from '@/features/templates/SaveAsTemplateButton';
 import type { TemplateDraft } from '@/lib/templates/schema';
+import { droppedBalanceCheck } from '@/lib/transactions/balanceChecks';
 import {
   type TabId,
   TAB_LABELS,
@@ -150,9 +151,13 @@ const TransactionEntry = ({
   }, []);
 
   const balanceKind = draft.balance().kind;
-  // A typed form that blanked a checked amount; other lenses show the check
-  // itself, and the edit path refuses it on save.
-  const typeBlock = active === 'types' ? blankedAssertion(draft) : null;
+  // An edit may not drop a balance check the entry had, from any lens (the
+  // edit path refuses it too); a typed form may not leave a blank checked
+  // line in a new entry either.
+  const saveRefusal =
+    (mode === 'edit' && initialDraft
+      ? droppedBalanceCheck(initialDraft.postings, draft.postings)
+      : null) ?? (active === 'types' ? blankedAssertion(draft) : null);
   const canSubmit =
     !isPending &&
     draft.date !== '' &&
@@ -160,7 +165,7 @@ const TransactionEntry = ({
     draft.postings.every((p) => p.account.trim() !== '') &&
     (balanceKind === 'balanced' || balanceKind === 'auto-balance') &&
     !(active === 'raw' && rawError !== null) &&
-    typeBlock === null;
+    saveRefusal === null;
 
   const templateDraft: TemplateDraft = draft.toTemplate();
   const canSaveTemplate =
@@ -207,9 +212,9 @@ const TransactionEntry = ({
             />
           )}
 
-          {typeBlock && (
+          {saveRefusal && (
             <Alert variant="destructive">
-              <AlertDescription>{typeBlock}</AlertDescription>
+              <AlertDescription>{saveRefusal}</AlertDescription>
             </Alert>
           )}
 
