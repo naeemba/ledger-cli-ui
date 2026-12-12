@@ -5,7 +5,8 @@ import { useState, useTransition } from 'react';
 import { QuickTypeForm } from './QuickTypeForm';
 import type { DraftState } from './entry/draftReducer';
 import { QUICK_ENTRY_SPECS, todayLocal } from './quickEntrySpecs';
-import { saveErrorMessage, saveNewTransaction } from './saveNewTransaction';
+import { saveErrorMessage } from './saveErrorMessage';
+import { saveNewTransaction } from './saveNewTransaction';
 import { useDiscardGuard } from './useDiscardGuard';
 import { Button } from '@/components/ui/button';
 import {

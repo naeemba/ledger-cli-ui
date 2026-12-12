@@ -1,10 +1,27 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi } from 'vitest';
+import type { TransactionActionState } from '../actions';
 import TransactionEntry from './TransactionEntry';
+import type { TabId } from '@/lib/transactions/entryTabs';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
+
+// A settled save result for the render to see; undefined keeps the real hook.
+const settled = vi.hoisted(() => ({
+  state: undefined as TransactionActionState | undefined,
+}));
+vi.mock('react', async (importOriginal) => {
+  const react = await importOriginal<typeof import('react')>();
+  return {
+    ...react,
+    useActionState: ((action: never, initial: never) =>
+      settled.state
+        ? [settled.state, () => {}, false]
+        : react.useActionState(action, initial)) as typeof react.useActionState,
+  };
+});
 
 const html = (node: React.ReactNode) => renderToStaticMarkup(node);
 const noopAction = async () => ({ ok: true }) as never;
@@ -169,5 +186,86 @@ describe('TransactionEntry', () => {
     const rawIdx = out.indexOf('Raw');
     expect(typesIdx).toBeLessThan(formIdx);
     expect(formIdx).toBeLessThan(rawIdx);
+  });
+
+  describe('a refused save', () => {
+    const rawEntry = {
+      payee: 'TEST',
+      status: 'none' as const,
+      postings: [
+        { account: 'Expenses:Account', amount: '10', currency: '' },
+        { account: 'Assets:Cash', amount: '', currency: '' },
+      ],
+    };
+    const refuse = (
+      state: TransactionActionState,
+      tabOrder: TabId[] = ['raw', 'form', 'types']
+    ) => {
+      settled.state = state;
+      try {
+        return html(
+          <TransactionEntry
+            {...common}
+            tabOrder={tabOrder}
+            initialDraft={rawEntry}
+          />
+        );
+      } finally {
+        settled.state = undefined;
+      }
+    };
+
+    it('shows a field-only refusal on the Raw tab', () => {
+      const out = refuse({
+        ok: false,
+        fieldErrors: { 'postings.0.currency': 'Currency is required' },
+      });
+      expect(out).toContain('Currency is required');
+    });
+
+    it('shows a form error on the Raw tab', () => {
+      expect(refuse({ ok: false, formError: 'Journal is locked' })).toContain(
+        'Journal is locked'
+      );
+    });
+
+    it('leaves a field the Form tab shows inline out of the alert', () => {
+      const out = refuse(
+        {
+          ok: false,
+          fieldErrors: { payee: 'Payee contains forbidden characters' },
+        },
+        ['form', 'raw', 'types']
+      );
+      expect(out.split('Payee contains forbidden characters')).toHaveLength(2);
+      expect(out).not.toContain('role="alert"');
+    });
+
+    it('alerts on the Form tab for a field it does not show inline', () => {
+      const out = refuse(
+        {
+          ok: false,
+          fieldErrors: {
+            'payee': 'Payee contains forbidden characters',
+            'postings.0.currency': 'Currency is required',
+          },
+        },
+        ['form', 'raw', 'types']
+      );
+      expect(out).toContain('Currency is required');
+      expect(out.split('Payee contains forbidden characters')).toHaveLength(2);
+    });
+
+    it('shows nothing before the first save', () => {
+      const out = html(
+        <TransactionEntry
+          {...common}
+          tabOrder={['raw', 'form', 'types']}
+          initialDraft={rawEntry}
+        />
+      );
+      expect(out).not.toContain('Could not save');
+      expect(out).not.toContain('role="alert"');
+    });
   });
 });
