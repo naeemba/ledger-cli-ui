@@ -35,7 +35,7 @@ describe('GET /api/balance/periodic/export', () => {
       await exportPeriodicBalance('?start=2026-01-01&end=2026-01-31')
     ).toEqual({
       status: 200,
-      body: 'account,spend,currency\nExpenses:Food,5 KIRT,KIRT\n',
+      body: 'account,spend,currency\nExpenses:Food,5,KIRT\n',
     });
   });
 
