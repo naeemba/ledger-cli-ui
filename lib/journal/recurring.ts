@@ -89,7 +89,7 @@ export const formatRecurring = (draft: RecurringDraft): string => {
   const handledLines = draft.handled
     ? [`    ; :handled: ${draft.handled}`]
     : [];
-  const noteLines = commentLines(draft.note).map((line) => `    ${line}`);
+  const noteLines = commentLines(draft.note);
   const postings = draft.postings.map(formatPosting);
   return [
     header,

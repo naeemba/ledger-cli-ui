@@ -7,6 +7,7 @@ import {
   compileWithPostingParts,
   headerOf,
 } from './adapter';
+import { isBalanceAssignment } from '@/lib/transactions/posting';
 
 export const ADJUSTMENTS_ACCOUNT = 'Equity:Adjustments';
 
@@ -41,7 +42,7 @@ export const fixBalanceAdapter: TransactionTypeAdapter<FixBalanceFields> = {
     ]),
   detect: (draft): FixBalanceFields | null => {
     if (draft.postings.length !== 2) return null;
-    const asserted = draft.postings.find((p) => p.assertion && p.amount === '');
+    const asserted = draft.postings.find(isBalanceAssignment);
     const adjust = draft.postings.find(
       (p) =>
         p.account === ADJUSTMENTS_ACCOUNT &&

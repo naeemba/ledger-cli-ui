@@ -1,4 +1,5 @@
 import type { DraftState, DraftStatus } from '../draftReducer';
+import { carryAnnotations } from '@/lib/transactions/carryAnnotations.util';
 import { Transaction } from '@/lib/transactions/model';
 import { isBalanceAssignment, type Posting } from '@/lib/transactions/posting';
 
@@ -38,8 +39,7 @@ const partsOf = (posting: Posting): PostingParts[] => {
   return [
     {
       account: posting.account,
-      ...(posting.comment ? { comment: posting.comment } : {}),
-      ...(assertion ? { assertion } : {}),
+      ...carryAnnotations({ comment: posting.comment, assertion }),
     },
   ];
 };
@@ -76,8 +76,10 @@ export const compileWithPostingParts = (
       assertion && posting.amount !== '' && !posting.assertion;
     return {
       ...posting,
-      ...(comment ? { comment } : {}),
-      ...(keepAssertion ? { assertion } : {}),
+      ...carryAnnotations({
+        comment,
+        assertion: keepAssertion ? assertion : undefined,
+      }),
     };
   });
   const note = [f.note, ...parts.flatMap((part) => part.comment ?? [])]

@@ -176,36 +176,36 @@ export type PostingDraft = z.infer<typeof postingSchema>;
 
 const ACCOUNT_COLUMN = 48;
 
-/** A note or posting comment as `; ` lines, blank lines dropped. */
+/** A note or posting comment as indented `; ` lines, blank lines dropped. */
 export const commentLines = (text: string | undefined): string[] =>
   (text ?? '')
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
-    .map((line) => `; ${line}`);
+    .map((line) => `    ; ${line}`);
 
 export const formatPosting = (p: PostingDraft): string => {
   const indent = '    ';
   const pad = (account: string) =>
     ' '.repeat(Math.max(2, ACCOUNT_COLUMN - indent.length - account.length));
 
+  let amount = '';
+  if (p.amount !== '') {
+    amount = p.currency ? `${p.currency} ${p.amount}` : p.amount;
+    if (p.cost) amount += ` @@ ${p.cost.currency} ${p.cost.amount}`;
+  }
   const assertion = p.assertion
     ? `= ${p.assertion.currency} ${p.assertion.amount}`
     : '';
-  let value = assertion;
-  if (p.amount !== '') {
-    value = p.currency ? `${p.currency} ${p.amount}` : p.amount;
-    if (p.cost) value += ` @@ ${p.cost.currency} ${p.cost.amount}`;
-    if (assertion) value += ` ${assertion}`;
-  }
+  const value = [amount, assertion].filter(Boolean).join(' ');
   // The first comment line stays inline; ledger keeps the lines below on the
   // posting too.
   const [inline, ...below] = commentLines(p.comment);
   let line = value
     ? `${indent}${p.account}${pad(p.account)}${value}`
     : `${indent}${p.account}`;
-  if (inline !== undefined) line += `  ${inline}`;
-  return [line, ...below.map((comment) => `${indent}${comment}`)].join('\n');
+  if (inline !== undefined) line += `  ${inline.trimStart()}`;
+  return [line, ...below].join('\n');
 };
 
 const statusMarker = (status: TransactionDraft['status']): string => {
@@ -217,7 +217,7 @@ const statusMarker = (status: TransactionDraft['status']): string => {
 export const formatTransaction = (draft: TransactionDraft): string => {
   const header = `${draft.date}${statusMarker(draft.status)} ${draft.payee}`;
   const uidLines = draft.uid ? [`    ; :uid: ${draft.uid}`] : [];
-  const noteLines = commentLines(draft.note).map((line) => `    ${line}`);
+  const noteLines = commentLines(draft.note);
   const postings = draft.postings.map(formatPosting);
   return [header, ...uidLines, ...noteLines, ...postings].join('\n');
 };
