@@ -170,6 +170,7 @@ describe('a balance check on a commodity the owner aliases', () => {
     it('saves the entry unchanged from a typed form', async () => {
       const journal = await writeMain(TO_SAMIN);
       expect(await save(journal)).toEqual({ ok: true });
+      expect(await fs.readFile(main, 'utf-8')).toBe(journal);
     });
 
     it('saves a Raw edit that keeps the check', async () => {
@@ -197,6 +198,56 @@ describe('a balance check on a commodity the owner aliases', () => {
         ),
       });
       expect(await fs.readFile(main, 'utf-8')).toBe(journal);
+    });
+  });
+
+  // Every other save verifies the whole journal, whose check reads only with
+  // the price file's alias loaded.
+  describe('beside an unrelated save', () => {
+    const OTHER_UID = '01M9KMF7ES6HJ641KREJV9MFNV';
+    const RULE_UID = '01M9KMF7ES6HJ641KREJV9MFNW';
+
+    it('deletes another entry', async () => {
+      const journal = await writeMain([
+        ...TO_SAMIN,
+        '',
+        '2026/12/11 Lunch',
+        `    ; :uid: ${OTHER_UID}`,
+        '    Expenses:Food  100 KIRT',
+        '    Assets:Cash',
+      ]);
+      const other = parseJournalFile(main, journal).find(
+        (transaction) => transaction.uid === OTHER_UID
+      )!;
+      const result = await service.deleteTransaction(USER, {
+        kind: 'delete',
+        uid: OTHER_UID,
+        expectedFingerprint: other.fingerprint!,
+      });
+      expect(result).toEqual({ ok: true });
+      expect(await fs.readFile(main, 'utf-8')).not.toContain('Lunch');
+    });
+
+    it('posts a recurring occurrence', async () => {
+      await writeMain([
+        ...TO_SAMIN,
+        '',
+        '~ every 1 months from 2026/11/15',
+        `    ; :uid: ${RULE_UID}`,
+        '    ; :handled: 2026-11-15',
+        '    ; Rent',
+        '    Expenses:Rent  900 KIRT',
+        '    Assets:Cash  -900 KIRT',
+      ]);
+      const [rule] = await service.listRecurring(USER);
+      const result = await service.postRecurringOccurrence(USER, {
+        uid: RULE_UID,
+        expectedFingerprint: rule.fingerprint,
+        dueDate: '2026-12-15',
+        today: '2026-12-16',
+      });
+      expect(result).toEqual({ ok: true });
+      expect(await fs.readFile(main, 'utf-8')).toContain('2026-12-15 Rent');
     });
   });
 });
