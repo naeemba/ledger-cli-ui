@@ -4,9 +4,9 @@ import {
   type HeaderFields,
   type TransactionTypeAdapter,
   type TypeContext,
+  compileWithPostingParts,
   headerOf,
 } from './adapter';
-import { Transaction } from '@/lib/transactions/model';
 
 export const ADJUSTMENTS_ACCOUNT = 'Equity:Adjustments';
 
@@ -30,24 +30,15 @@ export const fixBalanceAdapter: TransactionTypeAdapter<FixBalanceFields> = {
     targetCurrency: ctx.defaultCurrency,
   }),
   compile: (f, _ctx): DraftState =>
-    Transaction.fromHeader(
+    compileWithPostingParts(f, [
       {
-        date: f.date,
-        payee: f.payee,
-        status: f.status,
-        note: f.note,
-        uid: f.uid,
+        account: f.account,
+        amount: '',
+        currency: '',
+        assertion: { amount: f.targetAmount, currency: f.targetCurrency },
       },
-      [
-        {
-          account: f.account,
-          amount: '',
-          currency: '',
-          assertion: { amount: f.targetAmount, currency: f.targetCurrency },
-        },
-        { account: ADJUSTMENTS_ACCOUNT, amount: '', currency: '' },
-      ]
-    ),
+      { account: ADJUSTMENTS_ACCOUNT, amount: '', currency: '' },
+    ]),
   detect: (draft): FixBalanceFields | null => {
     if (draft.postings.length !== 2) return null;
     const asserted = draft.postings.find((p) => p.assertion && p.amount === '');

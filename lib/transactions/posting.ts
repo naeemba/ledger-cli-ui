@@ -20,3 +20,10 @@ export type Posting = {
  */
 export const isBare = (p: Pick<Posting, 'amount' | 'currency'>): boolean =>
   p.amount.trim() !== '' && p.currency.trim() === '';
+
+/**
+ * A balance assignment (`Account  = 10 USD`, no amount): ledger sets the
+ * posting's amount to whatever brings the balance there.
+ */
+export const isBalanceAssignment = (p: Posting): boolean =>
+  p.assertion !== undefined && p.amount.trim() === '';

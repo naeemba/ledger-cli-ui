@@ -95,3 +95,123 @@ describe('detect -> compile round trip', () => {
     );
   });
 });
+
+describe('detect -> compile keeps what the form does not show', () => {
+  const bank = { amount: '15124.1064', currency: 'USD' };
+  const cases = [
+    {
+      adapter: expenseAdapter,
+      postings: [
+        {
+          account: 'Expenses:Food',
+          amount: '10',
+          currency: 'USD',
+          comment: ':food:',
+        },
+        {
+          account: 'Assets:Bank',
+          amount: '-10',
+          currency: 'USD',
+          assertion: bank,
+          comment: 'paid\n:reconciled:',
+        },
+      ],
+    },
+    {
+      adapter: incomeAdapter,
+      postings: [
+        {
+          account: 'Assets:Bank',
+          amount: '1000',
+          currency: 'USD',
+          assertion: bank,
+        },
+        {
+          account: 'Income:Salary',
+          amount: '-1000',
+          currency: 'USD',
+          comment: 'December',
+        },
+      ],
+    },
+    {
+      adapter: transferAdapter,
+      postings: [
+        {
+          account: 'Assets:Savings',
+          amount: '100',
+          currency: 'USD',
+          comment: ':moved:',
+        },
+        {
+          account: 'Assets:Bank',
+          amount: '-100',
+          currency: 'USD',
+          assertion: bank,
+        },
+      ],
+    },
+    {
+      adapter: exchangeAdapter,
+      postings: [
+        {
+          account: 'Assets:Crypto',
+          amount: '0.1',
+          currency: 'BTC',
+          cost: { amount: '5000', currency: 'USD' },
+          assertion: { amount: '1', currency: 'BTC' },
+          comment: 'bought',
+        },
+        { account: 'Assets:Bank', amount: '-5000', currency: 'USD' },
+      ],
+    },
+  ];
+
+  for (const { adapter, postings } of cases) {
+    it(`${adapter.id}: comments and assertions stay on their posting`, () => {
+      const draft = draftOf(postings);
+      const detected = adapter.detect(draft);
+      if (!detected) throw new Error(`expected ${adapter.id} to be detected`);
+      expect(adapter.compile(detected as never, ctx).postings).toEqual(
+        draft.postings
+      );
+    });
+  }
+
+  it('moves a comment whose account the form changed to the note', () => {
+    const detected = expenseAdapter.detect(
+      draftOf([
+        { account: 'Expenses:Food', amount: '10', currency: 'USD' },
+        {
+          account: 'Assets:Cash',
+          amount: '-10',
+          currency: 'USD',
+          comment: 'from the jar',
+          assertion: bank,
+        },
+      ])
+    );
+    if (!detected) throw new Error('expected expense to be detected');
+    const compiled = expenseAdapter.compile(
+      { ...detected, paidFrom: 'Assets:Bank' },
+      ctx
+    );
+    expect(compiled.note).toBe('from the jar');
+    expect(compiled.postings[1]).toEqual({
+      account: 'Assets:Bank',
+      amount: '-10',
+      currency: 'USD',
+    });
+  });
+
+  it('leaves a balance assignment to the raw editor', () => {
+    expect(
+      transferAdapter.detect(
+        draftOf([
+          { account: 'Assets:Savings', amount: '100', currency: 'USD' },
+          { account: 'Assets:Bank', amount: '', currency: '', assertion: bank },
+        ])
+      )
+    ).toBeNull();
+  });
+});

@@ -4,6 +4,7 @@ import {
   type HeaderFields,
   type TransactionTypeAdapter,
   type TypeContext,
+  compileWithPostingParts,
   headerOf,
 } from './adapter';
 import { absAmount, negateAmount } from './amount';
@@ -15,7 +16,7 @@ import {
   toExtraItems,
 } from './extraItems';
 import { computeBalance } from '@/lib/transactions/balance';
-import { Transaction } from '@/lib/transactions/model';
+import { isBalanceAssignment } from '@/lib/transactions/posting';
 
 export type ExpenseFields = HeaderFields & {
   amount: string;
@@ -41,17 +42,10 @@ export const expenseAdapter: TransactionTypeAdapter<ExpenseFields> = {
     extraItems: [],
   }),
   compile: (f, _ctx): DraftState => {
-    const header = {
-      date: f.date,
-      payee: f.payee,
-      status: f.status,
-      note: f.note,
-      uid: f.uid,
-    };
     const base = { account: f.spentOn, amount: f.amount, currency: f.currency };
     const extras = extraItemPostings(f.extraItems);
     if (extras.length === 0) {
-      return Transaction.fromHeader(header, [
+      return compileWithPostingParts(f, [
         base,
         {
           account: f.paidFrom,
@@ -61,7 +55,7 @@ export const expenseAdapter: TransactionTypeAdapter<ExpenseFields> = {
       ]);
     }
     const items = [base, ...extras];
-    return Transaction.fromHeader(header, [
+    return compileWithPostingParts(f, [
       ...items,
       ...balancingPostings(f.paidFrom, items),
     ]);
@@ -69,7 +63,7 @@ export const expenseAdapter: TransactionTypeAdapter<ExpenseFields> = {
   detect: (draft): ExpenseFields | null => {
     const postings = draft.postings;
     if (postings.length < 2) return null;
-    if (postings.some((p) => p.cost || p.assertion)) return null;
+    if (postings.some((p) => p.cost || isBalanceAssignment(p))) return null;
     const expensePostings = postings.filter(
       (p) => classifyAccount(p.account) === 'expense'
     );
