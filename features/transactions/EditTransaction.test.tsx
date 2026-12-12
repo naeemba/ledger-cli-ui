@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import EditTransaction from './EditTransaction';
+import { journalService } from '@/lib/journal';
+import { parseJournalFile } from '@/lib/journal/parser';
 import { Transaction } from '@/lib/transactions/model';
 
 vi.mock('@/lib/auth/require-user', () => ({
@@ -8,12 +10,13 @@ vi.mock('@/lib/auth/require-user', () => ({
 }));
 vi.mock('@/lib/journal', () => ({
   journalService: {
-    findTransaction: async () =>
+    findTransaction: vi.fn(async () =>
       Transaction.of('2026-01-02', 'Lunch', 'none', '', [
         { account: 'Expenses:Food', amount: '5', currency: 'KIRT' },
         { account: 'Assets:Bank', amount: '', currency: '' },
         { account: 'Expenses:Fees', amount: '1', currency: 'AUD' },
-      ]),
+      ])
+    ),
   },
 }));
 vi.mock('@/lib/settings', () => ({
@@ -62,5 +65,23 @@ describe('EditTransaction', () => {
   it('loads an aliased posting under its commodity', async () => {
     const html = renderToStaticMarkup(await EditTransaction({ uid: 'uid' }));
     expect(html).toMatch(/,AU\$<\/output>/);
+  });
+
+  // The server refuses any edit of it, so the page shows the text, not a form.
+  it('shows an entry with an unreadable line read-only, the line marked', async () => {
+    const journal = [
+      '2026-12-01 Lunch',
+      '    Expenses:Food  10 KIRT',
+      '    Assets:Cash  -10 KIRT',
+      '    Expenses:Tip  0 KIRT  ; note',
+    ].join('\n');
+    const [lunch] = parseJournalFile('main.ledger', journal);
+    vi.mocked(journalService.findTransaction).mockResolvedValueOnce(lunch);
+
+    const html = renderToStaticMarkup(await EditTransaction({ uid: 'uid' }));
+    expect(html).not.toContain('<output>');
+    expect(html).toMatch(
+      /<mark[^>]*> {4}Expenses:Tip {2}0 KIRT {2}; note<\/mark>/
+    );
   });
 });

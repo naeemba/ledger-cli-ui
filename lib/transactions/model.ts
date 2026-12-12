@@ -32,6 +32,13 @@ export type TransactionData = {
   startLine?: number;
   endLine?: number;
   rawBlock?: string;
+  /**
+   * Lines of `rawBlock` the parser could not read, such as an inline posting
+   * comment (`Assets:Cash  -10 KIRT  ; note`) or an amount with an assertion
+   * (`-649 Kirt = 15,124.1064 Kirt`). `postings` leaves each one out, so
+   * writing this transaction back would delete it from the journal.
+   */
+  unparsedLines?: readonly string[];
   fingerprint?: string;
 };
 
@@ -94,6 +101,7 @@ export class Transaction {
   readonly startLine?: number;
   readonly endLine?: number;
   readonly rawBlock?: string;
+  readonly unparsedLines?: readonly string[];
   readonly fingerprint?: string;
 
   constructor(data: TransactionData) {
@@ -107,6 +115,7 @@ export class Transaction {
     this.startLine = data.startLine;
     this.endLine = data.endLine;
     this.rawBlock = data.rawBlock;
+    this.unparsedLines = data.unparsedLines;
     this.fingerprint = data.fingerprint;
   }
 
@@ -285,6 +294,7 @@ export class Transaction {
       startLine: this.startLine,
       endLine: this.endLine,
       rawBlock: this.rawBlock,
+      unparsedLines: this.unparsedLines,
       fingerprint: this.fingerprint,
     };
   }

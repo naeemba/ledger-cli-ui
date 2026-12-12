@@ -2,6 +2,7 @@
 
 import { ChevronsUpDown } from 'lucide-react';
 import * as React from 'react';
+import { FREE_TEXT_ITEM_VALUE, freeTextFilter } from './freeTextFilter';
 import { freeTextOption } from './freeTextOption';
 import { Button } from '@/components/ui/button';
 import {
@@ -94,19 +95,24 @@ const Combobox = ({
       />
       <CommandList>
         <CommandEmpty>{emptyMessage}</CommandEmpty>
-        {freeText && (
-          <CommandGroup>
-            <CommandItem value={trimmed} onSelect={() => commit(freeText)}>
-              Use &quot;{freeText}&quot;
-            </CommandItem>
-          </CommandGroup>
-        )}
         <CommandGroup>
           {options.map((opt) => (
             <CommandItem key={opt} value={opt} onSelect={commit}>
               {opt}
             </CommandItem>
           ))}
+          {/* In the options' own group: cmdk 1.1.1 re-sorts items only within
+              a group, never groups. Sharing one lets freeTextFilter put it
+              below an option holding the typed text unbroken and above one
+              matching scattered letters. */}
+          {freeText && (
+            <CommandItem
+              value={FREE_TEXT_ITEM_VALUE}
+              onSelect={() => commit(freeText)}
+            >
+              Use &quot;{freeText}&quot;
+            </CommandItem>
+          )}
         </CommandGroup>
       </CommandList>
     </>
@@ -127,6 +133,7 @@ const Combobox = ({
           onOpenChange={handleOpenChange}
           title={placeholder}
           description="Search the list or type a new value"
+          filter={freeTextFilter}
         >
           {list}
         </CommandDialog>
@@ -138,7 +145,7 @@ const Combobox = ({
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger render={trigger} />
       <PopoverContent className="w-(--anchor-width) min-w-56 p-0" align="start">
-        <Command>{list}</Command>
+        <Command filter={freeTextFilter}>{list}</Command>
       </PopoverContent>
     </Popover>
   );
