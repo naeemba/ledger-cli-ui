@@ -9,12 +9,7 @@ import { TableScroll } from '@/components/ui/table';
 import SaveViewButton from '@/features/savedViews/SaveViewButton';
 import { requireUser } from '@/lib/auth/require-user';
 import { rowAmounts } from '@/lib/balance/parse';
-import {
-  payeeRegisterArgs,
-  parsePayeeRows,
-  rankPayees,
-  type PayeeRow,
-} from '@/lib/payees/parse';
+import { payeePageRows, rankPayees, type PayeeRow } from '@/lib/payees/parse';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency } from '@/lib/settings';
 import { parseISODate, toISODate } from '@/utils/date';
@@ -45,15 +40,14 @@ const Payees = async ({ from: fromParam, to: toParam }: Props) => {
   const user = await requireUser();
   const existingViewNames = await savedViewService.listNames(user.id);
   const currentPath = `/payees/${fromParam}/${toParam}`;
-  const stdout = await runLedger(
-    payeeRegisterArgs(currency, toISODate(from), toISODate(to)),
-    { sortByDate: false }
+  const rows = await payeePageRows(
+    (args) => runLedger(args, { sortByDate: false }),
+    currency,
+    toISODate(from),
+    toISODate(to)
   );
 
-  const { ranked, unconverted, total } = rankPayees(
-    parsePayeeRows(stdout),
-    TOP_N
-  );
+  const { ranked, unconverted, total } = rankPayees(rows, TOP_N);
 
   return (
     <PageContainer>

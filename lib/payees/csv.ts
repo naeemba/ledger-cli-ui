@@ -1,13 +1,21 @@
-import type { PayeeRow } from './parse';
-import { balanceRowsCsv } from '@/lib/balance/csv';
+import {
+  commodityAmountsCsv,
+  parseByCommodity,
+} from '@/lib/balance/byCommodity';
+import { payeesWithSpend } from '@/lib/payees/parse';
 
 /**
- * One line per amount of each payee, as ledger rendered it. Only a payee
- * ledger converted whole gets the `currency` column.
+ * The `payeeByCommodityArgs` output as CSV: the payees the Payees page lists,
+ * those with a spend in some commodity, with every commodity they have,
+ * refunds included, so each commodity's rows add up to what the page counts.
+ * Leaves out the revaluation pseudo-payee and a payee that only has refunds,
+ * as the page does.
  */
-export const payeeRowsToCsv = (rows: PayeeRow[], currency: string): string =>
-  balanceRowsCsv(
+export const payeesCsv = (stdout: string): string => {
+  const rows = parseByCommodity(stdout);
+  const spenders = payeesWithSpend(rows);
+  return commodityAmountsCsv(
     ['payee', 'amount', 'currency'],
-    rows.map((row) => ({ ...row, account: row.payee })),
-    currency
+    rows.filter((row) => spenders.has(row.name) && Number(row.quantity) !== 0)
   );
+};

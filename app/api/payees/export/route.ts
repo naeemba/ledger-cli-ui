@@ -1,8 +1,8 @@
 import { requireUser } from '@/lib/auth/require-user';
 import { csvDownload } from '@/lib/csv';
 import { createLogger } from '@/lib/log';
-import { payeeRowsToCsv } from '@/lib/payees/csv';
-import { payeeRegisterArgs, parsePayeeRows } from '@/lib/payees/parse';
+import { payeesCsv } from '@/lib/payees/csv';
+import { payeeByCommodityArgs } from '@/lib/payees/parse';
 import { getBaseCurrency } from '@/lib/settings';
 import { parseISODateStrict } from '@/utils/date';
 import runLedger from '@/utils/runLedger';
@@ -20,10 +20,10 @@ export async function GET(req: NextRequest): Promise<Response> {
     const start = parseISODateStrict(sp.get('start'));
     const end = parseISODateStrict(sp.get('end'));
     const base = await getBaseCurrency();
-    const stdout = await runLedger(payeeRegisterArgs(base, start, end), {
+    const stdout = await runLedger(payeeByCommodityArgs(base, start, end), {
       sortByDate: false,
     });
-    return csvDownload(payeeRowsToCsv(parsePayeeRows(stdout), base), 'payees');
+    return csvDownload(payeesCsv(stdout), 'payees');
   } catch (e) {
     if (e instanceof RangeError) {
       return NextResponse.json(

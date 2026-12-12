@@ -1,0 +1,64 @@
+import {
+  FIELD_SEPARATOR,
+  RECORD_SEPARATOR,
+} from '@/features/transactions/row/registerRows';
+import { displayedQuantity } from '@/lib/balance/parse';
+import { formatRow } from '@/lib/csv';
+
+/** The commodity a posting's amount is shown in, after any conversion. */
+const DISPLAYED_COMMODITY = 'commodity(scrub(display_amount))';
+
+/**
+ * Register options that print one record per `name` and commodity, with the
+ * amount as two fields ledger gives: its quantity as displayed and its
+ * commodity. Grouping by the commodity each posting converts to puts the
+ * parts of a balance in several commodities (a commodity with no price
+ * beside the base) in groups of their own, since `quantity()` cannot read a
+ * balance in several. `bal --group-by` segfaults when the format reads
+ * `display_amount` (ledger 3.4.1), so this goes on a `reg` that collapses
+ * each name to one row per group.
+ * Each record is `<name>|<quantity>|<commodity>`; ledger prints each group's
+ * title on a line of its own before it.
+ */
+export const byCommodityOptions = (name: '%A' | '%P'): string[] => [
+  '--group-by',
+  DISPLAYED_COMMODITY,
+  '--format',
+  `${RECORD_SEPARATOR}${[
+    name,
+    `%${displayedQuantity('display_amount')}`,
+    `%(${DISPLAYED_COMMODITY})`,
+  ].join(FIELD_SEPARATOR)}\n`,
+];
+
+export type CommodityAmount = {
+  name: string;
+  /** Ledger's quantity verbatim, e.g. `72146.3009` or `0.00000001`. */
+  quantity: string;
+  commodity: string;
+};
+
+/** Parse the records of a run with {@link byCommodityOptions}, in its order. */
+export const parseByCommodity = (stdout: string): CommodityAmount[] =>
+  stdout.split(RECORD_SEPARATOR).flatMap((record) => {
+    // A group's title follows the record before it, on a line of its own.
+    const [name, quantity, commodity] = record
+      .split('\n')[0]
+      .split(FIELD_SEPARATOR)
+      .map((field) => field.trim());
+    return name && commodity !== undefined
+      ? [{ name, quantity, commodity }]
+      : [];
+  });
+
+/** A CSV of `<name>,<quantity>,<commodity>` lines under `columns`. */
+export const commodityAmountsCsv = (
+  columns: readonly [string, string, string],
+  amounts: CommodityAmount[]
+): string =>
+  [
+    columns.join(','),
+    ...amounts.map((amount) =>
+      formatRow([amount.name, amount.quantity, amount.commodity])
+    ),
+  ].join('\n') + '\n';

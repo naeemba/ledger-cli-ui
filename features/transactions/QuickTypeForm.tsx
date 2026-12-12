@@ -8,7 +8,7 @@ import type { HeaderFields } from './entry/types/adapter';
 import { typedFormRefusal } from './entry/types/registry';
 import { resolvedPayee } from './quickEntryKit';
 import type { QuickEntrySpec } from './quickEntrySpecs';
-import { saveErrorMessage } from './saveNewTransaction';
+import { saveErrorMessage } from './saveErrorMessage';
 import { Button } from '@/components/ui/button';
 import {
   DialogContent,

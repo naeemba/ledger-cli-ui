@@ -138,6 +138,13 @@ query. Verified by attempting (and failing) the candidate replacements.
   `%(filename)` prints empty and `%(xact.beg_line)` prints `0` once more than
   one posting is folded in. Put the key in `--group-by` instead; the group
   title keeps it. A transaction has no `pathname`: use `filename`.
+- `bal --group-by <expr>` segfaults when the format reads `display_amount`;
+  read `display_total` instead (with `--flat` to drop the parent rows). To
+  get one quantity and commodity per part of a multi-commodity balance, this
+  repo uses `reg --subtotal` (per account) or
+  `reg --by-payee --collapse` (per payee) with `--group-by
+  'commodity(scrub(display_amount))'`: each group is in a single commodity,
+  so `quantity()` reads it (`lib/balance/byCommodity.ts`).
 - `reg -P -X <ccy>` segfaults on multi-commodity journals; adding
   `--collapse` avoids the crash.
 - `--sort '-amount'` under `-X` compares pre-conversion commodities; use
@@ -318,6 +325,14 @@ query. Verified by attempting (and failing) the candidate replacements.
   the number as shown. A zero balance renders empty there and `to_amount`
   throws `No quantity specified for amount`, so test `x` for zero first.
   Verified on 3.4.1-20251025 (card e47731df).
+- `to_string(x)` of a balance drops a part too small to show at its
+  commodity's display precision, but `commodity()` and `quantity()` still see
+  it and stop with `Cannot convert a balance with multiple commodities to an
+  amount`: 5 EUR beside 0.000001 USD prints `5 EUR` alone, and so does
+  45 AU$ beside 0.001 ZZZ under `format 1,000 ZZZ`. After the
+  `to_string(x) =~ /\n/` test for several commodities, read the parts off the
+  rendering too: `commodity(to_amount(to_string(scrub(x))))` and
+  `quantity(to_amount(to_string(scrub(x))))` (`lib/balance/parse.ts`).
 
 ---
 

@@ -3,9 +3,10 @@
 
 import { useEffect, useReducer, useState, useTransition } from 'react';
 import { UnreadableEntryView } from './UnreadableEntryView';
-import type { LoadedTransaction } from './actions';
+import type { LoadedTransaction, TransactionActionState } from './actions';
 import { RawLens } from './entry/RawLens';
 import { draftReducer, initDraft, type DraftState } from './entry/draftReducer';
+import { saveErrorMessage } from './saveErrorMessage';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -38,7 +39,7 @@ export function RawEditBody({
   notice?: string;
   // Shown read-only in place of the editor, with Save off.
   locked?: UnreadableEntry;
-  onSave: (draft: DraftState) => Promise<{ ok: boolean; formError?: string }>;
+  onSave: (draft: DraftState) => Promise<TransactionActionState>;
   onDone: () => void;
   onDirtyChange: (dirty: boolean) => void;
 }) {
@@ -59,7 +60,7 @@ export function RawEditBody({
     startTransition(async () => {
       const result = await onSave(draft);
       if (result.ok) onDone();
-      else setError(result.formError ?? 'Could not save.');
+      else setError(saveErrorMessage(result));
     });
 
   return (

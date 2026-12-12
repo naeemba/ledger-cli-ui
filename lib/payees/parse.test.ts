@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   parsePayeeRows,
-  payeeRegisterArgs,
+  payeePageRows,
+  payeesWithSpend,
   rankPayees,
   type PayeeRow,
 } from './parse';
@@ -31,7 +32,7 @@ const amountsOf = (rows: PayeeRow[]) =>
 
 describe('parsePayeeRows', () => {
   it('returns an empty array for empty input', () => {
-    expect(parsePayeeRows('')).toEqual([]);
+    expect(parsePayeeRows('', new Set())).toEqual([]);
   });
 
   it('maps one row per payee, preserving ledger order', () => {
@@ -39,7 +40,9 @@ describe('parsePayeeRows', () => {
       row('Whole Foods', true, '$ 100.00', '$ 100.00', 100) +
       row('Amazon', true, '$ 20.00', '$ 120.00', 20) +
       row('Cafe', true, '$ 12.50', '$ 132.50', 12.5);
-    expect(parsePayeeRows(stdout)).toEqual([
+    expect(
+      parsePayeeRows(stdout, new Set(['Whole Foods', 'Amazon', 'Cafe']))
+    ).toEqual([
       {
         payee: 'Whole Foods',
         amount: '$ 100.00',
@@ -64,29 +67,17 @@ describe('parsePayeeRows', () => {
     ]);
   });
 
-  it('drops the Commodities revalued pseudo-payee', () => {
+  it('keeps only the payees given as spenders', () => {
     const stdout =
-      row('Whole Foods', true, '$ 100.00') +
-      row('Commodities revalued', true, '$ 12.00');
-    expect(amountsOf(parsePayeeRows(stdout))).toEqual([
-      ['Whole Foods', '$ 100.00'],
-    ]);
-  });
-
-  it('skips zero and negative totals', () => {
-    const stdout =
-      row('Whole Foods', true, '$ 100.00') +
-      row('Nothing', true, '0') +
-      row('Refund', true, '$ -5.00') +
-      row('Returned', false, '-5 AAA');
-    expect(amountsOf(parsePayeeRows(stdout))).toEqual([
-      ['Whole Foods', '$ 100.00'],
-    ]);
+      row('Whole Foods', true, '$ 100.00') + row('Refund', true, '$ -5.00');
+    expect(amountsOf(parsePayeeRows(stdout, new Set(['Whole Foods'])))).toEqual(
+      [['Whole Foods', '$ 100.00']]
+    );
   });
 
   it('keeps every commodity of an amount ledger could not convert', () => {
     const stdout = row('Shop', false, '3 AAA\n1000 KIRT', '3 AAA\n1000 KIRT');
-    expect(parsePayeeRows(stdout)).toEqual([
+    expect(parsePayeeRows(stdout, new Set(['Shop']))).toEqual([
       {
         payee: 'Shop',
         amount: '3 AAA',
@@ -99,7 +90,21 @@ describe('parsePayeeRows', () => {
   });
 });
 
-describe('payeeRegisterArgs', () => {
+describe('payeesWithSpend', () => {
+  it('names each payee with a positive quantity, but not the revaluation one', () => {
+    expect(
+      payeesWithSpend([
+        { name: 'Shop', quantity: '-5', commodity: '1INCH' },
+        { name: 'Shop', quantity: '2', commodity: 'USD' },
+        { name: 'Refund', quantity: '-3', commodity: 'USD' },
+        { name: 'Nothing', quantity: '0', commodity: 'USD' },
+        { name: 'Commodities revalued', quantity: '12', commodity: 'USD' },
+      ])
+    ).toEqual(new Set(['Shop']));
+  });
+});
+
+describe('payeePageRows', () => {
   const JOURNAL = `P 2026/01/01 EUR 1.10 USD
 
 2025/12/31 Before
@@ -121,9 +126,7 @@ describe('payeeRegisterArgs', () => {
 
   it('counts spending dated on the From and the To date', async () => {
     const rows = await withLedgerJournal(JOURNAL, async (run) =>
-      parsePayeeRows(
-        await run(payeeRegisterArgs('USD', '2026-01-01', '2026-12-06'))
-      )
+      payeePageRows(run, 'USD', '2026-01-01', '2026-12-06')
     );
     expect(amountsOf(rows)).toEqual([
       ['Grocer', 'USD 11'],
@@ -133,7 +136,7 @@ describe('payeeRegisterArgs', () => {
 
   it('leaves the range open without dates', async () => {
     const rows = await withLedgerJournal(JOURNAL, async (run) =>
-      parsePayeeRows(await run(payeeRegisterArgs('USD')))
+      payeePageRows(run, 'USD')
     );
     expect(rows.map((row) => row.payee).sort()).toEqual([
       'After',
@@ -144,7 +147,7 @@ describe('payeeRegisterArgs', () => {
   });
 });
 
-describe('payeeRegisterArgs valuation', () => {
+describe('payeePageRows valuation', () => {
   // Baker spent at the start of the range, Grocer on the To day; a rate was
   // fetched that afternoon and another is dated the day after.
   const JOURNAL = `P 2026/01/01 EUR 1.10 USD
@@ -163,11 +166,11 @@ P 2026/12/07 EUR 2 USD
   it('values every entry at the end of the To day, as Periodic Balance does', async () => {
     const [rows, periodic] = await withLedgerJournal(JOURNAL, (run) =>
       Promise.all([
-        run(payeeRegisterArgs('USD', '2026-01-01', '2026-12-06')),
+        payeePageRows(run, 'USD', '2026-01-01', '2026-12-06'),
         run(periodicBalanceArgs('USD', '2026-01-01', '2026-12-06')),
       ])
     );
-    expect(amountsOf(parsePayeeRows(rows))).toEqual([
+    expect(amountsOf(rows)).toEqual([
       ['Baker', 'USD24'],
       ['Grocer', 'USD12'],
     ]);
@@ -187,16 +190,16 @@ ${ledgerDay} Grocer
 `;
     const [ranged, open] = await withLedgerJournal(journal, (run) =>
       Promise.all([
-        run(payeeRegisterArgs('USD', '2026-01-01', today)),
-        run(payeeRegisterArgs('USD')),
+        payeePageRows(run, 'USD', '2026-01-01', today),
+        payeePageRows(run, 'USD'),
       ])
     );
-    expect(amountsOf(parsePayeeRows(ranged))).toEqual([['Grocer', 'USD12']]);
-    expect(amountsOf(parsePayeeRows(open))).toEqual([['Grocer', 'USD12']]);
+    expect(amountsOf(ranged)).toEqual([['Grocer', 'USD12']]);
+    expect(amountsOf(open)).toEqual([['Grocer', 'USD12']]);
   });
 });
 
-describe('payeeRegisterArgs with a commodity ledger has no price for', () => {
+describe('payeePageRows with a commodity ledger has no price for', () => {
   // Shaped like the owner's: price-db.ledger declares the commodities, their
   // aliases and the default, and holds the prices; the journal posts in the
   // aliases. AAA and ZZZ have no price; AAA sorts before KIRT, ZZZ after.
@@ -231,10 +234,7 @@ P 2026/01/01 AU$ 1000 KIRT
   it('ranks the converted payees first and keeps each unconverted amount with its unit', async () => {
     const rows = await withLedgerJournal(
       JOURNAL,
-      async (run) =>
-        parsePayeeRows(
-          await run(payeeRegisterArgs('KIRT', '2026-02-01', '2026-02-28'))
-        ),
+      async (run) => payeePageRows(run, 'KIRT', '2026-02-01', '2026-02-28'),
       { 'price-db.ledger': PRICE_DB }
     );
     expect(
@@ -254,10 +254,7 @@ P 2026/01/01 AU$ 1000 KIRT
   it('ranks only the converted payees, up to the cap, and totals just those', async () => {
     const rows = await withLedgerJournal(
       JOURNAL,
-      async (run) =>
-        parsePayeeRows(
-          await run(payeeRegisterArgs('KIRT', '2026-02-01', '2026-02-28'))
-        ),
+      async (run) => payeePageRows(run, 'KIRT', '2026-02-01', '2026-02-28'),
       { 'price-db.ledger': PRICE_DB }
     );
     const { ranked, unconverted, total } = rankPayees(rows, 1);
@@ -268,7 +265,7 @@ P 2026/01/01 AU$ 1000 KIRT
   });
 });
 
-describe('payeeRegisterArgs quantity', () => {
+describe('payeePageRows quantity', () => {
   it('reads the number from ledger, not the decimal-comma rendering', async () => {
     const journal = `commodity EUR
     format 1.000,00 EUR
@@ -282,7 +279,7 @@ describe('payeeRegisterArgs quantity', () => {
     Assets:Cash
 `;
     const rows = await withLedgerJournal(journal, async (run) =>
-      parsePayeeRows(await run(payeeRegisterArgs('EUR')))
+      payeePageRows(run, 'EUR')
     );
     expect(rows.map((r) => [r.payee, r.amount, r.quantity])).toEqual([
       ['Big', '1.234,50 EUR', 1234.5],
