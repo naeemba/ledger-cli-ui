@@ -30,7 +30,8 @@ const postingsMatch = (a: readonly Posting[], b: readonly Posting[]): boolean =>
       // it — so only compare currencies when an amount is present.
       (p.amount === '' || p.currency === q.currency) &&
       annotationsMatch(p.cost, q.cost) &&
-      annotationsMatch(p.assertion, q.assertion)
+      annotationsMatch(p.assertion, q.assertion) &&
+      (p.comment ?? '') === (q.comment ?? '')
     );
   });
 

@@ -146,3 +146,22 @@ describe(':budget: tag', () => {
     expect(fingerprintRecurring(plain)).not.toBe(fingerprintRecurring(draft));
   });
 });
+
+describe('a posting the periodic entry used to drop', () => {
+  it('keeps a posting with an inline comment, and the comment on it', () => {
+    const block = [
+      '~ Monthly from 2026/01/05',
+      '    Expenses:Food  20 KIRT',
+      '    Expenses:Tip  5 KIRT  ; note',
+      '    Assets:Cash',
+    ].join('\n');
+    const [parsed] = parseRecurringFile('main.ledger', block);
+    expect(parsed.postings.map((posting) => posting.account)).toEqual([
+      'Expenses:Food',
+      'Expenses:Tip',
+      'Assets:Cash',
+    ]);
+    expect(parsed.postings[1].comment).toBe('note');
+    expect(formatRecurring(parsed)).toContain('KIRT 5  ; note');
+  });
+});

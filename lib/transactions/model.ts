@@ -82,6 +82,7 @@ const trimPosting = (p: Posting): Posting => ({
   currency: p.currency.trim(),
   ...(p.cost ? { cost: trimAnnotation(p.cost) } : {}),
   ...(p.assertion ? { assertion: trimAnnotation(p.assertion) } : {}),
+  ...(p.comment ? { comment: p.comment } : {}),
 });
 
 /**

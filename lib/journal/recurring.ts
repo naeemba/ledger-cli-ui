@@ -1,9 +1,13 @@
 import { createHash } from 'crypto';
 import { z } from 'zod';
-import { parsePostingLine } from './parser';
+import { attachCommentLine, parsePostingLine } from './parser';
 import type { ParsedPosting } from './parser';
 import { UID_LINE_REGEX } from './uid';
-import { formatPosting, postingSchema } from '@/lib/transactions/schema';
+import {
+  commentLines,
+  formatPosting,
+  postingSchema,
+} from '@/lib/transactions/schema';
 
 const PERIOD_MAX = 120;
 
@@ -85,11 +89,7 @@ export const formatRecurring = (draft: RecurringDraft): string => {
   const handledLines = draft.handled
     ? [`    ; :handled: ${draft.handled}`]
     : [];
-  const noteLines = (draft.note ?? '')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => `    ; ${line}`);
+  const noteLines = commentLines(draft.note).map((line) => `    ${line}`);
   const postings = draft.postings.map(formatPosting);
   return [
     header,
@@ -144,7 +144,7 @@ const parseRecurringBlock = (
     }
     const commentMatch = line.match(COMMENT_LINE_REGEX);
     if (commentMatch) {
-      noteLines.push(commentMatch[1].trim());
+      attachCommentLine(postings, noteLines, commentMatch[1].trim());
       continue;
     }
     const posting = parsePostingLine(line);

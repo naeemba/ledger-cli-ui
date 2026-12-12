@@ -59,39 +59,62 @@ const parseAmtCur = (
   return null;
 };
 
-export const parsePostingLine = (rawLine: string): ParsedPosting | null => {
-  const line = rawLine.trimEnd();
+/**
+ * A posting line's inline comment (`Assets:Cash  -10 KIRT  ; note`), which
+ * ledger keeps on the posting, cut from the text before it. An account name
+ * cannot hold a `;`, so the first one starts the comment.
+ */
+const splitInlineComment = (
+  line: string
+): { body: string; comment?: string } => {
+  const start = line.indexOf(';');
+  if (start === -1) return { body: line };
+  const comment = line.slice(start + 1).trim();
+  const body = line.slice(0, start).trimEnd();
+  return comment === '' ? { body } : { body, comment };
+};
+
+/** The amount part of a posting line, without its balance assertion. */
+const parseAmountPart = (
+  rest: string
+): Pick<ParsedPosting, 'amount' | 'currency' | 'cost'> | null => {
+  // Total-cost annotation: "AMT CUR @@ AMT CUR".
+  const atAt = rest.split('@@');
+  if (atAt.length === 2) {
+    const main = parseAmtCur(atAt[0].trim());
+    const cost = parseAmtCur(atAt[1].trim());
+    if (!main || !cost) return null;
+    return { amount: main.amount, currency: main.currency, cost };
+  }
+  if (atAt.length > 2) return null;
+
+  // Commodity-less amount ("10"). ledger 3.4.1 reads it bare even when a
+  // commodity is declared `default` (or by `D`), so it stays bare here.
+  if (isAmount(rest)) return { amount: stripCommas(rest), currency: '' };
+
+  // Plain amount posting.
+  return parseAmtCur(rest);
+};
+
+const parsePostingBody = (line: string): ParsedPosting | null => {
   const split = splitAccountRest(line);
   if (split) {
     const { account, rest } = split;
-
-    // Bare assertion: "= AMT CUR" (no posting amount).
-    if (rest.startsWith('=')) {
-      const assertion = parseAmtCur(rest.slice(1).trim());
+    // A balance assertion ("AMT CUR = AMT CUR"), or with no amount before
+    // the `=` a balance assignment ("= AMT CUR"), which ledger fills.
+    const sides = rest.split('=');
+    if (sides.length > 2) return null;
+    const assertion =
+      sides.length === 2 ? parseAmtCur(sides[1].trim()) : undefined;
+    if (assertion === null) return null;
+    const amountText = sides[0].trim();
+    if (amountText === '') {
       if (!assertion) return null;
       return { account, amount: '', currency: '', assertion };
     }
-
-    // Total-cost annotation: "AMT CUR @@ AMT CUR".
-    const atAt = rest.split('@@');
-    if (atAt.length === 2) {
-      const main = parseAmtCur(atAt[0].trim());
-      const cost = parseAmtCur(atAt[1].trim());
-      if (!main || !cost) return null;
-      return { account, amount: main.amount, currency: main.currency, cost };
-    }
-    if (atAt.length > 2) return null;
-
-    // Commodity-less amount ("10"). ledger 3.4.1 reads it bare even when a
-    // commodity is declared `default` (or by `D`), so it stays bare here.
-    if (isAmount(rest)) {
-      return { account, amount: stripCommas(rest), currency: '' };
-    }
-
-    // Plain amount posting.
-    const main = parseAmtCur(rest);
-    if (!main) return null;
-    return { account, amount: main.amount, currency: main.currency };
+    const amount = parseAmountPart(amountText);
+    if (!amount) return null;
+    return { account, ...amount, ...(assertion ? { assertion } : {}) };
   }
 
   const bareMatch = line.match(POSTING_BARE_REGEX);
@@ -99,6 +122,33 @@ export const parsePostingLine = (rawLine: string): ParsedPosting | null => {
     return { account: bareMatch[1], amount: '', currency: '' };
   }
   return null;
+};
+
+export const parsePostingLine = (rawLine: string): ParsedPosting | null => {
+  const { body, comment } = splitInlineComment(rawLine.trimEnd());
+  const posting = parsePostingBody(body);
+  if (!posting) return null;
+  return comment === undefined ? posting : { ...posting, comment };
+};
+
+/**
+ * Keep a comment line on the posting above it, where ledger attaches it (a
+ * tag in it tags that posting alone); before any posting it is the entry's.
+ */
+export const attachCommentLine = (
+  postings: ParsedPosting[],
+  noteLines: string[],
+  text: string
+): void => {
+  const last = postings.at(-1);
+  if (!last) {
+    noteLines.push(text);
+    return;
+  }
+  postings[postings.length - 1] = {
+    ...last,
+    comment: last.comment === undefined ? text : `${last.comment}\n${text}`,
+  };
 };
 
 export type ParsedBlock = {
@@ -139,7 +189,7 @@ export const parseBlock = (block: string): ParsedBlock | null => {
     }
     const commentMatch = line.match(COMMENT_LINE_REGEX);
     if (commentMatch) {
-      noteLines.push(commentMatch[1].trim());
+      attachCommentLine(postings, noteLines, commentMatch[1].trim());
       continue;
     }
     const posting = parsePostingLine(line);

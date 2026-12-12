@@ -13,7 +13,9 @@ import type { Annotation } from '@/lib/transactions/posting';
 export const carryAnnotations = (p: {
   cost?: Annotation;
   assertion?: Annotation;
-}): { cost?: Annotation; assertion?: Annotation } => ({
+  comment?: string;
+}): { cost?: Annotation; assertion?: Annotation; comment?: string } => ({
   ...(p.cost ? { cost: p.cost } : {}),
   ...(p.assertion ? { assertion: p.assertion } : {}),
+  ...(p.comment ? { comment: p.comment } : {}),
 });

@@ -7,6 +7,11 @@ export type Posting = {
   currency: string;
   cost?: Annotation;
   assertion?: Annotation;
+  /**
+   * The posting's own comment lines ('\n'-joined), inline or on the lines
+   * below it: ledger attaches them, and their tags, to this posting.
+   */
+  comment?: string;
 };
 
 /**
