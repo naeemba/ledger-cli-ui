@@ -12,6 +12,7 @@
 // pickEditSurface routing test in editSurface.test.ts.
 import { describe, expect, it } from 'vitest';
 import { initDraft } from '../draftReducer';
+import { blankedAssertion } from './adapter';
 import { exchangeAdapter } from './exchange';
 import { expenseAdapter } from './expense';
 import { incomeAdapter } from './income';
@@ -178,7 +179,7 @@ describe('detect -> compile keeps what the form does not show', () => {
     });
   }
 
-  it('moves a comment whose account the form changed to the note', () => {
+  const paidFromCash = () => {
     const detected = expenseAdapter.detect(
       draftOf([
         { account: 'Expenses:Food', amount: '10', currency: 'USD' },
@@ -192,16 +193,79 @@ describe('detect -> compile keeps what the form does not show', () => {
       ])
     );
     if (!detected) throw new Error('expected expense to be detected');
+    return detected;
+  };
+
+  it('keeps a comment on its posting when the form changes its account', () => {
     const compiled = expenseAdapter.compile(
-      { ...detected, paidFrom: 'Assets:Bank' },
+      { ...paidFromCash(), paidFrom: 'Assets:Bank' },
       ctx
     );
-    expect(compiled.note).toBe('from the jar');
-    expect(compiled.postings[1]).toEqual({
-      account: 'Assets:Bank',
-      amount: '-10',
-      currency: 'USD',
-    });
+    expect(compiled.note).toBe('');
+    expect(compiled.postings).toEqual([
+      { account: 'Expenses:Food', amount: '10', currency: 'USD' },
+      {
+        account: 'Assets:Bank',
+        amount: '-10',
+        currency: 'USD',
+        comment: 'from the jar',
+      },
+    ]);
+  });
+
+  it('keeps each comment on its own posting when the form changes both accounts', () => {
+    const detected = expenseAdapter.detect(
+      draftOf([
+        {
+          account: 'Expenses:Food',
+          amount: '10',
+          currency: 'USD',
+          comment: ':food:',
+        },
+        {
+          account: 'Assets:Cash',
+          amount: '-10',
+          currency: 'USD',
+          comment: 'from the jar',
+        },
+      ])
+    );
+    if (!detected) throw new Error('expected expense to be detected');
+    const compiled = expenseAdapter.compile(
+      { ...detected, spentOn: 'Expenses:Dining', paidFrom: 'Assets:Bank' },
+      ctx
+    );
+    expect(compiled.postings.map((p) => [p.account, p.comment])).toEqual([
+      ['Expenses:Dining', ':food:'],
+      ['Assets:Bank', 'from the jar'],
+    ]);
+  });
+
+  it('refuses a save that blanks the amount of a posting with a balance check', () => {
+    const fields = { ...paidFromCash(), amount: '' };
+    const compiled = expenseAdapter.compile(fields, ctx);
+    expect(blankedAssertion(fields, compiled)).toBe(
+      'This line has a balance check (= USD 15124.1064); give it an amount or remove the check in Raw'
+    );
+    // Neither dropped into an assignment nor written out as one.
+    expect(compiled.postings[1].assertion).toBeUndefined();
+  });
+
+  it('refuses a save whose added item leaves the checked posting to auto-balance', () => {
+    const fields = {
+      ...paidFromCash(),
+      extraItems: [{ account: 'Expenses:Tip', amount: '2', currency: 'USD' }],
+    };
+    expect(
+      blankedAssertion(fields, expenseAdapter.compile(fields, ctx))
+    ).toMatch(/^This line has a balance check/);
+  });
+
+  it('lets a save through when the checked posting keeps its amount', () => {
+    const fields = { ...paidFromCash(), amount: '12' };
+    const compiled = expenseAdapter.compile(fields, ctx);
+    expect(blankedAssertion(fields, compiled)).toBeNull();
+    expect(compiled.postings[1].assertion).toEqual(bank);
   });
 
   it('drops an assertion from a paying line the form leaves blank', () => {

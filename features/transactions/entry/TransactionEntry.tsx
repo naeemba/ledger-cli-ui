@@ -90,6 +90,8 @@ const TransactionEntry = ({
     mode === 'edit' && !detectType(draft) ? 'form' : orderedTabs[0]
   );
   const [rawError, setRawError] = useState<string | null>(null);
+  // Set by a typed form whose entry cannot be saved as it stands.
+  const [typeBlock, setTypeBlock] = useState<string | null>(null);
   // Bumped by resetForm to remount the active lens. Each lens seeds local
   // useState from the draft only at mount (RawLens text, TypeLens picked, the
   // type forms' field state), so a plain draft replace leaves that state stale
@@ -113,6 +115,7 @@ const TransactionEntry = ({
       });
       setKeptType(type);
       setRawError(null);
+      setTypeBlock(null);
       setResetKey((k) => k + 1);
     },
     [defaultCurrency]
@@ -156,7 +159,8 @@ const TransactionEntry = ({
     draft.payee.trim() !== '' &&
     draft.postings.every((p) => p.account.trim() !== '') &&
     (balanceKind === 'balanced' || balanceKind === 'auto-balance') &&
-    !(active === 'raw' && rawError !== null);
+    !(active === 'raw' && rawError !== null) &&
+    !(active === 'types' && typeBlock !== null);
 
   const templateDraft: TemplateDraft = draft.toTemplate();
   const canSaveTemplate =
@@ -188,7 +192,14 @@ const TransactionEntry = ({
             />
           )}
 
-          <TabBar tabs={tabs} active={active} onSelect={setActive} />
+          <TabBar
+            tabs={tabs}
+            active={active}
+            onSelect={(id) => {
+              setActive(id);
+              setTypeBlock(null);
+            }}
+          />
 
           {active === 'types' && (
             <TypeLens
@@ -200,7 +211,14 @@ const TransactionEntry = ({
               defaultCurrency={defaultCurrency}
               currencies={currencies}
               emptyType={keptType}
+              onBlocked={setTypeBlock}
             />
+          )}
+
+          {active === 'types' && typeBlock && (
+            <Alert variant="destructive">
+              <AlertDescription>{typeBlock}</AlertDescription>
+            </Alert>
           )}
 
           {active === 'form' && (

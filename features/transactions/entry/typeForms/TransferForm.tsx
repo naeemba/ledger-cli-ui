@@ -3,7 +3,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { FUNDING_ROLES, MONEY_ROLES } from '../types/accountRole';
-import { headerOf } from '../types/adapter';
+import { blankedAssertion, headerOf } from '../types/adapter';
 import { transferAdapter, type TransferFields } from '../types/transfer';
 import { ExtraItemsField } from './ExtraItemsField';
 import { HeaderFieldsEditor } from './HeaderFields';
@@ -13,6 +13,7 @@ import type { TypeFormProps } from './props';
 export function TransferForm({
   draft,
   dispatch,
+  onBlocked,
   accounts,
   payees,
   defaultCurrency,
@@ -28,7 +29,9 @@ export function TransferForm({
 
   const update = (next: TransferFields) => {
     setFields(next);
-    dispatch({ type: 'replaceAll', state: transferAdapter.compile(next, ctx) });
+    const state = transferAdapter.compile(next, ctx);
+    dispatch({ type: 'replaceAll', state });
+    onBlocked?.(blankedAssertion(next, state));
   };
 
   return (
