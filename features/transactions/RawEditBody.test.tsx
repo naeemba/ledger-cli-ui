@@ -50,7 +50,7 @@ vi.mock('@/components/ui/button', () => ({
     onClick: () => void;
     children: React.ReactNode;
   }) => {
-    page.clickSave = onClick;
+    if (children === 'Save copy') page.clickSave = onClick;
     return <button>{children}</button>;
   },
 }));
@@ -120,7 +120,7 @@ const render = () => {
 describe('RawEditBody', () => {
   it("shows the server's reason when a Duplicate is refused for a missing currency", async () => {
     expect(render()).not.toContain(CURRENCY_REQUIRED);
-    page.clickSave?.();
+    page.clickSave!();
     await page.transition;
 
     const out = render();
