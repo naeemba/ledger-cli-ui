@@ -20,13 +20,24 @@ export type BalanceRow = {
 };
 
 /**
- * A ledger expression, true when `value` holds more than one commodity. A
- * balance prints one line per commodity, but rounded a part too small to show
- * drops out: 0.0012 KIRT beside 5 EUR prints as `5 EUR` alone, and
- * `commodity()` still throws on it. Unrounded, every part prints.
+ * A ledger expression, true when `value` prints over more than one line: a
+ * part in each of several commodities. A part too small to show at its
+ * commodity's display precision drops out of the rendering, so
+ * 0.000001 USD beside 5 EUR prints as `5 EUR` alone and counts as one.
+ * `commodity()` and `quantity()` still see the hidden part and throw on it, so
+ * read the commodity of the rendering instead ({@link displayedCommodity}).
  */
 const spansCommodities = (value: string): string =>
-  `to_string(unrounded(${value})) =~ /\\n/`;
+  `to_string(${value}) =~ /\\n/`;
+
+/**
+ * A ledger expression for the commodity `value` shows, read back from its own
+ * rendering, so a part too small to show plays no part: `45 AU$` beside a
+ * hidden 0.001 ZZZ is in AU$. Only for a `value` that is not
+ * {@link spansCommodities}.
+ */
+const displayedCommodity = (value: string): string =>
+  `commodity(to_amount(to_string(scrub(${value}))))`;
 
 /**
  * A ledger expression, true when ledger finds `value` (`display_total` or
@@ -40,7 +51,7 @@ export const inBaseExpression = (
   base: string,
   value: 'display_total' | 'display_amount'
 ): string =>
-  `(${spansCommodities(value)} ? false : !${value} or commodity(scrub(${value})) == commodity({1 ${quotedCommodity(base)}}))`;
+  `(${spansCommodities(value)} ? false : !${value} or ${displayedCommodity(value)} == commodity({1 ${quotedCommodity(base)}}))`;
 
 /**
  * A ledger expression for `amount`'s quantity as ledger displays it: rounded

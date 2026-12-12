@@ -325,6 +325,14 @@ query. Verified by attempting (and failing) the candidate replacements.
   the number as shown. A zero balance renders empty there and `to_amount`
   throws `No quantity specified for amount`, so test `x` for zero first.
   Verified on 3.4.1-20251025 (card e47731df).
+- `to_string(x)` of a balance drops a part too small to show at its
+  commodity's display precision, but `commodity()` and `quantity()` still see
+  it and stop with `Cannot convert a balance with multiple commodities to an
+  amount`: 5 EUR beside 0.000001 USD prints `5 EUR` alone, and so does
+  45 AU$ beside 0.001 ZZZ under `format 1,000 ZZZ`. After the
+  `to_string(x) =~ /\n/` test for several commodities, read the parts off the
+  rendering too: `commodity(to_amount(to_string(scrub(x))))` and
+  `quantity(to_amount(to_string(scrub(x))))` (`lib/balance/parse.ts`).
 
 ---
 

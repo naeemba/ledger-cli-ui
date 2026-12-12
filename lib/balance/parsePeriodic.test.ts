@@ -119,4 +119,23 @@ ${SEVERAL_COMMODITIES_JOURNAL}
       { account: 'Expenses:Fees', amount: '5 EUR', inBaseCurrency: false },
     ]);
   });
+
+  // ZZZ shows no decimals and has no price, so ledger prints 45 AU$ beside
+  // 0.001 ZZZ as `45 AU$` alone: nothing on the row is left unconverted.
+  it('counts a row as in base when its unpriced remainder is too small to show', async () => {
+    const journal = `commodity ZZZ
+    format 1,000 ZZZ
+${SEVERAL}
+2026-01-04 Dust
+    Expenses:Fees           45 AUD
+    Expenses:Fees        0.001 ZZZ
+    Assets:Bank
+`;
+    const stdout = await withLedgerJournal(journal, (run) =>
+      run(periodicBalanceArgs('AUD', '2026-01-04', '2026-01-04'))
+    );
+    expect(parsePeriodicBalance(stdout).rows).toEqual([
+      { account: 'Expenses:Fees', amount: '45 AU$', inBaseCurrency: true },
+    ]);
+  });
 });
