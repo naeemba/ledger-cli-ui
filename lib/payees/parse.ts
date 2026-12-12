@@ -37,7 +37,27 @@ export type PayeeRow = Pick<BalanceRow, 'amount' | 'otherAmounts'> & {
 };
 
 /**
- * The by-payee register the Payees page and its CSV export both run.
+ * The by-payee register the Payees page and its CSV export both run, each
+ * adding its own sort and format: one converted row per payee over the
+ * range, `start` and `end` both inclusive, every posting valued at the end of
+ * the To day.
+ */
+export const payeeRegisterScope = (
+  currency: string,
+  start?: string,
+  end?: string
+): string[] => [
+  'reg',
+  '^Expenses',
+  ...valuedAtEndOf(currency, end),
+  '--by-payee',
+  '--collapse',
+  ...(start ? ['-b', start] : []),
+  ...(end ? ['-e', dayAfter(end)] : []),
+];
+
+/**
+ * The Payees page's register.
  * `--by-payee --collapse` makes ledger emit one converted row per payee, and
  * the sort puts the payees ledger converted whole first, ranked descending,
  * then the ones it could not: its own order compares commodities by name, so
@@ -58,28 +78,19 @@ export const payeeRegisterArgs = (
   currency: string,
   start?: string,
   end?: string
-): string[] => {
-  const args = [
-    'reg',
-    '^Expenses',
-    ...valuedAtEndOf(currency, end),
-    '--by-payee',
-    '--collapse',
-    '--sort',
-    `-(${inBaseExpression(currency, 'display_amount')} ? 1 : 0), -display_amount`,
-    '--format',
-    [
-      `${RECORD_SEPARATOR}%P`,
-      inBaseField(currency, 'display_amount'),
-      `%(${inBaseExpression(currency, 'display_amount')} ? ${displayedQuantity('display_amount')} : 0)`,
-      '%t',
-      '%T\n',
-    ].join(FIELD_SEPARATOR),
-  ];
-  if (start) args.push('-b', start);
-  if (end) args.push('-e', dayAfter(end));
-  return args;
-};
+): string[] => [
+  ...payeeRegisterScope(currency, start, end),
+  '--sort',
+  `-(${inBaseExpression(currency, 'display_amount')} ? 1 : 0), -display_amount`,
+  '--format',
+  [
+    `${RECORD_SEPARATOR}%P`,
+    inBaseField(currency, 'display_amount'),
+    `%(${inBaseExpression(currency, 'display_amount')} ? ${displayedQuantity('display_amount')} : 0)`,
+    '%t',
+    '%T\n',
+  ].join(FIELD_SEPARATOR),
+];
 
 /**
  * Parse the output of the {@link payeeRegisterArgs} command, in ledger's

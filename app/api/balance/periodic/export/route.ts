@@ -1,9 +1,8 @@
 import { requireUser } from '@/lib/auth/require-user';
-import { periodicBalanceRowsToCsv } from '@/lib/balance/csvPeriodic';
 import {
-  parsePeriodicBalance,
-  periodicBalanceArgs,
-} from '@/lib/balance/parsePeriodic';
+  periodicBalanceCsv,
+  periodicBalanceExportArgs,
+} from '@/lib/balance/csvPeriodic';
 import { csvDownload } from '@/lib/csv';
 import { createLogger } from '@/lib/log';
 import { getBaseCurrency } from '@/lib/settings';
@@ -29,11 +28,11 @@ export async function GET(req: NextRequest): Promise<Response> {
       );
     }
     const base = await getBaseCurrency();
-    const stdout = await runLedger(periodicBalanceArgs(base, start, end));
-    return csvDownload(
-      periodicBalanceRowsToCsv(parsePeriodicBalance(stdout).rows, base),
-      'periodic-balance'
+    const stdout = await runLedger(
+      periodicBalanceExportArgs(base, start, end),
+      { sortByDate: false }
     );
+    return csvDownload(periodicBalanceCsv(stdout), 'periodic-balance');
   } catch (e) {
     if (e instanceof RangeError) {
       return NextResponse.json(
