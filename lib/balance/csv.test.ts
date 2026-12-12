@@ -52,6 +52,44 @@ describe('balance CSV export', () => {
     expect(csvTotals).toContain('5 1INCH');
     expect(csvTotals).toEqual(rowAmounts(total!));
   });
+
+  // `reg` names each posting's own account, as `bal --flat` would: a parent's
+  // own postings get a row of their own beside its children's.
+  it('keeps a row for a parent account that has postings of its own', async () => {
+    const journal = `2026/01/01 Open
+    Assets:Crypto:Tangem                 1 BTC
+    Assets:Crypto:Tangem:Ledger          2 BTC
+    Assets:Crypto:Tangem:Ledger          100 EUR
+    Equity:Opening
+
+2026/01/02 Rate
+    Assets:Crypto:Tangem                 50 EUR
+    Equity:Opening
+`;
+    const csv = await withLedgerJournal(journal, (run) =>
+      run(balanceExportArgs('EUR'))
+    ).then(balanceCsv);
+    expect(csv).toBe(
+      'account,amount,currency\n' +
+        'Assets:Crypto:Tangem,1,BTC\n' +
+        'Assets:Crypto:Tangem:Ledger,2,BTC\n' +
+        'Assets:Crypto:Tangem,50,EUR\n' +
+        'Assets:Crypto:Tangem:Ledger,100,EUR\n'
+    );
+    const page = await withLedgerJournal(journal, (run) =>
+      run([
+        'balance',
+        'Assets',
+        'Liabilities',
+        '-X',
+        'EUR',
+        '--format',
+        '%A|%T\n',
+      ])
+    ).then(parseBalanceRows);
+    const total = page.find((row) => row.account === 'Total');
+    expect(await ledgerTotals(csvAmounts(csv))).toEqual(rowAmounts(total!));
+  });
 });
 
 describe('balanceExportArgs', () => {
