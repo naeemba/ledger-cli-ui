@@ -8,6 +8,7 @@ import {
   type AddTransactionResult,
   type AddTransactionsResult,
 } from './appendTransactions';
+import { fingerprintDraft } from './fingerprint';
 import {
   DEFAULT_MAIN,
   GENERATED_PRICE_DB_NAME,
@@ -776,6 +777,12 @@ export class JournalService {
               : `The amounts on ${bareAccounts.join(', ')} need a commodity.`,
         fieldErrors,
       };
+    }
+
+    // Saved unchanged: the file keeps the entry exactly as written (its date
+    // separator, amount layout and padding), which formatting it would not.
+    if (fingerprintDraft(parsedDraft.data) === current.fingerprint) {
+      return { ok: true };
     }
 
     const newBlock = formatTransaction(parsedDraft.data);
