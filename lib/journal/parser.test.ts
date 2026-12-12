@@ -289,6 +289,19 @@ describe('parsePostingLine — comments and assertions on an amount', () => {
     });
   });
 
+  it('reads a `;` before the account separator as part of the account, as ledger does', () => {
+    expect(parsePostingLine('    Expenses:Fees ; :fee:')).toEqual({
+      account: 'Expenses:Fees ; :fee:',
+      amount: '',
+      currency: '',
+    });
+    expect(parsePostingLine('    Expenses:Fees ; :fee:  10 KIRT')).toEqual({
+      account: 'Expenses:Fees ; :fee:',
+      amount: '10',
+      currency: 'KIRT',
+    });
+  });
+
   it('reads an amount with a balance assertion', () => {
     expect(
       parsePostingLine('    Assets:Bank  -649 Kirt = 15,124.1064 Kirt')

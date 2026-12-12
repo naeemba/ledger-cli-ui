@@ -39,7 +39,9 @@ const isAmount = (s: string): boolean => /^-?\d[\d,]*(?:\.\d+)?$/.test(s);
 const splitAccountRest = (
   line: string
 ): { account: string; rest: string } | null => {
-  const postingMatch = line.match(/^\s+(\S[^\t;]*?)(?:\s{2,}|\t+)(\S[\s\S]*)$/);
+  const postingMatch = line.match(
+    /^\s+([^;\s][^\t]*?)(?:\s{2,}|\t+)(\S[\s\S]*)$/
+  );
   if (!postingMatch) return null;
   return { account: postingMatch[1].trim(), rest: postingMatch[2] };
 };
@@ -60,17 +62,17 @@ const parseAmtCur = (
 };
 
 /**
- * A posting line's inline comment (`Assets:Cash  -10 KIRT  ; note`), which
- * ledger keeps on the posting, cut from the text before it. An account name
- * cannot hold a `;`, so the first one starts the comment.
+ * A posting's inline comment (`-10 KIRT  ; note`), which ledger keeps on the
+ * posting, cut from the text after the account. Only there does a `;` start
+ * one: ledger reads `Assets:Cash ; :fee:` (no separator) as an account name.
  */
 const splitInlineComment = (
-  line: string
+  rest: string
 ): { body: string; comment?: string } => {
-  const start = line.indexOf(';');
-  if (start === -1) return { body: line };
-  const comment = line.slice(start + 1).trim();
-  const body = line.slice(0, start).trimEnd();
+  const start = rest.indexOf(';');
+  if (start === -1) return { body: rest };
+  const comment = rest.slice(start + 1).trim();
+  const body = rest.slice(0, start).trimEnd();
   return comment === '' ? { body } : { body, comment };
 };
 
@@ -96,37 +98,40 @@ const parseAmountPart = (
   return parseAmtCur(rest);
 };
 
-const parsePostingBody = (line: string): ParsedPosting | null => {
-  const split = splitAccountRest(line);
-  if (split) {
-    const { account, rest } = split;
-    // A balance assertion ("AMT CUR = AMT CUR"), or with no amount before
-    // the `=` a balance assignment ("= AMT CUR"), which ledger fills.
-    const sides = rest.split('=');
-    if (sides.length > 2) return null;
-    const assertion =
-      sides.length === 2 ? parseAmtCur(sides[1].trim()) : undefined;
-    if (assertion === null) return null;
-    const amountText = sides[0].trim();
-    if (amountText === '') {
-      if (!assertion) return null;
-      return { account, amount: '', currency: '', assertion };
-    }
-    const amount = parseAmountPart(amountText);
-    if (!amount) return null;
-    return { account, ...amount, ...(assertion ? { assertion } : {}) };
+/** A posting's text after its account, without the comment. */
+const parsePostingValue = (
+  account: string,
+  body: string
+): ParsedPosting | null => {
+  if (body === '') return { account, amount: '', currency: '' };
+  // A balance assertion ("AMT CUR = AMT CUR"), or with no amount before
+  // the `=` a balance assignment ("= AMT CUR"), which ledger fills.
+  const sides = body.split('=');
+  if (sides.length > 2) return null;
+  const assertion =
+    sides.length === 2 ? parseAmtCur(sides[1].trim()) : undefined;
+  if (assertion === null) return null;
+  const amountText = sides[0].trim();
+  if (amountText === '') {
+    if (!assertion) return null;
+    return { account, amount: '', currency: '', assertion };
   }
-
-  const bareMatch = line.match(POSTING_BARE_REGEX);
-  if (bareMatch) {
-    return { account: bareMatch[1], amount: '', currency: '' };
-  }
-  return null;
+  const amount = parseAmountPart(amountText);
+  if (!amount) return null;
+  return { account, ...amount, ...(assertion ? { assertion } : {}) };
 };
 
 export const parsePostingLine = (rawLine: string): ParsedPosting | null => {
-  const { body, comment } = splitInlineComment(rawLine.trimEnd());
-  const posting = parsePostingBody(body);
+  const line = rawLine.trimEnd();
+  const split = splitAccountRest(line);
+  if (!split) {
+    const bareMatch = line.match(POSTING_BARE_REGEX);
+    return bareMatch
+      ? { account: bareMatch[1], amount: '', currency: '' }
+      : null;
+  }
+  const { body, comment } = splitInlineComment(split.rest);
+  const posting = parsePostingValue(split.account, body);
   if (!posting) return null;
   return comment === undefined ? posting : { ...posting, comment };
 };
