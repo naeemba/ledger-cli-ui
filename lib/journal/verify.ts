@@ -3,6 +3,7 @@ import path from 'path';
 import { promisify } from 'util';
 import { journalConfinementRefusal } from './confinement';
 import { isInsideDirectory } from './layout';
+import type { JournalLayout } from './repository';
 import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
 
 const execFileP = promisify(execFile);
@@ -169,3 +170,20 @@ export const verifyJournalParseable = async (
     };
   }
 };
+
+/**
+ * Verifies the user's journal with the same files every read loads: the
+ * generated price file and the owner's `price-db.ledger`. Every save checks
+ * through here, because that file can declare an alias (`commodity KIRT` /
+ * `alias Kirt`); without it ledger takes `Kirt` and `KIRT` for two
+ * commodities, and a balance check that a read passes fails the save.
+ */
+export const verifyUserJournal = ({
+  mainPath,
+  priceDbPath,
+  userPriceDbPath,
+}: Pick<
+  JournalLayout,
+  'mainPath' | 'priceDbPath' | 'userPriceDbPath'
+>): Promise<VerifyResult> =>
+  verifyJournalParseable(mainPath, priceDbPath, userPriceDbPath);

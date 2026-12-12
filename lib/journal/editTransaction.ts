@@ -3,9 +3,11 @@ import { fingerprintDraft } from './fingerprint';
 import { parseJournalFile } from './parser';
 import type { JournalRepository } from './repository';
 import { unreadableLineMessage } from './unreadableEntry';
-import { verifyJournalParseable } from './verify';
+import { verifyUserJournal } from './verify';
+import { readCommodityAliasMap } from '@/lib/prices/journalDeclarations';
 import { pull, push, storageFailureMessage } from '@/lib/storage';
 import { droppedBalanceCheck } from '@/lib/transactions/balanceChecks';
+import { Transaction } from '@/lib/transactions/model';
 import {
   CURRENCY_REQUIRED,
   formatTransaction,
@@ -124,18 +126,47 @@ export const editTransaction = async (
     };
   }
 
+  // Both edit surfaces load the entry with its commodities renamed (`Kirt`
+  // to `KIRT`), so what the file's spelling refuses is judged again with both
+  // sides under ledger's names. Read only when a comparison needs it.
+  const layout = await repository.getLayout(userId);
+  let aliasMap: Map<string, string> | undefined;
+  const loadAliasMap = async () =>
+    (aliasMap ??= await readCommodityAliasMap(repository, layout));
+
   // Every lens and the edit dialog land here, so a check the entry had is
   // never dropped by a path that did not show it.
-  const dropped = droppedBalanceCheck(
+  const checkOptions = { editedInRaw: input.editedInRaw };
+  let dropped = droppedBalanceCheck(
     current.postings,
     parsedDraft.data.postings,
-    { editedInRaw: input.editedInRaw }
+    checkOptions
   );
+  if (dropped) {
+    const names = await loadAliasMap();
+    const draft = Transaction.from({
+      ...parsedDraft.data,
+      note: parsedDraft.data.note ?? '',
+    });
+    dropped = droppedBalanceCheck(
+      current.withCommodityNames(names).postings,
+      draft.withCommodityNames(names).postings,
+      checkOptions
+    );
+  }
   if (dropped) return { ok: false, reason: 'invalid', message: dropped };
 
-  // Saved unchanged: the file keeps the entry exactly as written (its date
-  // separator, amount layout and padding), which formatting it would not.
-  if (fingerprintDraft(parsedDraft.data) === current.fingerprint) {
+  // Saved unchanged, under the file's names or the ones the edit loaded: the
+  // file keeps the entry exactly as written (its date separator, amount
+  // layout and padding), which formatting it would not.
+  const draftFingerprint = fingerprintDraft(parsedDraft.data);
+  if (
+    draftFingerprint === current.fingerprint ||
+    draftFingerprint ===
+      fingerprintDraft(
+        current.withCommodityNames(await loadAliasMap()).toWire('edit')
+      )
+  ) {
     return { ok: true };
   }
 
@@ -147,8 +178,7 @@ export const editTransaction = async (
     (before ? before + '\n' : '') + newBlock + (after ? '\n' + after : '');
   await repository.writeFileAtomic(stored.file, next);
 
-  const { mainPath } = await repository.getLayout(userId);
-  const verify = await verifyJournalParseable(mainPath);
+  const verify = await verifyUserJournal(layout);
   if (!verify.ok) {
     // Roll the file back to its pre-edit content so the journal stays parseable.
     await repository.writeFileAtomic(stored.file, text);
