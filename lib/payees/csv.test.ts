@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { payeeExportArgs, payeesCsv } from './csv';
-import { parsePayeeRows, payeeRegisterArgs } from './parse';
+import { payeesCsv } from './csv';
+import { payeeByCommodityArgs, payeePageRows } from './parse';
 import {
   byCommodityOptions,
   parseByCommodity,
@@ -34,7 +34,7 @@ ${SEVERAL_COMMODITIES_JOURNAL}
 
 const exportOf = (journal: string, start?: string, end?: string) =>
   withLedgerJournal(journal, (run) =>
-    run(payeeExportArgs('KIRT', start, end))
+    run(payeeByCommodityArgs('KIRT', start, end))
   ).then(payeesCsv);
 
 describe('payee CSV export', () => {
@@ -83,8 +83,8 @@ describe('payee CSV export', () => {
 
   it('adds up, per commodity, to what the Payees page counts', async () => {
     const page = await withLedgerJournal(JOURNAL, (run) =>
-      run(payeeRegisterArgs('KIRT', '2026-01-01', '2026-01-31'))
-    ).then(parsePayeeRows);
+      payeePageRows(run, 'KIRT', '2026-01-01', '2026-01-31')
+    );
     const csvRows = (await exportOf(JOURNAL, '2026-01-01', '2026-01-31'))
       .trim()
       .split('\n')
@@ -96,6 +96,31 @@ describe('payee CSV export', () => {
     const pageTotals = await ledgerTotals(page.flatMap(rowAmounts));
     expect(pageTotals).toContain('-3 USDT');
     expect(await ledgerTotals(csvRows)).toEqual(pageTotals);
+  });
+
+  // Dust's 0.000001 USD shows as nothing in KIRT, so ledger prints `5 EUR`
+  // for a spend in two commodities; Swap only gets back a commodity whose
+  // name starts with a digit.
+  it('lists the same payees as the export for a remainder too small to show and a "1INCH" refund', async () => {
+    const journal = `${JOURNAL}
+2026-01-07 Dust
+    Expenses:Fees     0.000001 USD
+    Expenses:Fees            5 EUR
+    Assets:Bank
+
+2026-01-08 Swap
+    Expenses:Fees           -5 "1INCH"
+    Assets:Bank
+`;
+    const page = await withLedgerJournal(journal, (run) =>
+      payeePageRows(run, 'KIRT', '2026-01-07', '2026-01-08')
+    );
+    expect(page.map((row) => [row.payee, ...rowAmounts(row)])).toEqual([
+      ['Dust', '5 EUR'],
+    ]);
+    expect(await exportOf(journal, '2026-01-07', '2026-01-08')).toBe(
+      'payee,amount,currency\n' + 'Dust,5,EUR\n'
+    );
   });
 
   it('counts spending dated on the From and the To date only', async () => {

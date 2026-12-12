@@ -12,18 +12,42 @@ export type BalanceRow = {
    */
   otherAmounts?: string[];
   /**
-   * Read from a `balanceFormat(base)` run: ledger found the whole balance in
-   * `base` (or zero). False for a commodity it had no price for, alone or
-   * beside others. Unset under a plain `%A|%T` format.
+   * Read from a `balanceFormat(base)` run: what ledger shows of the balance
+   * is all in `base` (or zero). A part too small to display does not count
+   * (see `spansCommodities`), so this is not an exact converted total. False
+   * for a commodity it had no price for, alone or beside others. Unset under
+   * a plain `%A|%T` format.
    */
   inBaseCurrency?: boolean;
 };
 
 /**
- * A ledger expression, true when ledger finds `value` (`display_total` or
- * `display_amount`) wholly in `base`, or zero. A balance in several
- * commodities prints over several lines, the one thing `commodity()` cannot
- * take, so that case is caught first and is never all in `base`. `{1 "base"}`
+ * A ledger expression, true when `value` prints over more than one line: a
+ * part in each of several commodities. A part too small to show at its
+ * commodity's display precision drops out of the rendering, so
+ * 0.000001 USD beside 5 EUR prints as `5 EUR` alone and counts as one.
+ * `commodity()` and `quantity()` still see the hidden part and throw on it, so
+ * read the commodity of the rendering instead ({@link displayedCommodity}).
+ */
+const spansCommodities = (value: string): string =>
+  `to_string(${value}) =~ /\\n/`;
+
+/**
+ * A ledger expression for the commodity `value` shows, read back from its own
+ * rendering, so a part too small to show plays no part: `45 AU$` beside a
+ * hidden 0.001 ZZZ is in AU$. Only for a `value` that is not
+ * {@link spansCommodities}.
+ */
+const displayedCommodity = (value: string): string =>
+  `commodity(to_amount(to_string(scrub(${value}))))`;
+
+/**
+ * A ledger expression, true when what ledger shows of `value`
+ * (`display_total` or `display_amount`) is all in `base`, or zero. A part
+ * too small to display does not count ({@link spansCommodities}). A balance
+ * in several commodities prints over several lines, the one thing
+ * `commodity()` cannot take, so that case is caught first and is never all in
+ * `base`. `{1 "base"}`
  * is an amount literal, so ledger resolves an alias (`AUD` is `AU$`); unlike
  * `to_amount()` it leaves the commodity's print style alone.
  */
@@ -31,7 +55,7 @@ export const inBaseExpression = (
   base: string,
   value: 'display_total' | 'display_amount'
 ): string =>
-  `(to_string(${value}) =~ /\\n/ ? false : !${value} or commodity(scrub(${value})) == commodity({1 ${quotedCommodity(base)}}))`;
+  `(${spansCommodities(value)} ? false : !${value} or ${displayedCommodity(value)} == commodity({1 ${quotedCommodity(base)}}))`;
 
 /**
  * A ledger expression for `amount`'s quantity as ledger displays it: rounded
@@ -42,7 +66,7 @@ export const inBaseExpression = (
  * several commodities, which `quantity()` throws on, gives an empty field.
  */
 export const displayedQuantity = (amount: string): string =>
-  `(to_string(${amount}) =~ /\\n/ ? "" : ((${amount}) ? quantity(to_amount(to_string(scrub(${amount})))) : 0))`;
+  `(${spansCommodities(amount)} ? "" : ((${amount}) ? quantity(to_amount(to_string(scrub(${amount})))) : 0))`;
 
 /** A format field that prints {@link inBaseExpression}: `true` or `false`. */
 export const inBaseField = (
