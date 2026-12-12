@@ -80,7 +80,8 @@ export const settleSplitBill = async <P extends SplitPosting>(
     ...postings.map((posting, index) =>
       posting.amount === ''
         ? formatPosting(posting)
-        : `${formatPosting(posting)} ; line: ${index}`
+        : // ledger reads the tag only as the line's whole comment.
+          `${formatPosting({ ...posting, comment: undefined })} ; line: ${index}`
     ),
   ].join('\n');
   // Included as the monthly check's preview does: the owner's price-db
