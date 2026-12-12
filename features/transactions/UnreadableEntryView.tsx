@@ -17,12 +17,9 @@ export function UnreadableEntryView({ entry }: { entry: UnreadableEntry }) {
           <Fragment key={index}>
             {index > 0 && '\n'}
             {unreadable.has(line) ? (
-              <mark
-                aria-label="Line the editor cannot read"
-                className="bg-destructive/15 text-destructive"
-              >
-                {line}
-              </mark>
+              // No aria-label: HTML-ARIA prohibits naming a mark. The alert
+              // below quotes the line for a screen reader.
+              <mark className="bg-destructive/15 text-destructive">{line}</mark>
             ) : (
               line
             )}

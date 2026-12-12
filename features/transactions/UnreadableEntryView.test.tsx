@@ -24,7 +24,6 @@ describe('UnreadableEntryView', () => {
       '    Assets:Cash  -10 KIRT  ; paid cash',
       '    Expenses:Tip  0 KIRT  ; note',
     ]);
-    expect(html).toContain('aria-label="Line the editor cannot read"');
     // The readable lines come first, as written and unmarked, so the entry
     // can be added back as is.
     expect(html).toMatch(
