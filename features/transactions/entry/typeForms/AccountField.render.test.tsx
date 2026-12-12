@@ -59,5 +59,9 @@ describe('AccountField, typed into', () => {
   it('highlights the account holding the typed name over "Use …"', async () => {
     const picker = await typeInto('Paid from', FUNDING_ROLES, 'blubank');
     expect(picker.highlighted).toBe('Assets:Bank:Blubank');
+    expect(picker.rows).toEqual([
+      'Assets:Bank:Blubank',
+      'Use "Assets:blubank"',
+    ]);
   });
 });
