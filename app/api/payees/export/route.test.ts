@@ -29,7 +29,7 @@ describe('GET /api/payees/export', () => {
   it('downloads the payees in the range as CSV', async () => {
     expect(await exportPayees('?start=2026-01-01&end=2026-01-31')).toEqual({
       status: 200,
-      body: 'payee,amount,currency\nLunch,5 KIRT,KIRT\n',
+      body: 'payee,amount,currency\nLunch,5,KIRT\n',
     });
   });
 
