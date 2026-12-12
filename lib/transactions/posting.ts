@@ -27,3 +27,24 @@ export const isBare = (p: Pick<Posting, 'amount' | 'currency'>): boolean =>
  */
 export const isBalanceAssignment = (p: Posting): boolean =>
   p.assertion !== undefined && p.amount.trim() === '';
+
+/**
+ * A balance assertion describes the balance on its entry's date, so an entry
+ * built from another one (a duplicate, a template) drops it. The exception is
+ * a Fix balance entry, where no posting has an amount and the assertion is
+ * what sets one. When any posting has an amount, an empty line just takes the
+ * rest; an assertion left on it would force that line to reach the old
+ * balance on the new date, which almost never balances the entry.
+ */
+export const withoutDatedAssertions = <P extends Posting>(
+  postings: readonly P[]
+): P[] => {
+  const isFixBalance = postings.every(
+    (posting) => posting.amount.trim() === ''
+  );
+  return postings.map(({ assertion, ...posting }) =>
+    isFixBalance && assertion
+      ? ({ ...posting, assertion } as P)
+      : (posting as P)
+  );
+};

@@ -3,7 +3,11 @@ import { commodityName } from '@/lib/settings/commodityName';
 import type { TemplateDraft } from '@/lib/templates/schema';
 import { type Balance, computeBalance } from '@/lib/transactions/balance';
 import { carryAnnotations } from '@/lib/transactions/carryAnnotations.util';
-import { isBare, type Posting } from '@/lib/transactions/posting';
+import {
+  isBare,
+  type Posting,
+  withoutDatedAssertions,
+} from '@/lib/transactions/posting';
 import type { TransactionDraft } from '@/lib/transactions/schema';
 
 export type { Posting } from '@/lib/transactions/posting';
@@ -386,9 +390,11 @@ export class Transaction {
       payee: this.payee.trim() || '—',
       status: this.status,
       note: this.note.trim() || undefined,
-      postings: this.postings
-        .filter((p) => p.account.trim() !== '')
-        .map(trimPosting),
+      // A template is a new entry on a later date: its old balance assertions
+      // would refuse every save made from it.
+      postings: withoutDatedAssertions(
+        this.postings.filter((p) => p.account.trim() !== '').map(trimPosting)
+      ),
     };
   }
 }
