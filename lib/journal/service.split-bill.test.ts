@@ -112,6 +112,22 @@ describe('JournalService: a bill split across paying accounts', () => {
     ]);
   });
 
+  it('settles a paying part that carries a comment as one without it', async () => {
+    const [bill, remainder, part] = splitBill('900', '300');
+    const postings = [bill!, remainder!, { ...part!, comment: 'my share' }];
+    const result = await service.addRecurring(
+      'test-user',
+      { schedule, postings },
+      '2026-02-01'
+    );
+    expect(result.ok).toBe(true);
+    expect(await saved()).toEqual([
+      { account: 'Expenses:Rent', amount: '900', currency: 'KIRT' },
+      { account: 'Assets:Bank', amount: '', currency: '' },
+      { account: 'Assets:Wallet', amount: '-300', currency: 'KIRT' },
+    ]);
+  });
+
   it('takes a part in AUD on an AU$ bill, written in the bill spelling', async () => {
     const result = await service.addBudget('test-user', {
       schedule,

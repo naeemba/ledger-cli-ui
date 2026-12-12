@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { headerOf } from '../types/adapter';
+import { headerForOtherType } from '../types/adapter';
 import { incomeAdapter, type IncomeFields } from '../types/income';
 import { ExtraItemsField } from './ExtraItemsField';
 import { HeaderFieldsEditor } from './HeaderFields';
@@ -21,7 +21,7 @@ export function IncomeForm({
     () =>
       incomeAdapter.detect(draft) ?? {
         ...incomeAdapter.emptyFields(ctx),
-        ...headerOf(draft),
+        ...headerForOtherType(draft),
       }
   );
 

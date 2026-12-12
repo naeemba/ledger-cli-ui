@@ -3,7 +3,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { FUNDING_ROLES } from '../types/accountRole';
-import { headerOf } from '../types/adapter';
+import { headerForOtherType } from '../types/adapter';
 import { expenseAdapter, type ExpenseFields } from '../types/expense';
 import { ExtraItemsField } from './ExtraItemsField';
 import { HeaderFieldsEditor } from './HeaderFields';
@@ -22,7 +22,7 @@ export function ExpenseForm({
     () =>
       expenseAdapter.detect(draft) ?? {
         ...expenseAdapter.emptyFields(ctx),
-        ...headerOf(draft),
+        ...headerForOtherType(draft),
       }
   );
 

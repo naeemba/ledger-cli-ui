@@ -7,6 +7,11 @@ export type Posting = {
   currency: string;
   cost?: Annotation;
   assertion?: Annotation;
+  /**
+   * The posting's own comment lines ('\n'-joined), inline or on the lines
+   * below it: ledger attaches them, and their tags, to this posting.
+   */
+  comment?: string;
 };
 
 /**
@@ -15,3 +20,33 @@ export type Posting = {
  */
 export const isBare = (p: Pick<Posting, 'amount' | 'currency'>): boolean =>
   p.amount.trim() !== '' && p.currency.trim() === '';
+
+/**
+ * A balance assignment (`Account  = 10 USD`, no amount): ledger sets the
+ * posting's amount to whatever brings the balance there.
+ */
+/** A balance assertion as the journal writes it: `= USD 100`. */
+export const assertionText = (assertion: Annotation): string =>
+  `= ${assertion.currency} ${assertion.amount}`;
+
+export const isBalanceAssignment = (
+  p: Pick<Posting, 'assertion'> & { amount?: string }
+): boolean => p.assertion !== undefined && p.amount?.trim() === '';
+
+/**
+ * A balance assertion describes the balance on its entry's date, so an entry
+ * built from another one (a duplicate, a template) drops it. The exception is
+ * a Fix balance entry, where no posting has an amount and the assertion is
+ * what sets one. When any posting has an amount, an empty line just takes the
+ * rest; an assertion left on it would force that line to reach the old
+ * balance on the new date, which almost never balances the entry.
+ */
+export const withoutDatedAssertions = <P extends Posting>(
+  postings: readonly P[]
+): P[] => {
+  const isFixBalance = postings.every(
+    (posting) => posting.amount.trim() === ''
+  );
+  if (isFixBalance) return [...postings];
+  return postings.map(({ assertion: _dropped, ...posting }) => posting as P);
+};

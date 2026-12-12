@@ -5,6 +5,7 @@ import type { TransactionActionState } from './actions';
 import type { DraftState } from './entry/draftReducer';
 import { Field } from './entry/typeForms/fields';
 import type { HeaderFields } from './entry/types/adapter';
+import { typedFormRefusal } from './entry/types/registry';
 import { resolvedPayee } from './quickEntryKit';
 import type { QuickEntrySpec } from './quickEntrySpecs';
 import { saveErrorMessage } from './saveErrorMessage';
@@ -74,8 +75,11 @@ export function QuickTypeForm({
   const save = () => {
     const invalid = spec.validate(fields);
     if (invalid) return setError(invalid);
+    const draft = compile();
+    const blocked = typedFormRefusal(fields, draft);
+    if (blocked) return setError(blocked);
     startTransition(async () => {
-      const result = await onSave(compile());
+      const result = await onSave(draft);
       if (result.ok) onDone();
       else setError(saveErrorMessage(result));
     });

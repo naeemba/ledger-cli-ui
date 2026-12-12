@@ -73,7 +73,7 @@ describe('EditTransaction', () => {
       '2026-12-01 Lunch',
       '    Expenses:Food  10 KIRT',
       '    Assets:Cash  -10 KIRT',
-      '    Expenses:Tip  0 KIRT  ; note',
+      '    Expenses:Tip  0 KIRT @ 1 USD',
     ].join('\n');
     const [lunch] = parseJournalFile('main.ledger', journal);
     vi.mocked(journalService.findTransaction).mockResolvedValueOnce(lunch);
@@ -81,7 +81,7 @@ describe('EditTransaction', () => {
     const html = renderToStaticMarkup(await EditTransaction({ uid: 'uid' }));
     expect(html).not.toContain('<output>');
     expect(html).toMatch(
-      /<mark[^>]*> {4}Expenses:Tip {2}0 KIRT {2}; note<\/mark>/
+      /<mark[^>]*> {4}Expenses:Tip {2}0 KIRT @ 1 USD<\/mark>/
     );
   });
 });

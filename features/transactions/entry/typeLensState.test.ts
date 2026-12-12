@@ -1,7 +1,11 @@
 // features/transactions/entry/typeLensState.test.ts
 import { describe, it, expect } from 'vitest';
 import { initDraft } from './draftReducer';
-import { initialPickForDraft, resolveTypeLensState } from './typeLensState';
+import {
+  initialPickForDraft,
+  resolveTypeLensState,
+  typeChangeRefusal,
+} from './typeLensState';
 import { expenseAdapter } from './types/expense';
 
 const ctx = { defaultCurrency: 'USD' };
@@ -102,5 +106,51 @@ describe('initialPickForDraft', () => {
 
   it('seeds nothing for an unrecognized draft', () => {
     expect(initialPickForDraft(unrecognizedDraft())).toBe(null);
+  });
+});
+
+describe('typeChangeRefusal', () => {
+  const bankCheck = { amount: '100', currency: 'USD' };
+  const checkedDraft = () =>
+    initDraft(
+      {
+        date: '2026-07-05',
+        payee: 'Cafe',
+        postings: [
+          { account: 'Expenses:Food', amount: '5', currency: 'USD' },
+          {
+            account: 'Assets:Checking',
+            amount: '-5',
+            currency: 'USD',
+            assertion: bankCheck,
+          },
+        ],
+      },
+      'USD'
+    );
+
+  it('refuses a type change when a line has a balance check', () => {
+    expect(typeChangeRefusal('transfer', 'expense', checkedDraft())).toBe(
+      'This line has a balance check (Assets:Checking = USD 100); remove the check in Raw and save before changing the type'
+    );
+  });
+
+  it('refuses it when the entry started with a check the form already moved away', () => {
+    expect(
+      typeChangeRefusal(
+        'transfer',
+        'expense',
+        expenseDraft(),
+        checkedDraft().postings
+      )
+    ).toMatch(/^This line has a balance check \(Assets:Checking = USD 100\)/);
+  });
+
+  it('lets the type already shown be picked again', () => {
+    expect(typeChangeRefusal('expense', 'expense', checkedDraft())).toBeNull();
+  });
+
+  it('lets a type change through when no line has one', () => {
+    expect(typeChangeRefusal('transfer', 'expense', expenseDraft())).toBeNull();
   });
 });

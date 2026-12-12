@@ -16,12 +16,13 @@ import { RawLens } from './RawLens';
 import { TabBar } from './TabBar';
 import { TypeLens } from './TypeLens';
 import { draftReducer, initDraft, serializeDraftJson } from './draftReducer';
-import { detectType } from './types/registry';
+import { blankedAssertion, detectType } from './types/registry';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import SaveAsTemplateButton from '@/features/templates/SaveAsTemplateButton';
 import type { TemplateDraft } from '@/lib/templates/schema';
+import { droppedBalanceCheck } from '@/lib/transactions/balanceChecks';
 import {
   type TabId,
   TAB_LABELS,
@@ -154,13 +155,25 @@ const TransactionEntry = ({
   }, []);
 
   const balanceKind = draft.balance().kind;
+  // An edit may not drop a balance check the entry had, from any lens (the
+  // edit path refuses it too; only Raw may remove one); a typed form may not
+  // leave a blank checked line in a new entry either.
+  const startingPostings = initialDraft?.postings ?? [];
+  const saveRefusal =
+    (mode === 'edit'
+      ? droppedBalanceCheck(startingPostings, draft.postings, {
+          editedInRaw: active === 'raw',
+        })
+      : null) ??
+    (active === 'types' ? blankedAssertion(draft, startingPostings) : null);
   const canSubmit =
     !isPending &&
     draft.date !== '' &&
     draft.payee.trim() !== '' &&
     draft.postings.every((p) => p.account.trim() !== '') &&
     (balanceKind === 'balanced' || balanceKind === 'auto-balance') &&
-    !(active === 'raw' && rawError !== null);
+    !(active === 'raw' && rawError !== null) &&
+    saveRefusal === null;
 
   const templateDraft: TemplateDraft = draft.toTemplate();
   const canSaveTemplate =
@@ -207,6 +220,8 @@ const TransactionEntry = ({
             />
           )}
 
+          <input type="hidden" name="editedIn" value={active} />
+
           <TabBar tabs={tabs} active={active} onSelect={setActive} />
 
           {active === 'types' && (
@@ -219,7 +234,14 @@ const TransactionEntry = ({
               defaultCurrency={defaultCurrency}
               currencies={currencies}
               emptyType={keptType}
+              startingPostings={startingPostings}
             />
+          )}
+
+          {saveRefusal && (
+            <Alert variant="destructive">
+              <AlertDescription>{saveRefusal}</AlertDescription>
+            </Alert>
           )}
 
           {active === 'form' && (

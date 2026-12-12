@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Transaction, type TransactionData } from './model';
 import type { ParsedBlock } from '@/lib/journal/parser';
 import type { TemplateDraft } from '@/lib/templates/schema';
+import type { Posting } from '@/lib/transactions/posting';
 
 const transactionFixture = (
   over: Partial<TransactionData> = {}
@@ -472,5 +473,34 @@ describe('Transaction outputs', () => {
       'Expenses:Food',
       'Assets:Cash',
     ]);
+  });
+
+  it('toTemplate drops a balance assertion unless it fixes a balance', () => {
+    const bank = { amount: '15124.1064', currency: 'KIRT' };
+    const template = (postings: Posting[]) =>
+      Transaction.from({
+        date: '',
+        payee: 'Rent',
+        status: 'none',
+        note: '',
+        postings,
+      }).toTemplate().postings;
+    expect(
+      template([
+        { account: 'Expenses:Rent', amount: '649', currency: 'KIRT' },
+        {
+          account: 'Assets:Bank',
+          amount: '-649',
+          currency: 'KIRT',
+          assertion: bank,
+        },
+      ])[1]
+    ).toEqual({ account: 'Assets:Bank', amount: '-649', currency: 'KIRT' });
+    expect(
+      template([
+        { account: 'Assets:Bank', amount: '', currency: '', assertion: bank },
+        { account: 'Equity:Adjustments', amount: '', currency: '' },
+      ])[0].assertion
+    ).toEqual(bank);
   });
 });

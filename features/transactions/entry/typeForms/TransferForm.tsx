@@ -3,7 +3,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { FUNDING_ROLES, MONEY_ROLES } from '../types/accountRole';
-import { headerOf } from '../types/adapter';
+import { headerForOtherType } from '../types/adapter';
 import { transferAdapter, type TransferFields } from '../types/transfer';
 import { ExtraItemsField } from './ExtraItemsField';
 import { HeaderFieldsEditor } from './HeaderFields';
@@ -22,7 +22,7 @@ export function TransferForm({
     () =>
       transferAdapter.detect(draft) ?? {
         ...transferAdapter.emptyFields(ctx),
-        ...headerOf(draft),
+        ...headerForOtherType(draft),
       }
   );
 

@@ -7,8 +7,8 @@ import { unreadableEntryOf } from '@/lib/journal/unreadableEntry';
 const LUNCH = [
   '2026-12-01 Lunch',
   '    Expenses:Food  10 KIRT',
-  '    Assets:Cash  -10 KIRT  ; paid cash',
-  '    Expenses:Tip  0 KIRT  ; note',
+  '    Assets:Cash  -10 KIRT {1 USD}',
+  '    Expenses:Tip  0 KIRT @ 1 USD',
 ].join('\n');
 
 const marked = (html: string) =>
@@ -21,8 +21,8 @@ describe('UnreadableEntryView', () => {
     const html = renderToStaticMarkup(<UnreadableEntryView entry={entry} />);
 
     expect(marked(html)).toEqual([
-      '    Assets:Cash  -10 KIRT  ; paid cash',
-      '    Expenses:Tip  0 KIRT  ; note',
+      '    Assets:Cash  -10 KIRT {1 USD}',
+      '    Expenses:Tip  0 KIRT @ 1 USD',
     ]);
     // The readable lines come first, as written and unmarked, so the entry
     // can be added back as is.
@@ -30,7 +30,7 @@ describe('UnreadableEntryView', () => {
       /<pre[^>]*>2026-12-01 Lunch\n {4}Expenses:Food {2}10 KIRT\n<mark/
     );
     expect(html).toContain(
-      'This entry has a line the editor cannot read: &quot;Assets:Cash  -10 KIRT  ; paid cash&quot;'
+      'This entry has a line the editor cannot read: &quot;Assets:Cash  -10 KIRT {1 USD}&quot;'
     );
   });
 });

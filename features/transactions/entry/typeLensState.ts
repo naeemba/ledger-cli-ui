@@ -2,6 +2,11 @@
 import type { DraftState } from './draftReducer';
 import { isEmptyDraft } from './typeForms/isEmptyDraft';
 import { detectType, TYPE_ADAPTERS } from './types/registry';
+import {
+  balanceChecks,
+  type CheckedLine,
+  typeChangeBalanceCheckMessage,
+} from '@/lib/transactions/balanceChecks';
 
 /**
  * The type to preselect when the Types tab first mounts for a draft. A
@@ -37,4 +42,25 @@ export const resolveTypeLensState = (
   const chipsDisabled =
     picked === null && !isEmptyDraft(draft) && detected === null;
   return { selectedId, chipsDisabled };
+};
+
+/**
+ * Why the user may not switch to type `id`: the new type's form rebuilds
+ * every posting, so a balance check on one would be dropped. The entry's
+ * starting checks count too, so moving a checked line away first does not
+ * clear the way. Comments are fine to move; they land on the note. Picking
+ * the type already shown changes nothing.
+ */
+export const typeChangeRefusal = (
+  id: string,
+  selectedId: string | null,
+  draft: DraftState,
+  startingPostings: readonly CheckedLine[] = []
+): string | null => {
+  if (id === selectedId) return null;
+  const [check] = [
+    ...balanceChecks(startingPostings),
+    ...balanceChecks(draft.postings),
+  ];
+  return check ? typeChangeBalanceCheckMessage(check) : null;
 };

@@ -272,3 +272,80 @@ describe('parsePostingLine with trailing whitespace', () => {
     });
   });
 });
+
+describe('parsePostingLine — comments and assertions on an amount', () => {
+  it('keeps an inline comment on its posting', () => {
+    expect(parsePostingLine('    Assets:Cash  -10 KIRT  ; note')).toEqual({
+      account: 'Assets:Cash',
+      amount: '-10',
+      currency: 'KIRT',
+      comment: 'note',
+    });
+    expect(parsePostingLine('    Expenses:Fees  ; :fee:')).toEqual({
+      account: 'Expenses:Fees',
+      amount: '',
+      currency: '',
+      comment: ':fee:',
+    });
+  });
+
+  it('reads a `;` before the account separator as part of the account, as ledger does', () => {
+    expect(parsePostingLine('    Expenses:Fees ; :fee:')).toEqual({
+      account: 'Expenses:Fees ; :fee:',
+      amount: '',
+      currency: '',
+    });
+    expect(parsePostingLine('    Expenses:Fees ; :fee:  10 KIRT')).toEqual({
+      account: 'Expenses:Fees ; :fee:',
+      amount: '10',
+      currency: 'KIRT',
+    });
+  });
+
+  it('reads an amount with a balance assertion', () => {
+    expect(
+      parsePostingLine('    Assets:Bank  -649 Kirt = 15,124.1064 Kirt')
+    ).toEqual({
+      account: 'Assets:Bank',
+      amount: '-649',
+      currency: 'Kirt',
+      assertion: { amount: '15124.1064', currency: 'Kirt' },
+    });
+    expect(
+      parsePostingLine('    Assets:BTC  0.1 BTC @@ 5000 USD = 1 BTC  ; buy')
+    ).toEqual({
+      account: 'Assets:BTC',
+      amount: '0.1',
+      currency: 'BTC',
+      cost: { amount: '5000', currency: 'USD' },
+      assertion: { amount: '1', currency: 'BTC' },
+      comment: 'buy',
+    });
+  });
+
+  it('still refuses what it cannot read', () => {
+    expect(parsePostingLine('    Assets:Bank  -649 Kirt = 1 = 2')).toBeNull();
+    expect(parsePostingLine('    Assets:Bank  0 BTC @ 5 USD')).toBeNull();
+  });
+});
+
+describe('parseBlock — comment lines below a posting', () => {
+  it('keeps them on the posting above, and the ones before any on the entry', () => {
+    const block = parseBlock(
+      [
+        '2026-12-01 Lunch',
+        '    ; header note',
+        '    Expenses:Food  10 KIRT',
+        '    ; :reconciled:',
+        '    Assets:Cash  -10 KIRT  ; paid',
+        '    ; second line',
+      ].join('\n')
+    );
+    expect(block?.note).toBe('header note');
+    expect(block?.unparsedLines).toEqual([]);
+    expect(block?.postings.map((posting) => posting.comment)).toEqual([
+      ':reconciled:',
+      'paid\nsecond line',
+    ]);
+  });
+});

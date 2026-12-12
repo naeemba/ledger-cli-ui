@@ -1,4 +1,4 @@
-import type { Posting } from '@/lib/transactions/posting';
+import { isBalanceAssignment, type Posting } from '@/lib/transactions/posting';
 
 export type Balance =
   | { kind: 'balanced' }
@@ -14,9 +14,7 @@ export type Balance =
  */
 export const computeBalance = (postings: readonly Posting[]): Balance => {
   // Assertion-only postings check a balance; they don't participate in balancing.
-  const active = postings.filter(
-    (p) => !(p.assertion && p.amount.trim() === '')
-  );
+  const active = postings.filter((p) => !isBalanceAssignment(p));
   const blanks = active.filter((p) => p.amount.trim() === '').length;
   if (blanks > 1) return { kind: 'too-many-blanks' };
   if (blanks === 1) return { kind: 'auto-balance' };

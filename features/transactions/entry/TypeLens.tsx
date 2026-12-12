@@ -8,22 +8,37 @@ import { FixBalanceForm } from './typeForms/FixBalanceForm';
 import { IncomeForm } from './typeForms/IncomeForm';
 import { TransferForm } from './typeForms/TransferForm';
 import type { TypeFormProps } from './typeForms/props';
-import { initialPickForDraft, resolveTypeLensState } from './typeLensState';
+import {
+  initialPickForDraft,
+  resolveTypeLensState,
+  typeChangeRefusal,
+} from './typeLensState';
 import { TYPE_ADAPTERS } from './types/registry';
 import { Button } from '@/components/ui/button';
+import type { CheckedLine } from '@/lib/transactions/balanceChecks';
 
 type Props = TypeFormProps & {
   /** The type an empty draft opens in, instead of the first one. */
   emptyType?: string | null;
+  /** The postings the entry started with, whose balance checks a type
+   *  change may not drop. */
+  startingPostings?: readonly CheckedLine[];
 };
 
 export function TypeLens(props: Props): React.JSX.Element {
-  const { draft, emptyType, ...formProps } = props;
+  const { draft, emptyType, startingPostings, ...formProps } = props;
   const [picked, setPicked] = useState<string | null>(() =>
     initialPickForDraft(draft, emptyType)
   );
 
   const { selectedId, chipsDisabled } = resolveTypeLensState(draft, picked);
+  const [switchRefusal, setSwitchRefusal] = useState<string | null>(null);
+
+  const pick = (id: string) => {
+    const refusal = typeChangeRefusal(id, selectedId, draft, startingPostings);
+    setSwitchRefusal(refusal);
+    if (!refusal) setPicked(id);
+  };
 
   const renderForm = () => {
     const shared = { draft, ...formProps };
@@ -53,7 +68,7 @@ export function TypeLens(props: Props): React.JSX.Element {
             size="sm"
             variant={selectedId === a.id ? 'default' : 'outline'}
             disabled={chipsDisabled}
-            onClick={() => setPicked(a.id)}
+            onClick={() => pick(a.id)}
           >
             <span aria-hidden className="mr-1">
               {a.icon}
@@ -62,6 +77,12 @@ export function TypeLens(props: Props): React.JSX.Element {
           </Button>
         ))}
       </div>
+
+      {switchRefusal && (
+        <p role="alert" className="text-sm text-destructive">
+          {switchRefusal}
+        </p>
+      )}
 
       {chipsDisabled ? (
         <p className="text-sm text-muted-foreground">

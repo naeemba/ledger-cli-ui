@@ -16,7 +16,9 @@ export async function saveDialogDraft(
   target: EditTransactionTarget,
   loaded: LoadedTransaction,
   draft: DraftState,
-  refresh: () => void
+  refresh: () => void,
+  // Set by the Raw editor, the one surface that may remove a balance check.
+  editedInRaw = false
 ): Promise<TransactionActionState> {
   if (target.mode === 'duplicate')
     return saveNewTransaction(draft, 'Copy', refresh);
@@ -24,6 +26,7 @@ export async function saveDialogDraft(
   formData.set('draft', serializeDraftJson(draft, 'edit'));
   formData.set('uid', target.uid);
   formData.set('expectedFingerprint', loaded.fingerprint);
+  if (editedInRaw) formData.set('editedIn', 'raw');
   const result = await updateTransactionAction(null, formData);
   if (result.ok) refresh();
   return result;

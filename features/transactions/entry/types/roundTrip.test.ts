@@ -12,9 +12,12 @@
 // pickEditSurface routing test in editSurface.test.ts.
 import { describe, expect, it } from 'vitest';
 import { initDraft } from '../draftReducer';
+import { headerForOtherType } from './adapter';
 import { exchangeAdapter } from './exchange';
 import { expenseAdapter } from './expense';
+import { fixBalanceAdapter } from './fixBalance';
 import { incomeAdapter } from './income';
+import { blankedAssertion, typedFormRefusal } from './registry';
 import { transferAdapter } from './transfer';
 import type { Posting } from '@/lib/transactions/model';
 
@@ -93,5 +96,335 @@ describe('detect -> compile round trip', () => {
     expect(exchangeAdapter.compile(detected, ctx).postings).toEqual(
       draft.postings
     );
+  });
+});
+
+describe('detect -> compile keeps what the form does not show', () => {
+  const bank = { amount: '15124.1064', currency: 'USD' };
+  const cases = [
+    {
+      adapter: expenseAdapter,
+      postings: [
+        {
+          account: 'Expenses:Food',
+          amount: '10',
+          currency: 'USD',
+          comment: ':food:',
+        },
+        {
+          account: 'Assets:Bank',
+          amount: '-10',
+          currency: 'USD',
+          assertion: bank,
+          comment: 'paid\n:reconciled:',
+        },
+      ],
+    },
+    {
+      adapter: incomeAdapter,
+      postings: [
+        {
+          account: 'Assets:Bank',
+          amount: '1000',
+          currency: 'USD',
+          assertion: bank,
+        },
+        {
+          account: 'Income:Salary',
+          amount: '-1000',
+          currency: 'USD',
+          comment: 'December',
+        },
+      ],
+    },
+    {
+      adapter: transferAdapter,
+      postings: [
+        {
+          account: 'Assets:Savings',
+          amount: '100',
+          currency: 'USD',
+          comment: ':moved:',
+        },
+        {
+          account: 'Assets:Bank',
+          amount: '-100',
+          currency: 'USD',
+          assertion: bank,
+        },
+      ],
+    },
+    {
+      adapter: exchangeAdapter,
+      postings: [
+        {
+          account: 'Assets:Crypto',
+          amount: '0.1',
+          currency: 'BTC',
+          cost: { amount: '5000', currency: 'USD' },
+          assertion: { amount: '1', currency: 'BTC' },
+          comment: 'bought',
+        },
+        { account: 'Assets:Bank', amount: '-5000', currency: 'USD' },
+      ],
+    },
+  ];
+
+  for (const { adapter, postings } of cases) {
+    it(`${adapter.id}: comments and assertions stay on their posting`, () => {
+      const draft = draftOf(postings);
+      const detected = adapter.detect(draft);
+      if (!detected) throw new Error(`expected ${adapter.id} to be detected`);
+      expect(adapter.compile(detected as never, ctx).postings).toEqual(
+        draft.postings
+      );
+    });
+  }
+
+  const paidFromCash = () => {
+    const detected = expenseAdapter.detect(
+      draftOf([
+        { account: 'Expenses:Food', amount: '10', currency: 'USD' },
+        {
+          account: 'Assets:Cash',
+          amount: '-10',
+          currency: 'USD',
+          comment: 'from the jar',
+          assertion: bank,
+        },
+      ])
+    );
+    if (!detected) throw new Error('expected expense to be detected');
+    return detected;
+  };
+
+  it('keeps a comment on its posting when the form changes its account', () => {
+    const compiled = expenseAdapter.compile(
+      { ...paidFromCash(), paidFrom: 'Assets:Bank' },
+      ctx
+    );
+    expect(compiled.note).toBe('');
+    expect(compiled.postings).toEqual([
+      { account: 'Expenses:Food', amount: '10', currency: 'USD' },
+      {
+        account: 'Assets:Bank',
+        amount: '-10',
+        currency: 'USD',
+        comment: 'from the jar',
+      },
+    ]);
+  });
+
+  it('keeps each comment on its own posting when the form changes both accounts', () => {
+    const detected = expenseAdapter.detect(
+      draftOf([
+        {
+          account: 'Expenses:Food',
+          amount: '10',
+          currency: 'USD',
+          comment: ':food:',
+        },
+        {
+          account: 'Assets:Cash',
+          amount: '-10',
+          currency: 'USD',
+          comment: 'from the jar',
+        },
+      ])
+    );
+    if (!detected) throw new Error('expected expense to be detected');
+    const compiled = expenseAdapter.compile(
+      { ...detected, spentOn: 'Expenses:Dining', paidFrom: 'Assets:Bank' },
+      ctx
+    );
+    expect(compiled.postings.map((p) => [p.account, p.comment])).toEqual([
+      ['Expenses:Dining', ':food:'],
+      ['Assets:Bank', 'from the jar'],
+    ]);
+  });
+
+  const blankAmount = {
+    expense: { amount: '' },
+    income: { amount: '' },
+    transfer: { amount: '' },
+    exchange: { gotAmount: '' },
+  };
+  for (const { adapter, postings } of cases) {
+    it(`${adapter.id}: refuses a save that blanks a checked amount, keeping the check`, () => {
+      const detected = adapter.detect(draftOf(postings));
+      if (!detected) throw new Error(`expected ${adapter.id} to be detected`);
+      const compiled = adapter.compile(
+        {
+          ...detected,
+          ...blankAmount[adapter.id as keyof typeof blankAmount],
+        } as never,
+        ctx
+      );
+      const checked = postings.find((p) => p.assertion)!;
+      const posting = compiled.postings.find(
+        (p) => p.account === checked.account
+      );
+      // Still on its line for Raw to show, and refused until it has an
+      // amount again or the check goes.
+      expect(posting).toMatchObject({
+        amount: '',
+        assertion: checked.assertion,
+      });
+      expect(blankedAssertion(compiled)).toBe(
+        `This line has a balance check (= ${checked.assertion!.currency} ${checked.assertion!.amount}); give it an amount or remove the check in Raw`
+      );
+    });
+  }
+
+  it('lets a save through when the checked posting keeps its amount', () => {
+    const compiled = expenseAdapter.compile(
+      { ...paidFromCash(), amount: '12' },
+      ctx
+    );
+    expect(blankedAssertion(compiled)).toBeNull();
+    expect(compiled.postings[1].assertion).toEqual(bank);
+  });
+
+  it('leaves alone a balance assignment the entry started with', () => {
+    const tangem = draftOf([
+      {
+        account: 'Assets:Crypto:Tangem:First',
+        amount: '',
+        currency: '',
+        assertion: { amount: '0', currency: 'BTC' },
+      },
+      {
+        account: 'Assets:Crypto:Tangem:Third',
+        amount: '',
+        currency: '',
+        assertion: { amount: '1.02943231', currency: 'BTC' },
+      },
+      { account: 'Expenses:Fees', amount: '', currency: '' },
+    ]);
+    expect(blankedAssertion(tangem, tangem.postings)).toBeNull();
+    expect(blankedAssertion(tangem)).toMatch(/^This line has a balance check/);
+  });
+
+  it('refuses a save that moves a checked line to another account', () => {
+    const fields = { ...paidFromCash(), paidFrom: 'Assets:Bank' };
+    expect(typedFormRefusal(fields, expenseAdapter.compile(fields, ctx))).toBe(
+      'This line has a balance check (Assets:Cash = USD 15124.1064); keep its account, or remove the check in Raw and save before changing or removing the line'
+    );
+  });
+
+  it('refuses a save that removes a checked line', () => {
+    const detected = expenseAdapter.detect(
+      draftOf([
+        { account: 'Expenses:Food', amount: '10', currency: 'USD' },
+        {
+          account: 'Expenses:Tip',
+          amount: '2',
+          currency: 'USD',
+          assertion: { amount: '40', currency: 'USD' },
+        },
+        { account: 'Assets:Cash', amount: '', currency: '' },
+      ])
+    );
+    if (!detected) throw new Error('expected expense to be detected');
+    const fields = { ...detected, extraItems: [] };
+    expect(
+      typedFormRefusal(fields, expenseAdapter.compile(fields, ctx))
+    ).toMatch(/^This line has a balance check \(Expenses:Tip = USD 40\)/);
+  });
+
+  it('lets a save through that keeps every checked line', () => {
+    const fields = { ...paidFromCash(), payee: 'Lunch' };
+    expect(
+      typedFormRefusal(fields, expenseAdapter.compile(fields, ctx))
+    ).toBeNull();
+  });
+
+  it('lets Fix balance save the balance assignment it writes on purpose', () => {
+    const compiled = fixBalanceAdapter.compile(
+      {
+        ...fixBalanceAdapter.emptyFields(ctx),
+        date: '2026-07-14',
+        payee: 'Fix balance',
+        account: 'Assets:Bank',
+        targetAmount: '100',
+        targetCurrency: 'USD',
+      },
+      ctx
+    );
+    expect(compiled.postings.some((p) => p.assertion)).toBe(true);
+    expect(blankedAssertion(compiled)).toBeNull();
+  });
+
+  it('refuses a save whose added item leaves the checked paying line blank', () => {
+    const compiled = expenseAdapter.compile(
+      {
+        ...paidFromCash(),
+        extraItems: [{ account: 'Expenses:Tip', amount: '2', currency: 'USD' }],
+      },
+      ctx
+    );
+    expect(
+      compiled.postings.find((p) => p.account === 'Assets:Cash')
+    ).toMatchObject({ amount: '', assertion: bank });
+    expect(blankedAssertion(compiled)).toMatch(
+      /^This line has a balance check \(= USD 15124\.1064\)/
+    );
+  });
+
+  it('moves the comment of a line the form removed to the note', () => {
+    const detected = expenseAdapter.detect(
+      draftOf([
+        { account: 'Expenses:Food', amount: '10', currency: 'USD' },
+        {
+          account: 'Expenses:Tip',
+          amount: '2',
+          currency: 'USD',
+          comment: 'for the waiter',
+        },
+        { account: 'Assets:Cash', amount: '', currency: '' },
+      ])
+    );
+    if (!detected) throw new Error('expected expense to be detected');
+    const compiled = expenseAdapter.compile(
+      { ...detected, extraItems: [] },
+      ctx
+    );
+    expect(compiled.note).toBe('for the waiter');
+    expect(compiled.postings.some((p) => p.comment)).toBe(false);
+  });
+
+  it('puts comments on the note, not on a line of another role, when the type changes', () => {
+    const draft = draftOf([
+      {
+        account: 'Expenses:Food',
+        amount: '10',
+        currency: 'USD',
+        comment: ':food:',
+      },
+      { account: 'Assets:Bank', amount: '-10', currency: 'USD' },
+    ]);
+    const compiled = transferAdapter.compile(
+      {
+        ...transferAdapter.emptyFields(ctx),
+        ...headerForOtherType(draft),
+        amount: '10',
+        from: 'Assets:Bank',
+        to: 'Assets:Savings',
+      },
+      ctx
+    );
+    expect(compiled.note).toBe(':food:');
+    expect(compiled.postings.some((p) => p.comment)).toBe(false);
+  });
+
+  it('leaves a balance assignment to the raw editor', () => {
+    expect(
+      transferAdapter.detect(
+        draftOf([
+          { account: 'Assets:Savings', amount: '100', currency: 'USD' },
+          { account: 'Assets:Bank', amount: '', currency: '', assertion: bank },
+        ])
+      )
+    ).toBeNull();
   });
 });

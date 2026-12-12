@@ -45,6 +45,7 @@ export async function updateTransactionAction(
     uid,
     expectedFingerprint,
     draft: parsed as TransactionDraft,
+    editedInRaw: formData.get('editedIn') === 'raw',
   });
   const bytesAfter = await getJournalDirSize(user.id);
   await auditService.record(user.id, {
