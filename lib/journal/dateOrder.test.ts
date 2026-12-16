@@ -148,7 +148,6 @@ describe('replaceInDateOrder', () => {
       '2026/12/10 Ten',
       '    A  1 X',
       '    B',
-      '',
       '2026/12/16 Sixteen',
       '    A  1 X',
       '    B'
