@@ -92,6 +92,28 @@ describe('insertInDateOrder', () => {
       )
     );
   });
+
+  it('goes after the last earlier entry, past a stray later date above it', () => {
+    const text = journal(
+      '2026/12/01 Opening',
+      '    A  1 X',
+      '    B',
+      '',
+      '2062/12/05 Typo year',
+      '    A  1 X',
+      '    B',
+      '',
+      '2026/12/10 Check',
+      '    A  1 X',
+      '    B'
+    );
+    expect(insertInDateOrder(text, '2026-12-13', NEW)).toBe(
+      `${text}\n${NEW}\n`
+    );
+    expect(insertInDateOrder(text, '2026-12-05', NEW)).toBe(
+      text.replace('2062/12/05', `${NEW}\n\n2062/12/05`)
+    );
+  });
 });
 
 describe('replaceInDateOrder', () => {
@@ -118,6 +140,31 @@ describe('replaceInDateOrder', () => {
     const sixteen = { startLine: 1, endLine: 3, date: '2026-12-16' };
     expect(replaceInDateOrder(text, sixteen, '2026-12-20', block)).toBe(
       journal('2026/12/10 Ten', '    A  1 X', '    B', '', block)
+    );
+  });
+
+  it('changes only its own lines when the new date keeps its place', () => {
+    const sorted = journal(
+      '2026/12/10 Ten',
+      '    A  1 X',
+      '    B',
+      '',
+      '2026/12/16 Sixteen',
+      '    A  1 X',
+      '    B'
+    );
+    const tenFirst = { startLine: 1, endLine: 3, date: '2026-12-10' };
+    const block = '2026-12-11 Eleven\n    A  1 X\n    B';
+    expect(replaceInDateOrder(sorted, tenFirst, '2026-12-11', block)).toBe(
+      sorted.replace('2026/12/10 Ten', '2026-12-11 Eleven')
+    );
+  });
+
+  it('removes only the blank line above an entry that ends the file', () => {
+    const unterminated = text.slice(0, -1);
+    const block = '2026-12-01 First\n    A  1 X\n    B';
+    expect(replaceInDateOrder(unterminated, ten, '2026-12-01', block)).toBe(
+      `${block}\n\n2026/12/16 Sixteen\n    A  1 X\n    B`
     );
   });
 });

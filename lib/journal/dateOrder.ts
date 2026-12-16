@@ -51,6 +51,16 @@ const transactionHeaders = (lines: string[]): Header[] => {
   return headers;
 };
 
+/**
+ * The header a transaction dated `date` goes right before: the one after the
+ * last header dated on or before it, or the first header when none is.
+ * Undefined means append. Anchoring on the last earlier date, not the first
+ * later one, keeps one stray later-dated entry high in an unsorted file from
+ * pulling the entry above the checks it belongs after.
+ */
+const insertionPoint = (headers: Header[], date: string): Header | undefined =>
+  headers[headers.findLastIndex((header) => header.date <= date) + 1];
+
 /** Appends `block` with one blank line between it and the file's last line. */
 export const appendToText = (text: string, block: string): string => {
   if (text === '' || text.endsWith('\n\n')) return `${text}${block}\n`;
@@ -59,9 +69,9 @@ export const appendToText = (text: string, block: string): string => {
 
 /**
  * Inserts `block` (one formatted transaction dated `date`, an ISO date)
- * before the first transaction dated after it, above any comment lines
- * directly over that transaction, with a blank line on each side. Appended
- * as before when nothing in the file is later.
+ * before the transaction after the last one dated on or before it (see
+ * insertionPoint), above any comment lines directly over that transaction,
+ * with a blank line on each side. Appended when that is the file's last.
  */
 export const insertInDateOrder = (
   text: string,
@@ -69,7 +79,7 @@ export const insertInDateOrder = (
   block: string
 ): string => {
   const lines = text.split('\n');
-  const next = transactionHeaders(lines).find((header) => header.date > date);
+  const next = insertionPoint(transactionHeaders(lines), date);
   if (!next) return appendToText(text, block);
   let at = next.index;
   while (at > 0 && COMMENT_LINE_REGEX.test(lines[at - 1])) at--;
@@ -95,8 +105,9 @@ export const replaceInDateOrder = (
   const lines = text.split('\n');
   const headers = transactionHeaders(lines);
   const own = headers.findIndex((header) => header.index === startLine - 1);
-  const target = headers.find(
-    (header, position) => position !== own && header.date > date
+  const target = insertionPoint(
+    headers.filter((_, position) => position !== own),
+    date
   );
   if (entry.date === date || own === -1 || target === headers[own + 1]) {
     lines.splice(startLine - 1, endLine - startLine + 1, ...block.split('\n'));
