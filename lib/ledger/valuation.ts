@@ -1,11 +1,11 @@
 import { dayAfter } from '@/utils/date';
 
 /**
- * A commodity as a quoted string inside a ledger expression. The base
- * currency may hold `"` or `\\`, which would otherwise end the string early.
+ * A string literal inside a ledger expression: a commodity, a payee. Either
+ * may hold `"` or `\\`, which would otherwise end the string early.
  */
-export const quotedCommodity = (currency: string): string =>
-  `"${currency.replace(/[\\"]/g, '\\$&')}"`;
+export const quotedLedgerString = (value: string): string =>
+  `"${value.replace(/[\\"]/g, '\\$&')}"`;
 
 /**
  * `-X currency`, valued at the last second of `end` (an ISO date), or at the
@@ -22,7 +22,7 @@ export const quotedCommodity = (currency: string): string =>
 export const valuedAtEndOf = (currency: string, end?: string): string[] => {
   const moment = end ? `to_datetime([${dayAfter(end)}]) - 1` : 'now';
   const market = (expression: string) =>
-    `market(${expression}, ${moment}, ${quotedCommodity(currency)})`;
+    `market(${expression}, ${moment}, ${quotedLedgerString(currency)})`;
   return [
     '--display-amount',
     market('display_amount'),

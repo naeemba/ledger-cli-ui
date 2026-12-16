@@ -1,4 +1,4 @@
-import { quotedCommodity } from '@/lib/ledger/valuation';
+import { quotedLedgerString } from '@/lib/ledger/valuation';
 
 export type BalanceRow = {
   account: string;
@@ -54,7 +54,7 @@ export const inBaseExpression = (
   base: string,
   value: 'display_total' | 'display_amount'
 ): string =>
-  `(${spansCommodities(value)} ? false : !${value} or ${displayedCommodity(value)} == commodity({1 ${quotedCommodity(base)}}))`;
+  `(${spansCommodities(value)} ? false : !${value} or ${displayedCommodity(value)} == commodity({1 ${quotedLedgerString(base)}}))`;
 
 /**
  * A ledger expression for `amount`'s quantity as ledger displays it: rounded
