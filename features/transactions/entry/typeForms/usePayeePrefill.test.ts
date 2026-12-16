@@ -37,4 +37,9 @@ describe('fillEmptyFields', () => {
       spentOn: 'Expenses:Restaurant',
     });
   });
+
+  it('keeps a default currency that belongs to a typed amount', () => {
+    const typed = { ...empty, amount: '50', currency: 'USD' };
+    expect(fill(typed).currency).toBe('USD');
+  });
 });

@@ -19,6 +19,12 @@ const DELIVERY_TIP = Transaction.of('2026/01/08', 'delivery tip', 'none', '', [
   { account: 'Assets:Bank:Blubank', amount: '', currency: '' },
 ]).toData();
 
+// The newest entry of a payee that was income, not an expense.
+const SALARY = Transaction.of('2026/01/01', 'delivery tip', 'none', '', [
+  { account: 'Assets:Bank:Blubank', amount: '100', currency: 'USD' },
+  { account: 'Income:Salary', amount: '', currency: '' },
+]).toData();
+
 const accounts = [
   'Assets:Bank:Blubank',
   'Assets:Wallet',
@@ -36,13 +42,26 @@ const pick = async (index: number, text: string) => {
   await act(async () => row.click());
 };
 
+const typeAmount = async (text: string) => {
+  const input = document.querySelector<HTMLInputElement>(
+    'input[inputmode="decimal"]'
+  )!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value'
+    )!.set!.call(input, text);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+};
+
 const render = () =>
   renderInDom(
     <ExpenseForm
       draft={initDraft({ date: '2026-12-16' }, 'USD')}
       dispatch={() => {}}
       accounts={accounts}
-      payees={['delivery tip']}
+      payees={['delivery tip', 'grocer']}
       defaultCurrency="USD"
     />
   );
@@ -84,5 +103,38 @@ describe('ExpenseForm, picking a payee', () => {
     expect(shown()[0]).toBe('Corner shop');
     expect(getLatestPayeeTransaction).not.toHaveBeenCalled();
     expect(shown()).not.toContain('Expenses:Restaurant');
+  });
+
+  it('drops an answer for a payee that was since replaced', async () => {
+    let answer: (data: typeof DELIVERY_TIP) => void = () => {};
+    vi.mocked(getLatestPayeeTransaction)
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      .mockResolvedValueOnce(null);
+    await render();
+    await pick(0, 'delivery tip');
+    await pick(0, 'grocer');
+    await act(async () => answer(DELIVERY_TIP));
+    expect(shown()[0]).toBe('grocer');
+    expect(shown()).not.toContain('Expenses:Restaurant');
+    expect(shown()).not.toContain('KIRT');
+  });
+
+  it('fills nothing when the payee’s newest entry is not an expense', async () => {
+    vi.mocked(getLatestPayeeTransaction).mockResolvedValue(SALARY);
+    await render();
+    await pick(0, 'delivery tip');
+    expect(getLatestPayeeTransaction).toHaveBeenCalledWith('delivery tip');
+    expect(shown()).not.toContain('Assets:Bank:Blubank');
+    expect(shown()).not.toContain('Income:Salary');
+  });
+
+  it('asks ledger nothing when both accounts and the amount are already set', async () => {
+    await render();
+    await typeAmount('50');
+    await pick(2, 'Assets:Wallet');
+    await pick(3, 'Expenses:Restaurant');
+    await pick(0, 'delivery tip');
+    expect(getLatestPayeeTransaction).not.toHaveBeenCalled();
+    expect(shown()).toContain('USD');
   });
 });
