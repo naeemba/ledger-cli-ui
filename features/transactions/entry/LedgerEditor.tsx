@@ -54,14 +54,21 @@ const smartEnter = (lists: CompletionLists): KeyBinding => ({
       return false;
     const line = state.doc.lineAt(head);
     const insert = line.text.trim() === '' && line.number > 1 ? '\n' : '\n    ';
-    const from = match?.exact ? match.from : head;
-    const text = (match?.exact ?? '') + insert;
-    view.dispatch({
-      changes: { from, to: head, insert: text },
-      selection: { anchor: from + text.length },
-      scrollIntoView: true,
-      userEvent: 'input',
-    });
+    view.dispatch(
+      match?.exact
+        ? {
+            changes: {
+              from: match.from,
+              to: head,
+              insert: match.exact + insert,
+            },
+            selection: {
+              anchor: match.from + match.exact.length + insert.length,
+            },
+          }
+        : state.replaceSelection(insert),
+      { scrollIntoView: true, userEvent: 'input' }
+    );
     return true;
   },
 });

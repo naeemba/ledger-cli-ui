@@ -13,12 +13,12 @@ export const ledgerCompletions =
     return {
       from: res.from,
       options: res.options.map((label) => ({ label, type: 'text' })),
-      // CodeMirror keeps this list and filters it itself while the token fits,
-      // so Enter and Tab see it at once after each key. Once the token spells a
-      // known entry it asks again, so the list drops the entry `completionAt`
-      // leaves out.
-      validFor: (text, _from, to, state) =>
-        /^[\w:$€£.\- ]*$/.test(text) &&
-        !completionAt(state.doc.toString(), to, lists)?.exact,
+      // Asked again on every key rather than kept with `validFor`, so Enter and
+      // Tab always see the list for the text as it stands: a kept list built
+      // at "Samin" lacks "Samin", so a Backspace to "Sami" + Enter took the
+      // long payee, and a list that has to be asked for afresh sits pending
+      // for 100ms, so a quick Tab typed a tab.
+      update: (_current, _from, _to, context) =>
+        ledgerCompletions(lists)(context),
     };
   };

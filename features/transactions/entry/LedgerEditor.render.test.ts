@@ -116,4 +116,43 @@ describe('Enter after a payee', () => {
     press(editor, 'Enter');
     expect(editor.state.doc.toString()).toBe('2026-12-16 Walmart\n    ');
   });
+
+  it('takes the completion after a payee spelled in full is backspaced', async () => {
+    const editor = await typePayee('Samin');
+    const at = editor.state.selection.main.head;
+    editor.dispatch({
+      changes: { from: at - 1, to: at },
+      userEvent: 'delete.backward',
+    });
+    await pause(150);
+    press(editor, 'Enter');
+    expect(editor.state.doc.toString()).toBe('2026-12-16 Samin');
+  });
+
+  it('takes the longer payee on Tab pressed at once after one typed in full', async () => {
+    const editor = await typePayee('delivery tip', quickly);
+    press(editor, 'Tab');
+    expect(editor.state.doc.toString()).toBe(
+      '2026-12-16 delivery tip, Samin paid the order'
+    );
+  });
+});
+
+describe('Enter over a selection', () => {
+  it('replaces the selected text with the new line', () => {
+    const doc = '2026-12-16 Samin\n    Expenses:Food  10 USD';
+    const start = doc.indexOf('Food');
+    view = new EditorView({
+      parent: document.body,
+      state: EditorState.create({
+        doc,
+        selection: { anchor: start, head: start + 'Food'.length },
+        extensions: ledgerAutocompletion(lists),
+      }),
+    });
+    press(view, 'Enter');
+    expect(view.state.doc.toString()).toBe(
+      '2026-12-16 Samin\n    Expenses:\n      10 USD'
+    );
+  });
 });
