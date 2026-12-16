@@ -5,6 +5,7 @@ import { getLatestPayeeTransaction } from '../actions/getLatestPayeeTransaction'
 import { initDraft } from '../draftReducer';
 import { ExpenseForm } from './ExpenseForm';
 import { renderInDom } from '@/lib/test-utils/renderInDom';
+import { typeIntoCombobox } from '@/lib/test-utils/typeIntoCombobox';
 import { Transaction } from '@/lib/transactions/model';
 
 vi.mock('../actions/getLatestPayeeTransaction', () => ({
@@ -31,16 +32,7 @@ const shown = () => comboboxes().map((box) => box.textContent);
 
 // Opens the picker at `index`, types `text` and picks the first row.
 const pick = async (index: number, text: string) => {
-  await act(async () => comboboxes()[index].click());
-  const input = document.querySelector<HTMLInputElement>('[cmdk-input]')!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      'value'
-    )!.set!.call(input, text);
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  const row = [...document.querySelectorAll<HTMLElement>('[cmdk-item]')][0];
+  const [row] = await typeIntoCombobox(comboboxes()[index], text);
   await act(async () => row.click());
 };
 

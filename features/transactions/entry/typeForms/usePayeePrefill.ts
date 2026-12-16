@@ -55,7 +55,9 @@ export const usePayeePrefill = <F extends PrefillableFields>(
   return (patch) => {
     update({ ...fields, ...patch });
     const payee = patch.payee;
-    if (payee === undefined || !payees.includes(payee)) return;
+    const nothingToFill =
+      keys.every((key) => fields[key]) && fields.currency !== defaultCurrency;
+    if (payee === undefined || nothingToFill || !payees.includes(payee)) return;
     getLatestPayeeTransaction(payee)
       .then((data) => {
         const earlier = data && adapter.detect(Transaction.from(data));
