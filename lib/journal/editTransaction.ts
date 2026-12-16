@@ -1,4 +1,5 @@
 import 'server-only';
+import { replaceInDateOrder } from './dateOrder';
 import { fingerprintDraft } from './fingerprint';
 import { parseJournalFile } from './parser';
 import type { JournalRepository } from './repository';
@@ -35,7 +36,8 @@ export type WriteResult =
     };
 
 /**
- * Replace one transaction's block in its file with the edited draft, verify
+ * Replace one transaction's block in its file with the edited draft (moved
+ * to its new date's place when the date changes; see replaceInDateOrder), verify
  * the journal still parses, and push; the file is rolled back on any failure.
  * The caller holds the user's lock and invalidates the cache on success.
  */
@@ -170,12 +172,12 @@ export const editTransaction = async (
     return { ok: true };
   }
 
-  const newBlock = formatTransaction(parsedDraft.data);
-  const lines = text.split('\n');
-  const before = lines.slice(0, current.startLine - 1).join('\n');
-  const after = lines.slice(current.endLine).join('\n');
-  const next =
-    (before ? before + '\n' : '') + newBlock + (after ? '\n' + after : '');
+  const next = replaceInDateOrder(
+    text,
+    current,
+    parsedDraft.data.date,
+    formatTransaction(parsedDraft.data)
+  );
   await repository.writeFileAtomic(stored.file, next);
 
   const verify = await verifyUserJournal(layout);

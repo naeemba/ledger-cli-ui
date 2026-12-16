@@ -1,0 +1,111 @@
+/**
+ * Where a transaction belongs in one journal file's text. ledger checks
+ * balance assertions in file order, so an entry written a few days late must
+ * sit among its date's neighbours, not at the end, or every later check in
+ * the file is judged without it. This is file layout by date comparison on
+ * the entry headers; ledger still does every sum.
+ *
+ * Only the file being written is ordered. An `include` that brings in later
+ * dates ahead of earlier ones is left as the owner arranged it.
+ */
+
+// A transaction header: its primary date at column 0, then whitespace or
+// `=aux-date`. ledger also takes `.` and single-digit months and days.
+const HEADER_REGEX = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?=[=\s]|$)/;
+// A whole-line comment at column 0 sits with the entry right below it.
+const COMMENT_LINE_REGEX = /^[;#%|*]/;
+// Lines between `comment`/`test` and their `end` are not journal text; an
+// entry inside `apply … end apply` takes the block's account or tag. Neither
+// is a place to insert.
+const BLOCK_START_REGEX = /^(comment|test)\b/;
+const BLOCK_END_REGEX = /^end\s+(comment|test)\b/;
+const APPLY_START_REGEX = /^apply\s/;
+const APPLY_END_REGEX = /^end\s+apply\b/;
+
+type Header = { index: number; date: string };
+
+const pad = (part: string) => part.padStart(2, '0');
+
+/** Top-level transaction headers, in file order, with ISO primary dates. */
+const transactionHeaders = (lines: string[]): Header[] => {
+  const headers: Header[] = [];
+  let inBlock = false;
+  let applyDepth = 0;
+  lines.forEach((line, index) => {
+    if (inBlock) {
+      inBlock = !BLOCK_END_REGEX.test(line);
+      return;
+    }
+    if (BLOCK_START_REGEX.test(line)) inBlock = true;
+    else if (APPLY_START_REGEX.test(line)) applyDepth++;
+    else if (APPLY_END_REGEX.test(line))
+      applyDepth = Math.max(0, applyDepth - 1);
+    else if (applyDepth === 0) {
+      const match = line.match(HEADER_REGEX);
+      if (match) {
+        const [, year, month, day] = match;
+        headers.push({ index, date: `${year}-${pad(month)}-${pad(day)}` });
+      }
+    }
+  });
+  return headers;
+};
+
+/** Appends `block` with one blank line between it and the file's last line. */
+export const appendToText = (text: string, block: string): string => {
+  if (text === '' || text.endsWith('\n\n')) return `${text}${block}\n`;
+  return `${text}${text.endsWith('\n') ? '\n' : '\n\n'}${block}\n`;
+};
+
+/**
+ * Inserts `block` (one formatted transaction dated `date`, an ISO date)
+ * before the first transaction dated after it, above any comment lines
+ * directly over that transaction, with a blank line on each side. Appended
+ * as before when nothing in the file is later.
+ */
+export const insertInDateOrder = (
+  text: string,
+  date: string,
+  block: string
+): string => {
+  const lines = text.split('\n');
+  const next = transactionHeaders(lines).find((header) => header.date > date);
+  if (!next) return appendToText(text, block);
+  let at = next.index;
+  while (at > 0 && COMMENT_LINE_REGEX.test(lines[at - 1])) at--;
+  const gap = at > 0 && lines[at - 1].trim() !== '' ? [''] : [];
+  lines.splice(at, 0, ...gap, ...block.split('\n'), '');
+  return lines.join('\n');
+};
+
+/**
+ * Replaces `entry`, on lines `startLine`..`endLine` (1-based, inclusive),
+ * with `block`, dated `date`. An edit that keeps the date changes only the
+ * entry's own lines, and so does one whose new date still puts it before the
+ * same transaction. Otherwise it moves to its date's place, taking one blank
+ * line beside it along and leaving comments above it put.
+ */
+export const replaceInDateOrder = (
+  text: string,
+  entry: { startLine: number; endLine: number; date: string },
+  date: string,
+  block: string
+): string => {
+  const { startLine, endLine } = entry;
+  const lines = text.split('\n');
+  const headers = transactionHeaders(lines);
+  const own = headers.findIndex((header) => header.index === startLine - 1);
+  const target = headers.find(
+    (header, position) => position !== own && header.date > date
+  );
+  if (entry.date === date || own === -1 || target === headers[own + 1]) {
+    lines.splice(startLine - 1, endLine - startLine + 1, ...block.split('\n'));
+    return lines.join('\n');
+  }
+  const blankAfter = lines[endLine]?.trim() === '';
+  const blankBefore = startLine > 1 && lines[startLine - 2].trim() === '';
+  const from = blankAfter || !blankBefore ? startLine - 1 : startLine - 2;
+  const count = endLine - startLine + 1 + (blankAfter || blankBefore ? 1 : 0);
+  lines.splice(from, count);
+  return insertInDateOrder(lines.join('\n'), date, block);
+};

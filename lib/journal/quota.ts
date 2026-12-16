@@ -52,3 +52,14 @@ export const getJournalDirSize = async (userId: string): Promise<number> => {
   }
   return total;
 };
+
+/** Whether rewriting one file from `before` to `after` would pass the cap. */
+export const rewriteExceedsQuota = async (
+  userId: string,
+  before: string,
+  after: string
+): Promise<boolean> =>
+  (await getJournalDirSize(userId)) +
+    Buffer.byteLength(after) -
+    Buffer.byteLength(before) >
+  journalQuotaBytes();

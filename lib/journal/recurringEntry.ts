@@ -178,7 +178,7 @@ export const parseRecurringEntry = async (
   try {
     settled = await settleSplitBill(layout, parsed.data.postings);
   } catch (error) {
-    // A journal ledger cannot read refuses the save as appendBlock would.
+    // A journal ledger cannot read refuses the save as addBlock would.
     const { stderr } = error as { stderr?: string };
     return {
       ok: false,

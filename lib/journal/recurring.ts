@@ -6,6 +6,7 @@ import { UID_LINE_REGEX } from './uid';
 import {
   commentLines,
   formatPosting,
+  formatTransaction,
   postingSchema,
 } from '@/lib/transactions/schema';
 
@@ -81,6 +82,21 @@ export type ParsedRecurring = RecurringDraft & {
   fingerprint: string;
   rawBlock: string;
 };
+
+/** The transaction that posts `rule`'s occurrence due on `dueDate`. */
+export const formatOccurrence = (
+  rule: RecurringDraft,
+  dueDate: string,
+  uid: string
+): string =>
+  formatTransaction({
+    date: dueDate,
+    payee: (rule.note ?? '').split('\n')[0] || 'Recurring',
+    status: 'none',
+    note: `:recurring: ${rule.uid}`,
+    uid,
+    postings: rule.postings,
+  });
 
 export const formatRecurring = (draft: RecurringDraft): string => {
   const header = `~ ${draft.period}`;

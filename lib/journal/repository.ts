@@ -158,11 +158,6 @@ export class JournalRepository {
     await fs.rename(tmp, absPath);
   }
 
-  /** Append-only write (atomic for sub-PIPE_BUF payloads). */
-  async appendFile(absPath: string, content: string): Promise<void> {
-    await fs.appendFile(absPath, content, 'utf-8');
-  }
-
   /** Lists all transactions reachable from the user's main file. */
   async list(userId: string): Promise<ParsedJournal> {
     const { mainPath } = await this.getLayout(userId);

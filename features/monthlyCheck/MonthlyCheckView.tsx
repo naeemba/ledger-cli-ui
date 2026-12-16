@@ -85,8 +85,9 @@ const MonthlyCheckView = ({
   const edited = () => setOutcome(null);
 
   // Always today: ledger assigns a balance against every posting before it in
-  // file order, and the save appends, so a past date would still be checked
-  // against later-dated entries and book them as a gain.
+  // file order, and the preview reads the candidates after the whole journal,
+  // so a past date would be previewed against later-dated entries the save,
+  // placed in date order, comes before.
   const input = () => ({
     date: toISODate(new Date()),
     feeAccount,

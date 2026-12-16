@@ -1,6 +1,7 @@
 import 'server-only';
+import { insertInDateOrder } from './dateOrder';
 import { withUserLock } from './mutex';
-import { getJournalDirSize, journalQuotaBytes, journalQuotaMb } from './quota';
+import { journalQuotaMb, rewriteExceedsQuota } from './quota';
 import type { JournalRepository } from './repository';
 import { generateUid } from './uid';
 import { verifyUserJournal } from './verify';
@@ -30,16 +31,16 @@ type BlockWording = {
 };
 
 /**
- * Appends a block of journal text to the main file under the user's lock:
- * quota check, append, ledger verify, push, and a rollback to the snapshot
- * when any step after the append fails, so the journal is never left
- * half-written. Every add path (transactions, periodic directives) goes
- * through here.
+ * Adds journal text to the main file under the user's lock: `place` turns
+ * the file's current text into the text with the addition. Quota check,
+ * write, ledger verify, push, and a rollback to the snapshot when any step
+ * after the write fails, so the journal is never left half-written. Every
+ * add path (transactions, periodic directives) goes through here.
  */
-export const appendBlock = (
+export const addBlock = (
   repository: JournalRepository,
   userId: string,
-  block: string,
+  place: (text: string) => string,
   wording: BlockWording
 ): Promise<{ ok: true } | AddFailure> =>
   withUserLock(userId, async () => {
@@ -48,9 +49,8 @@ export const appendBlock = (
     const { mainPath } = layout;
     // Snapshot the file so we can roll back if ledger rejects the result.
     const snapshot = await repository.readFile(mainPath);
-    const projected =
-      (await getJournalDirSize(userId)) + Buffer.byteLength(block);
-    if (projected > journalQuotaBytes()) {
+    const next = place(snapshot);
+    if (await rewriteExceedsQuota(userId, snapshot, next)) {
       return {
         ok: false,
         reason: 'quota',
@@ -59,7 +59,7 @@ export const appendBlock = (
       };
     }
     try {
-      await repository.appendFile(mainPath, block);
+      await repository.writeFileAtomic(mainPath, next);
     } catch (error) {
       return {
         ok: false,
@@ -93,7 +93,8 @@ export const appendBlock = (
   });
 
 /**
- * Appends the drafts to the main journal as one write: either every one lands
+ * Adds the drafts to the main journal, each in date order (see
+ * insertInDateOrder), as one write: either every one lands
  * and is pushed, or the journal is put back as it was. A caller whose
  * transactions only make sense together (the monthly check's balance
  * assignments, one transaction per account the difference goes to) gets no
@@ -118,15 +119,18 @@ export const appendTransactions = async (
     drafts.push(parsed.data);
   }
   const uids = drafts.map(() => generateUid());
-  // Leading "\n\n" guards against imported files that lack a trailing newline.
-  const block = drafts
-    .map(
-      (draft, index) =>
-        `\n\n${formatTransaction({ ...draft, uid: uids[index] })}\n`
-    )
-    .join('');
+  const place = (text: string) =>
+    drafts.reduce(
+      (current, draft, index) =>
+        insertInDateOrder(
+          current,
+          draft.date,
+          formatTransaction({ ...draft, uid: uids[index] })
+        ),
+      text
+    );
   const single = drafts.length === 1;
-  const result = await appendBlock(repository, userId, block, {
+  const result = await addBlock(repository, userId, place, {
     quota: single ? 'This transaction' : 'These transactions',
     rejected: single ? 'the new transaction' : 'the new transactions',
   });
