@@ -20,4 +20,9 @@ export const renderInDom = async (node: React.ReactNode) => {
   );
   roots.push(root);
   await act(async () => root.render(node));
+  // Unmounts early, for a test of what happens after the component is gone.
+  return () => {
+    roots.splice(roots.indexOf(root), 1);
+    act(() => root.unmount());
+  };
 };

@@ -55,11 +55,11 @@ const typeAmount = async (text: string) => {
   });
 };
 
-const render = () =>
+const render = (dispatch: () => void = () => {}) =>
   renderInDom(
     <ExpenseForm
       draft={initDraft({ date: '2026-12-16' }, 'USD')}
-      dispatch={() => {}}
+      dispatch={dispatch}
       accounts={accounts}
       payees={['delivery tip', 'grocer']}
       defaultCurrency="USD"
@@ -117,6 +117,20 @@ describe('ExpenseForm, picking a payee', () => {
     expect(shown()[0]).toBe('grocer');
     expect(shown()).not.toContain('Expenses:Restaurant');
     expect(shown()).not.toContain('KIRT');
+  });
+
+  it('drops an answer that lands after the form unmounted', async () => {
+    let answer: (data: typeof DELIVERY_TIP) => void = () => {};
+    vi.mocked(getLatestPayeeTransaction).mockReturnValueOnce(
+      new Promise((resolve) => (answer = resolve))
+    );
+    const dispatch = vi.fn();
+    const unmount = await render(dispatch);
+    await pick(0, 'delivery tip');
+    unmount();
+    dispatch.mockClear();
+    await act(async () => answer(DELIVERY_TIP));
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it('fills nothing when the payee’s newest entry is not an expense', async () => {
