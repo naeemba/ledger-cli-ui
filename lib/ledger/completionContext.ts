@@ -4,38 +4,39 @@ export type CompletionLists = {
   commodities: string[];
 };
 
-// `exact`: the token already names a known entry exactly, so the options only
-// extend it (typing "delivery tip" offers "delivery tip, Samin paid the order").
+// `exact`: the known entry the token already spells, ignoring case, in the
+// entry's own casing, so the options only extend it (typing "delivery tip"
+// offers "delivery tip, Samin paid the order"). Null when it spells none.
 export type LedgerCompletion = {
   from: number;
   options: string[];
-  exact: boolean;
+  exact: string | null;
 };
 
 const HEADER_PREFIX = /^(\d{4}[-/]\d{2}[-/]\d{2}\s+(?:[*!]\s+)?)(.*)$/;
 
-// The options containing `token`, less the one it already spells (ignoring
-// case), and whether that one was there.
-const result = (
+// The entries containing `token`, less the one it already spells (ignoring
+// case), and that one. Null when there is neither.
+const matchingEntries = (
   from: number,
   list: string[],
   token: string
 ): LedgerCompletion | null => {
   const needle = token.toLowerCase();
-  let exact = false;
-  const options = list.filter((o) => {
-    const option = o.toLowerCase();
-    if (option === needle) exact = true;
-    return option !== needle && option.includes(needle);
+  let exact: string | null = null;
+  const options = list.filter((entry) => {
+    const lowered = entry.toLowerCase();
+    if (lowered === needle) exact = entry;
+    return lowered !== needle && lowered.includes(needle);
   });
-  return options.length > 0 ? { from, options, exact } : null;
+  return options.length > 0 || exact ? { from, options, exact } : null;
 };
 
 /**
  * Resolve which ledger suggestion list applies at `pos`, based only on the
  * text of the current line up to the caret. Returns the replacement start
- * offset, the filtered options and whether the token already names a known
- * entry, or null when nothing should be suggested.
+ * offset, the filtered options and the known entry the token already names,
+ * or null when there is neither.
  */
 export const completionAt = (
   doc: string,
@@ -52,7 +53,7 @@ export const completionAt = (
     if (!m) return null; // still typing the date
     const payeeToken = m[2];
     const from = lineStart + m[1].length;
-    return result(from, lists.payees, payeeToken);
+    return matchingEntries(from, lists.payees, payeeToken);
   }
 
   // Posting line must be indented.
@@ -66,11 +67,11 @@ export const completionAt = (
     // Commodity region: token = text after the last whitespace run.
     const token = upToCaret.slice(upToCaret.search(/\S*$/));
     const from = pos - token.length;
-    return result(from, lists.commodities, token);
+    return matchingEntries(from, lists.commodities, token);
   }
 
   // Account region: token = the indented account text typed so far.
   const token = upToCaret.replace(/^\s+/, '');
   const from = pos - token.length;
-  return result(from, lists.accounts, token);
+  return matchingEntries(from, lists.accounts, token);
 };

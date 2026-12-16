@@ -7,7 +7,14 @@ import { EditorView, runScopeHandlers } from '@codemirror/view';
 
 const lists = {
   accounts: [],
-  payees: ['delivery tip', 'delivery tip, Samin paid the order', 'Samin'],
+  payees: [
+    'delivery tip',
+    'delivery tip, Samin paid the order',
+    'Samin',
+    'Walmart',
+    'Walmart Pharmacy',
+    'Walmart Supercenter',
+  ],
   commodities: [],
 };
 
@@ -17,8 +24,9 @@ afterEach(() => view?.destroy());
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // A real editor after the payee is typed one key at a time on a header line,
-// letting the completion list catch up after each key as it would for a person.
-const typePayee = async (payee: string) => {
+// letting the completion list catch up after each key as it would for a person,
+// or, with a shorter `lastPause`, pressing the next key sooner after the last.
+const typePayee = async (payee: string, lastPause = 150) => {
   const doc = '2026-12-16 ';
   const editor = new EditorView({
     parent: document.body,
@@ -29,14 +37,14 @@ const typePayee = async (payee: string) => {
     }),
   });
   view = editor;
-  for (const key of payee) {
+  for (const [index, key] of [...payee].entries()) {
     const at = editor.state.selection.main.head;
     editor.dispatch({
       changes: { from: at, insert: key },
       selection: { anchor: at + 1 },
       userEvent: 'input.type',
     });
-    await pause(150);
+    await pause(index === payee.length - 1 ? lastPause : 150);
   }
   // CodeMirror ignores an accept within interactionDelay (75ms) of the list
   // opening; the pauses above outlast it.
@@ -45,6 +53,9 @@ const typePayee = async (payee: string) => {
 
 const press = (editor: EditorView, key: string) =>
   runScopeHandlers(editor, new KeyboardEvent('keydown', { key }), 'editor');
+
+// Typing on before CodeMirror's 100ms query delay has passed.
+const quickly = 30;
 
 describe('Enter after a payee', () => {
   it('starts a new line after a payee typed in full, leaving the longer one offered', async () => {
@@ -74,5 +85,35 @@ describe('Enter after a payee', () => {
     expect(editor.state.doc.toString()).toBe(
       '2026-12-16 delivery tip, Samin paid the order'
     );
+  });
+
+  it('accepts the completion for a payee typed in part and Entered at once', async () => {
+    const editor = await typePayee('delive', quickly);
+    expect(completionStatus(editor.state)).toBe('active');
+    const offered = selectedCompletion(editor.state)!.label;
+    press(editor, 'Enter');
+    expect(editor.state.doc.toString()).toBe(`2026-12-16 ${offered}`);
+  });
+
+  it('takes the completion on Tab pressed at once after the last key', async () => {
+    const editor = await typePayee('delive', quickly);
+    const offered = selectedCompletion(editor.state)!.label;
+    press(editor, 'Tab');
+    expect(editor.state.doc.toString()).toBe(`2026-12-16 ${offered}`);
+  });
+
+  it('takes the longer payee the person arrowed to', async () => {
+    const editor = await typePayee('Walmart');
+    press(editor, 'ArrowDown');
+    const chosen = selectedCompletion(editor.state)!.label;
+    expect(chosen).toMatch(/^Walmart ./);
+    press(editor, 'Enter');
+    expect(editor.state.doc.toString()).toBe(`2026-12-16 ${chosen}`);
+  });
+
+  it('writes a payee typed in other casing the way it is known', async () => {
+    const editor = await typePayee('walmart');
+    press(editor, 'Enter');
+    expect(editor.state.doc.toString()).toBe('2026-12-16 Walmart\n    ');
   });
 });

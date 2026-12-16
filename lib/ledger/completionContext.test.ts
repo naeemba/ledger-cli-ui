@@ -53,11 +53,17 @@ describe('completionAt', () => {
     expect(res!.options).toEqual(['Assets:Checking']);
   });
 
-  it('flags a token that already names a known entry, ignoring case', () => {
+  it('names the known entry a token already spells, in its own casing', () => {
     const payees = { ...lists, payees: ['Walmart', 'Walmart Supercenter'] };
     const res = at('2026-06-30 walmart', payees);
     expect(res!.options).toEqual(['Walmart Supercenter']);
-    expect(res!.exact).toBe(true);
-    expect(at('2026-06-30 Wal', payees)!.exact).toBe(false);
+    expect(res!.exact).toBe('Walmart');
+    expect(at('2026-06-30 Wal', payees)!.exact).toBeNull();
+  });
+
+  it('names the known entry even when nothing longer extends it', () => {
+    const res = at('2026-06-30 walmart');
+    expect(res!.options).toEqual([]);
+    expect(res!.exact).toBe('Walmart');
   });
 });

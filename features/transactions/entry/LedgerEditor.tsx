@@ -14,6 +14,7 @@ import {
   autocompletion,
   acceptCompletion,
   completionStatus,
+  selectedCompletionIndex,
 } from '@codemirror/autocomplete';
 import { indentLess, insertTab } from '@codemirror/commands';
 import { indentUnit } from '@codemirror/language';
@@ -31,23 +32,33 @@ type Props = {
 
 // Enter accepts an open completion (return false → fall through to the default
 // autocomplete keymap), unless the text typed already names a known entry
-// exactly: "delivery tip" + Enter keeps "delivery tip" even though the list
-// offers "delivery tip, Samin paid the order" (Tab or a click still takes it).
-// Otherwise it inserts a newline pre-indented to 4 spaces so each new posting
-// line starts indented.
+// exactly and the person has not moved off the first option: "delivery tip" +
+// Enter keeps "delivery tip" even though the list offers "delivery tip, Samin
+// paid the order" (arrowing to it, Tab or a click still takes it). Otherwise it
+// inserts a newline pre-indented to 4 spaces so each new posting line starts
+// indented, first writing a known entry typed in other casing the way ledger
+// knows it ("walmart" becomes "Walmart"), since ledger's names are
+// case-sensitive.
 const smartEnter = (lists: CompletionLists): KeyBinding => ({
   key: 'Enter',
   run: (view) => {
     const { state } = view;
-    const head = state.selection.main.head;
+    const { head, empty } = state.selection.main;
+    const match = empty
+      ? completionAt(state.doc.toString(), head, lists)
+      : null;
     if (
       completionStatus(state) === 'active' &&
-      !completionAt(state.doc.toString(), head, lists)?.exact
+      !(match?.exact && selectedCompletionIndex(state) === 0)
     )
       return false;
     const line = state.doc.lineAt(head);
     const insert = line.text.trim() === '' && line.number > 1 ? '\n' : '\n    ';
-    view.dispatch(state.replaceSelection(insert), {
+    const from = match?.exact ? match.from : head;
+    const text = (match?.exact ?? '') + insert;
+    view.dispatch({
+      changes: { from, to: head, insert: text },
+      selection: { anchor: from + text.length },
       scrollIntoView: true,
       userEvent: 'input',
     });

@@ -9,12 +9,16 @@ export const ledgerCompletions =
   (lists: CompletionLists) =>
   (ctx: CompletionContext): CompletionResult | null => {
     const res = completionAt(ctx.state.doc.toString(), ctx.pos, lists);
-    if (!res) return null;
+    if (!res || res.options.length === 0) return null;
     return {
       from: res.from,
-      // No validFor: CodeMirror would keep this list and filter it itself as
-      // the person types on, bringing back the entry `completionAt` leaves out
-      // once the token spells it in full.
       options: res.options.map((label) => ({ label, type: 'text' })),
+      // CodeMirror keeps this list and filters it itself while the token fits,
+      // so Enter and Tab see it at once after each key. Once the token spells a
+      // known entry it asks again, so the list drops the entry `completionAt`
+      // leaves out.
+      validFor: (text, _from, to, state) =>
+        /^[\w:$€£.\- ]*$/.test(text) &&
+        !completionAt(state.doc.toString(), to, lists)?.exact,
     };
   };
