@@ -3,7 +3,10 @@
 import CodeMirror from '@uiw/react-codemirror';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import type { CompletionLists } from '@/lib/ledger/completionContext';
+import {
+  completionAt,
+  type CompletionLists,
+} from '@/lib/ledger/completionContext';
 import { ledgerCompletions } from '@/lib/ledger/completions';
 import { formatLedgerText } from '@/lib/ledger/format';
 import { ledgerLanguage } from '@/lib/ledger/highlight';
@@ -27,14 +30,22 @@ type Props = {
 };
 
 // Enter accepts an open completion (return false → fall through to the default
-// autocomplete keymap); otherwise it inserts a newline pre-indented to 4 spaces
-// so each new posting line starts indented.
-const smartEnter: KeyBinding = {
+// autocomplete keymap), unless the text typed already names a known entry
+// exactly: "delivery tip" + Enter keeps "delivery tip" even though the list
+// offers "delivery tip, Samin paid the order" (Tab or a click still takes it).
+// Otherwise it inserts a newline pre-indented to 4 spaces so each new posting
+// line starts indented.
+const smartEnter = (lists: CompletionLists): KeyBinding => ({
   key: 'Enter',
   run: (view) => {
-    if (completionStatus(view.state) === 'active') return false;
     const { state } = view;
-    const line = state.doc.lineAt(state.selection.main.head);
+    const head = state.selection.main.head;
+    if (
+      completionStatus(state) === 'active' &&
+      !completionAt(state.doc.toString(), head, lists)?.exact
+    )
+      return false;
+    const line = state.doc.lineAt(head);
     const insert = line.text.trim() === '' && line.number > 1 ? '\n' : '\n    ';
     view.dispatch(state.replaceSelection(insert), {
       scrollIntoView: true,
@@ -42,7 +53,7 @@ const smartEnter: KeyBinding = {
     });
     return true;
   },
-};
+});
 
 // Tab accepts an open completion; otherwise it inserts a tab (4 spaces).
 // Shift+Tab de-dents.
@@ -54,6 +65,15 @@ const smartTab: KeyBinding = {
       : insertTab(view),
   shift: indentLess,
 };
+
+// The ledger completion list with the Enter and Tab above. The keys come first:
+// autocompletion's own keymap is Prec.highest too, and of two at one precedence
+// the earlier wins, so listed after it smartEnter never saw an Enter while the
+// list was open.
+export const ledgerAutocompletion = (lists: CompletionLists): Extension => [
+  Prec.highest(keymap.of([smartEnter(lists), smartTab])),
+  autocompletion({ override: [ledgerCompletions(lists)], icons: false }),
+];
 
 // An Escape the editor itself used (closing the completion list, the search
 // panel or the go-to-line prompt, collapsing a selection) stops at the editor.
@@ -101,11 +121,9 @@ export function LedgerEditor({
   const extensions: Extension[] = [
     ledgerLanguage(),
     indentUnit.of('    '),
-    autocompletion({ override: [ledgerCompletions(lists)], icons: false }),
+    ledgerAutocompletion(lists),
     Prec.highest(
       keymap.of([
-        smartEnter,
-        smartTab,
         {
           key: 'Shift-Alt-f',
           run: (view) => {

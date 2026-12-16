@@ -4,19 +4,30 @@ export type CompletionLists = {
   commodities: string[];
 };
 
-export type LedgerCompletion = { from: number; options: string[] };
+// `exact`: the token already names a known entry exactly, so the options only
+// extend it (typing "delivery tip" offers "delivery tip, Samin paid the order").
+export type LedgerCompletion = {
+  from: number;
+  options: string[];
+  exact: boolean;
+};
 
 const HEADER_PREFIX = /^(\d{4}[-/]\d{2}[-/]\d{2}\s+(?:[*!]\s+)?)(.*)$/;
 
-const filterList = (options: string[], token: string): string[] => {
+// The options containing `token`, less the one it already spells (ignoring
+// case), and whether that one was there.
+const result = (
+  from: number,
+  list: string[],
+  token: string
+): LedgerCompletion | null => {
   const needle = token.toLowerCase();
-  return options.filter(
+  const exact = list.some((o) => o.toLowerCase() === needle);
+  const options = list.filter(
     (o) => o.toLowerCase().includes(needle) && o.toLowerCase() !== needle
   );
+  return options.length > 0 ? { from, options, exact } : null;
 };
-
-const result = (from: number, options: string[]): LedgerCompletion | null =>
-  options.length > 0 ? { from, options } : null;
 
 /**
  * Resolve which ledger suggestion list applies at `pos`, based only on the
@@ -38,7 +49,7 @@ export const completionAt = (
     if (!m) return null; // still typing the date
     const payeeToken = m[2];
     const from = lineStart + m[1].length;
-    return result(from, filterList(lists.payees, payeeToken));
+    return result(from, lists.payees, payeeToken);
   }
 
   // Posting line must be indented.
@@ -52,11 +63,11 @@ export const completionAt = (
     // Commodity region: token = text after the last whitespace run.
     const token = upToCaret.slice(upToCaret.search(/\S*$/));
     const from = pos - token.length;
-    return result(from, filterList(lists.commodities, token));
+    return result(from, lists.commodities, token);
   }
 
   // Account region: token = the indented account text typed so far.
   const token = upToCaret.replace(/^\s+/, '');
   const from = pos - token.length;
-  return result(from, filterList(lists.accounts, token));
+  return result(from, lists.accounts, token);
 };
