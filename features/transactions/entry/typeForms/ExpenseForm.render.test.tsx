@@ -5,7 +5,10 @@ import { getLatestPayeeTransaction } from '../actions/getLatestPayeeTransaction'
 import { initDraft } from '../draftReducer';
 import { ExpenseForm } from './ExpenseForm';
 import { renderInDom } from '@/lib/test-utils/renderInDom';
-import { typeIntoCombobox } from '@/lib/test-utils/typeIntoCombobox';
+import {
+  typeIntoCombobox,
+  typeIntoInput,
+} from '@/lib/test-utils/typeIntoCombobox';
 import { Transaction } from '@/lib/transactions/model';
 
 vi.mock('../actions/getLatestPayeeTransaction', () => ({
@@ -42,18 +45,11 @@ const pick = async (index: number, text: string) => {
   await act(async () => row.click());
 };
 
-const typeAmount = async (text: string) => {
-  const input = document.querySelector<HTMLInputElement>(
-    'input[inputmode="decimal"]'
-  )!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      'value'
-    )!.set!.call(input, text);
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-};
+const typeAmount = (text: string) =>
+  typeIntoInput(
+    document.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!,
+    text
+  );
 
 const render = (dispatch: () => void = () => {}) =>
   renderInDom(

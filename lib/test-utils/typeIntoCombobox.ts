@@ -1,16 +1,10 @@
 import { act } from 'react';
 
 /**
- * For a test under happy-dom: opens the cmdk picker behind `trigger`, types
- * `text` into its search box, and returns the rows it then offers. The value
- * goes through the native setter so React sees the input event.
+ * For a test under happy-dom: types `text` into `input`. The value goes
+ * through the native setter so React sees the input event.
  */
-export const typeIntoCombobox = async (
-  trigger: HTMLElement,
-  text: string
-): Promise<HTMLElement[]> => {
-  await act(async () => trigger.click());
-  const input = document.querySelector<HTMLInputElement>('[cmdk-input]')!;
+export const typeIntoInput = async (input: HTMLInputElement, text: string) => {
   await act(async () => {
     Object.getOwnPropertyDescriptor(
       HTMLInputElement.prototype,
@@ -18,5 +12,20 @@ export const typeIntoCombobox = async (
     )!.set!.call(input, text);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
+};
+
+/**
+ * For a test under happy-dom: opens the cmdk picker behind `trigger`, types
+ * `text` into its search box, and returns the rows it then offers.
+ */
+export const typeIntoCombobox = async (
+  trigger: HTMLElement,
+  text: string
+): Promise<HTMLElement[]> => {
+  await act(async () => trigger.click());
+  await typeIntoInput(
+    document.querySelector<HTMLInputElement>('[cmdk-input]')!,
+    text
+  );
   return [...document.querySelectorAll<HTMLElement>('[cmdk-item]')];
 };
