@@ -1,0 +1,198 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it } from 'vitest';
+import { ledgerAutocompletion } from './LedgerEditor';
+import { completionStatus, selectedCompletion } from '@codemirror/autocomplete';
+import { EditorSelection, EditorState } from '@codemirror/state';
+import { EditorView, runScopeHandlers } from '@codemirror/view';
+
+const lists = {
+  accounts: ['Assets:Bank', 'Expenses:Food'],
+  payees: [
+    'delivery tip',
+    'delivery tip, Samin paid the order',
+    'Samin',
+    'Walmart',
+    'Walmart Pharmacy',
+    'Walmart Supercenter',
+  ],
+  commodities: [],
+};
+
+let view: EditorView | undefined;
+afterEach(() => view?.destroy());
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// A real editor after the payee is typed one key at a time on a header line,
+// letting the completion list catch up after each key as it would for a person,
+// or, with a shorter `lastPause`, pressing the next key sooner after the last.
+const typePayee = async (payee: string, lastPause = 150) => {
+  const doc = '2026-12-16 ';
+  const editor = new EditorView({
+    parent: document.body,
+    state: EditorState.create({
+      doc,
+      selection: { anchor: doc.length },
+      extensions: ledgerAutocompletion(lists),
+    }),
+  });
+  view = editor;
+  for (const [index, key] of [...payee].entries()) {
+    const at = editor.state.selection.main.head;
+    editor.dispatch({
+      changes: { from: at, insert: key },
+      selection: { anchor: at + 1 },
+      userEvent: 'input.type',
+    });
+    await pause(index === payee.length - 1 ? lastPause : 150);
+  }
+  // CodeMirror ignores an accept within interactionDelay (75ms) of the list
+  // opening; the pauses above outlast it.
+  return editor;
+};
+
+const press = (editor: EditorView, key: string) =>
+  runScopeHandlers(editor, new KeyboardEvent('keydown', { key }), 'editor');
+
+// Typing on before CodeMirror's 100ms query delay has passed.
+const quickly = 30;
+
+describe('Enter after a payee', () => {
+  it('starts a new line after a payee typed in full, leaving the longer one offered', async () => {
+    const editor = await typePayee('delivery tip');
+    expect(completionStatus(editor.state)).toBe('active');
+    press(editor, 'Enter');
+    expect(editor.state.doc.toString()).toBe('2026-12-16 delivery tip\n    ');
+  });
+
+  it('starts a new line after a payee typed in full that nothing longer extends', async () => {
+    const editor = await typePayee('Samin');
+    press(editor, 'Enter');
+    expect(editor.state.doc.toString()).toBe('2026-12-16 Samin\n    ');
+  });
+
+  it('accepts the completion for a payee typed in part', async () => {
+    const editor = await typePayee('deliv');
+    expect(completionStatus(editor.state)).toBe('active');
+    const offered = selectedCompletion(editor.state)!.label;
+    press(editor, 'Enter');
+    expect(editor.state.doc.toString()).toBe(`2026-12-16 ${offered}`);
+  });
+
+  it('still takes the longer payee on Tab', async () => {
+    const editor = await typePayee('delivery tip');
+    press(editor, 'Tab');
+    expect(editor.state.doc.toString()).toBe(
+      '2026-12-16 delivery tip, Samin paid the order'
+    );
+  });
+
+  it('accepts the completion for a payee typed in part and Entered at once', async () => {
+    const editor = await typePayee('delive', quickly);
+    expect(completionStatus(editor.state)).toBe('active');
+    const offered = selectedCompletion(editor.state)!.label;
+    press(editor, 'Enter');
+    expect(editor.state.doc.toString()).toBe(`2026-12-16 ${offered}`);
+  });
+
+  it('takes the completion on Tab pressed at once after the last key', async () => {
+    const editor = await typePayee('delive', quickly);
+    const offered = selectedCompletion(editor.state)!.label;
+    press(editor, 'Tab');
+    expect(editor.state.doc.toString()).toBe(`2026-12-16 ${offered}`);
+  });
+
+  it('takes the longer payee the person arrowed to', async () => {
+    const editor = await typePayee('Walmart');
+    press(editor, 'ArrowDown');
+    const chosen = selectedCompletion(editor.state)!.label;
+    expect(chosen).toMatch(/^Walmart ./);
+    press(editor, 'Enter');
+    expect(editor.state.doc.toString()).toBe(`2026-12-16 ${chosen}`);
+  });
+
+  it('writes a payee typed in other casing the way it is known', async () => {
+    const editor = await typePayee('walmart');
+    press(editor, 'Enter');
+    expect(editor.state.doc.toString()).toBe('2026-12-16 Walmart\n    ');
+  });
+
+  it('takes the completion after a payee spelled in full is backspaced', async () => {
+    const editor = await typePayee('Samin');
+    const at = editor.state.selection.main.head;
+    editor.dispatch({
+      changes: { from: at - 1, to: at },
+      userEvent: 'delete.backward',
+    });
+    await pause(150);
+    press(editor, 'Enter');
+    expect(editor.state.doc.toString()).toBe('2026-12-16 Samin');
+  });
+
+  it('takes the payee after one nothing longer contains is backspaced', async () => {
+    const editor = await typePayee('Walmart Supercenter');
+    const at = editor.state.selection.main.head;
+    editor.dispatch({
+      changes: { from: at - 1, to: at },
+      userEvent: 'delete.backward',
+    });
+    await pause(150);
+    press(editor, 'Enter');
+    expect(editor.state.doc.toString()).toBe('2026-12-16 Walmart Supercenter');
+  });
+
+  it('takes the longer payee on Tab pressed at once after one typed in full', async () => {
+    const editor = await typePayee('delivery tip', quickly);
+    press(editor, 'Tab');
+    expect(editor.state.doc.toString()).toBe(
+      '2026-12-16 delivery tip, Samin paid the order'
+    );
+  });
+});
+
+describe('Enter over a selection', () => {
+  it('replaces the selected text with the new line', () => {
+    const doc = '2026-12-16 Samin\n    Expenses:Food  10 USD';
+    const start = doc.indexOf('Food');
+    view = new EditorView({
+      parent: document.body,
+      state: EditorState.create({
+        doc,
+        selection: { anchor: start, head: start + 'Food'.length },
+        extensions: ledgerAutocompletion(lists),
+      }),
+    });
+    press(view, 'Enter');
+    expect(view.state.doc.toString()).toBe(
+      '2026-12-16 Samin\n    Expenses:\n      10 USD'
+    );
+  });
+});
+
+describe('Enter with several cursors', () => {
+  it('starts a new line at every cursor when the main one ends a known name', () => {
+    const doc = '2026-12-16 Samin\n    Assets:Bank\n    expenses:food';
+    view = new EditorView({
+      parent: document.body,
+      state: EditorState.create({
+        doc,
+        selection: EditorSelection.create(
+          [
+            EditorSelection.cursor(doc.indexOf('\n    expenses')),
+            EditorSelection.cursor(doc.length),
+          ],
+          1
+        ),
+        extensions: [
+          EditorState.allowMultipleSelections.of(true),
+          ledgerAutocompletion(lists),
+        ],
+      }),
+    });
+    press(view, 'Enter');
+    expect(view.state.doc.toString()).toBe(
+      '2026-12-16 Samin\n    Assets:Bank\n    \n    expenses:food\n    '
+    );
+    expect(view.state.selection.ranges).toHaveLength(2);
+  });
+});
