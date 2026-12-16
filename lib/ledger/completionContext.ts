@@ -22,17 +22,20 @@ const result = (
   token: string
 ): LedgerCompletion | null => {
   const needle = token.toLowerCase();
-  const exact = list.some((o) => o.toLowerCase() === needle);
-  const options = list.filter(
-    (o) => o.toLowerCase().includes(needle) && o.toLowerCase() !== needle
-  );
+  let exact = false;
+  const options = list.filter((o) => {
+    const option = o.toLowerCase();
+    if (option === needle) exact = true;
+    return option !== needle && option.includes(needle);
+  });
   return options.length > 0 ? { from, options, exact } : null;
 };
 
 /**
  * Resolve which ledger suggestion list applies at `pos`, based only on the
  * text of the current line up to the caret. Returns the replacement start
- * offset and the filtered options, or null when nothing should be suggested.
+ * offset, the filtered options and whether the token already names a known
+ * entry, or null when nothing should be suggested.
  */
 export const completionAt = (
   doc: string,

@@ -12,7 +12,9 @@ export const ledgerCompletions =
     if (!res) return null;
     return {
       from: res.from,
+      // No validFor: CodeMirror would keep this list and filter it itself as
+      // the person types on, bringing back the entry `completionAt` leaves out
+      // once the token spells it in full.
       options: res.options.map((label) => ({ label, type: 'text' })),
-      validFor: /^[\w:$€£.\- ]*$/,
     };
   };
