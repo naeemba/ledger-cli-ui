@@ -3,11 +3,12 @@ import path from 'path';
 import AdmZip from 'adm-zip';
 import 'server-only';
 import {
-  appendBlock,
+  addBlock,
   appendTransactions,
   type AddTransactionResult,
   type AddTransactionsResult,
 } from './appendTransactions';
+import { appendToText, insertInDateOrder } from './dateOrder';
 import {
   editTransaction,
   type WriteEditInput,
@@ -23,8 +24,13 @@ import {
 import { resolveIncludes, resolveIncludesUnlessRefused } from './loader';
 import { withUserLock } from './mutex';
 import { parseJournalFile, type ParsedJournal } from './parser';
-import { getJournalDirSize, journalQuotaBytes, journalQuotaMb } from './quota';
 import {
+  journalQuotaBytes,
+  journalQuotaMb,
+  rewriteExceedsQuota,
+} from './quota';
+import {
+  formatOccurrence,
   formatRecurring,
   parseRecurringFile,
   type ParsedRecurring,
@@ -46,10 +52,6 @@ import { getSessionDek, LockedError } from '@/lib/crypto/sessionKeys';
 import { pull, pullLocked, push, storageFailureMessage } from '@/lib/storage';
 import { listLocalRelPaths } from '@/lib/storage/manifest';
 import type { ParsedTransaction } from '@/lib/transactions/model';
-import {
-  formatTransaction,
-  type TransactionDraft,
-} from '@/lib/transactions/schema';
 import { revalidatePath } from 'next/cache';
 
 export type {
@@ -207,10 +209,10 @@ export class JournalService {
     draft: RecurringDraft,
     uid: string
   ): Promise<AddTransactionResult> {
-    const result = await appendBlock(
+    const result = await addBlock(
       this.repo,
       userId,
-      `\n\n${formatRecurring(draft)}\n`,
+      (text) => appendToText(text, formatRecurring(draft)),
       { quota: 'This entry', rejected: 'the recurring entry' }
     );
     if (!result.ok) return result;
@@ -442,24 +444,24 @@ export class JournalService {
       }
 
       const snapshots = new Map<string, string>();
+      const rollback = async () => {
+        for (const [file, snapshot] of snapshots) {
+          await this.repo.writeFileAtomic(file, snapshot);
+        }
+      };
       snapshots.set(rule.file, ruleFileText);
 
       if (mode === 'post') {
-        const transactionDraft: TransactionDraft = {
-          date: input.dueDate,
-          payee: (rule.note ?? '').split('\n')[0] || 'Recurring',
-          status: 'none',
-          note: `:recurring: ${rule.uid}`,
-          uid: generateUid(),
-          postings: rule.postings,
-        };
-        if (!snapshots.has(mainPath)) {
-          snapshots.set(mainPath, await this.repo.readFile(mainPath));
-        }
-        const block = `\n\n${formatTransaction(transactionDraft)}\n`;
-        const projected =
-          (await getJournalDirSize(userId)) + Buffer.byteLength(block);
-        if (projected > journalQuotaBytes()) {
+        // Due dates are often past: the entry goes in date order, as an add.
+        const mainText =
+          snapshots.get(mainPath) ?? (await this.repo.readFile(mainPath));
+        snapshots.set(mainPath, mainText);
+        const posted = insertInDateOrder(
+          mainText,
+          input.dueDate,
+          formatOccurrence(rule, input.dueDate, generateUid())
+        );
+        if (await rewriteExceedsQuota(userId, mainText, posted)) {
           return {
             ok: false,
             reason: 'invalid',
@@ -467,11 +469,9 @@ export class JournalService {
           };
         }
         try {
-          await this.repo.appendFile(mainPath, block);
+          await this.repo.writeFileAtomic(mainPath, posted);
         } catch (e) {
-          for (const [file, snapshot] of snapshots) {
-            await this.repo.writeFileAtomic(file, snapshot);
-          }
+          await rollback();
           return {
             ok: false,
             reason: 'write-failed',
@@ -480,12 +480,13 @@ export class JournalService {
         }
       }
 
-      // Re-read the rule's file: appendFile only adds bytes at the very end
-      // of mainPath, so it can't shift any earlier line's position. When
-      // rule.file === mainPath the already-parsed startLine/endLine are still
-      // correct offsets into this text -- we only need the fresh content
-      // (which now includes the appended transaction), not a re-parse.
+      // Re-read the rule's file and find the rule again: when it is mainPath,
+      // the posted entry may have landed above it and shifted its lines.
       const currentRuleFileText = await this.repo.readFile(rule.file);
+      const placed =
+        parseRecurringFile(rule.file, currentRuleFileText).find(
+          (current) => current.uid === rule.uid
+        ) ?? rule;
 
       const ruleDraft: RecurringDraft = {
         period: rule.period,
@@ -495,8 +496,8 @@ export class JournalService {
         postings: rule.postings,
       };
       const lines = currentRuleFileText.split('\n');
-      const before = lines.slice(0, rule.startLine - 1).join('\n');
-      const after = lines.slice(rule.endLine).join('\n');
+      const before = lines.slice(0, placed.startLine - 1).join('\n');
+      const after = lines.slice(placed.endLine).join('\n');
       const next =
         (before ? before + '\n' : '') +
         formatRecurring(ruleDraft) +
@@ -504,9 +505,7 @@ export class JournalService {
       try {
         await this.repo.writeFileAtomic(rule.file, next);
       } catch (e) {
-        for (const [file, snapshot] of snapshots) {
-          await this.repo.writeFileAtomic(file, snapshot);
-        }
+        await rollback();
         return {
           ok: false,
           reason: 'write-failed',
@@ -516,9 +515,7 @@ export class JournalService {
 
       const verify = await verifyUserJournal(layout);
       if (!verify.ok) {
-        for (const [file, snapshot] of snapshots) {
-          await this.repo.writeFileAtomic(file, snapshot);
-        }
+        await rollback();
         return {
           ok: false,
           reason: 'parse-failed',
@@ -528,9 +525,7 @@ export class JournalService {
       try {
         await push(userId);
       } catch (e) {
-        for (const [file, snapshot] of snapshots) {
-          await this.repo.writeFileAtomic(file, snapshot);
-        }
+        await rollback();
         return {
           ok: false,
           reason: 'stale',

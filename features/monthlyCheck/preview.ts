@@ -15,8 +15,9 @@ import { withLedgerJournal } from '@/utils/withLedgerJournal';
 /**
  * What ledger makes of the check's transaction against the journal, without
  * touching the journal: a throwaway file includes the main journal and then
- * holds the transactions, which is where a save appends them. Their balance
- * assignments therefore see every posting the saved transaction would.
+ * holds the transactions. A save places them in date order, and the check is
+ * dated today, so their balance assignments see every posting the saved
+ * transaction would, unless the journal holds entries dated after today.
  *
  * The journal must be read through an `include`, not a second `--file`: ledger
  * starts each `--file` from empty balances, so assignments would be computed

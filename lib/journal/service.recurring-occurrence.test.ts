@@ -135,6 +135,44 @@ describe('JournalService.postRecurringOccurrence / skipRecurringOccurrence', () 
       expect(text).not.toContain('; :handled: 2026-06-05');
     });
 
+    it('posts a past occurrence in date order, above the rule it advances', async () => {
+      const file = path.join(getJournalDir('test-user'), 'main.ledger');
+      const entry = (date: string, payee: string) => [
+        `${date} ${payee}`,
+        '    Expenses:Food  5 USD',
+        '    Assets:Checking',
+        '',
+      ];
+      await fs.writeFile(
+        file,
+        [
+          ...entry('2026/07/01', 'Early'),
+          ...entry('2026/07/10', 'Later'),
+          '~ every 1 months from 2026/01/05',
+          '    ; :uid: 01HZX5G5KJDS9HQRYK8E5T0DJC',
+          '    ; :handled: 2026-06-05',
+          '    ; Netflix',
+          '    Expenses:Netflix  USD 15',
+          '    Assets:Checking  USD -15',
+          '',
+        ].join('\n')
+      );
+      await push('test-user');
+      const [rule] = await service.listRecurring('test-user');
+      const result = await service.postRecurringOccurrence('test-user', {
+        uid: rule.uid!,
+        expectedFingerprint: rule.fingerprint,
+        dueDate: '2026-07-05',
+        today: '2026-07-16',
+      });
+      expect(result.ok).toBe(true);
+      const text = await fs.readFile(file, 'utf-8');
+      expect(text).toMatch(
+        /Early[\s\S]*\n2026-07-05 Netflix\n[\s\S]*\n\n2026\/07\/10 Later\n[\s\S]*\n~ every 1 months[^]*; :handled: 2026-07-05\n    ; Netflix\n/
+      );
+      expect(text).not.toContain(':handled: 2026-06-05');
+    });
+
     it('posts an entry saved earlier with two paying lines as it was written', async () => {
       // Written with an amount on each paying line, as the form never
       // writes one: an entry saved earlier is never read back into the
