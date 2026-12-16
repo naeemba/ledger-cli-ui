@@ -15,6 +15,7 @@ import {
   acceptCompletion,
   completionStatus,
   selectedCompletionIndex,
+  startCompletion,
 } from '@codemirror/autocomplete';
 import { indentLess, insertTab } from '@codemirror/commands';
 import { indentUnit } from '@codemirror/language';
@@ -44,9 +45,12 @@ const smartEnter = (lists: CompletionLists): KeyBinding => ({
   run: (view) => {
     const { state } = view;
     const { head, empty } = state.selection.main;
-    const match = empty
-      ? completionAt(state.doc.toString(), head, lists)
-      : null;
+    // Casing is worked out for one cursor only; several cursors take the
+    // plain newline so each of them gets one.
+    const match =
+      empty && state.selection.ranges.length === 1
+        ? completionAt(state.doc.toString(), head, lists)
+        : null;
     if (
       completionStatus(state) === 'active' &&
       !(match?.exact && selectedCompletionIndex(state) === 0)
@@ -88,9 +92,22 @@ const smartTab: KeyBinding = {
 // autocompletion's own keymap is Prec.highest too, and of two at one precedence
 // the earlier wins, so listed after it smartEnter never saw an Enter while the
 // list was open.
+//
+// CodeMirror opens the list only on typing; a Backspace just narrows a list
+// already open. After a name nothing longer contains the list is closed, so
+// "Walmart Supercenter", Backspace, Enter wrote "Walmart Supercente" as a new
+// payee. The listener asks again after a Backspace that left the list closed
+// (outside the update, which may not dispatch).
 export const ledgerAutocompletion = (lists: CompletionLists): Extension => [
   Prec.highest(keymap.of([smartEnter(lists), smartTab])),
   autocompletion({ override: [ledgerCompletions(lists)], icons: false }),
+  EditorView.updateListener.of((update) => {
+    if (
+      completionStatus(update.state) === null &&
+      update.transactions.some((tr) => tr.isUserEvent('delete.backward'))
+    )
+      queueMicrotask(() => startCompletion(update.view));
+  }),
 ];
 
 // An Escape the editor itself used (closing the completion list, the search

@@ -2,11 +2,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ledgerAutocompletion } from './LedgerEditor';
 import { completionStatus, selectedCompletion } from '@codemirror/autocomplete';
-import { EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView, runScopeHandlers } from '@codemirror/view';
 
 const lists = {
-  accounts: [],
+  accounts: ['Assets:Bank', 'Expenses:Food'],
   payees: [
     'delivery tip',
     'delivery tip, Samin paid the order',
@@ -129,6 +129,18 @@ describe('Enter after a payee', () => {
     expect(editor.state.doc.toString()).toBe('2026-12-16 Samin');
   });
 
+  it('takes the payee after one nothing longer contains is backspaced', async () => {
+    const editor = await typePayee('Walmart Supercenter');
+    const at = editor.state.selection.main.head;
+    editor.dispatch({
+      changes: { from: at - 1, to: at },
+      userEvent: 'delete.backward',
+    });
+    await pause(150);
+    press(editor, 'Enter');
+    expect(editor.state.doc.toString()).toBe('2026-12-16 Walmart Supercenter');
+  });
+
   it('takes the longer payee on Tab pressed at once after one typed in full', async () => {
     const editor = await typePayee('delivery tip', quickly);
     press(editor, 'Tab');
@@ -154,5 +166,33 @@ describe('Enter over a selection', () => {
     expect(view.state.doc.toString()).toBe(
       '2026-12-16 Samin\n    Expenses:\n      10 USD'
     );
+  });
+});
+
+describe('Enter with several cursors', () => {
+  it('starts a new line at every cursor when the main one ends a known name', () => {
+    const doc = '2026-12-16 Samin\n    Assets:Bank\n    expenses:food';
+    view = new EditorView({
+      parent: document.body,
+      state: EditorState.create({
+        doc,
+        selection: EditorSelection.create(
+          [
+            EditorSelection.cursor(doc.indexOf('\n    expenses')),
+            EditorSelection.cursor(doc.length),
+          ],
+          1
+        ),
+        extensions: [
+          EditorState.allowMultipleSelections.of(true),
+          ledgerAutocompletion(lists),
+        ],
+      }),
+    });
+    press(view, 'Enter');
+    expect(view.state.doc.toString()).toBe(
+      '2026-12-16 Samin\n    Assets:Bank\n    \n    expenses:food\n    '
+    );
+    expect(view.state.selection.ranges).toHaveLength(2);
   });
 });
