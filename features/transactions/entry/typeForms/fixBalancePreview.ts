@@ -1,6 +1,6 @@
 import { groupAmountInput } from '@/features/transactions/AmountInput.util';
 import { parseBalanceRows, rowAmounts } from '@/lib/balance/parse';
-import { quotedCommodity } from '@/lib/ledger/valuation';
+import { quotedLedgerString } from '@/lib/ledger/valuation';
 
 /** What a balance assignment on an account would do, as ledger reads it. */
 export type FixBalancePreview = {
@@ -55,7 +55,7 @@ export const inCommodityArgs = (
   target: string,
   currency: string
 ): string[] => {
-  const unit = quotedCommodity(currency);
+  const unit = quotedLedgerString(currency);
   const children = '(display_total - display_amount)';
   return [
     ...ownRowArgs(account),

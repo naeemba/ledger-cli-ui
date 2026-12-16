@@ -1,5 +1,5 @@
 import { displayedQuantity, inBaseField } from '@/lib/balance/parse';
-import { quotedCommodity } from '@/lib/ledger/valuation';
+import { quotedLedgerString } from '@/lib/ledger/valuation';
 import { monthsBackStart, toISODate } from '@/utils/date';
 import { totalLines } from '@/utils/totalLines';
 
@@ -78,7 +78,7 @@ const cashFlowArgs = (
     '--collapse',
     '--empty',
     '--display-amount',
-    `market(display_amount, value_date, ${quotedCommodity(currency)})`,
+    `market(display_amount, value_date, ${quotedLedgerString(currency)})`,
     '-b',
     cutoff,
     '-e',

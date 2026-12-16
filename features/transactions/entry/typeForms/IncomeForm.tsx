@@ -8,6 +8,7 @@ import { ExtraItemsField } from './ExtraItemsField';
 import { HeaderFieldsEditor } from './HeaderFields';
 import { AmountRow, SectionLabel, AccountField } from './fields';
 import type { TypeFormProps } from './props';
+import { usePayeePrefill } from './usePayeePrefill';
 
 export function IncomeForm({
   draft,
@@ -29,13 +30,23 @@ export function IncomeForm({
     setFields(next);
     dispatch({ type: 'replaceAll', state: incomeAdapter.compile(next, ctx) });
   };
+  const onHeaderChange = usePayeePrefill(
+    incomeAdapter,
+    ['receivedInto', 'from'],
+    {
+      fields,
+      update,
+      payees,
+      defaultCurrency,
+    }
+  );
 
   return (
     <div className="grid gap-6 md:grid-cols-[minmax(240px,1fr)_1.6fr] md:gap-8 lg:grid-cols-[minmax(280px,360px)_1fr]">
       <HeaderFieldsEditor
         header={fields}
         payees={payees}
-        onChange={(patch) => update({ ...fields, ...patch })}
+        onChange={onHeaderChange}
       />
 
       <section className="flex flex-col gap-5 md:border-l md:border-border md:pl-8">

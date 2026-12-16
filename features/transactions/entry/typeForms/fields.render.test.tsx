@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import { FUNDING_ROLES, type AccountRole } from '../types/accountRole';
 import { AccountField } from './fields';
 import { renderInDom } from '@/lib/test-utils/renderInDom';
+import { typeIntoCombobox } from '@/lib/test-utils/typeIntoCombobox';
 
 const accounts = [
   'Assets:Bank',
@@ -28,18 +28,10 @@ const typeInto = async (
       onChange={() => {}}
     />
   );
-  await act(async () =>
-    document.querySelector<HTMLElement>('[role="combobox"]')!.click()
+  const rows = await typeIntoCombobox(
+    document.querySelector<HTMLElement>('[role="combobox"]')!,
+    typed
   );
-  const input = document.querySelector<HTMLInputElement>('[cmdk-input]')!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      'value'
-    )!.set!.call(input, typed);
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  const rows = [...document.querySelectorAll<HTMLElement>('[cmdk-item]')];
   return {
     rows: rows.map((row) => row.textContent),
     highlighted: rows.find((row) => row.dataset.selected === 'true')
