@@ -29,6 +29,19 @@ describe('completionAt', () => {
     expect(res!.from).toBe('2026-06-30 * '.length);
   });
 
+  it.each([
+    '2026-06-30 (123) ',
+    '2026-06-30 * (123) ',
+    '2026/06/30 ! (x) ',
+    '2026.6.3 *(12)',
+    '2026-06-30=2026-07-02 * ',
+    '06/30 ',
+  ])('suggests payees after every header shape ledger reads: %s', (header) => {
+    const res = at(`${header}Wal`);
+    expect(res!.options).toEqual(['Walmart']);
+    expect(res!.from).toBe(header.length);
+  });
+
   it('returns null inside the date itself', () => {
     expect(at('2026-06-3')).toBeNull();
   });

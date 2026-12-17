@@ -13,7 +13,11 @@ export type LedgerCompletion = {
   exact: string | null;
 };
 
-const HEADER_PREFIX = /^(\d{4}[-/]\d{2}[-/]\d{2}\s+(?:[*!]\s+)?)(.*)$/;
+// Everything ledger reads before the payee: the date (year optional, `-`, `/`
+// or `.`, one-digit month and day), an `=` auxiliary date, a `*` or `!` status
+// and a `(code)`, the last two with or without a space after them.
+const HEADER_PREFIX =
+  /^((?:\d{4}[-/.])?\d{1,2}[-/.]\d{1,2}(?:=\S+)?\s+(?:[*!]\s*)?(?:\([^)]*\)\s*)?)(.*)$/;
 
 // The entries containing `token`, less the one it already spells (ignoring
 // case), and that one. Null when there is neither.
@@ -47,7 +51,7 @@ export const completionAt = (
   const isFirstLine = lineStart === 0;
   const upToCaret = doc.slice(lineStart, pos);
 
-  // Header line: complete the payee after the date (and optional status).
+  // Header line: complete the payee after the date, status and code.
   if (isFirstLine) {
     const m = upToCaret.match(HEADER_PREFIX);
     if (!m) return null; // still typing the date

@@ -13,6 +13,7 @@ import { ledgerLanguage } from '@/lib/ledger/highlight';
 import {
   autocompletion,
   acceptCompletion,
+  completionKeymap,
   completionStatus,
   selectedCompletionIndex,
   startCompletion,
@@ -31,8 +32,8 @@ type Props = {
   'aria-label'?: string;
 };
 
-// Enter accepts an open completion (return false → fall through to the default
-// autocomplete keymap), unless the text typed already names a known entry
+// Enter accepts an open completion (return false → fall through to the
+// completionKeymap bound after it in ledgerAutocompletion), unless the text typed already names a known entry
 // exactly and the person has not moved off the first option: "delivery tip" +
 // Enter keeps "delivery tip" even though the list offers "delivery tip, Samin
 // paid the order" (arrowing to it, Tab or a click still takes it). Otherwise it
@@ -88,10 +89,13 @@ const smartTab: KeyBinding = {
   shift: indentLess,
 };
 
-// The ledger completion list with the Enter and Tab above. The keys come first:
-// autocompletion's own keymap is Prec.highest too, and of two at one precedence
-// the earlier wins, so listed after it smartEnter never saw an Enter while the
-// list was open.
+// The ledger completion list with the Enter and Tab above, ahead of
+// CodeMirror's own completion keys. Its built-in keymap is turned off
+// (`defaultKeymap` combines with `&&`, so this holds for any autocompletion()
+// present, such as an editor setup's): that keymap is one shared Prec.highest
+// extension placed where it first appears, and ahead of smartEnter its Enter
+// took the offered "delivery tip, Samin paid the order" over the "delivery
+// tip" typed in full.
 //
 // CodeMirror opens the list only on typing; a Backspace just narrows a list
 // already open. After a name nothing longer contains the list is closed, so
@@ -99,8 +103,12 @@ const smartTab: KeyBinding = {
 // payee. The listener asks again after a Backspace that left the list closed
 // (outside the update, which may not dispatch).
 export const ledgerAutocompletion = (lists: CompletionLists): Extension => [
-  Prec.highest(keymap.of([smartEnter(lists), smartTab])),
-  autocompletion({ override: [ledgerCompletions(lists)], icons: false }),
+  Prec.highest(keymap.of([smartEnter(lists), smartTab, ...completionKeymap])),
+  autocompletion({
+    override: [ledgerCompletions(lists)],
+    icons: false,
+    defaultKeymap: false,
+  }),
   EditorView.updateListener.of((update) => {
     if (
       completionStatus(update.state) === null &&
@@ -263,6 +271,9 @@ export function LedgerEditor({
             lineNumbers: false,
             foldGutter: false,
             highlightActiveLine: false,
+            // ledgerAutocompletion brings the completion list and its keys.
+            autocompletion: false,
+            completionKeymap: false,
           }}
           minHeight="12rem"
         />
