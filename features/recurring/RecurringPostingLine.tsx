@@ -87,6 +87,7 @@ const RecurringPostingLine = ({
           )}
           <AmountInput
             id={`${idPrefix}-amount-${index}`}
+            aria-label="Amount"
             value={amountDerived ? '' : posting.amount}
             onChange={(amount) => onChange({ amount })}
             placeholder={amountDerived ? 'Worked out' : amountPlaceholder}
