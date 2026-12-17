@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
+import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { PricesView } from './PricesView';
 import { renderInDom } from '@/lib/test-utils/renderInDom';
-import { screen } from '@testing-library/dom';
+import { fireEvent, screen } from '@testing-library/dom';
 
 vi.mock('@/features/prices/actions', () => ({
   addManualPricesAction: vi.fn(),
@@ -52,5 +53,20 @@ describe('PricesView, read by a screen reader', () => {
     );
     for (const name of ['Quote currency', 'Commodity'])
       expect(screen.getByRole('combobox', { name })).toBeTruthy();
+  });
+  it('names the rate on a row past the first, which shows no label', async () => {
+    await renderInDom(
+      <PricesView
+        prices={[]}
+        commodities={['KIRT', 'USD']}
+        baseCurrency="USD"
+      />
+    );
+    await act(async () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Add another commodity' })
+      )
+    );
+    expect(screen.getAllByRole('spinbutton', { name: 'Rate' })).toHaveLength(2);
   });
 });
