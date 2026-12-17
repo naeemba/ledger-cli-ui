@@ -10,6 +10,39 @@ const config = [
     rules: {
       'prettier/prettier': ['error', { usePrettierrc: true }],
       'no-console': 'error',
+      // Every label names its control by htmlFor. `Field` counts as a label
+      // (its `label` prop is the text), and nesting is not accepted because
+      // Field renders its children beside its <label>, not inside it.
+      'jsx-a11y/label-has-associated-control': [
+        'error',
+        {
+          labelComponents: ['Label', 'Field'],
+          labelAttributes: ['label'],
+          assert: 'htmlFor',
+        },
+      ],
+      // Every control has a name: aria-label, aria-labelledby, a `label` prop
+      // it shows, or an id for a <label htmlFor> to point at. Table cells are
+      // not form controls, and an empty one is a legitimate cell.
+      'jsx-a11y/control-has-associated-label': [
+        'error',
+        {
+          labelAttributes: ['id', 'label'],
+          controlComponents: [
+            'Input',
+            'InputGroupInput',
+            'InputGroupTextarea',
+            'Textarea',
+            'AmountInput',
+            'Combobox',
+            'CommodityCombobox',
+            'AccountCombobox',
+            'ChoiceToggle',
+            'SelectTrigger',
+          ],
+          ignoreElements: ['td', 'th'],
+        },
+      ],
     },
   },
   {

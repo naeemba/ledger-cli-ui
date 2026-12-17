@@ -586,8 +586,12 @@ function RecoveryStep({ code, onNext }: { code: string; onNext: () => void }) {
       </p>
 
       {/* "I've saved it" gate */}
-      <label className="flex cursor-pointer items-start gap-3">
+      <label
+        htmlFor="setup-saved-confirm"
+        className="flex cursor-pointer items-start gap-3"
+      >
         <input
+          id="setup-saved-confirm"
           type="checkbox"
           checked={saved}
           disabled={!interacted}

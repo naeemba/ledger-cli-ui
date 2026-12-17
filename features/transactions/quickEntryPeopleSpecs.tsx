@@ -132,6 +132,7 @@ export const debtSpec: QuickEntrySpec<DebtFields> = {
     return (
       <>
         <ChoiceToggle
+          aria-label="Who owes whom"
           value={fields.direction}
           onChange={(direction) => update({ direction })}
           options={[
@@ -237,6 +238,7 @@ const SettleForm = ({
   return (
     <>
       <ChoiceToggle
+        aria-label="Who paid whom"
         value={fields.direction}
         onChange={(direction) => update({ direction })}
         options={[

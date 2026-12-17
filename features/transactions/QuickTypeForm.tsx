@@ -100,8 +100,9 @@ export function QuickTypeForm({
         />
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Date">
+          <Field label="Date" htmlFor="quick-entry-date">
             <Input
+              id="quick-entry-date"
               type="date"
               value={fields.date}
               onChange={(event) => update({ date: event.target.value })}

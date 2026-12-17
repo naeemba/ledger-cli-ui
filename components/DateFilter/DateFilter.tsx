@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -55,6 +55,8 @@ const DateFilter = (props: Props) => {
   const [to, setTo] = useState(toProp ?? '');
 
   const router = useRouter();
+  const fromId = useId();
+  const toId = useId();
 
   const pushNewURL = (newFrom: string, newTo: string) => {
     const newUrl = urlPattern.replace('{from}', newFrom).replace('{to}', newTo);
@@ -83,18 +85,24 @@ const DateFilter = (props: Props) => {
     <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
       <div className="flex flex-wrap items-end gap-3">
         <div>
-          <label className={sectionLabel}>From</label>
+          <label htmlFor={fromId} className={sectionLabel}>
+            From
+          </label>
           <input
             type="date"
+            id={fromId}
             value={from}
             onChange={(e) => setFrom(e.target.value)}
             className={`mt-1 ${inputClasses}`}
           />
         </div>
         <div>
-          <label className={sectionLabel}>To</label>
+          <label htmlFor={toId} className={sectionLabel}>
+            To
+          </label>
           <input
             type="date"
+            id={toId}
             value={to}
             onChange={(e) => setTo(e.target.value)}
             className={`mt-1 ${inputClasses}`}

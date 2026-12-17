@@ -77,16 +77,15 @@ export function FormLens({
           />
         </Field>
 
-        <Field label="Status">
-          <ChoiceToggle
-            value={draft.status}
-            onChange={(status) =>
-              dispatch({ type: 'setField', field: 'status', value: status })
-            }
-            options={STATUS_OPTIONS}
-            size="sm"
-          />
-        </Field>
+        <ChoiceToggle
+          label="Status"
+          value={draft.status}
+          onChange={(status) =>
+            dispatch({ type: 'setField', field: 'status', value: status })
+          }
+          options={STATUS_OPTIONS}
+          size="sm"
+        />
 
         <Field label="Payee" htmlFor="tx-payee" error={fieldErrors?.['payee']}>
           <Combobox
@@ -195,6 +194,7 @@ const PostingRow = ({
     />
     <div className="flex items-center gap-2 @sm:contents">
       <AmountInput
+        aria-label="Amount"
         value={posting.amount}
         onChange={(amount) => onChange({ amount })}
         placeholder="Amount"

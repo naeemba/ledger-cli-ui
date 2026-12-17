@@ -12,7 +12,7 @@ import {
 } from '../types/accountRole';
 import Combobox from '@/components/Combobox';
 import CommodityCombobox from '@/components/CommodityCombobox';
-import { Label } from '@/components/ui/label';
+import { Label, labelText } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { upsertMappingAction } from '@/features/currencies/actions';
 
@@ -29,7 +29,7 @@ export const Field = ({
   children,
 }: {
   label: string;
-  htmlFor?: string;
+  htmlFor: string;
   error?: string;
   children: React.ReactNode;
 }) => (
@@ -214,29 +214,35 @@ export const AmountRow = ({
   onAmount: (value: string) => void;
   onCurrency: (value: string) => void;
   placeholder?: string;
-}) => (
-  <Field label={label}>
-    <div className="flex gap-2">
-      <AmountInput
-        value={amount}
-        onChange={onAmount}
-        placeholder={placeholder}
-        className="flex-1 text-right tabular-nums"
-      />
-      <CurrencyCombobox
-        value={currency}
-        onChange={onCurrency}
-        className="w-24"
-      />
-    </div>
-    <DecimalsHint amount={amount} currency={currency} />
-  </Field>
-);
+}) => {
+  const id = useId();
+  return (
+    <Field label={label} htmlFor={id}>
+      <div className="flex gap-2">
+        <AmountInput
+          id={id}
+          value={amount}
+          onChange={onAmount}
+          placeholder={placeholder}
+          className="flex-1 text-right tabular-nums"
+        />
+        <CurrencyCombobox
+          value={currency}
+          onChange={onCurrency}
+          className="w-24"
+        />
+      </div>
+      <DecimalsHint amount={amount} currency={currency} />
+    </Field>
+  );
+};
 
 /** One-of-N picker: mutually exclusive options whose pressed state a screen
  * reader can announce. Every entry form that offers a choice (status, debt
  * direction) renders it through here. */
 export const ChoiceToggle = <C extends string>({
+  label,
+  'aria-label': ariaLabel,
   value,
   onChange,
   options,
@@ -246,28 +252,51 @@ export const ChoiceToggle = <C extends string>({
   onChange: (choice: C) => void;
   options: { value: C; label: string }[];
   size?: React.ComponentProps<typeof ToggleGroup>['size'];
-}) => (
-  <ToggleGroup
-    value={[value]}
-    onValueChange={(values) => {
-      if (values.length > 0) onChange(values[0] as C);
-    }}
-    spacing={0}
-    variant="outline"
-    size={size}
-    className="w-full"
-  >
-    {options.map((option) => (
-      <ToggleGroupItem
-        key={option.value}
-        value={option.value}
-        className="flex-1"
-      >
-        {option.label}
-      </ToggleGroupItem>
-    ))}
-  </ToggleGroup>
-);
+} & (
+  | {
+      /** Shown above the choices, and names the group. */ 'label': string;
+      'aria-label'?: never;
+    }
+  | {
+      'label'?: never;
+      /** Names the group where no label shows. */ 'aria-label': string;
+    }
+)) => {
+  const labelId = useId();
+  const group = (
+    <ToggleGroup
+      aria-labelledby={label ? labelId : undefined}
+      aria-label={ariaLabel}
+      value={[value]}
+      onValueChange={(values) => {
+        if (values.length > 0) onChange(values[0] as C);
+      }}
+      spacing={0}
+      variant="outline"
+      size={size}
+      className="w-full"
+    >
+      {options.map((option) => (
+        <ToggleGroupItem
+          key={option.value}
+          value={option.value}
+          className="flex-1"
+        >
+          {option.label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+  if (!label) return group;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span id={labelId} className={labelText}>
+        {label}
+      </span>
+      {group}
+    </div>
+  );
+};
 
 /** The journal's three transaction states, worded as the form shows them. */
 export const STATUS_OPTIONS: { value: DraftStatus; label: string }[] = [

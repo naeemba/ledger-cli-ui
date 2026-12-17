@@ -29,14 +29,13 @@ export const HeaderFieldsEditor = ({
       />
     </Field>
 
-    <Field label="Status">
-      <ChoiceToggle
-        value={header.status}
-        onChange={(status) => onChange({ status })}
-        options={STATUS_OPTIONS}
-        size="sm"
-      />
-    </Field>
+    <ChoiceToggle
+      label="Status"
+      value={header.status}
+      onChange={(status) => onChange({ status })}
+      options={STATUS_OPTIONS}
+      size="sm"
+    />
 
     <Field label="Payee" htmlFor="ty-payee">
       <Combobox

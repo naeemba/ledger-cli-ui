@@ -96,6 +96,7 @@ export function ExtraItemsField({
           />
           <div className="flex items-center gap-2 @sm:contents">
             <AmountInput
+              aria-label="Amount"
               value={item.amount}
               onChange={(amount) => setItem(index, { amount })}
               placeholder="Amount"

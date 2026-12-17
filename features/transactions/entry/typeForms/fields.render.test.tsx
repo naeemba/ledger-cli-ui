@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { FUNDING_ROLES, type AccountRole } from '../types/accountRole';
-import { AccountField } from './fields';
+import { AccountField, AmountRow } from './fields';
 import { renderInDom } from '@/lib/test-utils/renderInDom';
 import { typeIntoCombobox } from '@/lib/test-utils/typeIntoCombobox';
+import { screen } from '@testing-library/dom';
 
 const accounts = [
   'Assets:Bank',
@@ -55,5 +56,20 @@ describe('AccountField, typed into', () => {
       'Assets:Bank:Blubank',
       'Use "Assets:blubank"',
     ]);
+  });
+});
+
+describe('AmountRow, read by a screen reader', () => {
+  it('names the amount after the row label', async () => {
+    await renderInDom(
+      <AmountRow
+        label="Amount spent"
+        amount=""
+        currency="USD"
+        onAmount={() => {}}
+        onCurrency={() => {}}
+      />
+    );
+    expect(screen.getByRole('textbox', { name: 'Amount spent' })).toBeTruthy();
   });
 });

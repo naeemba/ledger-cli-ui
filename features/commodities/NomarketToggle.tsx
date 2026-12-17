@@ -1,6 +1,6 @@
 'use client';
 
-import { useOptimistic, useState, useTransition } from 'react';
+import { useId, useOptimistic, useState, useTransition } from 'react';
 import { setNomarketAction } from './actions';
 import { Label } from '@/components/ui/label';
 import type { CommodityRow } from '@/lib/commodities';
@@ -17,6 +17,7 @@ type Props = {
  * in price-db.ledger gets its history back.
  */
 export default function NomarketToggle({ row, onChanged }: Props) {
+  const id = useId();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   // Shows the requested value until the refreshed row replaces it.
@@ -40,8 +41,9 @@ export default function NomarketToggle({ row, onChanged }: Props) {
 
   return (
     <div className="text-xs">
-      <Label className="gap-1 text-xs font-normal">
+      <Label htmlFor={id} className="gap-1 text-xs font-normal">
         <input
+          id={id}
           type="checkbox"
           checked={checked}
           disabled={pending}

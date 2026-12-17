@@ -29,6 +29,7 @@ const AccountsView = ({ rows }: Props) => {
     <div className="flex flex-col gap-4">
       <input
         type="search"
+        aria-label="Search accounts"
         placeholder="Search accounts…"
         value={query}
         onChange={(e) => setQuery(e.target.value)}

@@ -91,7 +91,7 @@ describe('ExtraItemsField', () => {
 });
 
 describe('ExtraItemsField, read by a screen reader', () => {
-  it('names each row account picker', async () => {
+  it('names each row account picker and amount', async () => {
     await renderInDom(
       <ExtraItemsField
         items={[{ account: '', amount: '', currency: 'USD' }]}
@@ -102,5 +102,6 @@ describe('ExtraItemsField, read by a screen reader', () => {
       />
     );
     expect(screen.getByRole('combobox', { name: 'Account' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Amount' })).toBeTruthy();
   });
 });

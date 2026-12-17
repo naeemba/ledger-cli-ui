@@ -34,8 +34,8 @@ const html = (node: React.ReactNode) => renderToStaticMarkup(node);
 describe('fields primitives', () => {
   it('Field renders label and error', () => {
     const out = html(
-      <Field label="Paid from" error="Required">
-        <input />
+      <Field label="Paid from" htmlFor="paid-from" error="Required">
+        <input id="paid-from" />
       </Field>
     );
     expect(out).toContain('Paid from');
