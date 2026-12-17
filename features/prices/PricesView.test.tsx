@@ -1,6 +1,9 @@
+// @vitest-environment happy-dom
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { PricesView } from './PricesView';
+import { renderInDom } from '@/lib/test-utils/renderInDom';
+import { screen } from '@testing-library/dom';
 
 vi.mock('@/features/prices/actions', () => ({
   addManualPricesAction: vi.fn(),
@@ -35,5 +38,19 @@ describe('PricesView manual entry', () => {
       ...out.matchAll(/role="combobox"[^>]*>.*?<span[^>]*>([^<]*)<\/span>/g),
     ].map((m) => m[1]);
     expect(triggers[1]).toBe('Search commodities…');
+  });
+});
+
+describe('PricesView, read by a screen reader', () => {
+  it('names the quote currency and commodity pickers after their labels', async () => {
+    await renderInDom(
+      <PricesView
+        prices={[]}
+        commodities={['KIRT', 'USD']}
+        baseCurrency="USD"
+      />
+    );
+    for (const name of ['Quote currency', 'Commodity'])
+      expect(screen.getByRole('combobox', { name })).toBeTruthy();
   });
 });

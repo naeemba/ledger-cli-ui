@@ -12,11 +12,15 @@ const TemplatePicker = ({ templates }: Props) => {
 
   return (
     <div className="flex items-center gap-2">
-      <span className="text-xs text-muted-foreground">
+      <label
+        htmlFor="template-picker"
+        className="text-xs text-muted-foreground"
+      >
         Start from template…
-      </span>
+      </label>
       <div className="min-w-[260px] flex-1 max-w-md">
         <Combobox
+          id="template-picker"
           value=""
           onChange={(value) => {
             // Names are unique per (userId, name) — see template_user_name index.

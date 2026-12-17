@@ -88,8 +88,9 @@ export function FormLens({
           />
         </Field>
 
-        <Field label="Payee" error={fieldErrors?.['payee']}>
+        <Field label="Payee" htmlFor="tx-payee" error={fieldErrors?.['payee']}>
           <Combobox
+            id="tx-payee"
             value={draft.payee}
             onChange={(v) =>
               dispatch({ type: 'setField', field: 'payee', value: v })
@@ -185,6 +186,8 @@ const PostingRow = ({
 }) => (
   <div className="grid grid-cols-1 items-center gap-2 rounded-lg border border-border p-2 @sm:grid-cols-[1fr_140px_90px_auto] @sm:rounded-none @sm:border-0 @sm:p-0">
     <Combobox
+      // The row has no label of its own; the section heads it as postings.
+      aria-label="Account"
       value={posting.account}
       onChange={(v) => onChange({ account: v })}
       options={accounts}

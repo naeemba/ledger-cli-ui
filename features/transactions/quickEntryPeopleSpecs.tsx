@@ -140,8 +140,9 @@ export const debtSpec: QuickEntrySpec<DebtFields> = {
           ]}
         />
 
-        <Field label="Name">
+        <Field label="Name" htmlFor="debt-person">
           <Combobox
+            id="debt-person"
             value={fields.person}
             onChange={(person) => update({ person })}
             options={knownPeople(accounts)}
@@ -244,8 +245,9 @@ const SettleForm = ({
         ]}
       />
 
-      <Field label="Name">
+      <Field label="Name" htmlFor="settle-person">
         <Combobox
+          id="settle-person"
           value={fields.person}
           onChange={choosePerson}
           options={people}

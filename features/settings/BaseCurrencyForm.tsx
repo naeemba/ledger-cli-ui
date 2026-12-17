@@ -26,8 +26,11 @@ const BaseCurrencyForm = ({ initial, options }: Props) => {
   return (
     <div className="flex items-end gap-3">
       <div className="flex flex-col gap-1.5">
-        <label className="text-sm font-medium">Default currency</label>
+        <label htmlFor="default-currency" className="text-sm font-medium">
+          Default currency
+        </label>
         <Combobox
+          id="default-currency"
           value={value}
           onChange={setValue}
           options={options}

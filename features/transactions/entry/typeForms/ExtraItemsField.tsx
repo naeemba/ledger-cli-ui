@@ -86,6 +86,7 @@ export function ExtraItemsField({
           className="grid grid-cols-1 items-center gap-2 rounded-lg border border-border p-2 @sm:grid-cols-[minmax(0,1fr)_140px_90px_auto] @sm:rounded-none @sm:border-0 @sm:p-0"
         >
           <AccountCombobox
+            aria-label="Account"
             role="expense"
             accounts={accounts}
             value={item.account}
