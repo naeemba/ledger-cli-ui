@@ -201,6 +201,41 @@ describe('verifyJournalParseable', () => {
       });
     });
 
+    // Ledger drops the entry behind a failed check, so its figure for each
+    // later check is not what the account would hold after the save.
+    it('gives amounts only for the first of several broken checks, the commodity on the side it was written', async () => {
+      const check = (day: string, payee: string, spent: string, to: string) =>
+        [
+          `2026/12/${day} ${payee}`,
+          `    Expenses:Food  $ ${spent}`,
+          `    Assets:Bank  $ -${spent} = $ ${to}`,
+          '',
+        ].join('\n');
+      const result = await verifyWithChecks({
+        'main.ledger': [
+          '2026/12/01 Opening',
+          '    Assets:Bank  $ 100',
+          '    Equity:Opening',
+          '',
+          '2026/12/02 back-dated',
+          '    Expenses:Food  $ 2',
+          '    Assets:Bank',
+          '',
+          check('10', 'a', '3', '97'),
+          check('12', 'b', '3', '94'),
+          check('13', 'c', '1000', '-906'),
+        ].join('\n'),
+      });
+      expect(result).toEqual({
+        ok: false,
+        message: [
+          'would break the balance check on 2026-12-10 a (Assets:Bank): expected $ 97, would be $ 95',
+          'also breaks the balance check on 2026-12-12 b (Assets:Bank)',
+          'also breaks the balance check on 2026-12-13 c (Assets:Bank)',
+        ].join('; '),
+      });
+    });
+
     it("keeps ledger's text, with the file and line, when the posting cannot be read", async () => {
       // An amount expression: ledger reads it, the app's parser does not.
       const result = await verifyWithChecks({

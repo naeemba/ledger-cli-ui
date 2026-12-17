@@ -60,12 +60,13 @@ const BALANCE_CHECK_ERROR =
   /^\s*Error: Balance assertion off by .* \(expected to see (.+)\)\s*$/;
 const PARSING_FILE = /^\s*While parsing file "([^"]+)", line (\d+):/;
 
-// Thousands grouped as the app shows amounts; the commodity after, as the
-// journal writes it.
+// Thousands grouped as the app shows amounts; the commodity kept on the side
+// it was written on (`$ 97`, `97 KIRT`).
 const displayAmount = (amount: string): string => {
-  const { negative, magnitude, unit } = parseAmountParts(amount);
-  const grouped = groupThousands(magnitude.replaceAll(',', ''));
-  return `${negative ? '-' : ''}${grouped} ${unit}`.trim();
+  const { magnitude } = parseAmountParts(amount);
+  return amount
+    .trim()
+    .replace(magnitude, groupThousands(magnitude.replaceAll(',', '')));
 };
 
 // A journal file's lines and entries, read once per sanitizeLedgerError call:
@@ -98,21 +99,29 @@ const findBalanceCheck = (file: string, line: number, readFiles: ReadFiles) => {
     (transaction) =>
       transaction.startLine <= line && line <= transaction.endLine
   );
-  const posting = parsePostingLine(read.lines[line - 1] ?? '');
+  const postingLine = read.lines[line - 1] ?? '';
+  const posting = parsePostingLine(postingLine);
   if (!entry || !posting?.assertion) return null;
   return {
     date: entry.date,
     payee: entry.payee,
     account: posting.account,
-    assertion: posting.assertion,
+    // As written after the `=`, so a prefix commodity stays in front.
+    asserted: postingLine.split(';')[0].split('=')[1].trim(),
   };
 };
 
 /**
  * Name the balance check a ledger `Error:` line (at `errorIndex` of the raw
- * stderr lines, `shownError` its redacted text) reports as broken: its entry's date and payee, its account,
- * the amount it asserts and the one the account would have instead. `null`
- * when the error is not a failed balance check.
+ * stderr lines, `shownError` its redacted text) reports as broken: its
+ * entry's date and payee and its account. `null` when the error is not a
+ * failed balance check.
+ *
+ * Only the first broken check (`isFirst`) carries the amount it asserts and
+ * the one the account would have instead. Ledger drops the whole entry
+ * behind a failed check and parses on, so its "expected to see" for every
+ * later check leaves those entries out and is not what the account would
+ * hold after the save.
  *
  * A check that cannot be found in the journal (a file outside `journalDir`,
  * a posting the parser does not read) keeps ledger's text, with the file and
@@ -123,7 +132,8 @@ const describeBrokenBalanceCheck = (
   errorIndex: number,
   shownError: string,
   journalDir: string,
-  readFiles: ReadFiles
+  readFiles: ReadFiles,
+  isFirst: boolean
 ): string | null => {
   const wouldBe = rawLines[errorIndex].match(BALANCE_CHECK_ERROR)?.[1];
   if (wouldBe === undefined) return null;
@@ -138,9 +148,10 @@ const describeBrokenBalanceCheck = (
   const inJournal = isInsideDirectory(file, journalDir);
   const check = inJournal ? findBalanceCheck(file, line, readFiles) : null;
   if (check) {
-    const { date, payee, account, assertion } = check;
-    const expected = displayAmount(`${assertion.amount} ${assertion.currency}`);
-    return `would break the balance check on ${date} ${payee} (${account}): expected ${expected}, would be ${displayAmount(wouldBe)}`;
+    const { date, payee, account, asserted } = check;
+    const named = `the balance check on ${date} ${payee} (${account})`;
+    if (!isFirst) return `also breaks ${named}`;
+    return `would break ${named}: expected ${displayAmount(asserted)}, would be ${displayAmount(wouldBe)}`;
   }
   const where = inJournal ? path.relative(journalDir, file) : '<journal>';
   return `${shownError.trim()} (${where}, line ${line})`;
@@ -203,6 +214,7 @@ export const sanitizeLedgerError = (
 
   const diagnostics: string[] = [];
   const readFiles: ReadFiles = new Map();
+  let brokenChecks = 0;
   lines.forEach((line, i) => {
     if (!isError(line)) return;
     const brokenCheck = describeBrokenBalanceCheck(
@@ -210,9 +222,11 @@ export const sanitizeLedgerError = (
       i,
       line,
       journalDir,
-      readFiles
+      readFiles,
+      brokenChecks === 0
     );
     if (brokenCheck) {
+      brokenChecks++;
       diagnostics.push(brokenCheck);
       return;
     }
