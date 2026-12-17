@@ -3,8 +3,8 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 
-// htmlFor is named, not left in the spread, so the lint rule that every
-// label names its control can see it at each call site.
+// htmlFor is named, not left in the spread: the label rule cannot see an
+// attribute inside a spread, so this <label> would fail it.
 function Label({
   className,
   htmlFor,
