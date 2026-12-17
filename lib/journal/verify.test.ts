@@ -197,7 +197,25 @@ describe('verifyJournalParseable', () => {
       expect(result).toEqual({
         ok: false,
         message:
-          'would break the balance check on 2026-12-16 delivery tip (Assets:Bank:Blubank): expected 25,768.4364 Kirt, would be 25,766.4364 KIRT',
+          'would break the balance check on 2026-12-16 delivery tip (Assets:Bank:Blubank): expected KIRT 25,768.4364, would be KIRT 25,766.4364',
+      });
+    });
+
+    // Ledger prints an empty account's balance as a bare `0`; the commodity
+    // still comes from ledger, in its spelling.
+    it('names the commodity of a check on an account that holds nothing', async () => {
+      const result = await verifyWithChecks({
+        'main.ledger': [
+          '2026/12/16 cash count',
+          '    Assets:Cash  0 Kirt = 5 Kirt',
+          '    Equity:Opening',
+          '',
+        ].join('\n'),
+      });
+      expect(result).toEqual({
+        ok: false,
+        message:
+          'would break the balance check on 2026-12-16 cash count (Assets:Cash): expected KIRT 5, would be KIRT 0',
       });
     });
 

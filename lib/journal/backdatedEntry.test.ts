@@ -224,7 +224,7 @@ describe('a back-dated entry', () => {
       ok: false,
       reason: 'parse-failed',
       formError:
-        'Ledger rejected the new transaction: would break the balance check on 2026-12-16 Coffee (Assets:Bank:Blubank): expected 87 KIRT, would be 85 KIRT',
+        'Ledger rejected the new transaction: would break the balance check on 2026-12-16 Coffee (Assets:Bank:Blubank): expected KIRT 87, would be KIRT 85',
     });
     expect(await readMain()).toBe(journal);
   });
@@ -243,7 +243,7 @@ describe('a back-dated entry', () => {
     expect(result).toMatchObject({
       ok: false,
       message:
-        'Ledger rejected the edit: would break the balance check on 2026-12-16 Coffee (Assets:Bank:Blubank): expected 87 KIRT, would be 85 KIRT',
+        'Ledger rejected the edit: would break the balance check on 2026-12-16 Coffee (Assets:Bank:Blubank): expected KIRT 87, would be KIRT 85',
     });
     expect(await readMain()).toBe(journal);
   });

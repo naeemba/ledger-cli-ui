@@ -4,11 +4,7 @@ import path from 'path';
 import { promisify } from 'util';
 import { journalConfinementRefusal } from './confinement';
 import { isInsideDirectory } from './layout';
-import {
-  parseJournalFile,
-  parsePostingLine,
-  postingAssertionText,
-} from './parser';
+import { parseJournalFile, parsePostingLine } from './parser';
 import type { JournalLayout } from './repository';
 import type { ParsedTransaction } from '@/lib/transactions/model';
 import { parseAmountParts } from '@/utils/amountParts';
@@ -62,17 +58,19 @@ const quotesJournalTransaction = (
 // would have there, not the amount the check asserts; that one is on the
 // posting itself. Later checks' figures leave out the entries ledger dropped
 // (see describeBrokenBalanceCheck).
+// The `<diff>` is always in the checked commodity, spelled as ledger knows
+// it (`KIRT` for a check written `Kirt` under `alias Kirt`), and never zero;
+// the running total can print as a bare `0`.
 const BALANCE_CHECK_ERROR =
-  /^\s*Error: Balance assertion off by .* \(expected to see (.+)\)\s*$/;
+  /^\s*Error: Balance assertion off by (.+?) \(expected to see (.+)\)\s*$/;
 const PARSING_FILE = /^\s*While parsing file "([^"]+)", line (\d+):/;
 
-// Thousands grouped as the app shows amounts; the commodity kept on the side
-// it was written on (`$ 97`, `97 KIRT`).
-const displayAmount = (amount: string): string => {
-  const { magnitude } = parseAmountParts(amount);
-  return amount
-    .trim()
-    .replace(magnitude, groupThousands(magnitude.replaceAll(',', '')));
+// `KIRT 25,768.4364`: the commodity first, as the app shows amounts, in
+// ledger's spelling, and the number from `amount` with thousands grouped.
+const displayAmount = (amount: string, commodity: string): string => {
+  const { negative, magnitude } = parseAmountParts(amount);
+  const grouped = groupThousands(magnitude.replaceAll(',', ''));
+  return `${commodity} ${negative ? '-' : ''}${grouped}`.trim();
 };
 
 // A journal file's lines and entries, read once per sanitizeLedgerError call:
@@ -105,16 +103,14 @@ const findBalanceCheck = (file: string, line: number, readFiles: ReadFiles) => {
     (transaction) =>
       transaction.startLine <= line && line <= transaction.endLine
   );
-  const postingLine = read.lines[line - 1] ?? '';
-  const posting = parsePostingLine(postingLine);
-  // As written after the `=`, so a prefix commodity stays in front.
-  const asserted = postingAssertionText(postingLine);
-  if (!entry || !posting?.assertion || !asserted) return null;
+  const posting = parsePostingLine(read.lines[line - 1] ?? '');
+  if (!entry || !posting?.assertion) return null;
   return {
     date: entry.date,
     payee: entry.payee,
     account: posting.account,
-    asserted,
+    // Only its number is shown; the commodity comes from ledger.
+    asserted: posting.assertion.amount,
   };
 };
 
@@ -142,8 +138,9 @@ const describeBrokenBalanceCheck = (
   readFiles: ReadFiles,
   isFirst: boolean
 ): string | null => {
-  const wouldBe = rawLines[errorIndex].match(BALANCE_CHECK_ERROR)?.[1];
-  if (wouldBe === undefined) return null;
+  const failed = rawLines[errorIndex].match(BALANCE_CHECK_ERROR);
+  if (!failed) return null;
+  const [, offBy, wouldBe] = failed;
   let location: RegExpMatchArray | null = null;
   for (let i = errorIndex - 1; i >= 0 && !location; i--) {
     if (/^\s*Error:/.test(rawLines[i])) break;
@@ -158,7 +155,8 @@ const describeBrokenBalanceCheck = (
     const { date, payee, account, asserted } = check;
     const named = `the balance check on ${date} ${payee} (${account})`;
     if (!isFirst) return `also breaks ${named}`;
-    return `would break ${named}: expected ${displayAmount(asserted)}, would be ${displayAmount(wouldBe)}`;
+    const { unit: commodity } = parseAmountParts(offBy);
+    return `would break ${named}: expected ${displayAmount(asserted, commodity)}, would be ${displayAmount(wouldBe, commodity)}`;
   }
   const where = inJournal ? path.relative(journalDir, file) : '<journal>';
   return `${shownError.trim()} (${where}, line ${line})`;

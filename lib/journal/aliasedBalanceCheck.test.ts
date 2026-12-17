@@ -112,7 +112,7 @@ describe('a balance check on a commodity the owner aliases', () => {
           ok: false,
           reason: 'parse-failed',
           formError: expect.stringContaining(
-            `would break the balance check on 2026-12-10 to Samin (Assets:Bank): expected ${check} 36,976, would be 36,976.7864 KIRT`
+            `would break the balance check on 2026-12-10 to Samin (Assets:Bank): expected KIRT 36,976, would be KIRT 36,976.7864`
           ),
         });
         expect(await fs.readFile(main, 'utf-8')).toBe(journal);
@@ -165,7 +165,7 @@ describe('a balance check on a commodity the owner aliases', () => {
         ok: false,
         reason: 'parse-failed',
         message: expect.stringContaining(
-          'would break the balance check on 2026-12-10 to Samin (Assets:Bank): expected KIRT 36,976, would be 36,976.7864 KIRT'
+          'would break the balance check on 2026-12-10 to Samin (Assets:Bank): expected KIRT 36,976, would be KIRT 36,976.7864'
         ),
       });
       expect(await fs.readFile(main, 'utf-8')).toBe(journal);
