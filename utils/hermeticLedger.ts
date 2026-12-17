@@ -2,6 +2,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import 'server-only';
 import { assertJournalConfined } from '@/lib/journal/confinement';
+import type { JournalLayout } from '@/lib/journal/repository';
 
 const execFilePromise = promisify(execFile);
 
@@ -49,11 +50,8 @@ export const hermeticLedgerInvocation = (
 };
 
 /** The files a ledger run reads; see hermeticLedgerInvocation for the order. */
-export type LedgerFiles = {
-  mainPath: string;
-  priceDbPath?: string | null;
-  userPriceDbPath?: string | null;
-};
+export type LedgerFiles = Pick<JournalLayout, 'mainPath'> &
+  Partial<Pick<JournalLayout, 'priceDbPath' | 'userPriceDbPath'>>;
 
 type ExecOptions = {
   /**
