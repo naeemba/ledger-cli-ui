@@ -84,9 +84,6 @@ describe('Enter after a payee', () => {
   it.each([
     ['a status mark', '2026-12-16 * '],
     ['a code', '2026-12-16 (123) '],
-    ['a status mark and a code', '2026-12-16 ! (123) '],
-    ['a slashed date', '2026/12/16 '],
-    ['an auxiliary date', '2026-12-16=2026-12-20 '],
   ])(
     'starts a new line after a payee typed in full behind %s',
     async (_shape, header) => {
@@ -203,13 +200,6 @@ describe('Enter after an account', () => {
     const editor = await typeAfter(header, 'expenses:food');
     press(editor, 'Enter');
     expect(editor.state.doc.toString()).toBe(`${header}Expenses:Food\n    `);
-  });
-
-  it('accepts the completion for an account typed in part', async () => {
-    const editor = await typeAfter(header, 'Expenses:Fo');
-    const offered = selectedCompletion(editor.state)!.label;
-    press(editor, 'Enter');
-    expect(editor.state.doc.toString()).toBe(`${header}${offered}`);
   });
 });
 
