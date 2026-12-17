@@ -145,6 +145,28 @@ describe.each([
   });
 });
 
+describe('the command console once the guard passes', () => {
+  it('hands its timeout and output cap to execFile', async () => {
+    assertJournalConfined.mockResolvedValue(undefined);
+    execFile.mockImplementation((...call: unknown[]) =>
+      (call.at(-1) as (error: null, result: object) => void)(null, {
+        stdout: '',
+        stderr: '',
+      })
+    );
+    const { runLedgerCommandAction } =
+      await import('@/features/advanced/actions/runLedgerCommand');
+    await runLedgerCommandAction('balance');
+    const [binary, args, options] = execFile.mock.calls[0];
+    expect(binary).toMatch(/^ledger$/);
+    expect(args.at(-1)).toBe('balance');
+    expect(args.slice(0, 2)).toEqual(['--init-file', '/dev/null']);
+    expect(options).toEqual(
+      expect.objectContaining({ timeout: 20_000, maxBuffer: 4 * 1024 * 1024 })
+    );
+  });
+});
+
 describe('withLedgerJournal', () => {
   it('judges its own throwaway journal when it names no owner', async () => {
     const { withLedgerJournal } = await import('./withLedgerJournal');
