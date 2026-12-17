@@ -761,7 +761,9 @@ export class JournalService {
       if (!dek) throw new LockedError();
       await pull(userId); // bring canonical down (decrypts any already-ciphertext)
       const dir = getJournalDir(userId);
-      let encrypted = 0;
+      // Encrypted on disk, not only on the seam, so a Lock that lands before
+      // the push still uploads ciphertext.
+      const plaintexts = new Map<string, Buffer>();
       let alreadyCiphertext = 0;
       for (const rel of await listLocalRelPaths(dir)) {
         const abs = path.join(dir, rel);
@@ -770,13 +772,20 @@ export class JournalService {
           alreadyCiphertext++;
           continue;
         }
+        plaintexts.set(abs, body);
         await fs.writeFile(abs, encryptFile(dek, rel, body));
-        encrypted++;
       }
-      // The local copy is ciphertext right now, so ledger could not read it
-      // and a rebuild would overwrite shared pages with empty ones.
-      await push(userId, { refreshShares: false }); // re-encrypts on the seam too (DEK present) — uploads ciphertext
-      return { encrypted, alreadyCiphertext };
+      try {
+        // The local copy is ciphertext right now, so ledger could not read it
+        // and a rebuild would overwrite shared pages with empty ones.
+        await push(userId, { refreshShares: false });
+      } finally {
+        // Put the plaintext back: ledger reads the local copy, and the next
+        // pull keeps it as is because the stored ETags match the manifest.
+        // Left encrypted, every page failed with "The app couldn't start".
+        for (const [abs, body] of plaintexts) await fs.writeFile(abs, body);
+      }
+      return { encrypted: plaintexts.size, alreadyCiphertext };
     });
   }
 
