@@ -47,10 +47,8 @@ import {
 } from './schedule';
 import { detectFirstPostingIndent, findUidInBlock, generateUid } from './uid';
 import { verifyUserJournal } from './verify';
-import { encryptFile, isCiphertext } from '@/lib/crypto/fileCrypto';
 import { getSessionDek, LockedError } from '@/lib/crypto/sessionKeys';
 import { pull, pullLocked, push, storageFailureMessage } from '@/lib/storage';
-import { listLocalRelPaths } from '@/lib/storage/manifest';
 import type { ParsedTransaction } from '@/lib/transactions/model';
 import { revalidatePath } from 'next/cache';
 
@@ -753,39 +751,16 @@ export class JournalService {
     return { ok: true };
   }
 
-  async enableEncryption(
-    userId: string
-  ): Promise<{ encrypted: number; alreadyCiphertext: number }> {
+  async enableEncryption(userId: string): Promise<void> {
     return withUserLock(userId, async () => {
       const dek = await getSessionDek(userId);
       if (!dek) throw new LockedError();
       await pull(userId); // bring canonical down (decrypts any already-ciphertext)
-      const dir = getJournalDir(userId);
-      // Encrypted on disk, not only on the seam, so a Lock that lands before
-      // the push still uploads ciphertext.
-      const plaintexts = new Map<string, Buffer>();
-      let alreadyCiphertext = 0;
-      for (const rel of await listLocalRelPaths(dir)) {
-        const abs = path.join(dir, rel);
-        const body = await fs.readFile(abs);
-        if (isCiphertext(body)) {
-          alreadyCiphertext++;
-          continue;
-        }
-        plaintexts.set(abs, body);
-        await fs.writeFile(abs, encryptFile(dek, rel, body));
-      }
-      try {
-        // The local copy is ciphertext right now, so ledger could not read it
-        // and a rebuild would overwrite shared pages with empty ones.
-        await push(userId, { refreshShares: false });
-      } finally {
-        // Put the plaintext back: ledger reads the local copy, and the next
-        // pull keeps it as is because the stored ETags match the manifest.
-        // Left encrypted, every page failed with "The app couldn't start".
-        for (const [abs, body] of plaintexts) await fs.writeFile(abs, body);
-      }
-      return { encrypted: plaintexts.size, alreadyCiphertext };
+      // Encrypted on the way up with the key read above, so a Lock that lands
+      // first still uploads ciphertext. The local copy stays plaintext: ledger
+      // reads it, and the next pull keeps it because the ETags then match.
+      // The content is unchanged, so shared pages need no rebuild.
+      await push(userId, { refreshShares: false, dek });
     });
   }
 

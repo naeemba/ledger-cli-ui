@@ -30,15 +30,14 @@ export const pullLocked = (userId: string): Promise<{ fingerprint: string }> =>
  * Mirror the user's local cache up to the canonical store, then queue a
  * rebuild of any shared debt pages for after the response. A failed upload
  * throws before the rebuild is queued, so a share never shows a save that
- * didn't land. Pass
- * `refreshShares: false` when the local copy is not readable by ledger (the
- * moment encryption is being turned on).
+ * didn't land. Pass `refreshShares: false` when the journal's content did not
+ * change, and `dek` to upload with a key the caller already holds.
  */
 export const push = async (
   userId: string,
-  { refreshShares = true }: { refreshShares?: boolean } = {}
+  { refreshShares = true, dek }: { refreshShares?: boolean; dek?: Buffer } = {}
 ): Promise<void> => {
-  await pushFromLocal(getObjectStore(), userId);
+  await pushFromLocal(getObjectStore(), userId, { dek });
   if (refreshShares) await refreshDebtShares(userId);
 };
 

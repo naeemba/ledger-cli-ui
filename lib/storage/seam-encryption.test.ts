@@ -76,6 +76,19 @@ describe('storage seam encryption', () => {
     expect(restored).toBe(plaintext);
   });
 
+  // Encryption setup reads the key, then pushes: a Lock in between must not
+  // turn its upload of a still-plaintext journal into plaintext.
+  it('a key passed in encrypts the upload when the session has none', async () => {
+    const store = new MemoryObjectStore();
+    const userId = 'alice';
+    await writeLocal(userId, 'main.ledger', 'x\n');
+
+    await pushFromLocal(store, userId, { dek: randomBytes(32) });
+
+    const remote = await store.get(keyFor(userId, 'main.ledger'));
+    expect(isCiphertext(remote.body)).toBe(true);
+  });
+
   it('a Lock halfway through a push still uploads every file encrypted', async () => {
     const store = new MemoryObjectStore();
     const userId = 'dave';

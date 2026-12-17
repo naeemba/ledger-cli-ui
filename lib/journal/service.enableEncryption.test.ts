@@ -56,8 +56,7 @@ describe('JournalService.enableEncryption', () => {
     await push(userId);
 
     unlockTestSession(userId, randomBytes(32));
-    const r1 = await journalService.enableEncryption(userId);
-    expect(r1.encrypted).toBe(1);
+    await journalService.enableEncryption(userId);
 
     const remote = await getObjectStore().get(keyFor(userId, 'main.ledger'));
     expect(isCiphertext(remote.body)).toBe(true);
@@ -68,9 +67,13 @@ describe('JournalService.enableEncryption', () => {
     const recovered = await fs.readFile(path.join(dir, 'main.ledger'), 'utf8');
     expect(recovered).toBe('2026/01/01 Opening\n  Assets:Cash  $10\n');
 
-    // idempotent: pulling decrypts to plaintext locally; re-running re-encrypts the same content
-    const r2 = await journalService.enableEncryption(userId);
-    expect(r2.encrypted + r2.alreadyCiphertext).toBeGreaterThanOrEqual(1);
+    // idempotent: re-running uploads the same content, still encrypted
+    await journalService.enableEncryption(userId);
+    await fs.unlink(path.join(dir, 'main.ledger'));
+    await pull(userId);
+    expect(await fs.readFile(path.join(dir, 'main.ledger'), 'utf8')).toBe(
+      '2026/01/01 Opening\n  Assets:Cash  $10\n'
+    );
   });
 
   // The local copy is what ledger reads. A pull after setup does not download
