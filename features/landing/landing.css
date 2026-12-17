@@ -351,9 +351,11 @@ html:has(.lp) {
   transform: none;
 }
 
+/* Visible at rest, like .au-rise in features/auth/auth.css: only a running
+   animation hides it, so the hero still shows under reduced motion, which
+   turns the animation off. */
 .lp-rise {
-  opacity: 0;
-  animation: lpRise 0.95s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0s) forwards;
+  animation: lpRise 0.95s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0s) both;
 }
 
 @keyframes lpRise {
