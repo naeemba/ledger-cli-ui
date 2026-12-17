@@ -273,6 +273,7 @@ export function LedgerEditor({
             highlightActiveLine: false,
             // ledgerAutocompletion brings the completion list and its keys.
             autocompletion: false,
+            completionKeymap: false,
           }}
           minHeight="12rem"
         />
