@@ -1,7 +1,10 @@
+// @vitest-environment happy-dom
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi } from 'vitest';
 import RecurringPostingLine from './RecurringPostingLine';
 import RecurringView from './RecurringView';
+import { renderInDom } from '@/lib/test-utils/renderInDom';
+import { screen } from '@testing-library/dom';
 
 vi.mock('./actions/createRecurring', () => ({
   createRecurringAction: async () => ({ ok: true }) as never,
@@ -160,5 +163,21 @@ describe('RecurringView', () => {
     expect(markup).toContain('for="recurring-currency-0"');
     currencyPickers[0]?.onFreeText?.('usd');
     expect(onChange).toHaveBeenCalledWith({ currency: 'USD' });
+  });
+});
+
+describe('RecurringView, read by a screen reader', () => {
+  it('names the unit and start date beside the count, which holds the "Repeats" label', async () => {
+    await renderInDom(
+      <RecurringView
+        rows={[]}
+        baseCurrency="USD"
+        accounts={[]}
+        paidFrom={NO_EXPENSE_YET}
+      />
+    );
+    expect(screen.getByRole('spinbutton', { name: 'Repeats' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Repeat unit' })).toBeTruthy();
+    expect(screen.getByLabelText('Start date')).toBeTruthy();
   });
 });
