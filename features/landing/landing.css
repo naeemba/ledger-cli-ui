@@ -284,14 +284,16 @@ html:has(.lp) {
 .lp-spark path.area {
   fill: url(#lpArea);
 }
+/* Drawn at rest, like .lp-rise below: only a running lpDraw hides it (its
+   `from` frame covers the delay), so the line still shows when animations
+   are off. */
 .lp-spark path.line {
   fill: none;
   stroke: var(--em);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-dasharray: 600;
-  stroke-dashoffset: 600;
-  animation: lpDraw 2.2s cubic-bezier(0.4, 0, 0.2, 1) 0.4s forwards;
+  animation: lpDraw 2.2s cubic-bezier(0.4, 0, 0.2, 1) 0.4s both;
 }
 
 /* marquee strip */
@@ -397,6 +399,9 @@ html:has(.lp) {
   }
 }
 @keyframes lpDraw {
+  from {
+    stroke-dashoffset: 600;
+  }
   to {
     stroke-dashoffset: 0;
   }
@@ -417,8 +422,5 @@ html:has(.lp) {
   .lp-reveal {
     opacity: 1;
     transform: none;
-  }
-  .lp-spark path.line {
-    stroke-dashoffset: 0;
   }
 }
