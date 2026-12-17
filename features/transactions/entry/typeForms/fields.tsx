@@ -12,7 +12,7 @@ import {
 } from '../types/accountRole';
 import Combobox from '@/components/Combobox';
 import CommodityCombobox from '@/components/CommodityCombobox';
-import { Label } from '@/components/ui/label';
+import { Label, labelText } from '@/components/ui/label';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { upsertMappingAction } from '@/features/currencies/actions';
 
@@ -290,7 +290,7 @@ export const ChoiceToggle = <C extends string>({
   if (!label) return group;
   return (
     <div className="flex flex-col gap-1.5">
-      <span id={labelId} className="text-sm leading-none font-medium">
+      <span id={labelId} className={labelText}>
         {label}
       </span>
       {group}
