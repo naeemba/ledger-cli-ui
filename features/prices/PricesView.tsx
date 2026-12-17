@@ -152,8 +152,11 @@ export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
               <div key={i} className="space-y-1">
                 <div className="flex flex-col gap-2 rounded-lg border p-2 sm:flex-row sm:items-end sm:rounded-none sm:border-0 sm:p-0">
                   <div className="flex-1 space-y-1">
-                    {i === 0 && <Label>Commodity</Label>}
+                    {i === 0 && (
+                      <Label htmlFor={`price-commodity-${i}`}>Commodity</Label>
+                    )}
                     <CommodityCombobox
+                      id={`price-commodity-${i}`}
                       // Only the first row shows the label; every row reads it.
                       aria-label="Commodity"
                       value={row.symbol}

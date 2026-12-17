@@ -167,8 +167,12 @@ const RotateRecoveryCard = () => {
             </div>
           </div>
 
-          <label className="flex cursor-pointer items-start gap-2.5">
+          <label
+            htmlFor="rotate-recovery-saved"
+            className="flex cursor-pointer items-start gap-2.5"
+          >
             <input
+              id="rotate-recovery-saved"
               type="checkbox"
               checked={saved}
               onChange={(e) => setSaved(e.target.checked)}

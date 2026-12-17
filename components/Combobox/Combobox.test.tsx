@@ -47,7 +47,12 @@ vi.mock('@/components/ui/command', () => {
 
 const renderPicker = () =>
   renderToStaticMarkup(
-    <Combobox value="" onChange={() => {}} options={['Assets:Bank']} />
+    <Combobox
+      aria-label="Account"
+      value=""
+      onChange={() => {}}
+      options={['Assets:Bank']}
+    />
   );
 
 describe('Combobox ranks with freeTextFilter, so a match beats "Use …"', () => {
