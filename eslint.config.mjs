@@ -21,13 +21,13 @@ const config = [
           assert: 'htmlFor',
         },
       ],
-      // Every control has a name: aria-label, aria-labelledby, or an id for a
-      // <label htmlFor> to point at. Table cells are not form controls, and
+      // Every control has a name: aria-label, aria-labelledby, a `label` prop
+      // it shows, or an id for a <label htmlFor> to point at. Table cells are not form controls, and
       // an empty one is a legitimate cell.
       'jsx-a11y/control-has-associated-label': [
         'error',
         {
-          labelAttributes: ['id'],
+          labelAttributes: ['id', 'label'],
           controlComponents: [
             'Input',
             'InputGroupInput',
@@ -37,6 +37,7 @@ const config = [
             'Combobox',
             'CommodityCombobox',
             'AccountCombobox',
+            'ChoiceToggle',
             'SelectTrigger',
           ],
           ignoreElements: ['td', 'th'],

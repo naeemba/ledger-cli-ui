@@ -8,7 +8,6 @@ import {
   ChoiceToggle,
   CurrencyCombobox,
   Field,
-  FieldGroup,
   STATUS_OPTIONS,
   SectionLabel,
 } from './typeForms/fields';
@@ -78,16 +77,15 @@ export function FormLens({
           />
         </Field>
 
-        <FieldGroup label="Status">
-          <ChoiceToggle
-            value={draft.status}
-            onChange={(status) =>
-              dispatch({ type: 'setField', field: 'status', value: status })
-            }
-            options={STATUS_OPTIONS}
-            size="sm"
-          />
-        </FieldGroup>
+        <ChoiceToggle
+          label="Status"
+          value={draft.status}
+          onChange={(status) =>
+            dispatch({ type: 'setField', field: 'status', value: status })
+          }
+          options={STATUS_OPTIONS}
+          size="sm"
+        />
 
         <Field label="Payee" htmlFor="tx-payee" error={fieldErrors?.['payee']}>
           <Combobox

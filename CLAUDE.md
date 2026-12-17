@@ -97,5 +97,5 @@ Unnamed, a screen reader reads only "combobox". Test it with
 `pnpm lint` enforces this for every form control, not only pickers: a label
 (`Label` and `Field` included) names its control by `htmlFor`, and a control
 carries `aria-label`, `aria-labelledby` or an `id` (the jsx-a11y rules in
-`eslint.config.mjs`). A label over a group of controls, such as a
-`ChoiceToggle`, is a `FieldGroup`, which names the group.
+`eslint.config.mjs`). A `ChoiceToggle` is a group a `<label>` cannot name: give
+it a `label` to show, or an `aria-label`.

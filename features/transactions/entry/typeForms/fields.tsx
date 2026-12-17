@@ -29,7 +29,7 @@ export const Field = ({
   children,
 }: {
   label: string;
-  htmlFor?: string;
+  htmlFor: string;
   error?: string;
   children: React.ReactNode;
 }) => (
@@ -39,26 +39,6 @@ export const Field = ({
     {error && <span className="text-xs text-destructive">{error}</span>}
   </div>
 );
-
-/** A label over a group of controls, such as a ChoiceToggle. A `<label>` names
- * one control, so the group takes its name from this label by id instead. */
-export const FieldGroup = ({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) => {
-  const id = useId();
-  return (
-    <div role="group" aria-labelledby={id} className="flex flex-col gap-1.5">
-      <span id={id} className="text-sm leading-none font-medium">
-        {label}
-      </span>
-      {children}
-    </div>
-  );
-};
 
 export const optionsForRoles = (
   accounts: string[],
@@ -261,6 +241,8 @@ export const AmountRow = ({
  * reader can announce. Every entry form that offers a choice (status, debt
  * direction) renders it through here. */
 export const ChoiceToggle = <C extends string>({
+  label,
+  'aria-label': ariaLabel,
   value,
   onChange,
   options,
@@ -270,28 +252,51 @@ export const ChoiceToggle = <C extends string>({
   onChange: (choice: C) => void;
   options: { value: C; label: string }[];
   size?: React.ComponentProps<typeof ToggleGroup>['size'];
-}) => (
-  <ToggleGroup
-    value={[value]}
-    onValueChange={(values) => {
-      if (values.length > 0) onChange(values[0] as C);
-    }}
-    spacing={0}
-    variant="outline"
-    size={size}
-    className="w-full"
-  >
-    {options.map((option) => (
-      <ToggleGroupItem
-        key={option.value}
-        value={option.value}
-        className="flex-1"
-      >
-        {option.label}
-      </ToggleGroupItem>
-    ))}
-  </ToggleGroup>
-);
+} & (
+  | {
+      /** Shown above the choices, and names the group. */ 'label': string;
+      'aria-label'?: never;
+    }
+  | {
+      'label'?: never;
+      /** Names the group where no label shows. */ 'aria-label': string;
+    }
+)) => {
+  const labelId = useId();
+  const group = (
+    <ToggleGroup
+      aria-labelledby={label ? labelId : undefined}
+      aria-label={ariaLabel}
+      value={[value]}
+      onValueChange={(values) => {
+        if (values.length > 0) onChange(values[0] as C);
+      }}
+      spacing={0}
+      variant="outline"
+      size={size}
+      className="w-full"
+    >
+      {options.map((option) => (
+        <ToggleGroupItem
+          key={option.value}
+          value={option.value}
+          className="flex-1"
+        >
+          {option.label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+  if (!label) return group;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span id={labelId} className="text-sm leading-none font-medium">
+        {label}
+      </span>
+      {group}
+    </div>
+  );
+};
 
 /** The journal's three transaction states, worded as the form shows them. */
 export const STATUS_OPTIONS: { value: DraftStatus; label: string }[] = [

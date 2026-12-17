@@ -153,7 +153,7 @@ export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
                 <div className="flex flex-col gap-2 rounded-lg border p-2 sm:flex-row sm:items-end sm:rounded-none sm:border-0 sm:p-0">
                   <div className="flex-1 space-y-1">
                     {i === 0 && (
-                      <Label htmlFor={`price-commodity-${i}`}>Commodity</Label>
+                      <Label htmlFor="price-commodity-0">Commodity</Label>
                     )}
                     <CommodityCombobox
                       id={`price-commodity-${i}`}

@@ -224,15 +224,16 @@ describe('settle-up offers equity only to pay from', () => {
 });
 
 describe('the people forms, read by a screen reader', () => {
-  it('names the debt form person picker after its label', async () => {
+  it('names the debt form person picker and direction', async () => {
     const DebtFields = debtSpec.Fields;
     await renderInDom(
       <DebtFields fields={debtSpec.makeEmpty(ctx)} update={() => {}} {...ctx} />
     );
     expect(screen.getByRole('combobox', { name: 'Name' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Who owes whom' })).toBeTruthy();
   });
 
-  it('names the settle form person picker after its label', async () => {
+  it('names the settle form person picker and direction', async () => {
     const SettleFields = settleSpec.Fields;
     await renderInDom(
       <SettleFields
@@ -242,5 +243,6 @@ describe('the people forms, read by a screen reader', () => {
       />
     );
     expect(screen.getByRole('combobox', { name: 'Name' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Who paid whom' })).toBeTruthy();
   });
 });
