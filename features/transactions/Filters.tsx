@@ -102,8 +102,14 @@ const Filters = ({
           />
         </div>
         <div className="flex flex-col gap-1 flex-1 min-w-[200px]">
-          <label className="text-xs text-muted-foreground">Search</label>
+          <label
+            htmlFor="filter-search"
+            className="text-xs text-muted-foreground"
+          >
+            Search
+          </label>
           <Input
+            id="filter-search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onBlur={() => apply({ q })}

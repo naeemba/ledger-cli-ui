@@ -22,4 +22,11 @@ describe('Filters, read by a screen reader', () => {
     for (const name of ['Account', 'Payee'])
       expect(screen.getByRole('combobox', { name })).toBeTruthy();
   });
+
+  it('names the search box after its label', async () => {
+    await renderInDom(
+      <Filters payees={[]} accounts={[]} existingViewNames={[]} />
+    );
+    expect(screen.getByRole('textbox', { name: 'Search' })).toBeTruthy();
+  });
 });

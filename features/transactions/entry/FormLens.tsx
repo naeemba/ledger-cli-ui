@@ -8,6 +8,7 @@ import {
   ChoiceToggle,
   CurrencyCombobox,
   Field,
+  FieldGroup,
   STATUS_OPTIONS,
   SectionLabel,
 } from './typeForms/fields';
@@ -77,7 +78,7 @@ export function FormLens({
           />
         </Field>
 
-        <Field label="Status">
+        <FieldGroup label="Status">
           <ChoiceToggle
             value={draft.status}
             onChange={(status) =>
@@ -86,7 +87,7 @@ export function FormLens({
             options={STATUS_OPTIONS}
             size="sm"
           />
-        </Field>
+        </FieldGroup>
 
         <Field label="Payee" htmlFor="tx-payee" error={fieldErrors?.['payee']}>
           <Combobox
@@ -195,6 +196,7 @@ const PostingRow = ({
     />
     <div className="flex items-center gap-2 @sm:contents">
       <AmountInput
+        aria-label="Amount"
         value={posting.amount}
         onChange={(amount) => onChange({ amount })}
         placeholder="Amount"

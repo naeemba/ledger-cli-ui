@@ -100,7 +100,7 @@ describe('addedPostingCurrency', () => {
 });
 
 describe('FormLens, read by a screen reader', () => {
-  it('names the payee and every posting row account picker', async () => {
+  it('names the payee, the status and every posting row account and amount', async () => {
     await renderInDom(
       <FormLens
         draft={initDraft(
@@ -124,5 +124,7 @@ describe('FormLens, read by a screen reader', () => {
     expect(screen.getAllByRole('combobox', { name: 'Account' })).toHaveLength(
       2
     );
+    expect(screen.getAllByRole('textbox', { name: 'Amount' })).toHaveLength(2);
+    expect(screen.getByRole('group', { name: 'Status' })).toBeTruthy();
   });
 });

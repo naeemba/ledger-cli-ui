@@ -2,7 +2,13 @@
 
 import React from 'react';
 import type { HeaderFields } from '../types/adapter';
-import { ChoiceToggle, Field, STATUS_OPTIONS, SectionLabel } from './fields';
+import {
+  ChoiceToggle,
+  Field,
+  FieldGroup,
+  STATUS_OPTIONS,
+  SectionLabel,
+} from './fields';
 import Combobox from '@/components/Combobox';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -29,14 +35,14 @@ export const HeaderFieldsEditor = ({
       />
     </Field>
 
-    <Field label="Status">
+    <FieldGroup label="Status">
       <ChoiceToggle
         value={header.status}
         onChange={(status) => onChange({ status })}
         options={STATUS_OPTIONS}
         size="sm"
       />
-    </Field>
+    </FieldGroup>
 
     <Field label="Payee" htmlFor="ty-payee">
       <Combobox

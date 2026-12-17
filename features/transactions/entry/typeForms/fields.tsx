@@ -40,6 +40,26 @@ export const Field = ({
   </div>
 );
 
+/** A label over a group of controls, such as a ChoiceToggle. A `<label>` names
+ * one control, so the group takes its name from this label by id instead. */
+export const FieldGroup = ({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) => {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={id} className="flex flex-col gap-1.5">
+      <span id={id} className="text-sm leading-none font-medium">
+        {label}
+      </span>
+      {children}
+    </div>
+  );
+};
+
 export const optionsForRoles = (
   accounts: string[],
   roleOrRoles: AccountRole | AccountRole[]
@@ -214,24 +234,28 @@ export const AmountRow = ({
   onAmount: (value: string) => void;
   onCurrency: (value: string) => void;
   placeholder?: string;
-}) => (
-  <Field label={label}>
-    <div className="flex gap-2">
-      <AmountInput
-        value={amount}
-        onChange={onAmount}
-        placeholder={placeholder}
-        className="flex-1 text-right tabular-nums"
-      />
-      <CurrencyCombobox
-        value={currency}
-        onChange={onCurrency}
-        className="w-24"
-      />
-    </div>
-    <DecimalsHint amount={amount} currency={currency} />
-  </Field>
-);
+}) => {
+  const id = useId();
+  return (
+    <Field label={label} htmlFor={id}>
+      <div className="flex gap-2">
+        <AmountInput
+          id={id}
+          value={amount}
+          onChange={onAmount}
+          placeholder={placeholder}
+          className="flex-1 text-right tabular-nums"
+        />
+        <CurrencyCombobox
+          value={currency}
+          onChange={onCurrency}
+          className="w-24"
+        />
+      </div>
+      <DecimalsHint amount={amount} currency={currency} />
+    </Field>
+  );
+};
 
 /** One-of-N picker: mutually exclusive options whose pressed state a screen
  * reader can announce. Every entry form that offers a choice (status, debt
