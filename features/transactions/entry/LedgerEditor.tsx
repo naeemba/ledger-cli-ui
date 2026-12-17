@@ -263,6 +263,11 @@ export function LedgerEditor({
             lineNumbers: false,
             foldGutter: false,
             highlightActiveLine: false,
+            // ledgerAutocompletion brings the completion list and its keys.
+            // The setup's own would come first, and its Enter took the offered
+            // name before smartEnter could keep the one typed in full.
+            autocompletion: false,
+            completionKeymap: false,
           }}
           minHeight="12rem"
         />
