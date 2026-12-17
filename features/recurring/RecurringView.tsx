@@ -111,7 +111,6 @@ const RecurringView = ({ rows, baseCurrency, accounts, paidFrom }: Props) => {
                 className="w-20"
                 required
               />
-              {/* "Repeats" labels the count; the unit and date name themselves. */}
               <select
                 id="recurring-unit"
                 aria-label="Repeat unit"
