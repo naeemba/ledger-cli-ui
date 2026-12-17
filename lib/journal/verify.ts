@@ -282,14 +282,14 @@ export const verifyJournalParseable = async (
       'stats',
     ]);
     return { ok: true };
-  } catch (e) {
-    if (e instanceof RefusedJournalDirectiveError)
-      return { ok: false, message: e.message };
-    const err = e as { stderr?: string; message?: string };
+  } catch (error) {
+    if (error instanceof RefusedJournalDirectiveError)
+      return { ok: false, message: error.message };
+    const { stderr, message } = error as { stderr?: string; message?: string };
     return {
       ok: false,
       message: sanitizeLedgerError(
-        err.stderr ?? err.message ?? 'unknown error',
+        stderr ?? message ?? 'unknown error',
         path.dirname(mainPath)
       ),
     };
