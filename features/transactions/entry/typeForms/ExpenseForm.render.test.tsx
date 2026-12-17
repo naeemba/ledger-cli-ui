@@ -10,6 +10,7 @@ import {
   typeIntoInput,
 } from '@/lib/test-utils/typeIntoCombobox';
 import { Transaction } from '@/lib/transactions/model';
+import { screen } from '@testing-library/dom';
 
 vi.mock('../actions/getLatestPayeeTransaction', () => ({
   getLatestPayeeTransaction: vi.fn(),
@@ -146,5 +147,13 @@ describe('ExpenseForm, picking a payee', () => {
     await pick(0, 'delivery tip');
     expect(getLatestPayeeTransaction).not.toHaveBeenCalled();
     expect(shown()).toContain('USD');
+  });
+});
+
+describe('ExpenseForm, read by a screen reader', () => {
+  it('names every picker after its label', async () => {
+    await render();
+    for (const name of ['Payee', 'Currency', 'Paid from', 'Spent on'])
+      expect(screen.getByRole('combobox', { name })).toBeTruthy();
   });
 });

@@ -172,6 +172,9 @@ export const CurrencyCombobox = ({
   return (
     <CommodityCombobox
       id={id}
+      // Most forms set it beside an amount with no label of its own; where
+      // one is shown it reads "Currency" too.
+      aria-label="Currency"
       value={value}
       placeholder="Currency"
       triggerClassName={className}

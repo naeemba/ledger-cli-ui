@@ -38,8 +38,9 @@ export const HeaderFieldsEditor = ({
       />
     </Field>
 
-    <Field label="Payee">
+    <Field label="Payee" htmlFor="ty-payee">
       <Combobox
+        id="ty-payee"
         value={header.payee}
         onChange={(v) => onChange({ payee: v })}
         options={payees}
