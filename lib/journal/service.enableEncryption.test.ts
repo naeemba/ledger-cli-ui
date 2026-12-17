@@ -69,6 +69,10 @@ describe('JournalService.enableEncryption', () => {
 
     // idempotent: re-running uploads the same content, still encrypted
     await journalService.enableEncryption(userId);
+    const reuploaded = await getObjectStore().get(
+      keyFor(userId, 'main.ledger')
+    );
+    expect(isCiphertext(reuploaded.body)).toBe(true);
     await fs.unlink(path.join(dir, 'main.ledger'));
     await pull(userId);
     expect(await fs.readFile(path.join(dir, 'main.ledger'), 'utf8')).toBe(
