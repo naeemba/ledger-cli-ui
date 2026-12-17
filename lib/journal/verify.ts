@@ -4,7 +4,11 @@ import path from 'path';
 import { promisify } from 'util';
 import { journalConfinementRefusal } from './confinement';
 import { isInsideDirectory } from './layout';
-import { parseJournalFile, parsePostingLine } from './parser';
+import {
+  parseJournalFile,
+  parsePostingLine,
+  postingAssertionText,
+} from './parser';
 import type { JournalLayout } from './repository';
 import type { ParsedTransaction } from '@/lib/transactions/model';
 import { parseAmountParts } from '@/utils/amountParts';
@@ -54,8 +58,10 @@ const quotesJournalTransaction = (
 //   While parsing posting:
 //     <the posting>
 //   Error: Balance assertion off by <diff> (expected to see <running total>)
-// "expected to see" is the balance the account would have there, not the
-// amount the check asserts; that one is on the posting itself.
+// For the first broken check, "expected to see" is the balance the account
+// would have there, not the amount the check asserts; that one is on the
+// posting itself. Later checks' figures leave out the entries ledger dropped
+// (see describeBrokenBalanceCheck).
 const BALANCE_CHECK_ERROR =
   /^\s*Error: Balance assertion off by .* \(expected to see (.+)\)\s*$/;
 const PARSING_FILE = /^\s*While parsing file "([^"]+)", line (\d+):/;
@@ -101,13 +107,14 @@ const findBalanceCheck = (file: string, line: number, readFiles: ReadFiles) => {
   );
   const postingLine = read.lines[line - 1] ?? '';
   const posting = parsePostingLine(postingLine);
-  if (!entry || !posting?.assertion) return null;
+  // As written after the `=`, so a prefix commodity stays in front.
+  const asserted = postingAssertionText(postingLine);
+  if (!entry || !posting?.assertion || !asserted) return null;
   return {
     date: entry.date,
     payee: entry.payee,
     account: posting.account,
-    // As written after the `=`, so a prefix commodity stays in front.
-    asserted: postingLine.split(';')[0].split('=')[1].trim(),
+    asserted,
   };
 };
 
@@ -184,8 +191,8 @@ export const maskJournalDirectory = (text: string, dir: string): string =>
  * line instead. Falls back to the first non-empty line when there is no
  * `Error:` marker.
  *
- * A failed balance check is named instead, by its entry, account and amounts,
- * read from the journal file ledger points at (see
+ * A failed balance check is named instead, by its entry and account, the
+ * first with its amounts, read from the journal file ledger points at (see
  * {@link describeBrokenBalanceCheck}), so this reads files under `journalDir`.
  *
  * For a `While balancing transaction` block, the transaction's header line

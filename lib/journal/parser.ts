@@ -137,6 +137,17 @@ export const parsePostingLine = (rawLine: string): ParsedPosting | null => {
 };
 
 /**
+ * A posting's balance check as written after its `=` (`$ 97`, `97 KIRT`),
+ * split the way {@link parsePostingLine} splits it, so a `;` or `=` in the
+ * account name is not taken for a comment or a check.
+ */
+export const postingAssertionText = (rawLine: string): string | undefined => {
+  const split = splitAccountRest(rawLine.trimEnd());
+  if (!split) return undefined;
+  return splitInlineComment(split.rest).body.split('=')[1]?.trim();
+};
+
+/**
  * Keep a comment line on the posting above it, where ledger attaches it (a
  * tag in it tags that posting alone); before any posting it is the entry's.
  */

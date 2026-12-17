@@ -236,6 +236,32 @@ describe('verifyJournalParseable', () => {
       });
     });
 
+    it.each(['Assets:Bank;old', 'Assets:A=B'])(
+      'reads the asserted amount after the account %s, not inside it',
+      async (account) => {
+        const result = await verifyWithChecks({
+          'main.ledger': [
+            '2026/12/01 Opening',
+            `    ${account}  $ 100`,
+            '    Equity:Opening',
+            '',
+            '2026/12/02 back-dated',
+            '    Expenses:Food  $ 2',
+            `    ${account}`,
+            '',
+            '2026/12/10 a',
+            '    Expenses:Food  $ 3',
+            `    ${account}  $ -3 = $ 97`,
+            '',
+          ].join('\n'),
+        });
+        expect(result).toEqual({
+          ok: false,
+          message: `would break the balance check on 2026-12-10 a (${account}): expected $ 97, would be $ 95`,
+        });
+      }
+    );
+
     it("keeps ledger's text, with the file and line, when the posting cannot be read", async () => {
       // An amount expression: ledger reads it, the app's parser does not.
       const result = await verifyWithChecks({
