@@ -22,8 +22,8 @@ const config = [
         },
       ],
       // Every control has a name: aria-label, aria-labelledby, a `label` prop
-      // it shows, or an id for a <label htmlFor> to point at. Table cells are not form controls, and
-      // an empty one is a legitimate cell.
+      // it shows, or an id for a <label htmlFor> to point at. Table cells are
+      // not form controls, and an empty one is a legitimate cell.
       'jsx-a11y/control-has-associated-label': [
         'error',
         {
