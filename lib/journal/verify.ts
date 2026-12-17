@@ -6,6 +6,7 @@ import { journalConfinementRefusal } from './confinement';
 import { isInsideDirectory } from './layout';
 import { parseJournalFile, parsePostingLine } from './parser';
 import type { JournalLayout } from './repository';
+import type { ParsedTransaction } from '@/lib/transactions/model';
 import { parseAmountParts } from '@/utils/amountParts';
 import { groupThousands } from '@/utils/formatAmount';
 import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
@@ -59,34 +60,57 @@ const BALANCE_CHECK_ERROR =
   /^\s*Error: Balance assertion off by .* \(expected to see (.+)\)\s*$/;
 const PARSING_FILE = /^\s*While parsing file "([^"]+)", line (\d+):/;
 
-// The app's usual amount display: thousands grouped, the commodity after.
+// Thousands grouped as the app shows amounts; the commodity after, as the
+// journal writes it.
 const displayAmount = (amount: string): string => {
   const { negative, magnitude, unit } = parseAmountParts(amount);
   const grouped = groupThousands(magnitude.replaceAll(',', ''));
   return `${negative ? '-' : ''}${grouped} ${unit}`.trim();
 };
 
-// The entry and posting at `line` of `file`, when that line is a posting
-// carrying a balance check.
-const findBalanceCheck = (file: string, line: number) => {
-  let text: string;
-  try {
-    text = readFileSync(file, 'utf-8');
-  } catch {
-    return null;
+// A journal file's lines and entries, read once per sanitizeLedgerError call:
+// a back-dated entry breaks every later check, each its own `Error:`.
+type ReadFiles = Map<
+  string,
+  { lines: string[]; entries: ParsedTransaction[] } | null
+>;
+
+const readJournalFile = (file: string, readFiles: ReadFiles) => {
+  if (!readFiles.has(file)) {
+    try {
+      const text = readFileSync(file, 'utf-8');
+      readFiles.set(file, {
+        lines: text.split('\n'),
+        entries: parseJournalFile(file, text),
+      });
+    } catch {
+      readFiles.set(file, null);
+    }
   }
-  const entry = parseJournalFile(file, text).find(
+  return readFiles.get(file) ?? null;
+};
+
+// The check on `line` of `file`, when that line is a posting carrying one.
+const findBalanceCheck = (file: string, line: number, readFiles: ReadFiles) => {
+  const read = readJournalFile(file, readFiles);
+  if (!read) return null;
+  const entry = read.entries.find(
     (transaction) =>
       transaction.startLine <= line && line <= transaction.endLine
   );
-  const posting = parsePostingLine(text.split('\n')[line - 1] ?? '');
+  const posting = parsePostingLine(read.lines[line - 1] ?? '');
   if (!entry || !posting?.assertion) return null;
-  return { entry, posting, assertion: posting.assertion };
+  return {
+    date: entry.date,
+    payee: entry.payee,
+    account: posting.account,
+    assertion: posting.assertion,
+  };
 };
 
 /**
  * Name the balance check a ledger `Error:` line (at `errorIndex` of the raw
- * stderr lines) reports as broken: its entry's date and payee, its account,
+ * stderr lines, `shownError` its redacted text) reports as broken: its entry's date and payee, its account,
  * the amount it asserts and the one the account would have instead. `null`
  * when the error is not a failed balance check.
  *
@@ -97,10 +121,11 @@ const findBalanceCheck = (file: string, line: number) => {
 const describeBrokenBalanceCheck = (
   rawLines: string[],
   errorIndex: number,
-  journalDir: string
+  shownError: string,
+  journalDir: string,
+  readFiles: ReadFiles
 ): string | null => {
-  const errorLine = rawLines[errorIndex];
-  const wouldBe = errorLine.match(BALANCE_CHECK_ERROR)?.[1];
+  const wouldBe = rawLines[errorIndex].match(BALANCE_CHECK_ERROR)?.[1];
   if (wouldBe === undefined) return null;
   let location: RegExpMatchArray | null = null;
   for (let i = errorIndex - 1; i >= 0 && !location; i--) {
@@ -111,14 +136,14 @@ const describeBrokenBalanceCheck = (
   const [, file, lineText] = location;
   const line = Number(lineText);
   const inJournal = isInsideDirectory(file, journalDir);
-  const check = inJournal ? findBalanceCheck(file, line) : null;
+  const check = inJournal ? findBalanceCheck(file, line, readFiles) : null;
   if (check) {
-    const { entry, posting, assertion } = check;
+    const { date, payee, account, assertion } = check;
     const expected = displayAmount(`${assertion.amount} ${assertion.currency}`);
-    return `would break the balance check on ${entry.date} ${entry.payee} (${posting.account}): expected ${expected}, would be ${displayAmount(wouldBe)}`;
+    return `would break the balance check on ${date} ${payee} (${account}): expected ${expected}, would be ${displayAmount(wouldBe)}`;
   }
   const where = inJournal ? path.relative(journalDir, file) : '<journal>';
-  return `${redactLedgerPaths(errorLine).trim()} (${where}, line ${line})`;
+  return `${shownError.trim()} (${where}, line ${line})`;
 };
 
 /**
@@ -148,6 +173,10 @@ export const maskJournalDirectory = (text: string, dir: string): string =>
  * line instead. Falls back to the first non-empty line when there is no
  * `Error:` marker.
  *
+ * A failed balance check is named instead, by its entry, account and amounts,
+ * read from the journal file ledger points at (see
+ * {@link describeBrokenBalanceCheck}), so this reads files under `journalDir`.
+ *
  * For a `While balancing transaction` block, the transaction's header line
  * (its first quoted line) is kept: "lines 53-56" alone doesn't tell the owner
  * which transaction to fix, `2026/04/01 Bingx transfer` does. Only the header,
@@ -173,9 +202,16 @@ export const sanitizeLedgerError = (
   const isLocation = (l: string) => /^\s*(While |In file included)/.test(l);
 
   const diagnostics: string[] = [];
+  const readFiles: ReadFiles = new Map();
   lines.forEach((line, i) => {
     if (!isError(line)) return;
-    const brokenCheck = describeBrokenBalanceCheck(rawLines, i, journalDir);
+    const brokenCheck = describeBrokenBalanceCheck(
+      rawLines,
+      i,
+      line,
+      journalDir,
+      readFiles
+    );
     if (brokenCheck) {
       diagnostics.push(brokenCheck);
       return;
