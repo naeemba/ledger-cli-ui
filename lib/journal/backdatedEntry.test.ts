@@ -223,7 +223,27 @@ describe('a back-dated entry', () => {
     expect(result).toMatchObject({
       ok: false,
       reason: 'parse-failed',
-      formError: expect.stringMatching(/Balance assertion off by 2 KIRT/),
+      formError:
+        'Ledger rejected the new transaction: would break the balance check on 2026-12-16 Coffee (Assets:Bank:Blubank): expected KIRT 87, would be KIRT 85',
+    });
+    expect(await readMain()).toBe(journal);
+  });
+
+  it('is refused naming the check, when an edit breaks a later check', async () => {
+    const journal = await writeMain(
+      MAIN.replace(`${BANK}  -3 KIRT`, `${BANK}  -3 KIRT = 87 KIRT`)
+    );
+    const result = await edit(GROCERIES, (draft) => ({
+      ...draft,
+      postings: draft.postings.map((posting) => ({
+        ...posting,
+        amount: posting.amount.replace('10', '12'),
+      })),
+    }));
+    expect(result).toMatchObject({
+      ok: false,
+      message:
+        'Ledger rejected the edit: would break the balance check on 2026-12-16 Coffee (Assets:Bank:Blubank): expected KIRT 87, would be KIRT 85',
     });
     expect(await readMain()).toBe(journal);
   });

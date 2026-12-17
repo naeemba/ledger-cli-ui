@@ -111,7 +111,9 @@ describe('a balance check on a commodity the owner aliases', () => {
         expect(result).toMatchObject({
           ok: false,
           reason: 'parse-failed',
-          formError: expect.stringMatching(/Balance assertion off/),
+          formError: expect.stringContaining(
+            `would break the balance check on 2026-12-10 to Samin (Assets:Bank): expected KIRT 36,976, would be KIRT 36,976.7864`
+          ),
         });
         expect(await fs.readFile(main, 'utf-8')).toBe(journal);
       });
@@ -162,7 +164,9 @@ describe('a balance check on a commodity the owner aliases', () => {
       expect(await save(journal, checkingBank('36976'))).toMatchObject({
         ok: false,
         reason: 'parse-failed',
-        message: expect.stringMatching(/Balance assertion off/),
+        message: expect.stringContaining(
+          'would break the balance check on 2026-12-10 to Samin (Assets:Bank): expected KIRT 36,976, would be KIRT 36,976.7864'
+        ),
       });
       expect(await fs.readFile(main, 'utf-8')).toBe(journal);
     });

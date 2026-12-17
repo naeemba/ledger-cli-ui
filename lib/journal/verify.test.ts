@@ -158,6 +158,149 @@ describe('verifyJournalParseable', () => {
     }
   });
 
+  describe('a broken balance check', () => {
+    // The owner's price file makes `Kirt` and `KIRT` one commodity.
+    const verifyWithChecks = async (files: Record<string, string>) => {
+      const priceDb = path.join(tmp, 'price-db.ledger');
+      await fs.writeFile(priceDb, 'commodity KIRT\n    alias Kirt\n');
+      for (const [name, text] of Object.entries(files)) {
+        await fs.writeFile(path.join(tmp, name), text);
+      }
+      return verifyJournalParseable(
+        path.join(tmp, 'main.ledger'),
+        null,
+        priceDb
+      );
+    };
+    const opening = [
+      '2026/12/01 Opening',
+      '    Assets:Bank:Blubank  25770.4364 Kirt',
+      '    Equity:Opening',
+      '',
+    ].join('\n');
+
+    it('is named by its entry, account and amounts, when it sits in an included file', async () => {
+      const result = await verifyWithChecks({
+        'main.ledger': 'include opening.ledger\ninclude tips.ledger\n',
+        'opening.ledger': opening,
+        'tips.ledger': [
+          '2026/12/13 unknown bill',
+          '    Expenses:Bills  2 KIRT',
+          '    Assets:Bank:Blubank',
+          '',
+          '2026/12/16 delivery tip',
+          '    Expenses:Food  2 Kirt',
+          '    Assets:Bank:Blubank  -2 Kirt = 25768.4364 Kirt',
+          '',
+        ].join('\n'),
+      });
+      expect(result).toEqual({
+        ok: false,
+        message:
+          'would break the balance check on 2026-12-16 delivery tip (Assets:Bank:Blubank): expected KIRT 25,768.4364, would be KIRT 25,766.4364',
+      });
+    });
+
+    // Ledger prints an empty account's balance as a bare `0`; the commodity
+    // still comes from ledger, in its spelling.
+    it('names the commodity of a check on an account that holds nothing', async () => {
+      const result = await verifyWithChecks({
+        'main.ledger': [
+          '2026/12/16 cash count',
+          '    Assets:Cash  0 Kirt = 5 Kirt',
+          '    Equity:Opening',
+          '',
+        ].join('\n'),
+      });
+      expect(result).toEqual({
+        ok: false,
+        message:
+          'would break the balance check on 2026-12-16 cash count (Assets:Cash): expected KIRT 5, would be KIRT 0',
+      });
+    });
+
+    // Ledger drops the entry behind a failed check, so its figure for each
+    // later check is not what the account would hold after the save.
+    it('gives amounts only for the first of several broken checks, the commodity on the side it was written', async () => {
+      const check = (day: string, payee: string, spent: string, to: string) =>
+        [
+          `2026/12/${day} ${payee}`,
+          `    Expenses:Food  $ ${spent}`,
+          `    Assets:Bank  $ -${spent} = $ ${to}`,
+          '',
+        ].join('\n');
+      const result = await verifyWithChecks({
+        'main.ledger': [
+          '2026/12/01 Opening',
+          '    Assets:Bank  $ 100',
+          '    Equity:Opening',
+          '',
+          '2026/12/02 back-dated',
+          '    Expenses:Food  $ 2',
+          '    Assets:Bank',
+          '',
+          check('10', 'a', '3', '97'),
+          check('12', 'b', '3', '94'),
+          check('13', 'c', '1000', '-906'),
+        ].join('\n'),
+      });
+      expect(result).toEqual({
+        ok: false,
+        message: [
+          'would break the balance check on 2026-12-10 a (Assets:Bank): expected $ 97, would be $ 95',
+          'also breaks the balance check on 2026-12-12 b (Assets:Bank)',
+          'also breaks the balance check on 2026-12-13 c (Assets:Bank)',
+        ].join('; '),
+      });
+    });
+
+    it.each(['Assets:Bank;old', 'Assets:A=B'])(
+      'reads the asserted amount after the account %s, not inside it',
+      async (account) => {
+        const result = await verifyWithChecks({
+          'main.ledger': [
+            '2026/12/01 Opening',
+            `    ${account}  $ 100`,
+            '    Equity:Opening',
+            '',
+            '2026/12/02 back-dated',
+            '    Expenses:Food  $ 2',
+            `    ${account}`,
+            '',
+            '2026/12/10 a',
+            '    Expenses:Food  $ 3',
+            `    ${account}  $ -3 = $ 97`,
+            '',
+          ].join('\n'),
+        });
+        expect(result).toEqual({
+          ok: false,
+          message: `would break the balance check on 2026-12-10 a (${account}): expected $ 97, would be $ 95`,
+        });
+      }
+    );
+
+    it("keeps ledger's text, with the file and line, when the posting cannot be read", async () => {
+      // An amount expression: ledger reads it, the app's parser does not.
+      const result = await verifyWithChecks({
+        'main.ledger': [
+          'include opening.ledger',
+          '',
+          '2026/12/16 delivery tip',
+          '    Expenses:Food  2 KIRT',
+          '    Assets:Bank:Blubank  (-2 KIRT) = 25768 KIRT',
+          '',
+        ].join('\n'),
+        'opening.ledger': opening,
+      });
+      expect(result).toEqual({
+        ok: false,
+        message:
+          'Error: Balance assertion off by -0.4364 KIRT (expected to see 25768.4364 KIRT) (main.ledger, line 5)',
+      });
+    });
+  });
+
   it('returns parse failure when the file is missing', async () => {
     const result = await verifyJournalParseable(
       path.join(tmp, 'missing.ledger')
@@ -208,6 +351,18 @@ describe('sanitizeLedgerError', () => {
     ].join('\n');
     expect(sanitizeLedgerError(stderr, '/srv/data/u1')).toBe(
       'Error: Transaction does not balance (While balancing transaction from "<journal>", lines 1-3:)'
+    );
+  });
+
+  it('does not read a broken balance check from a file outside the journal directory', () => {
+    const stderr = [
+      'While parsing file "/etc/secret.ledger", line 4:',
+      'While parsing posting:',
+      '  Assets:Bank  -2 KIRT = 87 KIRT',
+      'Error: Balance assertion off by 2 KIRT (expected to see 85 KIRT)',
+    ].join('\n');
+    expect(sanitizeLedgerError(stderr, '/srv/data/u1')).toBe(
+      'Error: Balance assertion off by 2 KIRT (expected to see 85 KIRT) (<journal>, line 4)'
     );
   });
 

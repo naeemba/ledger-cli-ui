@@ -1,9 +1,14 @@
 import { execFile } from 'child_process';
+import { readFileSync } from 'fs';
 import path from 'path';
 import { promisify } from 'util';
 import { journalConfinementRefusal } from './confinement';
 import { isInsideDirectory } from './layout';
+import { parseJournalFile, parsePostingLine } from './parser';
 import type { JournalLayout } from './repository';
+import type { ParsedTransaction } from '@/lib/transactions/model';
+import { parseAmountParts } from '@/utils/amountParts';
+import { groupThousands } from '@/utils/formatAmount';
 import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
 
 const execFileP = promisify(execFile);
@@ -44,6 +49,119 @@ const quotesJournalTransaction = (
   return file !== undefined && isInsideDirectory(file, journalDir);
 };
 
+// ledger 3.4.1 reports a failed check as
+//   While parsing file "<file>", line <N>:
+//   While parsing posting:
+//     <the posting>
+//   Error: Balance assertion off by <diff> (expected to see <running total>)
+// For the first broken check, "expected to see" is the balance the account
+// would have there, not the amount the check asserts; that one is on the
+// posting itself. Later checks' figures leave out the entries ledger dropped
+// (see describeBrokenBalanceCheck).
+// The `<diff>` is always in the checked commodity, spelled as ledger knows
+// it (`KIRT` for a check written `Kirt` under `alias Kirt`), and never zero;
+// the running total can print as a bare `0`.
+const BALANCE_CHECK_ERROR =
+  /^\s*Error: Balance assertion off by (.+?) \(expected to see (.+)\)\s*$/;
+const PARSING_FILE = /^\s*While parsing file "([^"]+)", line (\d+):/;
+
+// `KIRT 25,768.4364`: the commodity first, as the app shows amounts, in
+// ledger's spelling, and the number from `amount` with thousands grouped.
+const displayAmount = (amount: string, commodity: string): string => {
+  const { negative, magnitude } = parseAmountParts(amount);
+  const grouped = groupThousands(magnitude.replaceAll(',', ''));
+  return `${commodity} ${negative ? '-' : ''}${grouped}`.trim();
+};
+
+// A journal file's lines and entries, read once per sanitizeLedgerError call:
+// a back-dated entry breaks every later check, each its own `Error:`.
+type ReadFiles = Map<
+  string,
+  { lines: string[]; entries: ParsedTransaction[] } | null
+>;
+
+const readJournalFile = (file: string, readFiles: ReadFiles) => {
+  if (!readFiles.has(file)) {
+    try {
+      const text = readFileSync(file, 'utf-8');
+      readFiles.set(file, {
+        lines: text.split('\n'),
+        entries: parseJournalFile(file, text),
+      });
+    } catch {
+      readFiles.set(file, null);
+    }
+  }
+  return readFiles.get(file) ?? null;
+};
+
+// The check on `line` of `file`, when that line is a posting carrying one.
+const findBalanceCheck = (file: string, line: number, readFiles: ReadFiles) => {
+  const read = readJournalFile(file, readFiles);
+  if (!read) return null;
+  const entry = read.entries.find(
+    (transaction) =>
+      transaction.startLine <= line && line <= transaction.endLine
+  );
+  const posting = parsePostingLine(read.lines[line - 1] ?? '');
+  if (!entry || !posting?.assertion) return null;
+  return {
+    date: entry.date,
+    payee: entry.payee,
+    account: posting.account,
+    // Only its number is shown; the commodity comes from ledger.
+    asserted: posting.assertion.amount,
+  };
+};
+
+/**
+ * Name the balance check a ledger `Error:` line (at `errorIndex` of the raw
+ * stderr lines, `shownError` its redacted text) reports as broken: its
+ * entry's date and payee and its account. `null` when the error is not a
+ * failed balance check.
+ *
+ * Only the first broken check (`isFirst`) carries the amount it asserts and
+ * the one the account would have instead. Ledger drops the whole entry
+ * behind a failed check and parses on, so its "expected to see" for every
+ * later check leaves those entries out and is not what the account would
+ * hold after the save.
+ *
+ * A check that cannot be found in the journal (a file outside `journalDir`,
+ * a posting the parser does not read) keeps ledger's text, with the file and
+ * line it named.
+ */
+const describeBrokenBalanceCheck = (
+  rawLines: string[],
+  errorIndex: number,
+  shownError: string,
+  journalDir: string,
+  readFiles: ReadFiles,
+  isFirst: boolean
+): string | null => {
+  const failed = rawLines[errorIndex].match(BALANCE_CHECK_ERROR);
+  if (!failed) return null;
+  const [, offBy, wouldBe] = failed;
+  let location: RegExpMatchArray | null = null;
+  for (let i = errorIndex - 1; i >= 0 && !location; i--) {
+    if (/^\s*Error:/.test(rawLines[i])) break;
+    location = rawLines[i].match(PARSING_FILE);
+  }
+  if (!location) return null;
+  const [, file, lineText] = location;
+  const line = Number(lineText);
+  const inJournal = isInsideDirectory(file, journalDir);
+  const check = inJournal ? findBalanceCheck(file, line, readFiles) : null;
+  if (check) {
+    const { date, payee, account, asserted } = check;
+    const named = `the balance check on ${date} ${payee} (${account})`;
+    if (!isFirst) return `also breaks ${named}`;
+    const { unit: commodity } = parseAmountParts(offBy);
+    return `would break ${named}: expected ${displayAmount(asserted, commodity)}, would be ${displayAmount(wouldBe, commodity)}`;
+  }
+  const where = inJournal ? path.relative(journalDir, file) : '<journal>';
+  return `${shownError.trim()} (${where}, line ${line})`;
+};
+
 /**
  * Hide the user's journal directory in raw ledger output.
  *
@@ -71,6 +189,10 @@ export const maskJournalDirectory = (text: string, dir: string): string =>
  * line instead. Falls back to the first non-empty line when there is no
  * `Error:` marker.
  *
+ * A failed balance check is named instead, by its entry and account, the
+ * first with its amounts, read from the journal file ledger points at (see
+ * {@link describeBrokenBalanceCheck}), so this reads files under `journalDir`.
+ *
  * For a `While balancing transaction` block, the transaction's header line
  * (its first quoted line) is kept: "lines 53-56" alone doesn't tell the owner
  * which transaction to fix, `2026/04/01 Bingx transfer` does. Only the header,
@@ -96,8 +218,23 @@ export const sanitizeLedgerError = (
   const isLocation = (l: string) => /^\s*(While |In file included)/.test(l);
 
   const diagnostics: string[] = [];
+  const readFiles: ReadFiles = new Map();
+  let brokenChecks = 0;
   lines.forEach((line, i) => {
     if (!isError(line)) return;
+    const brokenCheck = describeBrokenBalanceCheck(
+      rawLines,
+      i,
+      line,
+      journalDir,
+      readFiles,
+      brokenChecks === 0
+    );
+    if (brokenCheck) {
+      brokenChecks++;
+      diagnostics.push(brokenCheck);
+      return;
+    }
     const contextIndex = lines.findLastIndex((l, j) => j < i && isLocation(l));
     if (contextIndex < 0) {
       diagnostics.push(line.trim());
