@@ -73,6 +73,33 @@ describe('JournalService.enableEncryption', () => {
     expect(r2.encrypted + r2.alreadyCiphertext).toBeGreaterThanOrEqual(1);
   });
 
+  // The local copy is what ledger reads. A pull after setup does not download
+  // again (the stored ETags match the manifest), so ciphertext left on disk
+  // here crashed every page with "The app couldn't start".
+  it('leaves the local copy in plaintext for ledger to read', async () => {
+    const userId = 'alice';
+    const dir = getJournalDir(userId);
+    const files = {
+      'main.ledger': '2026/01/01 Opening\n  Assets:Cash  $10\n',
+      'generated-prices.ledger': 'P 2026/01/01 BTC $50000\n',
+    };
+    await fs.mkdir(dir, { recursive: true });
+    for (const [name, body] of Object.entries(files)) {
+      await fs.writeFile(path.join(dir, name), body);
+    }
+    await push(userId);
+
+    unlockTestSession(userId, randomBytes(32));
+    await journalService.enableEncryption(userId);
+    await pull(userId);
+
+    for (const [name, body] of Object.entries(files)) {
+      expect(await fs.readFile(path.join(dir, name), 'utf8')).toBe(body);
+      const remote = await getObjectStore().get(keyFor(userId, name));
+      expect(isCiphertext(remote.body)).toBe(true);
+    }
+  });
+
   it('throws LockedError when no session DEK', async () => {
     const dir = getJournalDir('alice');
     await fs.mkdir(dir, { recursive: true });
