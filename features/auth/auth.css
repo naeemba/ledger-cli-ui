@@ -349,9 +349,11 @@
 
 /* ───────────────────────── entrance ───────────────────────── */
 
+/* Visible at rest: only the running animation hides the element (fill `both`
+   applies its `from` frame during the delay), so reduced motion, or anything
+   else that turns animations off, leaves the content showing. */
 .au-rise {
-  opacity: 0;
-  animation: auRise 0.85s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0s) forwards;
+  animation: auRise 0.85s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0s) both;
 }
 
 @keyframes auRise {
@@ -380,9 +382,5 @@
   .au *::after {
     animation: none !important;
     transition: none !important;
-  }
-  .au-rise {
-    opacity: 1;
-    transform: none;
   }
 }
