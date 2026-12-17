@@ -28,7 +28,7 @@ describe('RecurringPostingLine', () => {
 });
 
 describe('RecurringPostingLine, read by a screen reader', () => {
-  it('names the account picker on a line past the first, which shows no label', async () => {
+  it('names the account picker and amount on a line past the first, which shows no label', async () => {
     await renderInDom(
       <RecurringPostingLine
         index={1}
@@ -39,5 +39,6 @@ describe('RecurringPostingLine, read by a screen reader', () => {
       />
     );
     expect(screen.getByRole('combobox', { name: 'Account' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Amount' })).toBeTruthy();
   });
 });

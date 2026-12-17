@@ -113,6 +113,7 @@ const RecurringView = ({ rows, baseCurrency, accounts, paidFrom }: Props) => {
               />
               <select
                 id="recurring-unit"
+                aria-label="Repeat unit"
                 value={unit}
                 onChange={(e) => setUnit(e.target.value as ScheduleUnit)}
                 className="border-input bg-background rounded-md border px-3 py-2 text-sm"
@@ -124,6 +125,7 @@ const RecurringView = ({ rows, baseCurrency, accounts, paidFrom }: Props) => {
               </select>
               <Input
                 id="recurring-anchor"
+                aria-label="Start date"
                 type="date"
                 value={anchor}
                 onChange={(e) => setAnchor(e.target.value)}

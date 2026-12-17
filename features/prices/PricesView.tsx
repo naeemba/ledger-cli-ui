@@ -178,6 +178,8 @@ export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
                       {i === 0 && <Label htmlFor={`price-${i}`}>Rate</Label>}
                       <Input
                         id={`price-${i}`}
+                        // Only the first row shows the label; every row reads it.
+                        aria-label="Rate"
                         type="number"
                         step="any"
                         min="0"
