@@ -1,9 +1,13 @@
 import { execFile } from 'child_process';
+import { readFileSync } from 'fs';
 import path from 'path';
 import { promisify } from 'util';
 import { journalConfinementRefusal } from './confinement';
 import { isInsideDirectory } from './layout';
+import { parseJournalFile, parsePostingLine } from './parser';
 import type { JournalLayout } from './repository';
+import { parseAmountParts } from '@/utils/amountParts';
+import { groupThousands } from '@/utils/formatAmount';
 import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
 
 const execFileP = promisify(execFile);
@@ -42,6 +46,79 @@ const quotesJournalTransaction = (
     /^\s*While balancing transaction from "([^"]+)"/
   )?.[1];
   return file !== undefined && isInsideDirectory(file, journalDir);
+};
+
+// ledger 3.4.1 reports a failed check as
+//   While parsing file "<file>", line <N>:
+//   While parsing posting:
+//     <the posting>
+//   Error: Balance assertion off by <diff> (expected to see <running total>)
+// "expected to see" is the balance the account would have there, not the
+// amount the check asserts; that one is on the posting itself.
+const BALANCE_CHECK_ERROR =
+  /^\s*Error: Balance assertion off by .* \(expected to see (.+)\)\s*$/;
+const PARSING_FILE = /^\s*While parsing file "([^"]+)", line (\d+):/;
+
+// The app's usual amount display: thousands grouped, the commodity after.
+const displayAmount = (amount: string): string => {
+  const { negative, magnitude, unit } = parseAmountParts(amount);
+  const grouped = groupThousands(magnitude.replaceAll(',', ''));
+  return `${negative ? '-' : ''}${grouped} ${unit}`.trim();
+};
+
+// The entry and posting at `line` of `file`, when that line is a posting
+// carrying a balance check.
+const findBalanceCheck = (file: string, line: number) => {
+  let text: string;
+  try {
+    text = readFileSync(file, 'utf-8');
+  } catch {
+    return null;
+  }
+  const entry = parseJournalFile(file, text).find(
+    (transaction) =>
+      transaction.startLine <= line && line <= transaction.endLine
+  );
+  const posting = parsePostingLine(text.split('\n')[line - 1] ?? '');
+  if (!entry || !posting?.assertion) return null;
+  return { entry, posting, assertion: posting.assertion };
+};
+
+/**
+ * Name the balance check a ledger `Error:` line (at `errorIndex` of the raw
+ * stderr lines) reports as broken: its entry's date and payee, its account,
+ * the amount it asserts and the one the account would have instead. `null`
+ * when the error is not a failed balance check.
+ *
+ * A check that cannot be found in the journal (a file outside `journalDir`,
+ * a posting the parser does not read) keeps ledger's text, with the file and
+ * line it named.
+ */
+const describeBrokenBalanceCheck = (
+  rawLines: string[],
+  errorIndex: number,
+  journalDir: string
+): string | null => {
+  const errorLine = rawLines[errorIndex];
+  const wouldBe = errorLine.match(BALANCE_CHECK_ERROR)?.[1];
+  if (wouldBe === undefined) return null;
+  let location: RegExpMatchArray | null = null;
+  for (let i = errorIndex - 1; i >= 0 && !location; i--) {
+    if (/^\s*Error:/.test(rawLines[i])) break;
+    location = rawLines[i].match(PARSING_FILE);
+  }
+  if (!location) return null;
+  const [, file, lineText] = location;
+  const line = Number(lineText);
+  const inJournal = isInsideDirectory(file, journalDir);
+  const check = inJournal ? findBalanceCheck(file, line) : null;
+  if (check) {
+    const { entry, posting, assertion } = check;
+    const expected = displayAmount(`${assertion.amount} ${assertion.currency}`);
+    return `would break the balance check on ${entry.date} ${entry.payee} (${posting.account}): expected ${expected}, would be ${displayAmount(wouldBe)}`;
+  }
+  const where = inJournal ? path.relative(journalDir, file) : '<journal>';
+  return `${redactLedgerPaths(errorLine).trim()} (${where}, line ${line})`;
 };
 
 /**
@@ -98,6 +175,11 @@ export const sanitizeLedgerError = (
   const diagnostics: string[] = [];
   lines.forEach((line, i) => {
     if (!isError(line)) return;
+    const brokenCheck = describeBrokenBalanceCheck(rawLines, i, journalDir);
+    if (brokenCheck) {
+      diagnostics.push(brokenCheck);
+      return;
+    }
     const contextIndex = lines.findLastIndex((l, j) => j < i && isLocation(l));
     if (contextIndex < 0) {
       diagnostics.push(line.trim());

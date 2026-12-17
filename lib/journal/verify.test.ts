@@ -158,6 +158,70 @@ describe('verifyJournalParseable', () => {
     }
   });
 
+  describe('a broken balance check', () => {
+    // The owner's price file makes `Kirt` and `KIRT` one commodity.
+    const verifyWithChecks = async (files: Record<string, string>) => {
+      const priceDb = path.join(tmp, 'price-db.ledger');
+      await fs.writeFile(priceDb, 'commodity KIRT\n    alias Kirt\n');
+      for (const [name, text] of Object.entries(files)) {
+        await fs.writeFile(path.join(tmp, name), text);
+      }
+      return verifyJournalParseable(
+        path.join(tmp, 'main.ledger'),
+        null,
+        priceDb
+      );
+    };
+    const opening = [
+      '2026/12/01 Opening',
+      '    Assets:Bank:Blubank  25770.4364 Kirt',
+      '    Equity:Opening',
+      '',
+    ].join('\n');
+
+    it('is named by its entry, account and amounts, when it sits in an included file', async () => {
+      const result = await verifyWithChecks({
+        'main.ledger': 'include opening.ledger\ninclude tips.ledger\n',
+        'opening.ledger': opening,
+        'tips.ledger': [
+          '2026/12/13 unknown bill',
+          '    Expenses:Bills  2 KIRT',
+          '    Assets:Bank:Blubank',
+          '',
+          '2026/12/16 delivery tip',
+          '    Expenses:Food  2 Kirt',
+          '    Assets:Bank:Blubank  -2 Kirt = 25768.4364 Kirt',
+          '',
+        ].join('\n'),
+      });
+      expect(result).toEqual({
+        ok: false,
+        message:
+          'would break the balance check on 2026-12-16 delivery tip (Assets:Bank:Blubank): expected 25,768.4364 Kirt, would be 25,766.4364 KIRT',
+      });
+    });
+
+    it("keeps ledger's text, with the file and line, when the posting cannot be read", async () => {
+      // An amount expression: ledger reads it, the app's parser does not.
+      const result = await verifyWithChecks({
+        'main.ledger': [
+          'include opening.ledger',
+          '',
+          '2026/12/16 delivery tip',
+          '    Expenses:Food  2 KIRT',
+          '    Assets:Bank:Blubank  (-2 KIRT) = 25768 KIRT',
+          '',
+        ].join('\n'),
+        'opening.ledger': opening,
+      });
+      expect(result).toEqual({
+        ok: false,
+        message:
+          'Error: Balance assertion off by -0.4364 KIRT (expected to see 25768.4364 KIRT) (main.ledger, line 5)',
+      });
+    });
+  });
+
   it('returns parse failure when the file is missing', async () => {
     const result = await verifyJournalParseable(
       path.join(tmp, 'missing.ledger')
@@ -208,6 +272,18 @@ describe('sanitizeLedgerError', () => {
     ].join('\n');
     expect(sanitizeLedgerError(stderr, '/srv/data/u1')).toBe(
       'Error: Transaction does not balance (While balancing transaction from "<journal>", lines 1-3:)'
+    );
+  });
+
+  it('does not read a broken balance check from a file outside the journal directory', () => {
+    const stderr = [
+      'While parsing file "/etc/secret.ledger", line 4:',
+      'While parsing posting:',
+      '  Assets:Bank  -2 KIRT = 87 KIRT',
+      'Error: Balance assertion off by 2 KIRT (expected to see 85 KIRT)',
+    ].join('\n');
+    expect(sanitizeLedgerError(stderr, '/srv/data/u1')).toBe(
+      'Error: Balance assertion off by 2 KIRT (expected to see 85 KIRT) (<journal>, line 4)'
     );
   });
 
