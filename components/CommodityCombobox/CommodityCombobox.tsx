@@ -44,16 +44,19 @@ const NOTHING_FOUND: Found = { results: [], query: '' };
 
 type Props = {
   /** Goes on the trigger, so a `<label htmlFor>` can name the picker. */
-  id?: string;
-  value: string;
-  onSelect: (suggestion: CommoditySuggestion) => void;
-  onFreeText?: (raw: string) => void;
-  placeholder?: string;
-  triggerClassName?: string;
+  'id'?: string;
+  /** Names the picker where no visible label does. */
+  'aria-label'?: string;
+  'value': string;
+  'onSelect': (suggestion: CommoditySuggestion) => void;
+  'onFreeText'?: (raw: string) => void;
+  'placeholder'?: string;
+  'triggerClassName'?: string;
 };
 
 const CommodityCombobox = ({
   id,
+  'aria-label': ariaLabel,
   value,
   onSelect,
   onFreeText,
@@ -132,6 +135,7 @@ const CommodityCombobox = ({
   const trigger = (
     <Button
       id={id}
+      aria-label={ariaLabel}
       type="button"
       variant="outline"
       role="combobox"
