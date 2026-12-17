@@ -1,14 +1,11 @@
-import { execFile } from 'child_process';
 import { randomUUID } from 'crypto';
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
-import { promisify } from 'util';
 import 'server-only';
 import { parseAliasMap } from './definitions';
 import { hasGeneratedBanner, type CommodityPriceRow } from './formatter';
 import { parseCommodityBlocks } from '@/lib/commodities/blocks';
-import { assertJournalConfined } from '@/lib/journal/confinement';
 import { DEFINITIONS_NAME, PRICE_DB_NAME } from '@/lib/journal/layout';
 import { resolveIncludes } from '@/lib/journal/loader';
 import type {
@@ -17,9 +14,8 @@ import type {
 } from '@/lib/journal/repository';
 import { createLogger } from '@/lib/log';
 import { safeErrorFields } from '@/lib/log/safeError';
-import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
+import { execHermeticLedger } from '@/utils/hermeticLedger';
 
-const execFilePromise = promisify(execFile);
 const log = createLogger('prices');
 // An owner file of imported daily history prints one ~20-byte line per `P`
 // line; Node's 1 MiB default would cut it off at about 50k of them.
@@ -145,12 +141,12 @@ export const dropOwnerOverridden = async (
   let stdout: string;
   try {
     await fs.writeFile(probePath, probe, 'utf-8');
-    await assertJournalConfined(ownerPath);
-    const { args, env } = hermeticLedgerInvocation(probePath, null, ownerPath);
-    ({ stdout } = await execFilePromise(
-      'ledger',
-      [...args, 'prices', '--prices-format', OWNER_PRICES_FORMAT],
-      { env, maxBuffer: MAX_PROBE_OUTPUT_BYTES }
+    // The probe sits in the temp folder, outside the owner's: the guard
+    // judges the owner's file alone, as it is the only one they wrote.
+    ({ stdout } = await execHermeticLedger(
+      { mainPath: probePath, userPriceDbPath: ownerPath },
+      ['prices', '--prices-format', OWNER_PRICES_FORMAT],
+      { ownerFiles: { mainPath: ownerPath }, maxBuffer: MAX_PROBE_OUTPUT_BYTES }
     ));
   } catch (error) {
     // A file ledger cannot read (or the guard refuses) fails the real run too.

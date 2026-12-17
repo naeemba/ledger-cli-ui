@@ -1,12 +1,10 @@
-import { execFile } from 'child_process';
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
-import { promisify } from 'util';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { getBaseCurrency } from './getBaseCurrency';
 import type { JournalLayout } from '@/lib/journal';
-import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
+import { execHermeticLedger } from '@/utils/hermeticLedger';
 
 // A base saved as the alias `AUD`, against a journal whose owner's
 // price-db.ledger declares `AU$` with that alias and holds the prices: the
@@ -68,16 +66,12 @@ afterAll(() => fs.rm(layout.dir, { recursive: true, force: true }));
 // alias whose name the journal already used. The owner's file goes first, as
 // runLedger loads it.
 const balance = async (exchange: string) => {
-  const { args, env } = hermeticLedgerInvocation(
-    layout.mainPath,
-    null,
-    layout.userPriceDbPath
-  );
-  const { stdout } = await promisify(execFile)(
-    'ledger',
-    [...args, 'balance', 'Assets', '-X', exchange],
-    { env }
-  );
+  const { stdout } = await execHermeticLedger(layout, [
+    'balance',
+    'Assets',
+    '-X',
+    exchange,
+  ]);
   return stdout;
 };
 

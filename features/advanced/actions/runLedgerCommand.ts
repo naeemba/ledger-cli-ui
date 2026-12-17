@@ -1,16 +1,12 @@
 'use server';
 
-import { execFile } from 'child_process';
-import { promisify } from 'util';
 import { requireUser } from '@/lib/auth/require-user';
 import { journalRepository } from '@/lib/journal';
-import { journalConfinementRefusal } from '@/lib/journal/confinement';
+import { RefusedJournalDirectiveError } from '@/lib/journal/confinement';
 import { maskJournalDirectory } from '@/lib/journal/verify';
 import { parseLedgerCommand } from '@/lib/ledger/console-command';
 import { CONSOLE, RATE_LIMIT_MESSAGE, rateLimit } from '@/lib/rate-limit';
-import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
-
-const execFilePromise = promisify(execFile);
+import { execHermeticLedger } from '@/utils/hermeticLedger';
 
 /** A runaway query shouldn't tie up a server process indefinitely. */
 const TIMEOUT_MILLISECONDS = 20_000;
@@ -49,19 +45,6 @@ export const runLedgerCommandAction = async (
   // Pulls the canonical journal into the local cache so the CLI can read it.
   const { dir, mainPath, priceDbPath, userPriceDbPath } =
     await journalRepository.ensureLayoutCached(user.id);
-  const refusal = await journalConfinementRefusal(
-    mainPath,
-    priceDbPath,
-    userPriceDbPath
-  );
-  if (refusal) return rejected(refusal);
-
-  const { args, env } = hermeticLedgerInvocation(
-    mainPath,
-    priceDbPath,
-    userPriceDbPath
-  );
-  args.push(...parsed.args);
   const command = parsed.args.join(' ');
 
   // `stats` prints the cache path, which carries the layout and the user id,
@@ -72,11 +55,11 @@ export const runLedgerCommandAction = async (
 
   const startedAt = Date.now();
   try {
-    const { stdout, stderr } = await execFilePromise('ledger', args, {
-      env,
-      timeout: TIMEOUT_MILLISECONDS,
-      maxBuffer: MAX_OUTPUT_BYTES,
-    });
+    const { stdout, stderr } = await execHermeticLedger(
+      { mainPath, priceDbPath, userPriceDbPath },
+      parsed.args,
+      { timeout: TIMEOUT_MILLISECONDS, maxBuffer: MAX_OUTPUT_BYTES }
+    );
     return {
       ok: true,
       command,
@@ -85,6 +68,8 @@ export const runLedgerCommandAction = async (
       durationMilliseconds: Date.now() - startedAt,
     };
   } catch (error) {
+    if (error instanceof RefusedJournalDirectiveError)
+      return rejected(error.message);
     // ledger exits non-zero on a bad query and explains itself on stderr; that
     // message is the whole point of a console, so show it instead of throwing.
     const { stdout, stderr, message, killed, code } = error as {

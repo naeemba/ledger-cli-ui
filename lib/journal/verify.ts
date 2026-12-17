@@ -1,17 +1,13 @@
-import { execFile } from 'child_process';
 import { readFileSync } from 'fs';
 import path from 'path';
-import { promisify } from 'util';
-import { journalConfinementRefusal } from './confinement';
+import { RefusedJournalDirectiveError } from './confinement';
 import { isInsideDirectory } from './layout';
 import { parseJournalFile, parsePostingLine } from './parser';
 import type { JournalLayout } from './repository';
 import type { ParsedTransaction } from '@/lib/transactions/model';
 import { parseAmountParts } from '@/utils/amountParts';
 import { groupThousands } from '@/utils/formatAmount';
-import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
-
-const execFileP = promisify(execFile);
+import { execHermeticLedger } from '@/utils/hermeticLedger';
 
 export type VerifyResult = { ok: true } | { ok: false; message: string };
 
@@ -281,27 +277,19 @@ export const verifyJournalParseable = async (
   priceDbPath?: string | null,
   userPriceDbPath?: string | null
 ): Promise<VerifyResult> => {
-  const refusal = await journalConfinementRefusal(
-    mainPath,
-    priceDbPath,
-    userPriceDbPath
-  );
-  if (refusal) return { ok: false, message: refusal };
   try {
-    const { args, env } = hermeticLedgerInvocation(
-      mainPath,
-      priceDbPath,
-      userPriceDbPath
-    );
-    args.push('stats');
-    await execFileP('ledger', args, { env });
+    await execHermeticLedger({ mainPath, priceDbPath, userPriceDbPath }, [
+      'stats',
+    ]);
     return { ok: true };
-  } catch (e) {
-    const err = e as { stderr?: string; message?: string };
+  } catch (error) {
+    if (error instanceof RefusedJournalDirectiveError)
+      return { ok: false, message: error.message };
+    const { stderr, message } = error as { stderr?: string; message?: string };
     return {
       ok: false,
       message: sanitizeLedgerError(
-        err.stderr ?? err.message ?? 'unknown error',
+        stderr ?? message ?? 'unknown error',
         path.dirname(mainPath)
       ),
     };

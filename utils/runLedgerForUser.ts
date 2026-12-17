@@ -1,12 +1,7 @@
-import { execFile } from 'child_process';
-import { promisify } from 'util';
 import 'server-only';
-import { hermeticLedgerInvocation } from './hermeticLedger';
+import { execHermeticLedger } from './hermeticLedger';
 import { journalRepository } from '@/lib/journal';
-import { assertJournalConfined } from '@/lib/journal/confinement';
 import type { JournalRepository } from '@/lib/journal/repository';
-
-const execFilePromise = promisify(execFile);
 
 /**
  * Shell out to `ledger` for a specific user without depending on a request
@@ -32,14 +27,9 @@ export const runLedgerForUser = async (
   // The owner's price-db.ledger stays even then: it carries the commodity
   // declarations that make `Kirt` and `KIRT` one commodity.
   const priceDb = includePriceDb ? priceDbPath : null;
-  await assertJournalConfined(mainPath, priceDb, userPriceDbPath);
-  const { args: baseArgs, env } = hermeticLedgerInvocation(
-    mainPath,
-    priceDb,
-    userPriceDbPath
+  const { stdout } = await execHermeticLedger(
+    { mainPath, priceDbPath: priceDb, userPriceDbPath },
+    args
   );
-  const { stdout } = await execFilePromise('ledger', [...baseArgs, ...args], {
-    env,
-  });
   return stdout;
 };

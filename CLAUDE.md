@@ -45,7 +45,10 @@ not itself an accounting decision.
    `LEDGER-AUDIT.md`: e.g. `reg -P -X` segfaults without `--collapse`;
    `--sort -amount` compares pre-conversion commodities; `ledger prices` does
    not bridge; ledger inherits an input price's decimal count when it inverts).
-2. Shell out via the existing `runLedger` / `runLedgerForUser` helpers.
+2. Shell out via the existing `runLedger` / `runLedgerForUser` helpers, or
+   `execHermeticLedger` (`utils/hermeticLedger.ts`) underneath them. It is
+   the only way to run `ledger`: it runs the include/`python` guard first,
+   and `utils/hermeticLedger.guard.test.ts` fails on any other ledger exec.
 3. Keep JS to parsing the output and non-accounting concerns.
 4. Add a test that asserts the value comes out right end-to-end. When it has
    to run the real binary, use `withLedgerJournal` from

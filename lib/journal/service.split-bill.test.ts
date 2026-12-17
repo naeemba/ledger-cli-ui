@@ -11,7 +11,7 @@ import {
   teardownTestDb,
   type TestDbContext,
 } from '@/lib/test-utils/db';
-import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { withOwnerJournal } from '@/lib/test-utils/ledger';
 
 // The owner's price-db.ledger, apart from the journal: it declares the
 // aliases (`Kirt` is KIRT, `AUD` is AU$) and prices both commodities.
@@ -141,8 +141,12 @@ describe('JournalService: a bill split across paying accounts', () => {
     ]);
     // ledger, reading the saved line with the owner's price-db, budgets the
     // bank for what the wallet leaves.
-    const budget = await withLedgerJournal(
-      `include ${path.join(dir(), 'price-db.ledger')}\ninclude ${main()}\n`,
+    const budget = await withOwnerJournal(
+      {
+        mainPath: main(),
+        userPriceDbPath: path.join(dir(), 'price-db.ledger'),
+      },
+      '',
       (run) => run(['budget', '^Assets', '--period', '2026/02', '--flat'])
     );
     expect(budget).toMatch(/-700 AU\$.*Assets:Bank/);
@@ -202,6 +206,24 @@ describe('JournalService: a bill split across paying accounts', () => {
     );
     expect(result.formError).not.toContain(dir());
     expect(await fs.readFile(main(), 'utf-8')).toBe(broken);
+  });
+
+  it('refuses the save with the guard message when the journal includes a file outside its folder', async () => {
+    const reaching = `include /etc/passwd\n${JOURNAL}`;
+    await fs.writeFile(main(), reaching);
+    await push('test-user');
+    const result = await service.addRecurring(
+      'test-user',
+      { schedule, postings: splitBill('900', '200') },
+      '2026-02-01'
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.formError).toMatch(/^main\.ledger, line 1: /);
+    expect(result.formError).toContain(
+      'includes a file outside your journal folder'
+    );
+    expect(await fs.readFile(main(), 'utf-8')).toBe(reaching);
   });
 
   it('leaves a salary deduction larger than the income as it was', async () => {
