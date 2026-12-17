@@ -1,6 +1,9 @@
+// @vitest-environment happy-dom
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi } from 'vitest';
 import BudgetsView from './BudgetsView';
+import { renderInDom } from '@/lib/test-utils/renderInDom';
+import { screen } from '@testing-library/dom';
 
 vi.mock('./actions/createBudget', () => ({
   createBudgetAction: async () => ({ ok: true }) as never,
@@ -207,5 +210,22 @@ describe('BudgetsView', () => {
       'Expenses:Groceries USD 500 → Assets:Checking USD -300 → Assets:Cash USD -200'
     );
     expect(markup).toContain('Delete budget line uid-split');
+  });
+});
+
+describe('BudgetsView, read by a screen reader', () => {
+  it('names the unit and start date beside the count, which holds the "Repeats" label', async () => {
+    await renderInDom(
+      <BudgetsView
+        report={emptyReport}
+        lines={[]}
+        baseCurrency="USD"
+        paidFrom={NO_EXPENSE_YET}
+        accounts={[]}
+      />
+    );
+    expect(screen.getByRole('spinbutton', { name: 'Repeats' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Repeat unit' })).toBeTruthy();
+    expect(screen.getByLabelText('Start date')).toBeTruthy();
   });
 });
