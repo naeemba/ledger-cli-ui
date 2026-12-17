@@ -85,3 +85,11 @@ here in review.
 Each React component gets its own file, named for it, with its test beside it
 (`features/netWorth/UnchartedMonthsNote.tsx`). A field collection such as
 `features/transactions/entry/typeForms/fields.tsx` is the exception.
+
+## Every picker has an accessible name
+
+A `Combobox`, `CommodityCombobox` or other `role="combobox"` trigger is named
+by its visible label (`<label htmlFor>` with the picker's `id`), or by
+`aria-label` where no label shows, such as a row that repeats one heading.
+Unnamed, a screen reader reads only "combobox". Test it with
+`getByRole('combobox', { name })`.
