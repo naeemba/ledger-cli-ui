@@ -4,7 +4,7 @@ import Combobox from '@/components/Combobox';
 import type { Template } from '@/db/schema/template';
 import { useRouter } from 'next/navigation';
 
-type Props = { templates: Template[] };
+type Props = { templates: Pick<Template, 'id' | 'name'>[] };
 
 const TemplatePicker = ({ templates }: Props) => {
   const router = useRouter();
