@@ -24,20 +24,23 @@ import { cn } from '@/lib/utils';
 
 type Props = {
   /** Goes on the trigger, so a `<label htmlFor>` can name the picker. */
-  id?: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: string[];
-  placeholder?: string;
-  emptyMessage?: string;
-  allowFreeText?: boolean;
+  'id'?: string;
+  /** Names the picker where no visible label does. */
+  'aria-label'?: string;
+  'value': string;
+  'onChange': (value: string) => void;
+  'options': string[];
+  'placeholder'?: string;
+  'emptyMessage'?: string;
+  'allowFreeText'?: boolean;
   /** What typed text becomes when picked as a new value; itself by default. */
-  freeTextValue?: (typed: string) => string;
-  triggerClassName?: string;
+  'freeTextValue'?: (typed: string) => string;
+  'triggerClassName'?: string;
 };
 
 const Combobox = ({
   id,
+  'aria-label': ariaLabel,
   value,
   onChange,
   options,
@@ -69,6 +72,7 @@ const Combobox = ({
   const trigger = (
     <Button
       id={id}
+      aria-label={ariaLabel}
       type="button"
       variant="outline"
       role="combobox"
