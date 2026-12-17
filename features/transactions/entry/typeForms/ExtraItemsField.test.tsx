@@ -1,6 +1,9 @@
+// @vitest-environment happy-dom
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi } from 'vitest';
 import { ExtraItemsField } from './ExtraItemsField';
+import { renderInDom } from '@/lib/test-utils/renderInDom';
+import { screen } from '@testing-library/dom';
 
 // The real Combobox, with the props of the last one rendered kept.
 const { combobox } = vi.hoisted(() => ({
@@ -84,5 +87,20 @@ describe('ExtraItemsField', () => {
       />
     );
     expect(combobox.freeTextValue?.('Fees')).toBe('Expenses:Fees');
+  });
+});
+
+describe('ExtraItemsField, read by a screen reader', () => {
+  it('names each row account picker', async () => {
+    await renderInDom(
+      <ExtraItemsField
+        items={[{ account: '', amount: '', currency: 'USD' }]}
+        accounts={['Expenses:Tips']}
+        defaultCurrency="USD"
+        baseCount={2}
+        onChange={() => {}}
+      />
+    );
+    expect(screen.getByRole('combobox', { name: 'Account' })).toBeTruthy();
   });
 });

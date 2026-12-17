@@ -113,8 +113,11 @@ export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
             />
           </div>
           <div className="space-y-1">
-            <Label>{inverted ? 'Priced per 1' : 'Quote currency'}</Label>
+            <Label htmlFor="price-quote">
+              {inverted ? 'Priced per 1' : 'Quote currency'}
+            </Label>
             <Combobox
+              id="price-quote"
               value={quote}
               onChange={setQuote}
               options={commodities}
@@ -151,6 +154,8 @@ export const PricesView = ({ prices, commodities, baseCurrency }: Props) => {
                   <div className="flex-1 space-y-1">
                     {i === 0 && <Label>Commodity</Label>}
                     <CommodityCombobox
+                      // Only the first row shows the label; every row reads it.
+                      aria-label="Commodity"
                       value={row.symbol}
                       onSelect={(suggestion) => {
                         updateRow(i, { symbol: suggestion.symbol });

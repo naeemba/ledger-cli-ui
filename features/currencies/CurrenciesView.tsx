@@ -151,6 +151,7 @@ export default function CurrenciesView({ rows: initial }: Props) {
                   </td>
                   <td className="py-2 min-w-48">
                     <CommodityCombobox
+                      aria-label={`${row.symbol} mapped to`}
                       value={mappedToLabel(row)}
                       onSelect={(suggestion) => handleSelect(row, suggestion)}
                       placeholder="Set mapping…"

@@ -100,23 +100,26 @@ export const placeholderForRole = (
 
 type AccountPickerProps = {
   /** Ties the picker to a `<label htmlFor>`. */
-  id?: string;
-  role: AccountRole | AccountRole[];
+  'id'?: string;
+  /** Names the picker where no visible label does. */
+  'aria-label'?: string;
+  'role': AccountRole | AccountRole[];
   /**
    * The role a typed name is created under, when the field offers more roles
    * than it creates in: a recurring entry lists income accounts, but a bare
    * name typed there is still an expense.
    */
-  createUnder?: AccountRole;
-  accounts: string[];
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
+  'createUnder'?: AccountRole;
+  'accounts': string[];
+  'value': string;
+  'onChange': (value: string) => void;
+  'placeholder'?: string;
 };
 
 /** The account picker on its own, for a form that lays out its own label. */
 export const AccountCombobox = ({
   id,
+  'aria-label': ariaLabel,
   role,
   createUnder,
   accounts,
@@ -126,6 +129,7 @@ export const AccountCombobox = ({
 }: AccountPickerProps) => (
   <Combobox
     id={id}
+    aria-label={ariaLabel}
     value={value}
     onChange={onChange}
     options={optionsForRoles(accounts, role)}

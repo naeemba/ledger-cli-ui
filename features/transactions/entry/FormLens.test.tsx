@@ -1,7 +1,10 @@
+// @vitest-environment happy-dom
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect } from 'vitest';
 import { FormLens, addedPostingCurrency } from './FormLens';
 import { initDraft } from './draftReducer';
+import { renderInDom } from '@/lib/test-utils/renderInDom';
+import { screen } from '@testing-library/dom';
 
 const html = (node: React.ReactNode) => renderToStaticMarkup(node);
 
@@ -93,5 +96,33 @@ describe('addedPostingCurrency', () => {
     expect(
       addedPostingCurrency([{ account: '', amount: '', currency: '' }], 'KIRT')
     ).toBe('KIRT');
+  });
+});
+
+describe('FormLens, read by a screen reader', () => {
+  it('names the payee and every posting row account picker', async () => {
+    await renderInDom(
+      <FormLens
+        draft={initDraft(
+          {
+            date: '2026-06-29',
+            payee: '',
+            postings: [
+              { account: '', amount: '', currency: 'USD' },
+              { account: '', amount: '', currency: 'USD' },
+            ],
+          },
+          'USD'
+        )}
+        dispatch={() => {}}
+        accounts={['Assets:Checking']}
+        payees={['Whole Foods']}
+        defaultCurrency="USD"
+      />
+    );
+    expect(screen.getByRole('combobox', { name: 'Payee' })).toBeTruthy();
+    expect(screen.getAllByRole('combobox', { name: 'Account' })).toHaveLength(
+      2
+    );
   });
 });

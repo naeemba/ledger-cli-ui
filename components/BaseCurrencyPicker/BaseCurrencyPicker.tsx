@@ -36,6 +36,7 @@ const BaseCurrencyPicker = ({ current, available, savedDefault }: Props) => {
   return (
     <div className="flex items-center gap-1.5">
       <Combobox
+        aria-label="Base currency"
         value={current}
         onChange={onChange}
         options={available}

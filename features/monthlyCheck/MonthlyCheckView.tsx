@@ -272,8 +272,9 @@ const MonthlyCheckView = ({
           />
         </div>
         <div className="w-36">
-          <Field label="Commodity">
+          <Field label="Commodity" htmlFor="place-commodity">
             <Combobox
+              id="place-commodity"
               value={newPlace.commodity}
               options={commodities}
               placeholder="Commodity"

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi } from 'vitest';
 import { optionsForRoles } from './entry/typeForms/fields';
@@ -8,6 +9,8 @@ import {
   debtSpec,
   settleSpec,
 } from './quickEntryPeopleSpecs';
+import { renderInDom } from '@/lib/test-utils/renderInDom';
+import { screen } from '@testing-library/dom';
 
 // The options each rendered Combobox was given, by its id: the list only
 // shows once the popup is open.
@@ -217,5 +220,27 @@ describe('settle-up offers equity only to pay from', () => {
     expect(cashOptions('they-paid-you', 'Received into')).toEqual([
       'Assets:Bank',
     ]);
+  });
+});
+
+describe('the people forms, read by a screen reader', () => {
+  it('names the debt form person picker after its label', async () => {
+    const DebtFields = debtSpec.Fields;
+    await renderInDom(
+      <DebtFields fields={debtSpec.makeEmpty(ctx)} update={() => {}} {...ctx} />
+    );
+    expect(screen.getByRole('combobox', { name: 'Name' })).toBeTruthy();
+  });
+
+  it('names the settle form person picker after its label', async () => {
+    const SettleFields = settleSpec.Fields;
+    await renderInDom(
+      <SettleFields
+        fields={settleSpec.makeEmpty(ctx)}
+        update={() => {}}
+        {...ctx}
+      />
+    );
+    expect(screen.getByRole('combobox', { name: 'Name' })).toBeTruthy();
   });
 });

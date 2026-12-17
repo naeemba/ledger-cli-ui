@@ -1,8 +1,10 @@
+// @vitest-environment happy-dom
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import RecurringPostingLine from './RecurringPostingLine';
+import { renderInDom } from '@/lib/test-utils/renderInDom';
+import { screen } from '@testing-library/dom';
 
-vi.mock('@/components/Combobox', () => ({ default: () => null }));
 vi.mock('@/components/CommodityCombobox', () => ({ default: () => null }));
 
 describe('RecurringPostingLine', () => {
@@ -22,5 +24,20 @@ describe('RecurringPostingLine', () => {
       '<p role="alert" class="text-destructive text-xs">Part is larger than the bill (900).</p>'
     );
     expect(line()).not.toContain('role="alert"');
+  });
+});
+
+describe('RecurringPostingLine, read by a screen reader', () => {
+  it('names the account picker on a line past the first, which shows no label', async () => {
+    await renderInDom(
+      <RecurringPostingLine
+        index={1}
+        posting={{ account: '', amount: '', currency: 'USD' }}
+        accounts={[]}
+        accountPlaceholder=""
+        onChange={() => {}}
+      />
+    );
+    expect(screen.getByRole('combobox', { name: 'Account' })).toBeTruthy();
   });
 });

@@ -65,6 +65,8 @@ const RecurringPostingLine = ({
         )}
         <AccountCombobox
           id={`${idPrefix}-account-${index}`}
+          // Only the first line shows the label; every line reads it.
+          aria-label="Account"
           role={
             index === 0 ? entryRoles : index === 1 ? MONEY_ROLES : ALL_ROLES
           }

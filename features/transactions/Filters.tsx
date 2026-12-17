@@ -66,8 +66,14 @@ const Filters = ({
       <DateFilter urlPattern={dateUrlPattern} from={start} to={end} />
       <div className="flex flex-wrap gap-3 items-end">
         <div className="flex flex-col gap-1 min-w-[200px]">
-          <label className="text-xs text-muted-foreground">Account</label>
+          <label
+            htmlFor="filter-account"
+            className="text-xs text-muted-foreground"
+          >
+            Account
+          </label>
           <Combobox
+            id="filter-account"
             value={account}
             onChange={(selectedAccount) => {
               setAccount(selectedAccount);
@@ -78,8 +84,14 @@ const Filters = ({
           />
         </div>
         <div className="flex flex-col gap-1 min-w-[200px]">
-          <label className="text-xs text-muted-foreground">Payee</label>
+          <label
+            htmlFor="filter-payee"
+            className="text-xs text-muted-foreground"
+          >
+            Payee
+          </label>
           <Combobox
+            id="filter-payee"
             value={payee}
             onChange={(selectedPayee) => {
               setPayee(selectedPayee);
