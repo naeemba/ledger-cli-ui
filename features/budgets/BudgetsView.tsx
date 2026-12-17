@@ -136,6 +136,7 @@ const BudgetsView = ({
             />
             <select
               id="budget-unit"
+              aria-label="Repeat unit"
               value={unit}
               onChange={(e) => setUnit(e.target.value as ScheduleUnit)}
               className="border-input bg-background rounded-md border px-3 py-2 text-sm"
@@ -147,6 +148,7 @@ const BudgetsView = ({
             </select>
             <Input
               id="budget-anchor"
+              aria-label="Start date"
               type="date"
               value={anchor}
               onChange={(e) => setAnchor(e.target.value)}
