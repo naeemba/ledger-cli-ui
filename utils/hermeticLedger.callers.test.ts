@@ -132,7 +132,7 @@ describe.each([
         rows
       );
     },
-    judged: ['/journals/u1/price-db.ledger', undefined, undefined],
+    judged: [layout.userPriceDbPath, undefined, undefined],
     // Logged and left unfiltered: the real run meets the same refusal.
     result: [{ symbol: 'BTC', quote: 'USD' }],
   },
