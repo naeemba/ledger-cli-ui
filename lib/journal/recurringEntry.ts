@@ -1,6 +1,6 @@
 import path from 'path';
 import 'server-only';
-import { journalConfinementRefusal } from './confinement';
+import { RefusedJournalDirectiveError } from './confinement';
 import { type RecurringCreateDraft, recurringCreateSchema } from './recurring';
 import type { JournalLayout, JournalRepository } from './repository';
 import { sanitizeLedgerError } from './verify';
@@ -14,7 +14,7 @@ import {
   lineErrorKey,
   type PostingDraft,
 } from '@/lib/transactions/schema';
-import { withLedgerJournal } from '@/utils/withLedgerJournal';
+import { withOwnerJournal } from '@/utils/withLedgerJournal';
 
 type SplitPosting = Pick<PostingDraft, 'account' | 'amount' | 'currency'>;
 
@@ -84,14 +84,10 @@ export const settleSplitBill = async <P extends SplitPosting>(
           `${formatPosting({ ...posting, comment: undefined })} ; line: ${index}`
     ),
   ].join('\n');
-  // Included as the monthly check's preview does: the owner's price-db
-  // carries the aliases, and the journal may declare more of them.
-  const priceDbInclude = layout.userPriceDbPath
-    ? `include ${layout.userPriceDbPath}\n`
-    : '';
-  const stdout = await withLedgerJournal(
-    `${priceDbInclude}include ${layout.mainPath}\n\n${probe}\n`,
-    (run) => run(['register', `%${PROBE_TAG}`, '--format', PROBE_FORMAT])
+  // Read as the monthly check's preview is: the owner's price-db carries the
+  // aliases, and the journal may declare more of them.
+  const stdout = await withOwnerJournal(layout, probe, (run) =>
+    run(['register', `%${PROBE_TAG}`, '--format', PROBE_FORMAT])
   );
   const rows = stdout
     .trim()
@@ -168,16 +164,17 @@ export const parseRecurringEntry = async (
   // The canonical journal into the local copy ledger reads, as a save does.
   await pullLocked(userId);
   const layout = await repo.ensureLayout(userId);
-  const formError = await journalConfinementRefusal(
-    layout.mainPath,
-    layout.userPriceDbPath
-  );
-  if (formError)
-    return { ok: false, reason: 'invalid', fieldErrors: {}, formError };
   let settled: SettledSplit<(typeof parsed.data.postings)[number]>;
   try {
     settled = await settleSplitBill(layout, parsed.data.postings);
   } catch (error) {
+    if (error instanceof RefusedJournalDirectiveError)
+      return {
+        ok: false,
+        reason: 'invalid',
+        fieldErrors: {},
+        formError: error.message,
+      };
     // A journal ledger cannot read refuses the save as addBlock would.
     const { stderr } = error as { stderr?: string };
     return {

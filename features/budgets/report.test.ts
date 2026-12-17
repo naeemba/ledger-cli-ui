@@ -1,24 +1,18 @@
-import { execFile } from 'child_process';
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
-import { promisify } from 'util';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   parseBudgetRows,
   parseUnbudgetedRows,
   BUDGET_ROW_FORMAT,
 } from './report';
-import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
-
-const execFilePromise = promisify(execFile);
+import { execHermeticLedger } from '@/utils/hermeticLedger';
 
 // The invocation production uses, so a stray LEDGER_* in a developer's shell
 // can't fail a test that would pass on the server.
-const runLedger = (file: string, rest: string[]) => {
-  const { args, env } = hermeticLedgerInvocation(file);
-  return execFilePromise('ledger', [...args, ...rest], { env });
-};
+const runLedger = (file: string, rest: string[]) =>
+  execHermeticLedger({ mainPath: file }, rest);
 
 describe('parseBudgetRows', () => {
   it('parses rows and drops the grand-total row', () => {

@@ -10,7 +10,7 @@ import {
   formatTransaction,
   type TransactionDraft,
 } from '@/lib/transactions/schema';
-import { withLedgerJournal } from '@/utils/withLedgerJournal';
+import { withOwnerJournal } from '@/utils/withLedgerJournal';
 
 /**
  * What ledger makes of the check's transaction against the journal, without
@@ -39,9 +39,9 @@ export const previewMonthlyCheck = async (
       formatTransaction({ ...draft, note: `${PREVIEW_TAG}: ${index}` })
     )
     .join('\n\n');
-  const priceDbInclude = userPriceDbPath ? `include ${userPriceDbPath}\n` : '';
-  const stdout = await withLedgerJournal(
-    `${priceDbInclude}include ${mainPath}\n\n${candidates}\n`,
+  const stdout = await withOwnerJournal(
+    { mainPath, userPriceDbPath },
+    candidates,
     (run) => run(PREVIEW_ARGS)
   );
   return summarizePreview(stdout, targetAccounts);

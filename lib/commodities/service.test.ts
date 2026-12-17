@@ -21,7 +21,7 @@ import {
   signOutTestSession,
   unlockTestSession,
 } from '@/lib/test-utils/session';
-import { hermeticLedgerInvocation } from '@/utils/hermeticLedger';
+import { execHermeticLedger } from '@/utils/hermeticLedger';
 import { runLedgerForUser } from '@/utils/runLedgerForUser';
 
 vi.mock('@/lib/auth-server', async () =>
@@ -318,19 +318,16 @@ describe('CommodityDefinitionService', () => {
   });
 
   it('saving decimalPlaces changes ledger register rendering (0.9 no longer shows as 1)', async () => {
-    const { execFile } = await import('child_process');
-    const { promisify } = await import('util');
-    const run = promisify(execFile);
     const mainPath = path.join(dir, 'main.ledger');
     const register = async () => {
       // Same invocation production uses, so a stray LEDGER_* in a developer's
       // shell can't fail a test that would pass on the server.
-      const { args, env } = hermeticLedgerInvocation(mainPath);
-      const { stdout } = await run(
-        'ledger',
-        [...args, 'reg', 'Expenses:Wage', '--format', '%t\n'],
-        { env }
-      );
+      const { stdout } = await execHermeticLedger({ mainPath }, [
+        'reg',
+        'Expenses:Wage',
+        '--format',
+        '%t\n',
+      ]);
       return stdout.trim();
     };
 

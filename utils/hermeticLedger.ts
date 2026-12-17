@@ -1,4 +1,9 @@
+import { execFile } from 'child_process';
+import { promisify } from 'util';
 import 'server-only';
+import { assertJournalConfined } from '@/lib/journal/confinement';
+
+const execFilePromise = promisify(execFile);
 
 /**
  * The args and env that pin a `ledger` run to exactly one user's files.
@@ -41,4 +46,48 @@ export const hermeticLedgerInvocation = (
     if (file) args.push('--file', file);
   }
   return { args, env };
+};
+
+/** The files a ledger run reads; see hermeticLedgerInvocation for the order. */
+export type LedgerFiles = {
+  mainPath: string;
+  priceDbPath?: string | null;
+  userPriceDbPath?: string | null;
+};
+
+type ExecOptions = {
+  /**
+   * The owner's files the guard judges when `files` hold a throwaway journal
+   * the server wrote that `include`s them: it lies outside their folder, so
+   * judging it would refuse every such run. Defaults to `files`.
+   */
+  ownerFiles?: LedgerFiles;
+  timeout?: number;
+  maxBuffer?: number;
+};
+
+/**
+ * The one way to run `ledger`. Refuses a journal that reaches outside its
+ * folder or runs code ({@link assertJournalConfined}, which throws
+ * RefusedJournalDirectiveError) before ledger opens it, then runs ledger
+ * hermetically over `files`. Rejects with execFile's error, `stderr` and all,
+ * when ledger fails. hermeticLedger.guard.test.ts fails on a `ledger` exec
+ * anywhere else, so a new caller cannot skip the guard.
+ */
+export const execHermeticLedger = async (
+  files: LedgerFiles,
+  args: string[],
+  { ownerFiles = files, ...options }: ExecOptions = {}
+): Promise<{ stdout: string; stderr: string }> => {
+  await assertJournalConfined(
+    ownerFiles.mainPath,
+    ownerFiles.priceDbPath,
+    ownerFiles.userPriceDbPath
+  );
+  const { args: baseArgs, env } = hermeticLedgerInvocation(
+    files.mainPath,
+    files.priceDbPath,
+    files.userPriceDbPath
+  );
+  return execFilePromise('ledger', [...baseArgs, ...args], { ...options, env });
 };

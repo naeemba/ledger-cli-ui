@@ -1,1 +1,1 @@
-export { withLedgerJournal } from '@/utils/withLedgerJournal';
+export { withLedgerJournal, withOwnerJournal } from '@/utils/withLedgerJournal';

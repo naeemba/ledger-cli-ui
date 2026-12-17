@@ -222,17 +222,3 @@ export const assertJournalConfined = async (
   }
   return reachedFiles;
 };
-
-/** {@link assertJournalConfined}'s refusal as a message; null when it passes. */
-export const journalConfinementRefusal = async (
-  mainPath: string,
-  ...priceFiles: (string | null | undefined)[]
-): Promise<string | null> => {
-  try {
-    await assertJournalConfined(mainPath, ...priceFiles);
-    return null;
-  } catch (error) {
-    if (error instanceof RefusedJournalDirectiveError) return error.message;
-    throw error;
-  }
-};
