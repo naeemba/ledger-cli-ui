@@ -32,8 +32,8 @@ type Props = {
   'aria-label'?: string;
 };
 
-// Enter accepts an open completion (return false → fall through to the default
-// autocomplete keymap), unless the text typed already names a known entry
+// Enter accepts an open completion (return false → fall through to the
+// completionKeymap bound after it in ledgerAutocompletion), unless the text typed already names a known entry
 // exactly and the person has not moved off the first option: "delivery tip" +
 // Enter keeps "delivery tip" even though the list offers "delivery tip, Samin
 // paid the order" (arrowing to it, Tab or a click still takes it). Otherwise it
