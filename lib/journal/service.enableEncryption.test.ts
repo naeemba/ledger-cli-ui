@@ -56,8 +56,7 @@ describe('JournalService.enableEncryption', () => {
     await push(userId);
 
     unlockTestSession(userId, randomBytes(32));
-    const r1 = await journalService.enableEncryption(userId);
-    expect(r1.encrypted).toBe(1);
+    await journalService.enableEncryption(userId);
 
     const remote = await getObjectStore().get(keyFor(userId, 'main.ledger'));
     expect(isCiphertext(remote.body)).toBe(true);
@@ -68,9 +67,44 @@ describe('JournalService.enableEncryption', () => {
     const recovered = await fs.readFile(path.join(dir, 'main.ledger'), 'utf8');
     expect(recovered).toBe('2026/01/01 Opening\n  Assets:Cash  $10\n');
 
-    // idempotent: pulling decrypts to plaintext locally; re-running re-encrypts the same content
-    const r2 = await journalService.enableEncryption(userId);
-    expect(r2.encrypted + r2.alreadyCiphertext).toBeGreaterThanOrEqual(1);
+    // idempotent: re-running uploads the same content, still encrypted
+    await journalService.enableEncryption(userId);
+    const reuploaded = await getObjectStore().get(
+      keyFor(userId, 'main.ledger')
+    );
+    expect(isCiphertext(reuploaded.body)).toBe(true);
+    await fs.unlink(path.join(dir, 'main.ledger'));
+    await pull(userId);
+    expect(await fs.readFile(path.join(dir, 'main.ledger'), 'utf8')).toBe(
+      '2026/01/01 Opening\n  Assets:Cash  $10\n'
+    );
+  });
+
+  // The local copy is what ledger reads. A pull after setup does not download
+  // again (the stored ETags match the manifest), so ciphertext left on disk
+  // here crashed every page with "The app couldn't start".
+  it('leaves the local copy in plaintext for ledger to read', async () => {
+    const userId = 'alice';
+    const dir = getJournalDir(userId);
+    const files = {
+      'main.ledger': '2026/01/01 Opening\n  Assets:Cash  $10\n',
+      'generated-prices.ledger': 'P 2026/01/01 BTC $50000\n',
+    };
+    await fs.mkdir(dir, { recursive: true });
+    for (const [name, body] of Object.entries(files)) {
+      await fs.writeFile(path.join(dir, name), body);
+    }
+    await push(userId);
+
+    unlockTestSession(userId, randomBytes(32));
+    await journalService.enableEncryption(userId);
+    await pull(userId);
+
+    for (const [name, body] of Object.entries(files)) {
+      expect(await fs.readFile(path.join(dir, name), 'utf8')).toBe(body);
+      const remote = await getObjectStore().get(keyFor(userId, name));
+      expect(isCiphertext(remote.body)).toBe(true);
+    }
   });
 
   it('throws LockedError when no session DEK', async () => {

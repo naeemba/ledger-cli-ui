@@ -69,12 +69,16 @@ export const storageFailureMessage = (error: unknown): string => {
  * files stay on disk, and a save from a stale tab would otherwise push them in
  * plaintext over the encrypted journal. The check reads storage, not the
  * crypto row, so it holds whatever the database says.
+ *
+ * A caller that already holds the key passes it as `dek`, so a Lock between
+ * its own read and this one cannot turn the upload into plaintext.
  */
 export const pushFromLocal = async (
   store: ObjectStore,
-  userId: string
+  userId: string,
+  { dek: heldDek }: { dek?: Buffer } = {}
 ): Promise<void> => {
-  const dek = await getSessionDek(userId);
+  const dek = heldDek ?? (await getSessionDek(userId));
   const dir = getJournalDir(userId);
   const prefix = userPrefix(userId);
   const manifest = await readManifest(userId);
