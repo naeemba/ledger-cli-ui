@@ -127,24 +127,22 @@ export const AccountCombobox = ({
   value,
   onChange,
   placeholder,
-}: AccountPickerProps) => {
-  const options = optionsForRoles(accounts, role);
-  return (
-    <Combobox
-      id={id}
-      aria-label={ariaLabel}
-      value={value}
-      onChange={onChange}
-      options={options}
-      freeTextLabel={newAccountLabel(options)}
-      // "Use …" spells out the account a new name becomes before it is picked.
-      freeTextValue={(typed) =>
-        accountUnderRole(typed, createUnder ?? newAccountRole(role), accounts)
-      }
-      placeholder={placeholder ?? placeholderForRole(role, createUnder)}
-    />
-  );
-};
+}: AccountPickerProps) => (
+  <Combobox
+    id={id}
+    aria-label={ariaLabel}
+    value={value}
+    onChange={onChange}
+    options={optionsForRoles(accounts, role)}
+    // Every account, not only the offered ones: one left out still exists.
+    freeTextLabel={newAccountLabel(accounts)}
+    // "Use …" spells out the account a new name becomes before it is picked.
+    freeTextValue={(typed) =>
+      accountUnderRole(typed, createUnder ?? newAccountRole(role), accounts)
+    }
+    placeholder={placeholder ?? placeholderForRole(role, createUnder)}
+  />
+);
 
 export const AccountField = ({
   label,
