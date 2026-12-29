@@ -14,6 +14,10 @@ export const typeIntoInput = async (input: HTMLInputElement, text: string) => {
   });
 };
 
+/** For a test under happy-dom: opens the picker behind `trigger`. */
+export const openCombobox = (trigger: HTMLElement) =>
+  act(async () => trigger.click());
+
 /**
  * For a test under happy-dom: opens the cmdk picker behind `trigger`, types
  * `text` into its search box, and returns the rows it then offers.
@@ -22,7 +26,7 @@ export const typeIntoCombobox = async (
   trigger: HTMLElement,
   text: string
 ): Promise<HTMLElement[]> => {
-  await act(async () => trigger.click());
+  await openCombobox(trigger);
   await typeIntoInput(
     document.querySelector<HTMLInputElement>('[cmdk-input]')!,
     text
