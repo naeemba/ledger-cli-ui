@@ -58,8 +58,11 @@ const renderForm = () => {
   );
 };
 
+// Leaves out the reset that comes with the pick itself.
 const currencyUpdates = () =>
-  update.mock.calls.filter(([patch]) => 'currency' in patch);
+  update.mock.calls.filter(
+    ([patch]) => 'currency' in patch && !('person' in patch)
+  );
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 

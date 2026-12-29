@@ -202,6 +202,15 @@ type SettleFields = HeaderFields & {
   cashAccount: string;
 };
 
+// The fields picking a person can fill in, as the form opens.
+const debtDefaults = (
+  defaultCurrency: string
+): Pick<SettleFields, 'direction' | 'amount' | 'currency'> => ({
+  direction: 'they-paid-you',
+  amount: '',
+  currency: defaultCurrency,
+});
+
 const paidInAnotherCurrency = (f: SettleFields) => f.paidAmount.trim() !== '';
 
 const settleAccounts = (
@@ -221,15 +230,20 @@ const SettleForm = ({
   const theyPaid = fields.direction === 'they-paid-you';
   const people = knownPeople(accounts);
   const latestPerson = useRef('');
-  const amountTyped = useRef(false);
+  // What the user set by hand, which outlives a suggestion.
+  const chosen = useRef<Partial<ReturnType<typeof debtDefaults>>>({});
+  const choose = (patch: typeof chosen.current) => {
+    chosen.current = { ...chosen.current, ...patch };
+    update(patch);
+  };
   // Picking someone who already owes, or is owed, suggests settling all of it:
   // the currency and amount ledger holds their balance in, and the direction
   // that clears it — the same amount the other way round would double the debt.
   // Several currencies is ambiguous, so the pick stays the user's; a reply for
   // a name since changed is dropped, and an amount the user typed is kept.
   const choosePerson = (person: string) => {
-    // A suggestion belongs to the person it was read for.
-    update(amountTyped.current ? { person } : { person, amount: '' });
+    // A suggestion belongs to the person it was read for, so all of it goes.
+    update({ person, ...debtDefaults(defaultCurrency), ...chosen.current });
     const name = cleanPerson(person);
     latestPerson.current = name;
     if (!people.includes(name)) return;
@@ -238,7 +252,7 @@ const SettleForm = ({
       const [{ commodity, magnitude, direction }] = balances;
       update({ currency: commodity });
       // A balance too small to show at its commodity's precision reads 0.
-      if (amountTyped.current || !isPositive(magnitude)) return;
+      if (chosen.current.amount?.trim() || !isPositive(magnitude)) return;
       update({
         amount: magnitude,
         direction: direction === 'owes-you' ? 'they-paid-you' : 'you-paid-them',
@@ -250,7 +264,7 @@ const SettleForm = ({
       <ChoiceToggle
         aria-label="Who paid whom"
         value={fields.direction}
-        onChange={(direction) => update({ direction })}
+        onChange={(direction) => choose({ direction })}
         options={[
           { value: 'they-paid-you', label: 'They paid you back' },
           { value: 'you-paid-them', label: 'You paid them back' },
@@ -271,11 +285,8 @@ const SettleForm = ({
         label="Amount of the debt"
         amount={fields.amount}
         currency={fields.currency || defaultCurrency}
-        onAmount={(amount) => {
-          amountTyped.current = amount.trim() !== '';
-          update({ amount });
-        }}
-        onCurrency={(currency) => update({ currency })}
+        onAmount={(amount) => choose({ amount })}
+        onCurrency={(currency) => choose({ currency })}
       />
 
       <AmountRow
@@ -310,10 +321,8 @@ export const settleSpec: QuickEntrySpec<SettleFields> = {
     payee: '',
     status: 'none',
     note: '',
-    direction: 'they-paid-you',
+    ...debtDefaults(ctx.defaultCurrency),
     person: '',
-    amount: '',
-    currency: ctx.defaultCurrency,
     paidAmount: '',
     paidCurrency: '',
     cashAccount: firstMoneyAccount(ctx.accounts),

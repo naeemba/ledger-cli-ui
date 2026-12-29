@@ -141,12 +141,32 @@ describe('settle up suggests the open balance (ledger 3.4.1)', () => {
     expect(pressed()).toEqual(['They paid you back']);
   });
 
-  it('does not carry one person’s balance over to the next', async () => {
-    await pick('Shayan_Vahdati');
+  it.each(['Stranger', 'Fred'])(
+    'undoes the whole suggestion when the next person, %s, has none',
+    async (next) => {
+      await pick('Shayan_Vahdati');
+      await answered();
+      expect(pressed()).toEqual(['You paid them back']);
+      await pick(next);
+      await answered();
+      expect(amount().value).toBe('');
+      expect(pressed()).toEqual(['They paid you back']);
+      expect(screen.queryByText('KIRT')).toBeNull();
+      expect(screen.getByText('USD')).toBeTruthy();
+    }
+  );
+
+  it('keeps only what the user set by hand when the person changes', async () => {
+    await act(async () => screen.getByText('You paid them back').click());
+    await pick('Alex');
     await answered();
-    expect(amount().value).toBe('3,000');
+    expect(pressed()).toEqual(['They paid you back']);
+    await typeIntoInput(amount(), '40');
     await pick('Stranger');
-    expect(amount().value).toBe('');
+    expect(amount().value).toBe('40');
+    expect(pressed()).toEqual(['You paid them back']);
+    expect(screen.queryByText('AUD')).toBeNull();
+    expect(screen.getByText('USD')).toBeTruthy();
   });
 
   it.each([
