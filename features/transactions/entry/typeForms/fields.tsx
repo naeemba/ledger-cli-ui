@@ -10,6 +10,7 @@ import {
   isFundingRole,
   type AccountRole,
 } from '../types/accountRole';
+import { newAccountLabel } from '../types/newAccountLabel';
 import Combobox from '@/components/Combobox';
 import CommodityCombobox from '@/components/CommodityCombobox';
 import { Label, labelText } from '@/components/ui/label';
@@ -126,20 +127,24 @@ export const AccountCombobox = ({
   value,
   onChange,
   placeholder,
-}: AccountPickerProps) => (
-  <Combobox
-    id={id}
-    aria-label={ariaLabel}
-    value={value}
-    onChange={onChange}
-    options={optionsForRoles(accounts, role)}
-    // "Use …" spells out the account a new name becomes before it is picked.
-    freeTextValue={(typed) =>
-      accountUnderRole(typed, createUnder ?? newAccountRole(role), accounts)
-    }
-    placeholder={placeholder ?? placeholderForRole(role, createUnder)}
-  />
-);
+}: AccountPickerProps) => {
+  const options = optionsForRoles(accounts, role);
+  return (
+    <Combobox
+      id={id}
+      aria-label={ariaLabel}
+      value={value}
+      onChange={onChange}
+      options={options}
+      freeTextLabel={newAccountLabel(options)}
+      // "Use …" spells out the account a new name becomes before it is picked.
+      freeTextValue={(typed) =>
+        accountUnderRole(typed, createUnder ?? newAccountRole(role), accounts)
+      }
+      placeholder={placeholder ?? placeholderForRole(role, createUnder)}
+    />
+  );
+};
 
 export const AccountField = ({
   label,

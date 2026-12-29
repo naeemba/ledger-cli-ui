@@ -49,13 +49,19 @@ describe('AccountField, typed into', () => {
     expect(picker.rows).toEqual(['Use "Expenses:Rent"', 'Expenses:Restaurant']);
   });
 
-  it('highlights the account holding the typed name over "Use …"', async () => {
+  it('lists an account ending in the typed name first, and labels the other a new account', async () => {
     const picker = await typeInto('Paid from', FUNDING_ROLES, 'blubank');
     expect(picker.highlighted).toBe('Assets:Bank:Blubank');
     expect(picker.rows).toEqual([
       'Assets:Bank:Blubank',
-      'Use "Assets:blubank"',
+      'Assets:blubank (new account)',
     ]);
+  });
+
+  it('keeps "Use …" when the typed text is only part of an account name', async () => {
+    const picker = await typeInto('Paid from', FUNDING_ROLES, 'Blu');
+    expect(picker.highlighted).toBe('Assets:Bank:Blubank');
+    expect(picker.rows).toEqual(['Assets:Bank:Blubank', 'Use "Assets:Blu"']);
   });
 });
 
