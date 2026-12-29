@@ -4,6 +4,7 @@ import { ChevronsUpDown } from 'lucide-react';
 import * as React from 'react';
 import { FREE_TEXT_ITEM_VALUE, freeTextFilter } from './freeTextFilter';
 import { freeTextOption } from './freeTextOption';
+import { searchLabel } from './searchLabel';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -52,6 +53,9 @@ const Combobox = ({
 }: Props) => {
   const isMobile = useIsMobile();
   const [open, setOpen] = React.useState(false);
+  // State, not a ref: the search box's name is read off it while rendering.
+  const [triggerElement, setTriggerElement] =
+    React.useState<HTMLButtonElement | null>(null);
   const [search, setSearch] = React.useState('');
 
   const handleOpenChange = (next: boolean) => {
@@ -69,8 +73,11 @@ const Combobox = ({
     ? freeTextOption(trimmed, options, freeTextValue)
     : null;
 
+  const label = searchLabel(triggerElement);
+
   const trigger = (
     <Button
+      ref={setTriggerElement}
       id={id}
       aria-label={ariaLabel}
       type="button"
@@ -137,6 +144,7 @@ const Combobox = ({
           onOpenChange={handleOpenChange}
           title={placeholder}
           description="Search the list or type a new value"
+          label={label}
           filter={freeTextFilter}
         >
           {list}
@@ -149,7 +157,9 @@ const Combobox = ({
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger render={trigger} />
       <PopoverContent className="w-(--anchor-width) min-w-56 p-0" align="start">
-        <Command filter={freeTextFilter}>{list}</Command>
+        <Command label={label} filter={freeTextFilter}>
+          {list}
+        </Command>
       </PopoverContent>
     </Popover>
   );
