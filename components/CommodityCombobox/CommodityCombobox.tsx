@@ -217,7 +217,7 @@ const CommodityCombobox = ({
             showCloseButton={false}
           >
             <DialogHeader className="sr-only">
-              <DialogTitle>{placeholder}</DialogTitle>
+              <DialogTitle>{label}</DialogTitle>
               <DialogDescription>
                 Search commodities or type a new value
               </DialogDescription>

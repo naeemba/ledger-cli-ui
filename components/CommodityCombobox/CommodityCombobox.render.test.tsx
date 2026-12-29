@@ -14,7 +14,7 @@ vi.mock('@/features/currencies/actions', () => ({
 }));
 
 describe('CommodityCombobox on a phone, read by a screen reader', () => {
-  it('names the search box after the visible label', async () => {
+  it('names the dialog and its search box after the visible label', async () => {
     await renderInDom(
       <>
         <label htmlFor="commodity">Commodity</label>
@@ -24,6 +24,9 @@ describe('CommodityCombobox on a phone, read by a screen reader', () => {
     await openCombobox(screen.getByRole('combobox', { name: 'Commodity' }));
     expect(
       screen.getByRole('combobox', { name: 'Search Commodity' })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('dialog', { name: 'Search Commodity' })
     ).toBeTruthy();
   });
 });

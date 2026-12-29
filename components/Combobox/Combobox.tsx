@@ -138,9 +138,8 @@ const Combobox = ({
         <CommandDialog
           open={open}
           onOpenChange={handleOpenChange}
-          title={placeholder}
+          title={label}
           description="Search the list or type a new value"
-          label={label}
           filter={freeTextFilter}
         >
           {list}

@@ -35,7 +35,6 @@ function CommandDialog({
   children,
   className,
   showCloseButton = false,
-  label = title,
   filter,
   ...props
 }: Omit<React.ComponentProps<typeof Dialog>, 'children'> & {
@@ -43,9 +42,6 @@ function CommandDialog({
   description?: string;
   className?: string;
   showCloseButton?: boolean;
-  /** Names the search box, after the title by default; cmdk ignores an
-   * `aria-label` on the input. */
-  label?: string;
   filter?: React.ComponentProps<typeof CommandPrimitive>['filter'];
   children: React.ReactNode;
 }) {
@@ -62,7 +58,7 @@ function CommandDialog({
         )}
         showCloseButton={showCloseButton}
       >
-        <Command label={label} filter={filter}>
+        <Command label={title} filter={filter}>
           {children}
         </Command>
       </DialogContent>

@@ -8,7 +8,7 @@ import { screen } from '@testing-library/dom';
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => true }));
 
 describe('Combobox on a phone, read by a screen reader', () => {
-  it('names the search box after the aria-label', async () => {
+  it('names the dialog and its search box after the aria-label', async () => {
     await renderInDom(
       <Combobox
         aria-label="Account"
@@ -21,5 +21,6 @@ describe('Combobox on a phone, read by a screen reader', () => {
     expect(
       screen.getByRole('combobox', { name: 'Search Account' })
     ).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Search Account' })).toBeTruthy();
   });
 });
