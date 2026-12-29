@@ -3,7 +3,7 @@ import type { DraftState } from '../draftReducer';
 import type { HeaderFields, TransactionTypeAdapter } from './adapter';
 import { exchangeAdapter } from './exchange';
 import { expenseAdapter } from './expense';
-import { fixBalanceAdapter } from './fixBalance';
+import { differenceAccountRefusal, fixBalanceAdapter } from './fixBalance';
 import { incomeAdapter } from './income';
 import { transferAdapter } from './transfer';
 import {
@@ -38,16 +38,15 @@ export const detectType = (
 
 /**
  * Why a typed form's entry cannot be saved: a posting kept its balance check
- * but the form left its amount blank. Detect turns away a balance
- * assignment, so a new one in a typed form's entry, outside Fix balance
- * (which writes one on purpose), is always a line whose amount the form
- * blanked. An assignment the entry started with is not the form's doing.
+ * but the form left its amount blank. Every type but Fix balance turns away a
+ * balance assignment, so a new one in its entry is always a line whose amount
+ * the form blanked. An assignment the entry started with is not the form's
+ * doing.
  */
 export const blankedAssertion = (
   draft: DraftState,
   startingPostings: readonly CheckedLine[] = []
 ): string | null => {
-  if (fixBalanceAdapter.detect(draft)) return null;
   const assignedAtStart = new Set(
     startingPostings.filter(isBalanceAssignment).map((line) => line.account)
   );
@@ -61,6 +60,22 @@ export const blankedAssertion = (
 };
 
 /**
+ * Why the Types tab's entry cannot be saved, given the type whose form is
+ * open. The postings alone cannot tell: an expense whose checked amount was
+ * cleared has the same ones as a Fix balance entry.
+ */
+export const typeLensRefusal = (
+  type: string | null,
+  draft: DraftState,
+  startingPostings: readonly CheckedLine[] = []
+): string | null => {
+  if (type !== fixBalanceAdapter.id)
+    return blankedAssertion(draft, startingPostings);
+  const fields = fixBalanceAdapter.detect(draft);
+  return fields && differenceAccountRefusal(fields);
+};
+
+/**
  * Why a typed form's entry cannot be saved: it blanked a checked amount, or
  * moved or removed a checked line (its kept parts say which lines had one).
  */
@@ -68,5 +83,4 @@ export const typedFormRefusal = (
   fields: HeaderFields,
   draft: DraftState
 ): string | null =>
-  droppedBalanceCheck(fields.postingParts ?? [], draft.postings) ??
-  blankedAssertion(draft);
+  droppedBalanceCheck(fields.postingParts ?? [], draft.postings);

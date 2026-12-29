@@ -5,6 +5,7 @@ import React, { useMemo, useState } from 'react';
 import { ALL_ROLES } from '../types/accountRole';
 import { headerForOtherType } from '../types/adapter';
 import { fixBalanceAdapter, type FixBalanceFields } from '../types/fixBalance';
+import { DifferenceAccountField } from './DifferenceAccountField';
 import { FixBalancePreviewLine } from './FixBalancePreviewLine';
 import { HeaderFieldsEditor } from './HeaderFields';
 import { AmountRow, SectionLabel, AccountField } from './fields';
@@ -64,6 +65,14 @@ export function FixBalanceForm({
           account={fields.account}
           targetAmount={fields.targetAmount}
           targetCurrency={fields.targetCurrency}
+        />
+
+        <DifferenceAccountField
+          accounts={accounts}
+          value={fields.differenceAccount}
+          onChange={(differenceAccount) =>
+            update({ ...fields, differenceAccount })
+          }
         />
       </section>
     </div>

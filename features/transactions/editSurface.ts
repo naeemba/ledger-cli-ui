@@ -1,7 +1,6 @@
 import type { EditTransactionTarget } from './editTransactionStore';
 import type { DraftState } from './entry/draftReducer';
 import type { HeaderFields, TypeContext } from './entry/types/adapter';
-import { fixBalanceAdapter } from './entry/types/fixBalance';
 import { detectType } from './entry/types/registry';
 import { QUICK_ENTRY_SPECS, type QuickEntrySpec } from './quickEntrySpecs';
 import {
@@ -72,13 +71,9 @@ export function pickEditSurface(
   const spec = QUICK_ENTRY_SPECS.find((entry) => entry.kind === detected.id);
   if (!spec) return { kind: 'raw' };
   const fields = detected.fields as HeaderFields;
-  // fix-balance's form re-derives the balance from a target rather than
-  // reproducing the postings, so compile is intentionally not its inverse
-  // (see fixBalance.ts / roundTrip.test.ts) — exempt it. Every other type must
-  // round-trip losslessly, or editing through the simple form could silently
-  // rewrite a posting the form can't represent.
-  if (detected.id !== fixBalanceAdapter.id && !roundTrips(spec, fields, draft))
-    return { kind: 'raw' };
+  // Every type must round-trip losslessly, or editing through the simple form
+  // could silently rewrite a posting the form can't represent.
+  if (!roundTrips(spec, fields, draft)) return { kind: 'raw' };
   return { kind: 'type', spec, fields };
 }
 

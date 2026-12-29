@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { DifferenceAccountField } from './entry/typeForms/DifferenceAccountField';
 import { ExtraItemsField } from './entry/typeForms/ExtraItemsField';
 import { FixBalancePreviewLine } from './entry/typeForms/FixBalancePreviewLine';
 import { AccountField, AmountRow } from './entry/typeForms/fields';
@@ -9,6 +10,7 @@ import type { HeaderFields } from './entry/types/adapter';
 import { exchangeAdapter, type ExchangeFields } from './entry/types/exchange';
 import { expenseAdapter, type ExpenseFields } from './entry/types/expense';
 import {
+  differenceAccountRefusal,
   fixBalanceAdapter,
   type FixBalanceFields,
 } from './entry/types/fixBalance';
@@ -311,7 +313,9 @@ const fixBalanceSpec: QuickEntrySpec<FixBalanceFields> = {
       ? 'Pick an account.'
       : !isNumber(f.targetAmount)
         ? 'Enter the correct balance.'
-        : null,
+        : !f.differenceAccount.trim()
+          ? 'Pick where the difference goes.'
+          : differenceAccountRefusal(f),
   resolvePayee: () => 'Balance adjustment',
   Fields: ({ fields, update, accounts }) => (
     <>
@@ -333,6 +337,11 @@ const fixBalanceSpec: QuickEntrySpec<FixBalanceFields> = {
         account={fields.account}
         targetAmount={fields.targetAmount}
         targetCurrency={fields.targetCurrency}
+      />
+      <DifferenceAccountField
+        accounts={accounts}
+        value={fields.differenceAccount}
+        onChange={(differenceAccount) => update({ differenceAccount })}
       />
     </>
   ),

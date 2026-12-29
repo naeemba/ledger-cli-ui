@@ -5,11 +5,7 @@
 // saved transaction never silently desyncs from the form used to edit it.
 // This file asserts that inverse directly for every adapter where it holds.
 //
-// fixBalance is excluded: its compile always emits an amount-less assertion
-// / adjustment pair (see fixBalance.ts) — the actual balance numbers are
-// filled in by ledger on save, not reproduced from detect's output — so
-// compile is not a pure inverse of detect. It is covered instead by the
-// pickEditSurface routing test in editSurface.test.ts.
+// fixBalance's own round trip is in fixBalance.test.ts.
 import { describe, expect, it } from 'vitest';
 import { initDraft } from '../draftReducer';
 import { headerForOtherType } from './adapter';
@@ -17,7 +13,11 @@ import { exchangeAdapter } from './exchange';
 import { expenseAdapter } from './expense';
 import { fixBalanceAdapter } from './fixBalance';
 import { incomeAdapter } from './income';
-import { blankedAssertion, typedFormRefusal } from './registry';
+import {
+  blankedAssertion,
+  typedFormRefusal,
+  typeLensRefusal,
+} from './registry';
 import { transferAdapter } from './transfer';
 import { parseJournalFile } from '@/lib/journal/parser';
 import type { Posting } from '@/lib/transactions/model';
@@ -378,7 +378,7 @@ describe('detect -> compile keeps what the form does not show', () => {
       ctx
     );
     expect(compiled.postings.some((p) => p.assertion)).toBe(true);
-    expect(blankedAssertion(compiled)).toBeNull();
+    expect(typeLensRefusal('fix-balance', compiled)).toBeNull();
   });
 
   it('refuses a save whose added item leaves the checked paying line blank', () => {

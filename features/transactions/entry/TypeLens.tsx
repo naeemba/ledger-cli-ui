@@ -1,7 +1,7 @@
 // features/transactions/entry/TypeLens.tsx
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ExchangeForm } from './typeForms/ExchangeForm';
 import { ExpenseForm } from './typeForms/ExpenseForm';
 import { FixBalanceForm } from './typeForms/FixBalanceForm';
@@ -23,15 +23,19 @@ type Props = TypeFormProps & {
   /** The postings the entry started with, whose balance checks a type
    *  change may not drop. */
   startingPostings?: readonly CheckedLine[];
+  /** Told which type's form is open, which the draft alone does not say. */
+  onTypeShown?: (type: string | null) => void;
 };
 
 export function TypeLens(props: Props): React.JSX.Element {
-  const { draft, emptyType, startingPostings, ...formProps } = props;
+  const { draft, emptyType, startingPostings, onTypeShown, ...formProps } =
+    props;
   const [picked, setPicked] = useState<string | null>(() =>
     initialPickForDraft(draft, emptyType)
   );
 
   const { selectedId, chipsDisabled } = resolveTypeLensState(draft, picked);
+  useEffect(() => onTypeShown?.(selectedId), [selectedId, onTypeShown]);
   const [switchRefusal, setSwitchRefusal] = useState<string | null>(null);
 
   const pick = (id: string) => {

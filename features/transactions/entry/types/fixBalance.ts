@@ -15,7 +15,19 @@ export type FixBalanceFields = HeaderFields & {
   account: string;
   targetAmount: string;
   targetCurrency: string;
+  differenceAccount: string;
 };
+
+/**
+ * Why a fix cannot book its difference: back on the account being fixed,
+ * ledger accepts the entry but the balance never moves.
+ */
+export const differenceAccountRefusal = (
+  f: Pick<FixBalanceFields, 'account' | 'differenceAccount'>
+): string | null =>
+  f.account.trim() !== '' && f.account.trim() === f.differenceAccount.trim()
+    ? 'The account being fixed and the one its difference goes to must differ.'
+    : null;
 
 export const fixBalanceAdapter: TransactionTypeAdapter<FixBalanceFields> = {
   id: 'fix-balance',
@@ -29,6 +41,7 @@ export const fixBalanceAdapter: TransactionTypeAdapter<FixBalanceFields> = {
     account: '',
     targetAmount: '',
     targetCurrency: ctx.defaultCurrency,
+    differenceAccount: ADJUSTMENTS_ACCOUNT,
   }),
   compile: (f, _ctx): DraftState =>
     compileWithPostingParts(f, [
@@ -38,25 +51,21 @@ export const fixBalanceAdapter: TransactionTypeAdapter<FixBalanceFields> = {
         currency: '',
         assertion: { amount: f.targetAmount, currency: f.targetCurrency },
       },
-      { account: ADJUSTMENTS_ACCOUNT, amount: '', currency: '' },
+      { account: f.differenceAccount, amount: '', currency: '' },
     ]),
   detect: (draft): FixBalanceFields | null => {
     if (draft.postings.length !== 2) return null;
     const asserted = draft.postings.find(isBalanceAssignment);
-    const adjust = draft.postings.find(
-      (p) =>
-        p.account === ADJUSTMENTS_ACCOUNT &&
-        p.amount === '' &&
-        !p.assertion &&
-        !p.cost
+    const difference = draft.postings.find(
+      (p) => p.amount === '' && !p.assertion && !p.cost
     );
-    if (!asserted || !adjust || asserted === adjust || !asserted.assertion)
-      return null;
+    if (!asserted?.assertion || !difference) return null;
     return {
       ...headerOf(draft),
       account: asserted.account,
       targetAmount: asserted.assertion.amount,
       targetCurrency: asserted.assertion.currency,
+      differenceAccount: difference.account,
     };
   },
 };
