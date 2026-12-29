@@ -136,7 +136,7 @@ export const AccountCombobox = ({
     options={optionsForRoles(accounts, role)}
     // Every account, not only the offered ones: one left out still exists.
     freeTextLabel={newAccountLabel(accounts)}
-    // "Use …" spells out the account a new name becomes before it is picked.
+    // The row spells out the account a new name becomes before it is picked.
     freeTextValue={(typed) =>
       accountUnderRole(typed, createUnder ?? newAccountRole(role), accounts)
     }
