@@ -1,20 +1,20 @@
 'use server';
 
 import { personBalances } from '../getPersonDebts';
+import type { OpenBalance } from '../parse';
 import { requireUser } from '@/lib/auth/require-user';
 import { rateLimit, READ } from '@/lib/rate-limit';
 
 /**
- * The commodities a person's debt is currently held in, as ledger reports them
- * without conversion — what Settle up defaults the debt's currency to.
+ * A person's open balance per commodity, as ledger reports it without
+ * conversion — what Settle up prefills the debt's side from.
  */
-export async function personCurrenciesAction(
+export async function personBalancesAction(
   person: string
-): Promise<string[]> {
+): Promise<OpenBalance[]> {
   const user = await requireUser();
   if (typeof person !== 'string' || !rateLimit(READ, user.id).allowed) {
     return [];
   }
-  const balances = await personBalances(person);
-  return balances.map((balance) => balance.commodity);
+  return personBalances(person);
 }

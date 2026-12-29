@@ -21,7 +21,7 @@ import {
   type QuickEntrySpec,
 } from './quickEntryKit';
 import Combobox from '@/components/Combobox';
-import { personCurrenciesAction } from '@/features/debts/actions/personCurrencies';
+import { personBalancesAction } from '@/features/debts/actions/personBalances';
 
 // --- Debt (money owed) -----------------------------------------------------
 // Not a registry adapter: a debt is mechanically a two-posting transfer, so it
@@ -179,9 +179,9 @@ export const debtSpec: QuickEntrySpec<DebtFields> = {
 // The follow-up the debt account model was designed for: reduce an existing
 // Assets:Receivable:<Name> / Liabilities:Payable:<Name> balance. Settling moves
 // money the opposite way to creating the debt, so the two accounts are exactly
-// debtAccounts' pair swapped — still a transfer, still ledger's math. We do not
-// look up the outstanding balance in JS (that's a ledger query); over- or
-// under-settling is the user's call and ledger records whatever remains.
+// debtAccounts' pair swapped — still a transfer, still ledger's math. The open
+// balance the form suggests comes from ledger too; over- or under-settling is
+// the user's call and ledger records whatever remains.
 //
 // Unlike creating a debt, settling one always moves cash, so this picker stays
 // on the money accounts.
@@ -221,18 +221,28 @@ const SettleForm = ({
   const theyPaid = fields.direction === 'they-paid-you';
   const people = knownPeople(accounts);
   const latestPerson = useRef('');
-  // Picking someone who already owes, or is owed, defaults the debt's currency
-  // to the one ledger holds their balance in. Several currencies is ambiguous,
-  // so the pick stays the user's; a reply for a name since changed is dropped.
+  const amountTyped = useRef(false);
+  // Picking someone who already owes, or is owed, suggests settling all of it:
+  // the currency and amount ledger holds their balance in, and the direction
+  // that clears it — the same amount the other way round would double the debt.
+  // Several currencies is ambiguous, so the pick stays the user's; a reply for
+  // a name since changed is dropped, and an amount the user typed is kept.
   const choosePerson = (person: string) => {
-    update({ person });
+    // A suggestion belongs to the person it was read for.
+    update(amountTyped.current ? { person } : { person, amount: '' });
     const name = cleanPerson(person);
     latestPerson.current = name;
     if (!people.includes(name)) return;
-    void personCurrenciesAction(name).then((currencies) => {
-      if (latestPerson.current === name && currencies.length === 1) {
-        update({ currency: currencies[0] });
-      }
+    void personBalancesAction(name).then((balances) => {
+      if (latestPerson.current !== name || balances.length !== 1) return;
+      const [{ commodity, magnitude, direction }] = balances;
+      update({ currency: commodity });
+      // A balance too small to show at its commodity's precision reads 0.
+      if (amountTyped.current || !isPositive(magnitude)) return;
+      update({
+        amount: magnitude,
+        direction: direction === 'owes-you' ? 'they-paid-you' : 'you-paid-them',
+      });
     });
   };
   return (
@@ -261,7 +271,10 @@ const SettleForm = ({
         label="Amount of the debt"
         amount={fields.amount}
         currency={fields.currency || defaultCurrency}
-        onAmount={(amount) => update({ amount })}
+        onAmount={(amount) => {
+          amountTyped.current = amount.trim() !== '';
+          update({ amount });
+        }}
         onCurrency={(currency) => update({ currency })}
       />
 

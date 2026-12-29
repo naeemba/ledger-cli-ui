@@ -2,14 +2,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QuickEntryContext } from './quickEntryKit';
 import { settleSpec } from './quickEntryPeopleSpecs';
+import type { OpenBalance } from '@/features/debts/parse';
 
-const { personCurrenciesAction, pickName } = vi.hoisted(() => ({
-  personCurrenciesAction: vi.fn<(person: string) => Promise<string[]>>(),
+const { personBalancesAction, pickName } = vi.hoisted(() => ({
+  personBalancesAction: vi.fn<(person: string) => Promise<OpenBalance[]>>(),
   pickName: { current: (_name: string) => {} },
 }));
 
-vi.mock('@/features/debts/actions/personCurrencies', () => ({
-  personCurrenciesAction,
+vi.mock('@/features/debts/actions/personBalances', () => ({
+  personBalancesAction,
 }));
 
 // Keep the Name combobox's onChange so a test can "pick" a person.
@@ -25,6 +26,14 @@ vi.mock('@/components/Combobox', () => ({
     return null;
   },
 }));
+
+const owes = (commodity: string): OpenBalance => ({
+  quantity: -300,
+  commodity,
+  amount: `${commodity} 300`,
+  magnitude: '300',
+  direction: 'you-owe',
+});
 
 const ctx: QuickEntryContext = {
   accounts: [
@@ -57,19 +66,19 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 describe('settle up defaults the debt currency from the person', () => {
   beforeEach(() => {
     update.mockReset();
-    personCurrenciesAction.mockReset();
+    personBalancesAction.mockReset();
     renderForm();
   });
 
   it('one currency sets it', async () => {
-    personCurrenciesAction.mockResolvedValue(['AUD']);
+    personBalancesAction.mockResolvedValue([owes('AUD')]);
     pickName.current('Alex');
     await flush();
     expect(currencyUpdates()).toEqual([[{ currency: 'AUD' }]]);
   });
 
   it('several currencies leave the pick to the user', async () => {
-    personCurrenciesAction.mockResolvedValue(['AUD', 'USDT']);
+    personBalancesAction.mockResolvedValue([owes('AUD'), owes('USDT')]);
     pickName.current('Alex');
     await flush();
     expect(currencyUpdates()).toEqual([]);
@@ -78,17 +87,17 @@ describe('settle up defaults the debt currency from the person', () => {
   it('a name nobody has a debt with asks nothing', async () => {
     pickName.current('Stranger');
     await flush();
-    expect(personCurrenciesAction).not.toHaveBeenCalled();
+    expect(personBalancesAction).not.toHaveBeenCalled();
   });
 
   it('a reply for a name since changed is dropped', async () => {
-    let answerAlex: (currencies: string[]) => void = () => {};
-    personCurrenciesAction
+    let answerAlex: (balances: OpenBalance[]) => void = () => {};
+    personBalancesAction
       .mockReturnValueOnce(new Promise((resolve) => (answerAlex = resolve)))
-      .mockResolvedValueOnce(['AUD', 'USDT']);
+      .mockResolvedValueOnce([owes('AUD'), owes('USDT')]);
     pickName.current('Alex');
     pickName.current('Bashir');
-    answerAlex(['AUD']);
+    answerAlex([owes('AUD')]);
     await flush();
     expect(currencyUpdates()).toEqual([]);
   });
