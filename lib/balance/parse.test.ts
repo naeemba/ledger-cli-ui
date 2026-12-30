@@ -47,11 +47,15 @@ Liabilities:Card|-200.00
     );
     expect(parseBalanceRows(stdout)).toEqual([
       // ledger orders them by commodity, not base first.
-      { account: 'Assets:Bank', amount: '300 AU$', otherAmounts: ['1000 USD'] },
+      {
+        account: 'Assets:Bank',
+        amount: '300 AU$',
+        otherAmounts: ['1000.00 USD'],
+      },
       {
         account: 'Equity:Opening',
         amount: '-300 AU$',
-        otherAmounts: ['-1000 USD'],
+        otherAmounts: ['-1000.00 USD'],
       },
     ]);
   });

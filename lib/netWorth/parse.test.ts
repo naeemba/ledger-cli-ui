@@ -61,11 +61,11 @@ P 2024/05/02 KIRT $5
       run(netWorthRegisterArguments('$', new Date(2024, 4, 31)))
     );
     expect(parseNetWorthRows(stdout, new Date(2024, 4, 31))).toEqual([
-      { date: '2024/01/01', value: 250, amount: '$250' },
-      { date: '2024/02/01', value: 330, amount: '$330' },
-      { date: '2024/03/01', value: 330, amount: '$330' },
-      { date: '2024/04/01', value: 330, amount: '$330' },
-      { date: '2024/05/01', value: 550, amount: '$550' },
+      { date: '2024/01/01', value: 250, amount: '$ 250.00' },
+      { date: '2024/02/01', value: 330, amount: '$ 330.00' },
+      { date: '2024/03/01', value: 330, amount: '$ 330.00' },
+      { date: '2024/04/01', value: 330, amount: '$ 330.00' },
+      { date: '2024/05/01', value: 550, amount: '$ 550.00' },
     ]);
   });
 
@@ -124,12 +124,12 @@ P 2026/12/20 KIRT $9
     );
     const rows = parseNetWorthRows(register, today);
     expect(rows.map((row) => [row.date, row.amount])).toEqual([
-      ['2026/07/01', '$250'],
-      ['2026/08/01', '$330'],
-      ['2026/09/01', '$315'],
-      ['2026/10/01', '$535'],
-      ['2026/11/01', '$535'],
-      ['2026/12/01', '$755'],
+      ['2026/07/01', '$ 250.00'],
+      ['2026/08/01', '$ 330.00'],
+      ['2026/09/01', '$ 315.00'],
+      ['2026/10/01', '$ 535.00'],
+      ['2026/11/01', '$ 535.00'],
+      ['2026/12/01', '$ 755.00'],
     ]);
     expect(rows.at(-1)?.amount).toBe(balanceToday.trim().split('\n').at(-1));
   });

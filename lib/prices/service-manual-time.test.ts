@@ -61,7 +61,7 @@ describe('a manual rate typed in a browser east of UTC', () => {
     expect(result).toEqual({ ok: true });
     // ledger's default now: a P line stamped after it would be ignored and the
     // balance left in KIRT.
-    expect(await valueInUsd()).toContain('USD200');
+    expect(await valueInUsd()).toContain('USD 200.00');
   });
 
   it("applies a past-date rate from that local day's start", async () => {
@@ -73,7 +73,7 @@ describe('a manual rate typed in a browser east of UTC', () => {
     });
     // Local Dec 1 00:00 is Nov 30 20:30 UTC: priced by UTC midnight of Dec 1,
     // not yet at UTC midnight of Nov 30.
-    expect(await valueInUsd('--now', '2026/12/01')).toContain('USD300');
+    expect(await valueInUsd('--now', '2026/12/01')).toContain('USD 300.00');
     expect(await valueInUsd('--now', '2026/11/30')).toContain('100 KIRT');
   });
 });

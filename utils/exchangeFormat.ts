@@ -1,0 +1,69 @@
+import { commodityCode } from '@/lib/settings/isBaseCommodity';
+
+// Not ISO currencies, so Intl does not know them.
+const CRYPTO_DECIMALS = new Map([
+  ['BTC', 8],
+  ['ETH', 8],
+  ['USDT', 2],
+  ['DAI', 2],
+  ['TRX', 2],
+]);
+
+const ISO_CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
+
+// `AU$`, `C$`, `US$`: every dollar has cents.
+const DOLLAR_SYMBOL = /^[A-Za-z]{1,3}\$$/;
+
+const currencyDecimals = (commodity: string): number | undefined => {
+  if (DOLLAR_SYMBOL.test(commodity)) return 2;
+  const code = commodityCode(commodity);
+  if (!ISO_CURRENCIES.has(code)) return CRYPTO_DECIMALS.get(code);
+  return new Intl.NumberFormat('en', {
+    style: 'currency',
+    currency: code,
+  }).resolvedOptions().maximumFractionDigits;
+};
+
+// `valuedAtEndOf` and Cash Flow convert with `market(…, "USD")`, not `-X`.
+const MARKET_VALUE = /^market\(.*, "([^"\\]+)"\)$/;
+
+const exchangeTarget = (args: string[]): string | undefined => {
+  const option = args.findIndex((arg) => arg === '-X' || arg === '--exchange');
+  if (option !== -1) return args[option + 1];
+  const prefix = '--exchange=';
+  const long = args.find((arg) => arg.startsWith(prefix));
+  if (long) return long.slice(prefix.length);
+  for (const arg of args) {
+    const market = MARKET_VALUE.exec(arg);
+    if (market) return market[1];
+  }
+  return undefined;
+};
+
+/**
+ * Journal text giving the currency `args` convert to (`-X USD`) its own
+ * decimals, or null when they convert to none this knows. ledger learns a
+ * commodity's decimals from the amounts booked in it, so with none booked
+ * USD 1.49 prints as `USD1`.
+ *
+ * Read after the journal it is only a floor: a format the journal declares
+ * wins, as do more decimals or another symbol placement it books. Ungrouped,
+ * because a grouped sample would add thousands separators to a journal that
+ * writes none. A journal that writes `1.234,56 EUR` needs `,` for
+ * `decimalMark`: ledger refuses the other mark for a commodity.
+ *
+ * The console's `-X` value is typed by the user and lands here in a file
+ * ledger reads after the confinement guard, so only a known currency name may
+ * pass: never write an unrecognised value.
+ */
+export const exchangeFormat = (
+  args: string[],
+  decimalMark: '.' | ',' = '.'
+): string | null => {
+  const commodity = exchangeTarget(args);
+  if (commodity === undefined) return null;
+  const decimals = currencyDecimals(commodity);
+  if (decimals === undefined) return null;
+  const sample = (1000).toFixed(decimals).replace('.', decimalMark);
+  return `commodity ${commodity}\n    format ${commodity} ${sample}\n`;
+};

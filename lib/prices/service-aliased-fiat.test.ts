@@ -69,6 +69,6 @@ describe('a fiat the journal names by a symbol the provider cannot read', () => 
           '%(display_total)\n',
         ])
     );
-    expect(converted.trim()).toBe('200 USD');
+    expect(converted.trim()).toBe('200.00 USD');
   });
 });

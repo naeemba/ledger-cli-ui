@@ -136,7 +136,7 @@ describe('notebook ledger queries', () => {
         await run([...NOW, ...spentByCategoryArgs('USD')])
       );
       expect(rows).toEqual([
-        { account: 'Expenses:Food:Coffee', lines: ['GBP 2', 'USD 4'] },
+        { account: 'Expenses:Food:Coffee', lines: ['GBP 2', 'USD 3.85'] },
       ]);
     }));
 
@@ -155,7 +155,7 @@ describe('notebook ledger queries', () => {
       // The single-amount net cannot read USD + GBP; the fallback can.
       await expect(run([...NOW, ...peopleNetArgs('USD')])).rejects.toThrow();
       const people = await loadPeople('USD', (args) => run([...NOW, ...args]));
-      expect(people).toEqual({ net: null, lines: ['GBP -20', 'USD 50'] });
+      expect(people).toEqual({ net: null, lines: ['GBP -20', 'USD 50.00'] });
     }));
 
   it("lists this month's expenses newest first, the last written on top within a day", () =>
