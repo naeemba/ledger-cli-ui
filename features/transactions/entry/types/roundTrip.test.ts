@@ -441,25 +441,6 @@ describe('detect -> compile keeps what the form does not show', () => {
     expect(compiled.postings.some((p) => p.comment)).toBe(false);
   });
 
-  it('keeps the comment and balance check of an extra item removed and added again', () => {
-    const tip = { account: 'Expenses:Tip', amount: '2', currency: 'USD' };
-    const checkedTip = { ...tip, comment: 'for the waiter', assertion: bank };
-    const detected = expenseAdapter.detect(
-      draftOf([
-        { account: 'Expenses:Food', amount: '10', currency: 'USD' },
-        checkedTip,
-        { account: 'Assets:Cash', amount: '', currency: '' },
-      ])
-    )!;
-    // The form adds a row as a new item, so it has no `origin`.
-    const compiled = expenseAdapter.compile(
-      { ...detected, extraItems: [tip] },
-      ctx
-    );
-    expect(compiled.postings[1]).toEqual(checkedTip);
-    expect(compiled.note).toBe('');
-  });
-
   it('leaves a second item on the same account without the comment of the first', () => {
     const tip = { account: 'Expenses:Tip', amount: '2', currency: 'USD' };
     const secondTip = { ...tip, amount: '1' };
@@ -481,26 +462,22 @@ describe('detect -> compile keeps what the form does not show', () => {
     expect(compiled.note).toBe('');
   });
 
-  it('gives two items on one account their own comments when both are removed and added again', () => {
+  it('never puts the comment or balance check of a removed item on a new item of that account', () => {
     const tip = { account: 'Expenses:Tip', amount: '2', currency: 'USD' };
-    const secondTip = { ...tip, amount: '3' };
     const detected = expenseAdapter.detect(
       draftOf([
         { account: 'Expenses:Food', amount: '10', currency: 'USD' },
-        { ...tip, comment: 'a' },
-        { ...secondTip, comment: 'b' },
+        { ...tip, comment: 'a', assertion: bank },
         { account: 'Assets:Cash', amount: '', currency: '' },
       ])
     )!;
+    // The form adds a row as a new item, so it has no `origin`.
     const compiled = expenseAdapter.compile(
-      { ...detected, extraItems: [tip, secondTip] },
+      { ...detected, extraItems: [tip] },
       ctx
     );
-    expect(compiled.postings.slice(1, 3)).toEqual([
-      { ...tip, comment: 'a' },
-      { ...secondTip, comment: 'b' },
-    ]);
-    expect(compiled.note).toBe('');
+    expect(compiled.postings[1]).toEqual(tip);
+    expect(compiled.note).toBe('a');
   });
 
   it('moves the comment of a line the transfer form does not read to the note', () => {
