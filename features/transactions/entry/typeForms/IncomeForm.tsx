@@ -2,9 +2,8 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { headerForOtherType } from '../types/adapter';
 import { incomeAdapter, type IncomeFields } from '../types/income';
-import { readAs } from '../types/registry';
+import { startingFields } from '../types/registry';
 import { ExtraItemsField } from './ExtraItemsField';
 import { HeaderFieldsEditor } from './HeaderFields';
 import { AmountRow, SectionLabel, AccountField } from './fields';
@@ -19,12 +18,8 @@ export function IncomeForm({
   defaultCurrency,
 }: TypeFormProps): React.JSX.Element {
   const ctx = useMemo(() => ({ defaultCurrency }), [defaultCurrency]);
-  const [fields, setFields] = useState<IncomeFields>(
-    () =>
-      readAs(incomeAdapter, draft) ?? {
-        ...incomeAdapter.emptyFields(ctx),
-        ...headerForOtherType(draft),
-      }
+  const [fields, setFields] = useState<IncomeFields>(() =>
+    startingFields(incomeAdapter, draft, ctx)
   );
 
   const update = (next: IncomeFields) => {

@@ -2,9 +2,8 @@
 
 import React, { useMemo, useState } from 'react';
 import { FUNDING_ROLES, MONEY_ROLES } from '../types/accountRole';
-import { headerForOtherType } from '../types/adapter';
 import { exchangeAdapter, type ExchangeFields } from '../types/exchange';
-import { readAs } from '../types/registry';
+import { startingFields } from '../types/registry';
 import { ExtraItemsField } from './ExtraItemsField';
 import { HeaderFieldsEditor } from './HeaderFields';
 import { AmountRow, SectionLabel, AccountField } from './fields';
@@ -18,12 +17,8 @@ export function ExchangeForm({
   defaultCurrency,
 }: TypeFormProps): React.JSX.Element {
   const ctx = useMemo(() => ({ defaultCurrency }), [defaultCurrency]);
-  const [fields, setFields] = useState<ExchangeFields>(
-    () =>
-      readAs(exchangeAdapter, draft) ?? {
-        ...exchangeAdapter.emptyFields(ctx),
-        ...headerForOtherType(draft),
-      }
+  const [fields, setFields] = useState<ExchangeFields>(() =>
+    startingFields(exchangeAdapter, draft, ctx)
   );
   const update = (next: ExchangeFields) => {
     setFields(next);

@@ -1,6 +1,11 @@
 // features/transactions/entry/types/registry.ts
 import type { DraftState } from '../draftReducer';
-import type { HeaderFields, TransactionTypeAdapter } from './adapter';
+import {
+  headerForOtherType,
+  type HeaderFields,
+  type TransactionTypeAdapter,
+  type TypeContext,
+} from './adapter';
 import { exchangeAdapter } from './exchange';
 import { expenseAdapter } from './expense';
 import { fixBalanceAdapter } from './fixBalance';
@@ -27,7 +32,7 @@ export const TYPE_ADAPTERS: readonly TransactionTypeAdapter<unknown>[] = [
  * back unchanged. A form has one line per role, so it would drop or merge a
  * line of some entries `detect` reads.
  */
-export const readAs = <F>(
+const readAs = <F>(
   adapter: TransactionTypeAdapter<F>,
   draft: DraftState
 ): F | null => {
@@ -36,6 +41,20 @@ export const readAs = <F>(
   const compiled = adapter.compile(fields, { defaultCurrency: '' });
   return isSameEntry(draft.postings, compiled.postings) ? fields : null;
 };
+
+/**
+ * The fields a type's form opens with: the entry's own when the form writes it
+ * back unchanged, else empty ones under the entry's header.
+ */
+export const startingFields = <F extends HeaderFields>(
+  adapter: TransactionTypeAdapter<F>,
+  draft: DraftState,
+  ctx: TypeContext
+): F =>
+  readAs(adapter, draft) ?? {
+    ...adapter.emptyFields(ctx),
+    ...headerForOtherType(draft),
+  };
 
 /**
  * The type whose form can show this entry and write it back unchanged. Any

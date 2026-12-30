@@ -3,9 +3,8 @@
 
 import React, { useMemo, useState } from 'react';
 import { FUNDING_ROLES } from '../types/accountRole';
-import { headerForOtherType } from '../types/adapter';
 import { expenseAdapter, type ExpenseFields } from '../types/expense';
-import { readAs } from '../types/registry';
+import { startingFields } from '../types/registry';
 import { ExtraItemsField } from './ExtraItemsField';
 import { HeaderFieldsEditor } from './HeaderFields';
 import { AmountRow, SectionLabel, AccountField } from './fields';
@@ -20,12 +19,8 @@ export function ExpenseForm({
   defaultCurrency,
 }: TypeFormProps): React.JSX.Element {
   const ctx = useMemo(() => ({ defaultCurrency }), [defaultCurrency]);
-  const [fields, setFields] = useState<ExpenseFields>(
-    () =>
-      readAs(expenseAdapter, draft) ?? {
-        ...expenseAdapter.emptyFields(ctx),
-        ...headerForOtherType(draft),
-      }
+  const [fields, setFields] = useState<ExpenseFields>(() =>
+    startingFields(expenseAdapter, draft, ctx)
   );
 
   const update = (next: ExpenseFields) => {
