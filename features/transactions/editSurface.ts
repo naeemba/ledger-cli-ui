@@ -7,32 +7,11 @@ import {
   unreadableCopyMessage,
   type UnreadableEntry,
 } from '@/lib/journal/unreadableEntry';
-import type { Posting } from '@/lib/transactions/posting';
+import { postingsMatch } from '@/lib/transactions/posting';
 
 export type EditSurface =
   | { kind: 'type'; spec: QuickEntrySpec<HeaderFields>; fields: HeaderFields }
   | { kind: 'raw'; seed?: DraftState; seedDirty?: boolean };
-
-const annotationsMatch = (a: Posting['cost'], b: Posting['cost']): boolean =>
-  (a?.amount ?? '') === (b?.amount ?? '') &&
-  (a?.currency ?? '') === (b?.currency ?? '');
-
-const postingsMatch = (a: readonly Posting[], b: readonly Posting[]): boolean =>
-  a.length === b.length &&
-  a.every((p, i) => {
-    const q = b[i];
-    return (
-      p.account === q.account &&
-      p.amount === q.amount &&
-      // An amount-less posting has no meaningful currency — ledger fills the
-      // amount on parse, and the edit loader stamps the default currency onto
-      // it — so only compare currencies when an amount is present.
-      (p.amount === '' || p.currency === q.currency) &&
-      annotationsMatch(p.cost, q.cost) &&
-      annotationsMatch(p.assertion, q.assertion) &&
-      (p.comment ?? '') === (q.comment ?? '')
-    );
-  });
 
 // True when compiling the detected fields reproduces the draft's postings
 // exactly — the guarantee that opening the simple form and re-saving unchanged
