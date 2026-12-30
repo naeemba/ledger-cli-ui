@@ -9,8 +9,7 @@ import {
   type AddTransactionsResult,
 } from './appendTransactions';
 import { setsDecimalComma } from './confinement';
-import { appendToText, insertInDateOrder } from './dateOrder';
-import { decimalCommaRefusal } from './decimalComma';
+import { appendToText } from './dateOrder';
 import {
   editTransaction,
   type WriteEditInput,
@@ -26,27 +25,20 @@ import {
 import { resolveIncludes, resolveIncludesUnlessRefused } from './loader';
 import { withUserLock } from './mutex';
 import { parseJournalFile, type ParsedJournal } from './parser';
+import { journalQuotaBytes } from './quota';
 import {
-  journalQuotaBytes,
-  journalQuotaMb,
-  rewriteExceedsQuota,
-} from './quota';
-import {
-  formatOccurrence,
   formatRecurring,
   parseRecurringFile,
   type ParsedRecurring,
   type RecurringDraft,
 } from './recurring';
 import { parseRecurringEntry } from './recurringEntry';
-import { JournalRepository } from './repository';
 import {
-  dayBefore,
-  expandSchedule,
-  lastOccurrenceBefore,
-  parseSchedule,
-  serializeSchedule,
-} from './schedule';
+  handleRecurringOccurrence,
+  type RecurringOccurrenceInput,
+} from './recurringOccurrence';
+import { JournalRepository } from './repository';
+import { lastOccurrenceBefore, serializeSchedule } from './schedule';
 import { detectFirstPostingIndent, findUidInBlock, generateUid } from './uid';
 import { verifyUserJournal } from './verify';
 import { getSessionDek, LockedError } from '@/lib/crypto/sessionKeys';
@@ -71,13 +63,6 @@ export type WriteDeleteInput = {
 };
 
 export type WriteInput = WriteEditInput | WriteDeleteInput;
-
-export type RecurringOccurrenceInput = {
-  uid: string;
-  expectedFingerprint: string;
-  dueDate: string;
-  today: string;
-};
 
 export type BackfillFileResult = {
   uidsAdded: number;
@@ -390,163 +375,14 @@ export class JournalService {
     mode: 'post' | 'skip'
   ): Promise<WriteResult> {
     return withUserLock(userId, async () => {
-      await pull(userId);
-      const layout = await this.repo.getLayout(userId);
-      const { mainPath } = layout;
-      const files = await resolveIncludes(mainPath);
-
-      let rule: ParsedRecurring | null = null;
-      let ruleFileText = '';
-      for (const file of files) {
-        const fileText = await this.repo.readFile(file);
-        const match = parseRecurringFile(file, fileText).find(
-          (r) => r.uid === input.uid
-        );
-        if (match) {
-          rule = match;
-          ruleFileText = fileText;
-          break;
-        }
-      }
-      if (!rule) {
-        return {
-          ok: false,
-          reason: 'not-found',
-          message: 'Recurring entry not found.',
-        };
-      }
-      if (rule.budget) {
-        return {
-          ok: false,
-          reason: 'invalid',
-          message: 'Budget lines cannot be posted.',
-        };
-      }
-      if (rule.fingerprint !== input.expectedFingerprint) {
-        return {
-          ok: false,
-          reason: 'stale',
-          message: 'This recurring entry was modified somewhere else.',
-        };
-      }
-
-      // Posting and skipping both write the rule back from its parsed amounts.
-      const misread = decimalCommaRefusal(
-        rule.rawBlock,
-        await setsDecimalComma(layout)
+      const result = await handleRecurringOccurrence(
+        this.repo,
+        userId,
+        input,
+        mode
       );
-      if (misread) return { ok: false, reason: 'invalid', message: misread };
-
-      const schedule = parseSchedule(rule.period);
-      if (!schedule) {
-        return {
-          ok: false,
-          reason: 'invalid',
-          message: 'This rule has an unsupported schedule.',
-        };
-      }
-
-      const floor = rule.handled ?? dayBefore(input.today);
-      const oldestDue = expandSchedule(schedule, floor, input.today)[0];
-      if (oldestDue === undefined || oldestDue !== input.dueDate) {
-        return {
-          ok: false,
-          reason: 'invalid',
-          message: 'This occurrence is not the oldest unhandled one.',
-        };
-      }
-
-      const snapshots = new Map<string, string>();
-      const rollback = async () => {
-        for (const [file, snapshot] of snapshots) {
-          await this.repo.writeFileAtomic(file, snapshot);
-        }
-      };
-      snapshots.set(rule.file, ruleFileText);
-
-      if (mode === 'post') {
-        // Due dates are often past: the entry goes in date order, as an add.
-        const mainText =
-          snapshots.get(mainPath) ?? (await this.repo.readFile(mainPath));
-        snapshots.set(mainPath, mainText);
-        const posted = insertInDateOrder(
-          mainText,
-          input.dueDate,
-          formatOccurrence(rule, input.dueDate, generateUid())
-        );
-        if (await rewriteExceedsQuota(userId, mainText, posted)) {
-          return {
-            ok: false,
-            reason: 'invalid',
-            message: `This entry would exceed your ${journalQuotaMb()} MB journal limit.`,
-          };
-        }
-        try {
-          await this.repo.writeFileAtomic(mainPath, posted);
-        } catch (e) {
-          await rollback();
-          return {
-            ok: false,
-            reason: 'write-failed',
-            message: e instanceof Error ? e.message : 'Failed to write journal',
-          };
-        }
-      }
-
-      // Re-read the rule's file and find the rule again: when it is mainPath,
-      // the posted entry may have landed above it and shifted its lines.
-      const currentRuleFileText = await this.repo.readFile(rule.file);
-      const placed =
-        parseRecurringFile(rule.file, currentRuleFileText).find(
-          (current) => current.uid === rule.uid
-        ) ?? rule;
-
-      const ruleDraft: RecurringDraft = {
-        period: rule.period,
-        note: rule.note,
-        uid: rule.uid,
-        handled: input.dueDate,
-        postings: rule.postings,
-      };
-      const lines = currentRuleFileText.split('\n');
-      const before = lines.slice(0, placed.startLine - 1).join('\n');
-      const after = lines.slice(placed.endLine).join('\n');
-      const next =
-        (before ? before + '\n' : '') +
-        formatRecurring(ruleDraft) +
-        (after ? '\n' + after : '');
-      try {
-        await this.repo.writeFileAtomic(rule.file, next);
-      } catch (e) {
-        await rollback();
-        return {
-          ok: false,
-          reason: 'write-failed',
-          message: e instanceof Error ? e.message : 'Failed to write journal',
-        };
-      }
-
-      const verify = await verifyUserJournal(layout);
-      if (!verify.ok) {
-        await rollback();
-        return {
-          ok: false,
-          reason: 'parse-failed',
-          message: `Ledger rejected the change: ${verify.message}`,
-        };
-      }
-      try {
-        await push(userId);
-      } catch (e) {
-        await rollback();
-        return {
-          ok: false,
-          reason: 'stale',
-          message: storageFailureMessage(e),
-        };
-      }
-      invalidateCache(userId);
-      return { ok: true };
+      if (result.ok) invalidateCache(userId);
+      return result;
     });
   }
 
