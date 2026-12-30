@@ -304,6 +304,17 @@ describe('MonthlyCheckView date', () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  it.each(['', '0202-11-30'])(
+    'asks for a date it can read, not "%s"',
+    async (date) => {
+      await renderInDom(viewOn('2026-11-30', '2026-11-30'));
+      expect(screen.queryByText(/^Enter a date/)).toBeNull();
+      await typeIntoInput(dateField(), date);
+      expect(screen.getByText(/^Enter a date/)).toBeTruthy();
+      expect(screen.queryByText('…')).toBeNull();
+    }
+  );
+
   it('previews and saves the check on the picked date', async () => {
     await renderInDom(viewOn('2026-11-30', '2026-11-30'));
     await click('Preview');

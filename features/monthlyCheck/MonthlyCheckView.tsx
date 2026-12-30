@@ -93,17 +93,19 @@ const MonthlyCheckView = ({
     setDate(pickedDate ?? toISODate(new Date()));
   }, [pickedDate]);
 
+  const readable = dateSchema.safeParse(date).success;
+
   // Not only on a pick: on a first visit the server's today can be another day
   // than the owner's, who may be in another time zone. Waits for a pause: a date
   // field changes on every digit typed, and each load runs ledger.
   useEffect(() => {
-    if (date === booksDate || !dateSchema.safeParse(date).success) return;
+    if (date === booksDate || !readable) return;
     const timer = setTimeout(() => {
       askedDate.current = date;
       startTransition(() => router.replace(`?date=${date}`, { scroll: false }));
     }, 300);
     return () => clearTimeout(timer);
-  }, [date, booksDate, router]);
+  }, [date, booksDate, readable, router]);
 
   const loaded = date === booksDate;
   // Until the day's page arrives, nobody knows whether it can be checked.
@@ -193,7 +195,15 @@ const MonthlyCheckView = ({
   return (
     <div className="flex flex-col gap-6">
       <div className="w-44">
-        <Field label="Date" htmlFor="monthly-check-date">
+        <Field
+          label="Date"
+          htmlFor="monthly-check-date"
+          error={
+            readable
+              ? undefined
+              : 'Enter a date from the year 1400 on to see what you held then.'
+          }
+        >
           <Input
             id="monthly-check-date"
             type="date"
@@ -251,7 +261,7 @@ const MonthlyCheckView = ({
                   </td>
                   <td className="hidden sm:table-cell">{place.commodity}</td>
                   <td className="text-right tabular-nums">
-                    {loaded ? (books?.quantity ?? '0') : '…'}
+                    {loaded ? (books?.quantity ?? '0') : readable ? '…' : '–'}
                     {/* A phone folds the commodity column in here. */}
                     <span className="sm:hidden"> {place.commodity}</span>
                     {checked && (
