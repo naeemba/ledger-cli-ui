@@ -120,24 +120,21 @@ export const netForPerson = async (
  * groups people by name (never by amount) — no accounting math here.
  */
 export const getPersonDebts = async (base: string): Promise<PersonDebt[]> => {
-  const listing = (exchange: string[]) =>
-    runLedger([
-      'balance',
-      '--flat',
-      '--no-total',
-      ...exchange,
-      '--format',
-      '%A|%T\n',
-      RECEIVABLE_ROOT,
-      PAYABLE_ROOT,
-    ]).then(parseBalanceRows);
-  // `balance` leaves out an account that shows as zero, so each listing misses
-  // people the other finds: converted, currencies that cancel out at today's
-  // price; as booked, a holding under its commodity's display precision that is
-  // still worth something (BTC 0.001 shown as BTC 0.00).
-  const listings = await Promise.all([listing([]), listing(['-X', base])]);
+  // `balance` leaves out an account that shows as zero. `--unround` keeps one
+  // holding a leftover under its currency's precision (USD 0.00333333). No `-X`:
+  // it would drop a person whose currencies cancel out at today's price.
+  const listing = await runLedger([
+    'balance',
+    '--unround',
+    '--flat',
+    '--no-total',
+    '--format',
+    '%A|%T\n',
+    RECEIVABLE_ROOT,
+    PAYABLE_ROOT,
+  ]);
   const debts = await Promise.all(
-    peopleFromBalance(listings.flat()).map((person) =>
+    peopleFromBalance(parseBalanceRows(listing)).map((person) =>
       netForPerson(base, person)
     )
   );

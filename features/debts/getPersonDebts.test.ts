@@ -436,6 +436,12 @@ describe('a leftover too small to show at its precision (ledger 3.4.1)', () => {
     });
   });
 
+  it("lists that person as their own page shows them, and no one who's settled", async () => {
+    expect(await getPersonDebts('USD')).toEqual([
+      await netForPerson('USD', 'Dana'),
+    ]);
+  });
+
   it('reads a full repayment as settled', async () => {
     expect(await personBalances('Exact')).toEqual([]);
     expect(await netForPerson('USD', 'Exact')).toBeNull();
