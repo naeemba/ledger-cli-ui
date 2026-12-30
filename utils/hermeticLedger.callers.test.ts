@@ -115,6 +115,16 @@ describe.each([
     judged: ownerFiles,
   },
   {
+    caller: 'the monthly check books',
+    run: async () => {
+      const { loadBookBalances } =
+        await import('@/features/monthlyCheck/bookBalances');
+      const files = { readFile: async () => '' };
+      return loadBookBalances(files, 'u1', layout, '2026-01-01');
+    },
+    judged: ownerFiles,
+  },
+  {
     caller: 'the split bill probe',
     run: async () => {
       const { settleSplitBill } = await import('@/lib/journal/recurringEntry');

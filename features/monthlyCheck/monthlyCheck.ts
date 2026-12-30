@@ -30,7 +30,7 @@ const amountPartsFormat = (expression: string) =>
 
 /**
  * The `balance` args for one line per account and commodity it holds, over
- * what `selection` picks.
+ * what `selection` picks, for the balances `display` holds for.
  * `--group-by commodity` splits a multi-commodity balance so each line's amount
  * is a single amount ledger can hand back as quantity and commodity.
  *
@@ -39,14 +39,11 @@ const amountPartsFormat = (expression: string) =>
  * so listing the total would make `Assets:Bank` show its savings sub-account's
  * money too, and typing that number back would book it as a gain.
  * `--empty` keeps a parent whose sub-accounts cancel it (Bank -20 beside
- * Bank:Savings 20), which ledger drops for its zero total. `--display` then
- * drops one whose own balance is zero: `--flat` keeps it for its sub-accounts'
- * money, and its empty row would have no commodity. It tests the amount as
- * displayed: ledger takes an assignment as met when the gap rounds to zero at
- * the commodity's decimals, so typing 0 for USDT 0.00315853 would book nothing
- * and the row would come back every month.
+ * Bank:Savings 20), which ledger drops for its zero total. `display` must test
+ * the amount, to drop one whose own balance is zero: `--flat` keeps it for its
+ * sub-accounts' money, and its empty row would have no commodity.
  */
-const ownBalancesArgs = (...selection: string[]): string[] => [
+const ownBalancesArgs = (display: string, ...selection: string[]): string[] => [
   'balance',
   ...selection,
   '--flat',
@@ -55,20 +52,47 @@ const ownBalancesArgs = (...selection: string[]): string[] => [
   'commodity',
   '--empty',
   '--display',
-  'scrub(amount)',
+  display,
   '--format',
   amountPartsFormat('amount'),
 ];
+
+/**
+ * Holds for an amount that is not zero as displayed: ledger takes an assignment
+ * as met when the gap rounds to zero at the commodity's decimals, so typing 0
+ * for USDT 0.00315853 would book nothing and the row would come back every
+ * month.
+ */
+const SHOWN_AMOUNT = 'scrub(amount)';
 
 /**
  * Every Assets account except receivables: money owed to the owner is not in
  * a place they can look at.
  */
 export const BOOK_BALANCES_ARGS = ownBalancesArgs(
+  SHOWN_AMOUNT,
   '^Assets',
   'and',
   'not',
   '^Assets:Receivable'
+);
+
+/**
+ * Every balance a check can settle against: "Add a place" takes receivables,
+ * liabilities and accounts under any root of the owner's own (`Aktiva:Bank`)
+ * too, so this leaves out what is not a place rather than naming the places.
+ * `(:|$)` keeps in a root that only starts alike (`EquityBank:Savings`). Without
+ * the slashes ledger reads the brackets as its own and matches nothing.
+ * An assignment skips virtual postings.
+ * `quantity` tests the exact number. A plain `amount` is tested at the decimals
+ * ledger has seen its commodity with, which entries after the day can raise.
+ * `scrub` joins lots of one commodity, which `quantity` refuses apart.
+ */
+export const CHECKABLE_BALANCES_ARGS = ownBalancesArgs(
+  'quantity(scrub(amount))',
+  'not',
+  '/^(Income|Expenses|Equity)(:|$)/',
+  '--real'
 );
 
 /**
@@ -82,6 +106,7 @@ export const balancesBeforeArgs = (accounts: string[]): string[] => {
     .map((account) => `account == ${quotedLedgerString(account)}`)
     .join(' or ');
   return ownBalancesArgs(
+    SHOWN_AMOUNT,
     '--real',
     '--empty',
     '--limit',

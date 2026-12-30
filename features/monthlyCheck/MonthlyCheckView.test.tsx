@@ -1,28 +1,35 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { renderToString } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MonthlyCheckView from './MonthlyCheckView';
 import type { LedgerAmount, MonthlyCheckPreview } from './monthlyCheck';
 import DecimalMarkProvider from '@/components/DecimalMark';
 import { DECIMALS_REFUSED } from '@/features/transactions/AmountInput.util';
-import { renderInDom } from '@/lib/test-utils/renderInDom';
+import { mountInDom, renderInDom } from '@/lib/test-utils/renderInDom';
 import {
   pickFromCombobox,
   typeIntoInput,
 } from '@/lib/test-utils/typeIntoCombobox';
+import { toISODate } from '@/utils/date';
 import { fireEvent, screen } from '@testing-library/dom';
 
 const previewMonthlyCheckAction = vi.hoisted(() => vi.fn());
+const saveMonthlyCheckAction = vi.hoisted(() => vi.fn());
 vi.mock('./actions', () => ({
   previewMonthlyCheckAction,
-  saveMonthlyCheckAction: vi.fn(),
+  saveMonthlyCheckAction,
 }));
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 describe('MonthlyCheckView, read by a screen reader', () => {
   it("names the new place's commodity picker after its label", async () => {
     await renderInDom(
       <MonthlyCheckView
         balances={[]}
+        checkable
+        booksDate="2026-12-30"
         accounts={['Assets:Checking']}
         feeAccount=""
         unexplainedAccount=""
@@ -39,6 +46,8 @@ describe('MonthlyCheckView, read by a screen reader', () => {
             { account: 'Assets:Checking', commodity: 'USD', quantity: '100' },
             { account: 'Assets:Savings', commodity: 'USD', quantity: '200' },
           ]}
+          checkable
+          booksDate="2026-12-15"
           accounts={[]}
           feeAccount=""
           unexplainedAccount=""
@@ -63,6 +72,8 @@ const renderView = (balances: LedgerAmount[]) =>
   renderInDom(
     <MonthlyCheckView
       balances={balances}
+      checkable
+      booksDate="2026-12-30"
       accounts={['Assets:Bank']}
       feeAccount=""
       unexplainedAccount=""
@@ -109,8 +120,8 @@ describe('MonthlyCheckView preview', () => {
   const cash = { account: 'Assets:Cash', commodity: 'USD' };
   const bank = { account: 'Assets:Bank', commodity: 'USD' };
 
-  // Books counts the rent due next month and the check does not, so 67 beside
-  // a difference of 3 would not add up to the 100 typed.
+  // Books counts virtual postings and an assignment does not, so 67 beside a
+  // difference of 3 would not add up to the 100 typed.
   it('shows the balance on the day beside each place typed', async () => {
     await renderView([
       { ...wallet, quantity: '67' },
@@ -128,7 +139,7 @@ describe('MonthlyCheckView preview', () => {
     });
     expect(balanceLines()).toEqual([
       'Balance on 2026-12-30: USDT 97',
-      // Everything it holds comes later, so ledger has no row for it yet.
+      // All it holds is virtual, so ledger has no row for it.
       'Balance on 2026-12-30: USD 0',
     ]);
   });
@@ -198,5 +209,205 @@ describe('MonthlyCheckView preview', () => {
     const row = amountInput(alias).closest('tr')!;
     expect(row.textContent).not.toContain('Balance on');
     expect(row.textContent).not.toContain('Difference');
+  });
+});
+
+describe('MonthlyCheckView date', () => {
+  const dateField = () => screen.getByLabelText<HTMLInputElement>('Date');
+  const click = (name: string) =>
+    act(async () => fireEvent.click(screen.getByRole('button', { name })));
+  const bank = { account: 'Assets:Bank', commodity: 'USD', quantity: '140' };
+  const pause = () => act(async () => vi.advanceTimersByTime(300));
+  const viewOn = (booksDate: string, pickedDate?: string, checkable = true) => (
+    <MonthlyCheckView
+      balances={[bank]}
+      checkable={checkable}
+      booksDate={booksDate}
+      pickedDate={pickedDate}
+      accounts={[]}
+      feeAccount=""
+      unexplainedAccount=""
+    />
+  );
+  const answer = {
+    ok: true,
+    date: '2026-11-30',
+    before: [],
+    differences: [],
+    booked: [],
+    gains: [],
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({
+      now: new Date(2026, 11, 15),
+      toFake: ['Date', 'setTimeout', 'clearTimeout'],
+    });
+    router.replace.mockClear();
+    previewMonthlyCheckAction.mockResolvedValue(answer);
+    saveMonthlyCheckAction.mockResolvedValue({ ok: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('starts at today', async () => {
+    await renderInDom(viewOn('2026-12-15'));
+    await pause();
+    expect(dateField().value).toBe('2026-12-15');
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("loads the owner's today when the server is on another day", async () => {
+    await renderInDom(viewOn('2026-12-14'));
+    await pause();
+    expect(dateField().value).toBe('2026-12-15');
+    expect(router.replace).toHaveBeenLastCalledWith('?date=2026-12-15', {
+      scroll: false,
+    });
+  });
+
+  it('first renders the day the server did', () => {
+    const page = renderToString(viewOn('2026-12-14'));
+    expect(page).toContain('value="2026-12-14"');
+    expect(page).toContain('140');
+  });
+
+  it('goes back to today when the address loses its day', async () => {
+    const { rerender } = await mountInDom(viewOn('2026-11-30', '2026-11-30'));
+    expect(dateField().value).toBe('2026-11-30');
+    await rerender(viewOn('2026-12-15'));
+    await pause();
+    expect(dateField().value).toBe('2026-12-15');
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('returns to a picked day with the Back button', async () => {
+    const picked = viewOn('2026-11-30', '2026-11-30');
+    const { rerender } = await mountInDom(viewOn('2026-12-15'));
+    await typeIntoInput(dateField(), '2026-11-30');
+    await pause();
+    await rerender(picked);
+    await rerender(viewOn('2026-12-15'));
+    router.replace.mockClear();
+    await rerender(picked);
+    await pause();
+    expect(dateField().value).toBe('2026-11-30');
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('keeps the day being typed when the one before it arrives', async () => {
+    const { rerender } = await mountInDom(viewOn('2026-12-15'));
+    await typeIntoInput(dateField(), '2026-11-30');
+    await pause();
+    await typeIntoInput(dateField(), '2026-10-31');
+    await rerender(viewOn('2026-11-30', '2026-11-30'));
+    expect(dateField().value).toBe('2026-10-31');
+  });
+
+  it('loads the books of the picked date, and shows no others meanwhile', async () => {
+    await renderInDom(viewOn('2026-12-15'));
+    expect(screen.getByText('140')).toBeTruthy();
+    await typeIntoInput(dateField(), '2026-11-30');
+    expect(screen.queryByText('140')).toBeNull();
+    await pause();
+    expect(router.replace).toHaveBeenLastCalledWith('?date=2026-11-30', {
+      scroll: false,
+    });
+  });
+
+  it('asks again for the picked day when its load ends without it', async () => {
+    const load = Promise.withResolvers<void>();
+    router.replace.mockReturnValueOnce(load.promise);
+    await renderInDom(viewOn('2026-12-15'));
+    await typeIntoInput(dateField(), '2026-11-30');
+    await pause();
+    await pause();
+    expect(router.replace).toHaveBeenCalledTimes(1);
+    await act(async () => load.resolve());
+    await pause();
+    expect(router.replace.mock.calls).toEqual([
+      ['?date=2026-11-30', { scroll: false }],
+      ['?date=2026-11-30', { scroll: false }],
+    ]);
+  });
+
+  it('loads once for a year typed digit by digit', async () => {
+    await renderInDom(viewOn('2026-11-30', '2026-11-30'));
+    for (const year of ['0002', '0020', '0202', '2025'])
+      await typeIntoInput(dateField(), `${year}-11-30`);
+    await pause();
+    expect(router.replace.mock.calls).toEqual([
+      ['?date=2025-11-30', { scroll: false }],
+    ]);
+  });
+
+  it('does not load a year ledger cannot read', async () => {
+    await renderInDom(viewOn('2026-11-30', '2026-11-30'));
+    await typeIntoInput(dateField(), '0202-11-30');
+    await pause();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it.each(['', '0202-11-30'])(
+    'asks for a date it can read, not "%s"',
+    async (date) => {
+      await renderInDom(viewOn('2026-11-30', '2026-11-30'));
+      expect(screen.queryByText(/^Enter a date/)).toBeNull();
+      await typeIntoInput(dateField(), date);
+      expect(screen.queryByText(/^Enter a date/)).toBeNull();
+      await pause();
+      expect(screen.getByText(/^Enter a date/)).toBeTruthy();
+      expect(screen.queryByText('…')).toBeNull();
+    }
+  );
+
+  it('previews and saves the check on the picked date', async () => {
+    await renderInDom(viewOn('2026-11-30', '2026-11-30'));
+    await click('Preview');
+    expect(previewMonthlyCheckAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ date: '2026-11-30' })
+    );
+    await click('Save');
+    expect(saveMonthlyCheckAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ date: '2026-11-30' })
+    );
+    expect(screen.getByText(/^Saved/).textContent).toContain('2026-11-30');
+  });
+
+  it('offers no check for a day it cannot be dated on', async () => {
+    await renderInDom(viewOn('2026-11-30', '2026-11-30', false));
+    expect(screen.getByRole('alert').textContent).toContain(
+      "2026-11-30 can't be checked"
+    );
+    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('offers no check while the picked day loads', async () => {
+    await renderInDom(viewOn('2026-12-15'));
+    await typeIntoInput(dateField(), '2026-11-30');
+    const buttons = ['Preview', 'Save'].map((name) =>
+      screen.getByRole<HTMLButtonElement>('button', { name })
+    );
+    expect(buttons.map((button) => button.disabled)).toEqual([true, true]);
+  });
+
+  it('drops the preview when the date changes', async () => {
+    await renderInDom(viewOn('2026-11-30', '2026-11-30'));
+    await click('Preview');
+    expect(screen.getByText(/^Nothing is missing/)).toBeTruthy();
+    await typeIntoInput(dateField(), '2026-10-31');
+    expect(screen.queryByText(/^Nothing is missing/)).toBeNull();
+  });
+
+  it('drops a preview that arrives after the date changed', async () => {
+    await renderInDom(viewOn('2026-11-30', '2026-11-30'));
+    const reply = Promise.withResolvers();
+    previewMonthlyCheckAction.mockReturnValue(reply.promise);
+    await click('Preview');
+    await typeIntoInput(dateField(), '2026-10-31');
+    await act(async () => reply.resolve(answer));
+    expect(screen.queryByText(/^Nothing is missing/)).toBeNull();
   });
 });

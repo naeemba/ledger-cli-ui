@@ -8,7 +8,8 @@ import { withUserLock } from './mutex';
 import type { JournalRepository } from './repository';
 import { withOwnerText, type OwnerFiles } from '@/utils/withLedgerJournal';
 
-type Files = Pick<JournalRepository, 'readFile'>;
+/** What finding an entry's place in a journal needs of the repository. */
+export type JournalFiles = Pick<JournalRepository, 'readFile'>;
 
 /** `text` of `file`, its includes made absolute so it reads the same elsewhere. */
 const relocated = (file: string, text: string): string =>
@@ -30,7 +31,7 @@ const relocated = (file: string, text: string): string =>
  * tried, so files that include each other end the search.
  */
 const readUpTo = async (
-  files: Files,
+  files: JournalFiles,
   file: string,
   target: string,
   head: string,
@@ -68,7 +69,7 @@ const readUpTo = async (
  * as long as nothing writes in between (see {@link withJournalBefore}).
  */
 const journalBefore = async (
-  files: Files,
+  files: JournalFiles,
   mainPath: string,
   date: string,
   editedUid?: string
@@ -105,7 +106,7 @@ const journalBefore = async (
  * before calling.
  */
 export const withJournalBefore = <T>(
-  files: Files,
+  files: JournalFiles,
   userId: string,
   layout: OwnerFiles,
   entry: { date: string; editedUid?: string; text?: string },

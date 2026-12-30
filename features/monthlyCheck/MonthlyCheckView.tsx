@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, useTransition } from 'react';
+import { useEffect, useId, useRef, useState, useTransition } from 'react';
 import { previewMonthlyCheckAction, saveMonthlyCheckAction } from './actions';
 import {
   DEFAULT_TARGET,
@@ -12,6 +12,7 @@ import {
 import Combobox from '@/components/Combobox';
 import { useDecimalMark } from '@/components/DecimalMark';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { TableScroll } from '@/components/ui/table';
 import AmountInput from '@/features/transactions/AmountInput';
 import { decimalsRefusal } from '@/features/transactions/AmountInput.util';
@@ -20,10 +21,18 @@ import {
   AccountField,
   Field,
 } from '@/features/transactions/entry/typeForms/fields';
+import { dateSchema } from '@/lib/transactions/schema';
 import { toISODate } from '@/utils/date';
+import { useRouter } from 'next/navigation';
 
 type Props = {
   balances: LedgerAmount[];
+  /** Whether a check dated `booksDate` would settle against what the journal held on it. */
+  checkable: boolean;
+  /** The day `balances` were read for. */
+  booksDate: string;
+  /** The day the page's address names; none on a first visit. */
+  pickedDate?: string;
   accounts: string[];
   feeAccount: string;
   unexplainedAccount: string;
@@ -37,17 +46,21 @@ const keyOf = (place: Place) => `${place.account}|${place.commodity}`;
 type Outcome =
   | { kind: 'preview'; preview: MonthlyCheckPreview }
   | { kind: 'error'; message: string }
-  | { kind: 'saved' };
+  | { kind: 'saved'; date: string };
 
 const formatLedgerAmount = (amount: LedgerAmount) =>
   `${amount.commodity} ${amount.quantity}`;
 
 const MonthlyCheckView = ({
   balances,
+  checkable,
+  booksDate,
+  pickedDate,
   accounts,
   feeAccount: rememberedFeeAccount,
   unexplainedAccount: rememberedUnexplainedAccount,
 }: Props) => {
+  const [date, setDate] = useState(pickedDate ?? booksDate);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [targets, setTargets] = useState<Record<string, DifferenceTarget>>({});
   const [hidden, setHidden] = useState<string[]>([]);
@@ -61,8 +74,50 @@ const MonthlyCheckView = ({
     rememberedUnexplainedAccount
   );
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const previewId = useRef(0);
   const [pending, startTransition] = useTransition();
+  const router = useRouter();
 
+  // The day last asked of the router, until its page arrives.
+  const askedDate = useRef<string | null>(null);
+  // The last day the owner stopped typing at.
+  const [settledDate, setSettledDate] = useState<string | null>(null);
+
+  // Next.js keeps this state when the menu's link or the Back button changes
+  // the address, so the field follows it. Not to a day asked for here: the
+  // owner may be typing the next one already. With no day in the address the
+  // check is for the owner's own today, which only the browser knows.
+  useEffect(() => {
+    const asked = askedDate.current;
+    askedDate.current = null;
+    if (pickedDate && pickedDate === asked) return;
+    previewId.current++;
+
+    setOutcome(null);
+    setDate(pickedDate ?? toISODate(new Date()));
+  }, [pickedDate]);
+
+  const readable = dateSchema.safeParse(date).success;
+
+  // Not only on a pick: on a first visit the server's today can be another day
+  // than the owner's, who may be in another time zone. Waits for a pause: a date
+  // field changes on every digit typed, and each load runs ledger. Runs again
+  // when a load ends: a click on the menu's link drops it before its day arrives.
+  useEffect(() => {
+    if (date === booksDate) return;
+    if (pending && date === askedDate.current) return;
+    const timer = setTimeout(() => {
+      setSettledDate(date);
+      if (!readable) return;
+      askedDate.current = date;
+      startTransition(() => router.replace(`?date=${date}`, { scroll: false }));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [date, booksDate, readable, pending, router]);
+
+  const loaded = date === booksDate;
+  // Until the day's page arrives, nobody knows whether it can be checked.
+  const busy = pending || !loaded;
   const preview = outcome?.kind === 'preview' ? outcome.preview : null;
   // Offered when adding a place: ledger commodities are case-sensitive, so a
   // typed `usdt` next to the books' `USDT` would start a second commodity.
@@ -94,12 +149,14 @@ const MonthlyCheckView = ({
     (preview?.before ?? []).map((balance) => [keyOf(balance), balance])
   );
 
-  // Any edit makes ledger's last answer stale.
-  const edited = () => setOutcome(null);
+  // Any edit makes ledger's last answer stale, and one still on its way.
+  const edited = () => {
+    previewId.current++;
+    setOutcome(null);
+  };
 
-  // Always today: the apps show what each place holds now.
   const input = () => ({
-    date: toISODate(new Date()),
+    date,
     feeAccount,
     unexplainedAccount,
     places: places.map((place): CheckedPlace => ({
@@ -111,7 +168,9 @@ const MonthlyCheckView = ({
 
   const runPreview = () =>
     startTransition(async () => {
+      const id = ++previewId.current;
       const result = await previewMonthlyCheckAction(input());
+      if (id !== previewId.current) return;
       setOutcome(
         result.ok
           ? { kind: 'preview', preview: result }
@@ -129,7 +188,7 @@ const MonthlyCheckView = ({
       setAmounts({});
       setTargets({});
       setAdded([]);
-      setOutcome({ kind: 'saved' });
+      setOutcome({ kind: 'saved', date });
     });
 
   const addPlace = () => {
@@ -150,6 +209,29 @@ const MonthlyCheckView = ({
 
   return (
     <div className="flex flex-col gap-6">
+      <div className="w-44">
+        <Field
+          label="Date"
+          htmlFor="monthly-check-date"
+          error={
+            readable || date !== settledDate
+              ? undefined
+              : 'Enter a date from the year 1400 on to see what you held then.'
+          }
+        >
+          <Input
+            id="monthly-check-date"
+            type="date"
+            value={date}
+            onChange={(event) => {
+              setDate(event.target.value);
+              edited();
+            }}
+            required
+          />
+        </Field>
+      </div>
+
       <TableScroll>
         {/* globals.css pads every cell 1rem outside any layer; a phone needs
             half that for the four columns to fit 390px without scrolling. */}
@@ -194,7 +276,7 @@ const MonthlyCheckView = ({
                   </td>
                   <td className="hidden sm:table-cell">{place.commodity}</td>
                   <td className="text-right tabular-nums">
-                    {books ? books.quantity : '0'}
+                    {loaded ? (books?.quantity ?? '0') : readable ? '…' : '–'}
                     {/* A phone folds the commodity column in here. */}
                     <span className="sm:hidden"> {place.commodity}</span>
                     {checked && (
@@ -392,18 +474,31 @@ const MonthlyCheckView = ({
       )}
       {outcome?.kind === 'saved' && (
         <p className="text-sm text-green-600">
-          Saved. Each place you typed now holds that amount as of today.
+          Saved. Each place you typed now holds that amount as of {outcome.date}
+          .
         </p>
       )}
 
-      <div className="flex gap-2">
-        <Button variant="outline" disabled={pending} onClick={runPreview}>
-          Preview
-        </Button>
-        <Button disabled={pending} onClick={save}>
-          {pending ? 'Working…' : 'Save'}
-        </Button>
-      </div>
+      {loaded && !checkable ? (
+        <p
+          role="alert"
+          className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
+        >
+          {booksDate} can&apos;t be checked. The check would go into your main
+          journal file, where entries from later days come before its place, or
+          earlier ones come after it, the files it includes counted in. It would
+          book them as a difference that isn&apos;t there.
+        </p>
+      ) : (
+        <div className="flex gap-2">
+          <Button variant="outline" disabled={busy} onClick={runPreview}>
+            Preview
+          </Button>
+          <Button disabled={busy} onClick={save}>
+            {pending ? 'Working…' : 'Save'}
+          </Button>
+        </div>
+      )}
     </div>
   );
 };

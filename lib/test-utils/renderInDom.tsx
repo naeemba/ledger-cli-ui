@@ -14,15 +14,22 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-export const renderInDom = async (node: React.ReactNode) => {
+/** Mounts `node`, and hands back how to render it again with new props. */
+export const mountInDom = async (node: React.ReactNode) => {
   const root = createRoot(
     document.body.appendChild(document.createElement('div'))
   );
   roots.push(root);
   await act(async () => root.render(node));
   // Unmounts early, for a test of what happens after the component is gone.
-  return () => {
+  const unmount = () => {
     roots.splice(roots.indexOf(root), 1);
     act(() => root.unmount());
   };
+  const rerender = (next: React.ReactNode) =>
+    act(async () => root.render(next));
+  return { rerender, unmount };
 };
+
+export const renderInDom = async (node: React.ReactNode) =>
+  (await mountInDom(node)).unmount;
