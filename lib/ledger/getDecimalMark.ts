@@ -9,8 +9,9 @@ import { unstable_rethrow } from 'next/navigation';
  * The decimal mark of the signed-in user's journal, for reading an amount
  * ledger rendered and one typed into a field. Taken from the option in the
  * journal's text, so a journal ledger refuses still answers. With storage out
- * of reach the last pulled copy answers: the root layout keeps the mark until a
- * full page load, and a wrong point there drops the comma of a typed `1,234`.
+ * of reach the last pulled copy answers: the root layout keeps the mark while
+ * the person moves between pages, and a wrong point there drops the comma of a
+ * typed `1,234`.
  */
 export const getDecimalMark = async (): Promise<DecimalMark> => {
   try {
