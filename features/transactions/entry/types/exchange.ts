@@ -86,18 +86,17 @@ export const exchangeAdapter: TransactionTypeAdapter<ExchangeFields> = {
       ...balancingPostings(f.gaveFrom, items),
     ]);
   },
-  // An exchange still being filled in does not detect, so its two sides are read
-  // where compile puts them: the receiving line first, with what was given as
-  // its cost, and the paying account last.
-  refusal: (draft) =>
-    exchangeAccountsRefusal(
-      exchangeAdapter.detect(draft) ?? {
-        gaveFrom: draft.postings.at(-1)?.account ?? '',
-        gaveCurrency: draft.postings[0]?.cost?.currency ?? '',
-        gotInto: draft.postings[0]?.account ?? '',
-        gotCurrency: draft.postings[0]?.currency ?? '',
-      }
-    ),
+  // A complete, balanced exchange under an account root the app does not know
+  // (Cash:Wallet) does not detect, so its two sides are read where compile puts
+  // them: the receiving line first, with what was given as its cost, and the
+  // paying account last.
+  refusal: ({ postings }) =>
+    exchangeAccountsRefusal({
+      gaveFrom: postings.at(-1)?.account ?? '',
+      gaveCurrency: postings[0]?.cost?.currency ?? '',
+      gotInto: postings[0]?.account ?? '',
+      gotCurrency: postings[0]?.currency ?? '',
+    }),
   detect: (draft): ExchangeFields | null => {
     const postings = draft.postings;
     if (postings.length < 2) return null;
