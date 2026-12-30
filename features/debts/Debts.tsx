@@ -1,6 +1,6 @@
 import { NativeBalances } from './NativeBalances';
+import { NoNet } from './NoNet';
 import { SeveralCurrenciesNote } from './SeveralCurrenciesNote';
-import { UnconvertedNet } from './UnconvertedNet';
 import { getPersonDebts } from './getPersonDebts';
 import { directionClass, directionLabel } from './parse';
 import { personDebtsPath } from './personDebtsPath';
@@ -43,8 +43,8 @@ const Debts = async () => {
           <Help label="About debts">
             Net balance per person across <code>Assets:Receivable</code> (money
             owed to you) and <code>Liabilities:Payable</code> (money you owe).
-            People whose balances cancel out are hidden; any link you shared
-            with them stays listed under Shared links.
+            Someone is hidden once every currency between you is back to zero;
+            any link you shared with them stays listed under Shared links.
           </Help>
           <ExportButton href="/api/debts/export" />
         </div>
@@ -84,7 +84,7 @@ const Debts = async () => {
                       >
                         {debt.person}
                       </Link>
-                      {!('unconverted' in debt) && (
+                      {!('noNet' in debt) && (
                         <span
                           className={`ml-2 text-xs ${directionClass(debt.direction)}`}
                         >
@@ -99,8 +99,8 @@ const Debts = async () => {
                       <SeveralCurrenciesNote balances={debt.balances} />
                     </td>
                     <td className="text-right tabular-nums">
-                      {'unconverted' in debt ? (
-                        <UnconvertedNet base={base} />
+                      {'noNet' in debt ? (
+                        <NoNet base={base} reason={debt.noNet} />
                       ) : (
                         <span
                           className={`whitespace-nowrap ${directionClass(debt.direction)}`}

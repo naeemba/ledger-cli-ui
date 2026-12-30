@@ -1,6 +1,6 @@
 import { NativeBalances } from './NativeBalances';
+import { NoNet } from './NoNet';
 import { SeveralCurrenciesNote } from './SeveralCurrenciesNote';
-import { UnconvertedNet } from './UnconvertedNet';
 import { netForPerson, personRegister } from './getPersonDebts';
 import { PAYABLE_ROOT, RECEIVABLE_ROOT, directionClass } from './parse';
 import Help from '@/components/Help';
@@ -45,8 +45,6 @@ const PersonDebts = async ({ person }: { person: string }) => {
     return <LedgerErrorCard what="debts" />;
   }
 
-  const converted = net && !('unconverted' in net) ? net : null;
-
   return (
     <PageContainer>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -85,24 +83,24 @@ const PersonDebts = async ({ person }: { person: string }) => {
         </div>
         <div className="text-right">
           <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            {converted === null
+            {!net || 'noNet' in net
               ? 'Net'
-              : converted.direction === 'you-owe'
+              : net.direction === 'you-owe'
                 ? 'You owe'
                 : 'Owes you'}
           </div>
-          {converted ? (
-            <div
-              className={`text-2xl font-semibold tracking-tight ${directionClass(converted.direction)}`}
-            >
-              {converted.amount}
-            </div>
-          ) : net ? (
+          {!net ? (
+            <div className="text-2xl font-semibold tracking-tight">Settled</div>
+          ) : 'noNet' in net ? (
             <div className="text-sm">
-              <UnconvertedNet base={base} />
+              <NoNet base={base} reason={net.noNet} />
             </div>
           ) : (
-            <div className="text-2xl font-semibold tracking-tight">Settled</div>
+            <div
+              className={`text-2xl font-semibold tracking-tight ${directionClass(net.direction)}`}
+            >
+              {net.amount}
+            </div>
           )}
           {net && (
             <div className="mt-1 text-sm">

@@ -5,6 +5,7 @@ import {
   PAYABLE_ROOT,
   RECEIVABLE_ROOT,
   type PersonDebt,
+  isSettled,
   netByCommodityArgs,
   parseNet,
   parseNetByCommodity,
@@ -18,15 +19,17 @@ import { isBaseCommodity } from '@/lib/settings/isBaseCommodity';
 import { isSafeLedgerArg } from '@/utils/isSafeLedgerArg';
 import runLedger from '@/utils/runLedger';
 
-// quantity keeps the sign (direction); the third column is the absolute
-// magnitude so the view can show "owes you $30" rather than "$-30".
-const NET_FORMAT = `%(quantity(scrub(display_total)))|%(commodity(scrub(display_total)))|${NET_AMOUNT_FIELD}\n`;
+// The sign gives the direction; the third column is the absolute magnitude so
+// the view can show "owes you $30" rather than "$-30". Compared, not read with
+// `quantity()`: that rounds a conversion to the amount's decimals plus the
+// price's, so KIRT 40000 at `USD 100000 KIRT` (USD 0.40) would give 0.
+const NET_FORMAT = `%(scrub(display_total) > 0 ? 1 : (scrub(display_total) < 0 ? -1 : 0))|%(commodity(scrub(display_total)))|${NET_AMOUNT_FIELD}\n`;
 
 /**
  * A collapsed register whose final running total nets `patterns` into one
  * figure in `base` (ledger's math). Only the last row is formatted
  * (`--sort date --tail 1`): an earlier row values its total at that row's
- * date, when a commodity may have had no price yet, and `quantity()` throws
+ * date, when a commodity may have had no price yet, and `commodity()` throws
  * on the multi-commodity total that leaves. The last row is ledger's
  * revaluation at the latest price, the same net `balance -X` reports.
  * `--empty` keeps that row when its own amount shows as zero. Run it without
@@ -82,73 +85,61 @@ export const personBalances = async (
 };
 
 /**
- * A person's net in `base`, or `unconverted` when ledger cannot express it in
- * `base` (a commodity with no price to it): their balances as booked
- * then stand in for it, so one such person never fails the whole page.
- * `withBalances: false` skips the per-commodity run for a caller that never
- * reads `balances` (the CSV export) unless the net is unconverted.
+ * What a person owes or is owed, or null once they are settled (see
+ * `isSettled`). The net is in `base`; where there is none to show
+ * (see `noNet`) the balances stand in for it, so one such person never fails
+ * the whole page.
  */
 export const netForPerson = async (
   base: string,
-  person: string,
-  { withBalances = true } = {}
+  person: string
 ): Promise<PersonDebt | null> => {
   if (!isSafeLedgerArg(person)) return null;
   const [net, balances] = await Promise.all([
     runLedger(netArgs(base, personPatterns(person)), {
       sortByDate: false,
-    }).then(
-      (stdout) => {
-        const parsed = parseNet(stdout);
-        // A balance wholly in one unpriced commodity passes `-X` through
-        // unchanged instead of throwing; it is no more a net in `base`.
-        return parsed && !isBaseCommodity(parsed.commodity, base)
-          ? ('unconverted' as const)
-          : parsed;
-      },
-      (error: unknown) => {
-        if (String(error).includes(UNCONVERTIBLE))
-          return 'unconverted' as const;
-        throw error;
-      }
-    ),
-    withBalances ? personBalances(person) : [],
+    }).then(parseNet, (error: unknown) => {
+      if (String(error).includes(UNCONVERTIBLE)) return 'unconverted' as const;
+      throw error;
+    }),
+    personBalances(person),
   ]);
-  if (net === 'unconverted') {
-    return {
-      person,
-      unconverted: true,
-      balances: withBalances ? balances : await personBalances(person),
-    };
+  if (isSettled(balances)) return null;
+  if (net === null) return { person, balances, noNet: 'cancels-out' };
+  // A balance wholly in one unpriced commodity passes `-X` through unchanged
+  // instead of throwing; it is no more a net in `base`.
+  if (net === 'unconverted' || !isBaseCommodity(net.commodity, base)) {
+    return { person, balances, noNet: 'unconverted' };
   }
-  return net && { ...net, person, balances };
+  return { ...net, person, balances };
 };
 
 /**
- * Net debt per person across Assets:Receivable:* and Liabilities:Payable:*.
- * Ledger does every sum and the base conversion: one `balance` call finds the
- * people with an open account, then one collapsed `register` per person nets
- * their two sides. JS only groups people by name (never by amount) and reads
- * the net's sign for the direction label — no accounting math here.
+ * Everyone with an open balance across Assets:Receivable:* and
+ * Liabilities:Payable:*. Ledger does every sum and the base conversion; JS only
+ * groups people by name (never by amount) — no accounting math here.
  */
-export const getPersonDebts = async (
-  base: string,
-  options: { withBalances?: boolean } = {}
-): Promise<PersonDebt[]> => {
-  const listing = await runLedger([
-    'balance',
-    '--flat',
-    '--no-total',
-    '-X',
-    base,
-    '--format',
-    '%A|%T\n',
-    RECEIVABLE_ROOT,
-    PAYABLE_ROOT,
-  ]);
-  const people = peopleFromBalance(parseBalanceRows(listing));
+export const getPersonDebts = async (base: string): Promise<PersonDebt[]> => {
+  const listing = (exchange: string[]) =>
+    runLedger([
+      'balance',
+      '--flat',
+      '--no-total',
+      ...exchange,
+      '--format',
+      '%A|%T\n',
+      RECEIVABLE_ROOT,
+      PAYABLE_ROOT,
+    ]).then(parseBalanceRows);
+  // `balance` leaves out an account that shows as zero, so each listing misses
+  // people the other finds: converted, currencies that cancel out at today's
+  // price; as booked, a holding under its commodity's display precision that is
+  // still worth something (BTC 0.001 shown as BTC 0.00).
+  const listings = await Promise.all([listing([]), listing(['-X', base])]);
   const debts = await Promise.all(
-    people.map((person) => netForPerson(base, person, options))
+    peopleFromBalance(listings.flat()).map((person) =>
+      netForPerson(base, person)
+    )
   );
   return debts
     .filter((debt): debt is PersonDebt => debt !== null)
