@@ -125,6 +125,24 @@ describe('TransactionEntry, fixing a balance on Types', () => {
     expect(differencePicker().textContent).toBe('Equity:Adjustments');
     expect(saveButton().disabled).toBe(false);
   });
+
+  it('saves a fix typed in Raw with its blank line first', async () => {
+    // Starts without the fix: an assignment the entry began with always saves.
+    await renderOnTypes([
+      { account: 'Expenses:Fees:MovingMoney', amount: '10', currency: 'USD' },
+      { account: 'Assets:Checking', amount: '-10', currency: 'USD' },
+    ]);
+    await editInRaw((text) =>
+      [
+        text.split('\n')[0],
+        '    Equity:Adjustments',
+        '    Assets:Checking  = USD 95',
+      ].join('\n')
+    );
+    expect(saveButton().disabled).toBe(false);
+    await openTab('Types');
+    expect(saveButton().disabled).toBe(false);
+  });
 });
 
 describe('TransactionEntry, blanking a checked amount on Types', () => {

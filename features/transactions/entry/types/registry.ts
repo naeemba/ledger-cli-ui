@@ -62,13 +62,15 @@ export const blankedAssertion = (
 /**
  * Why the Types tab's entry cannot be saved, given the type its lines were
  * written as. The postings alone cannot tell: an income whose checked amount
- * was cleared has the same ones as a Fix balance entry.
+ * was cleared has the same ones as a Fix balance entry. Lines written as no
+ * type (null) came from Form or Raw, so no typed form blanked them.
  */
 export const typeLensRefusal = (
   writtenBy: string | null,
   draft: DraftState,
   startingPostings: readonly CheckedLine[] = []
 ): string | null => {
+  if (writtenBy === null) return null;
   const fix =
     writtenBy === fixBalanceAdapter.id ? fixBalanceAdapter.detect(draft) : null;
   return fix
