@@ -4,6 +4,8 @@ import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MonthlyCheckView from './MonthlyCheckView';
 import type { LedgerAmount, MonthlyCheckPreview } from './monthlyCheck';
+import DecimalMarkProvider from '@/components/DecimalMark';
+import { DECIMALS_REFUSED } from '@/features/transactions/AmountInput.util';
 import { mountInDom, renderInDom } from '@/lib/test-utils/renderInDom';
 import {
   pickFromCombobox,
@@ -34,6 +36,33 @@ describe('MonthlyCheckView, read by a screen reader', () => {
       />
     );
     expect(screen.getByRole('combobox', { name: 'Commodity' })).toBeTruthy();
+  });
+
+  it('describes every amount with a decimal comma by one shared reason', async () => {
+    await renderInDom(
+      <DecimalMarkProvider mark=",">
+        <MonthlyCheckView
+          balances={[
+            { account: 'Assets:Checking', commodity: 'USD', quantity: '100' },
+            { account: 'Assets:Savings', commodity: 'USD', quantity: '200' },
+          ]}
+          checkable
+          booksDate="2026-12-15"
+          accounts={[]}
+          feeAccount=""
+          unexplainedAccount=""
+        />
+      </DecimalMarkProvider>
+    );
+    const amounts = screen.getAllByLabelText<HTMLInputElement>(
+      /^What the app shows for/
+    );
+    expect(amounts).toHaveLength(2);
+    for (const amount of amounts) await typeIntoInput(amount, '12,50');
+
+    const reason = screen.getByText(DECIMALS_REFUSED);
+    for (const amount of amounts)
+      expect(amount.getAttribute('aria-describedby')).toBe(reason.id);
   });
 });
 

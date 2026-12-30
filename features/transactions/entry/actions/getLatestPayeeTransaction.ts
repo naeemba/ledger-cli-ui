@@ -4,6 +4,8 @@ import {
   latestPayeeTransactionArgs,
   parseLatestPayeeTransaction,
 } from '../latestPayeeTransaction';
+import { requireUser } from '@/lib/auth/require-user';
+import { journalService } from '@/lib/journal';
 import type { TransactionData } from '@/lib/transactions/model';
 import runLedger from '@/utils/runLedger';
 import { unstable_rethrow } from 'next/navigation';
@@ -19,9 +21,12 @@ export async function getLatestPayeeTransaction(
   if (typeof payee !== 'string' || payee.trim() === '' || payee.includes('\n'))
     return null;
   try {
-    return parseLatestPayeeTransaction(
-      await runLedger(latestPayeeTransactionArgs(payee))
-    );
+    const user = await requireUser();
+    const [stdout, usesDecimalComma] = await Promise.all([
+      runLedger(latestPayeeTransactionArgs(payee)),
+      journalService.usesDecimalComma(user.id),
+    ]);
+    return parseLatestPayeeTransaction(stdout, usesDecimalComma);
   } catch (error) {
     // An expired session redirects to sign-in rather than reading as no match.
     unstable_rethrow(error);

@@ -8,7 +8,7 @@ describe('formatLedgerText', () => {
       '  Expenses:Food  USD 42.00',
       '  Assets:Checking  USD -42.00',
     ].join('\n');
-    const out = formatLedgerText(raw);
+    const out = formatLedgerText(raw, false);
     const lines = out.split('\n');
     // Header is preserved verbatim.
     expect(lines[0]).toBe('2026-06-30 * Groceries');
@@ -28,7 +28,7 @@ describe('formatLedgerText', () => {
       '',
       '  Assets:Checking  USD -1.00',
     ].join('\n');
-    const out = formatLedgerText(raw).split('\n');
+    const out = formatLedgerText(raw, false).split('\n');
     expect(out).toContain('    ; :uid: abc123');
     expect(out).toContain('    ; a note');
     expect(out).toContain(''); // blank line kept
@@ -36,13 +36,13 @@ describe('formatLedgerText', () => {
 
   it('passes unparsable lines through verbatim', () => {
     const raw = ['2026-06-30 Groceries', '  not a real <<< posting'].join('\n');
-    const out = formatLedgerText(raw);
+    const out = formatLedgerText(raw, false);
     expect(out).toContain('not a real <<< posting');
   });
 
   it('returns input unchanged when there is no valid header', () => {
     const raw = 'this is not a transaction\n  neither is this';
-    expect(formatLedgerText(raw)).toBe(raw);
+    expect(formatLedgerText(raw, false)).toBe(raw);
   });
 
   it('is idempotent', () => {
@@ -51,7 +51,7 @@ describe('formatLedgerText', () => {
       '  Expenses:Food USD 42.00',
       '  Assets:Checking USD -42.00',
     ].join('\n');
-    const once = formatLedgerText(raw);
-    expect(formatLedgerText(once)).toBe(once);
+    const once = formatLedgerText(raw, false);
+    expect(formatLedgerText(once, false)).toBe(once);
   });
 });

@@ -7,6 +7,7 @@ vi.mock('@/lib/auth/require-user', () => ({
 }));
 vi.mock('@/lib/journal', () => ({
   journalService: {
+    usesDecimalComma: async () => false,
     findTransaction: async () =>
       Transaction.of('2026-01-02', 'Lunch', 'none', '', [
         { account: 'Expenses:Food', amount: '5', currency: 'AUD' },

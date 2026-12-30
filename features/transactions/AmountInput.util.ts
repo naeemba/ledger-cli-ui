@@ -1,5 +1,16 @@
 import { groupThousands } from '@/utils/amountParts';
 
+export const DECIMALS_REFUSED =
+  'This journal writes decimals with a comma, which cannot be saved here yet. ' +
+  'Type a whole number, or add the entry in the journal file.';
+
+/** Why a journal that writes decimals with a comma cannot save `amount`. */
+export const decimalsRefusal = (
+  amount: string,
+  usesDecimalComma: boolean
+): string | null =>
+  usesDecimalComma && /[.,]/.test(amount) ? DECIMALS_REFUSED : null;
+
 // Strips a free-text amount field back to a raw, parseable number string:
 // a single optional leading minus, the digits, and at most one decimal point.
 // This is the value that gets stored and submitted, so it must never contain

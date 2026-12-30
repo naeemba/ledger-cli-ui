@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { decimalsRefusal } from './AmountInput.util';
 import type { DraftState } from './entry/draftReducer';
 import { optionsForRoles } from './entry/typeForms/fields';
 import { MONEY_ROLES } from './entry/types/accountRole';
@@ -42,6 +43,29 @@ export const resolvedPayee = <F extends HeaderFields>(
   spec: QuickEntrySpec<F>,
   fields: F
 ): string => fields.payee.trim() || spec.resolvePayee?.(fields) || spec.label;
+
+// Every amount a quick entry's fields hold, its split rows' included.
+const typedAmounts = (fields: object): string[] =>
+  Object.entries(fields).flatMap(([name, value]) =>
+    Array.isArray(value)
+      ? name === 'extraItems'
+        ? value.flatMap(typedAmounts)
+        : []
+      : typeof value === 'string' && /amount$/i.test(name)
+        ? [value]
+        : []
+  );
+
+/** Why these fields cannot be saved, or null. The decimals first: the spec
+ * reads `12,50` as no number and would ask for an amount already typed. */
+export const quickEntryRefusal = <F extends HeaderFields>(
+  spec: QuickEntrySpec<F>,
+  fields: F,
+  usesDecimalComma: boolean
+): string | null =>
+  typedAmounts(fields)
+    .map((amount) => decimalsRefusal(amount, usesDecimalComma))
+    .find(Boolean) ?? spec.validate(fields);
 
 export const todayLocal = () => new Date().toLocaleDateString('en-CA');
 export const leafOf = (account: string) =>

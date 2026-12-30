@@ -2,6 +2,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import RecurringPostingLine from './RecurringPostingLine';
+import DecimalMarkProvider from '@/components/DecimalMark';
 import { renderInDom } from '@/lib/test-utils/renderInDom';
 import { screen } from '@testing-library/dom';
 
@@ -28,6 +29,26 @@ describe('RecurringPostingLine', () => {
 });
 
 describe('RecurringPostingLine, read by a screen reader', () => {
+  it('describes an amount with a decimal comma by the reason under the line', async () => {
+    await renderInDom(
+      <DecimalMarkProvider mark=",">
+        <RecurringPostingLine
+          index={0}
+          posting={{ account: '', amount: '12,50', currency: 'USD' }}
+          accounts={[]}
+          accountPlaceholder=""
+          onChange={() => {}}
+        />
+      </DecimalMarkProvider>
+    );
+    const id = screen
+      .getByRole('textbox', { name: 'Amount' })
+      .getAttribute('aria-describedby');
+    expect(document.getElementById(id!)?.textContent).toContain(
+      'decimals with a comma'
+    );
+  });
+
   it('names the account picker and amount on a line past the first, which shows no label', async () => {
     await renderInDom(
       <RecurringPostingLine

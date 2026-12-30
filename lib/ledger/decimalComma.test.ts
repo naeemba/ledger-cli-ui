@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DECIMAL_MARK_ARGS, parseDecimalMark } from './decimalMark';
 import {
   getHighestExpense,
   highestExpenseArgs,
@@ -58,24 +57,6 @@ const onJournal = <T>(body: (run: Run) => Promise<T>): Promise<T> =>
   withLedgerJournal(JOURNAL, body);
 
 describe('a journal that writes 1.234,56', () => {
-  it('has ledger name its decimal mark, through an include too', async () => {
-    const mark = async (run: Run) =>
-      parseDecimalMark(await run(DECIMAL_MARK_ARGS));
-    expect(await onJournal(mark)).toBe(',');
-    expect(
-      await withLedgerJournal('include year.ledger\n', mark, {
-        'year.ledger': JOURNAL,
-      })
-    ).toBe(',');
-    expect(
-      await withLedgerJournal(
-        '2026/01/01 a\n    Expenses:Food    1.50 USD\n    Assets:Bank\n',
-        mark
-      )
-    ).toBe('.');
-    expect(await withLedgerJournal('', mark)).toBe('.');
-  });
-
   it('lists every payee with its quantity', async () => {
     const rows = await onJournal((run) => payeePageRows(run, 'USD'));
     expect(rows.map((row) => [row.payee, row.amount, row.quantity])).toEqual([

@@ -1,14 +1,19 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { DECIMALS_REFUSED } from './AmountInput.util';
 import { QuickTypeForm } from './QuickTypeForm';
 import { pickEditSurface } from './editSurface';
 import { getFixBalancePreview } from './entry/actions/getFixBalancePreview';
 import type { DraftState } from './entry/draftReducer';
 import { QUICK_ENTRY_SPECS } from './quickEntrySpecs';
+import DecimalMarkProvider from '@/components/DecimalMark';
 import { Dialog } from '@/components/ui/dialog';
 import { renderInDom } from '@/lib/test-utils/renderInDom';
-import { typeIntoCombobox } from '@/lib/test-utils/typeIntoCombobox';
+import {
+  typeIntoCombobox,
+  typeIntoInput,
+} from '@/lib/test-utils/typeIntoCombobox';
 import { Transaction } from '@/lib/transactions/model';
 import { screen } from '@testing-library/dom';
 
@@ -30,6 +35,30 @@ describe('QuickTypeForm, read by a screen reader', () => {
       </Dialog>
     );
     expect(screen.getByLabelText('Date').getAttribute('type')).toBe('date');
+  });
+});
+
+describe('QuickTypeForm, in a journal that writes decimals with a comma', () => {
+  it('says why it refuses to save an amount with decimals', async () => {
+    const onSave = vi.fn();
+    await renderInDom(
+      <DecimalMarkProvider mark=",">
+        <Dialog open>
+          <QuickTypeForm
+            spec={QUICK_ENTRY_SPECS[0]}
+            accounts={[]}
+            defaultCurrency="USD"
+            onSave={onSave}
+            onDone={vi.fn()}
+          />
+        </Dialog>
+      </DecimalMarkProvider>
+    );
+    await typeIntoInput(screen.getByLabelText('Amount'), '12,50');
+    await act(async () => screen.getByRole('button', { name: 'Save' }).click());
+    // The field shows the reason in a span of its own; the save's is a paragraph.
+    expect(screen.getByText(DECIMALS_REFUSED, { selector: 'p' })).toBeTruthy();
+    expect(onSave).not.toHaveBeenCalled();
   });
 });
 

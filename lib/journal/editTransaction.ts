@@ -1,9 +1,11 @@
 import 'server-only';
+import { setsDecimalComma } from './confinement';
 import { replaceInDateOrder } from './dateOrder';
+import { pointAmountRefusal } from './decimalComma';
 import { fingerprintDraft } from './fingerprint';
 import { parseJournalFile } from './parser';
 import type { JournalRepository } from './repository';
-import { unreadableLineMessage } from './unreadableEntry';
+import { lockedEntryMessage, unreadableEntryOf } from './unreadableEntry';
 import { verifyUserJournal } from './verify';
 import { readCommodityAliasMap } from '@/lib/prices/journalDeclarations';
 import { pull, push, storageFailureMessage } from '@/lib/storage';
@@ -67,10 +69,13 @@ export const editTransaction = async (
       message: 'Transaction not found.',
     };
   }
-  // Writing the parsed transaction back would delete a line it left out.
-  const [unreadable] = current.unparsedLines ?? [];
-  if (unreadable !== undefined) {
-    const message = unreadableLineMessage(unreadable);
+  const layout = await repository.getLayout(userId);
+  const usesDecimalComma = await setsDecimalComma(layout);
+  // Writing the parsed transaction back would delete a line it left out, or
+  // save 87,75 as 8775.
+  const locked = unreadableEntryOf(current, usesDecimalComma);
+  if (locked) {
+    const message = lockedEntryMessage(locked);
     return { ok: false, reason: 'invalid', message };
   }
 
@@ -131,7 +136,6 @@ export const editTransaction = async (
   // Both edit surfaces load the entry with its commodities renamed (`Kirt`
   // to `KIRT`), so what the file's spelling refuses is judged again with both
   // sides under ledger's names. Read only when a comparison needs it.
-  const layout = await repository.getLayout(userId);
   let aliasMap: Map<string, string> | undefined;
   const loadAliasMap = async () =>
     (aliasMap ??= await readCommodityAliasMap(repository, layout));
@@ -171,6 +175,11 @@ export const editTransaction = async (
   ) {
     return { ok: true };
   }
+
+  const misread = usesDecimalComma
+    ? pointAmountRefusal(parsedDraft.data.postings)
+    : null;
+  if (misread) return { ok: false, reason: 'invalid', message: misread };
 
   const next = replaceInDateOrder(
     text,

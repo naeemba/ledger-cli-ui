@@ -194,7 +194,7 @@ const PostingRow = ({
       freeTextLabel={newAccountLabel(accounts)}
       placeholder="Account (e.g. Expenses:Food)"
     />
-    <div className="flex items-center gap-2 @sm:contents">
+    <div className="flex flex-wrap items-center gap-2 @sm:contents">
       <AmountInput
         aria-label="Amount"
         value={posting.amount}
