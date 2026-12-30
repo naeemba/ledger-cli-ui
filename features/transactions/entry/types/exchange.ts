@@ -1,6 +1,6 @@
 // features/transactions/entry/types/exchange.ts
 import type { DraftState } from '../draftReducer';
-import { classifyAccount, isFundingRole } from './accountRole';
+import { classifyAccount, isFundingRole, isSameAccount } from './accountRole';
 import {
   type HeaderFields,
   type TransactionTypeAdapter,
@@ -28,6 +28,22 @@ export type ExchangeFields = HeaderFields & {
   gotInto: string;
   extraItems: ExtraItem[];
 };
+
+/**
+ * Why an exchange cannot be saved: it swaps one currency for itself within one
+ * account. Two currencies in one account are a real exchange, such as stock
+ * bought with cash held at the same broker.
+ */
+export const exchangeAccountsRefusal = (
+  f: Pick<
+    ExchangeFields,
+    'gaveFrom' | 'gaveCurrency' | 'gotInto' | 'gotCurrency'
+  >
+): string | null =>
+  isSameAccount(f.gaveFrom, f.gotInto) &&
+  f.gaveCurrency.trim() === f.gotCurrency.trim()
+    ? 'Pick a different account or a different currency to receive.'
+    : null;
 
 export const exchangeAdapter: TransactionTypeAdapter<ExchangeFields> = {
   id: 'exchange',
@@ -70,6 +86,17 @@ export const exchangeAdapter: TransactionTypeAdapter<ExchangeFields> = {
       ...balancingPostings(f.gaveFrom, items),
     ]);
   },
+  // A complete, balanced exchange under an account root the app does not know
+  // (Cash:Wallet) does not detect, so its two sides are read where compile puts
+  // them: the receiving line first, with what was given as its cost, and the
+  // paying account last.
+  refusal: ({ postings }) =>
+    exchangeAccountsRefusal({
+      gaveFrom: postings.at(-1)?.account ?? '',
+      gaveCurrency: postings[0]?.cost?.currency ?? '',
+      gotInto: postings[0]?.account ?? '',
+      gotCurrency: postings[0]?.currency ?? '',
+    }),
   detect: (draft): ExchangeFields | null => {
     const postings = draft.postings;
     if (postings.length < 2) return null;

@@ -101,3 +101,23 @@ describe('transferAdapter.detect', () => {
     ).toBeNull();
   });
 });
+
+describe('transferAdapter.refusal', () => {
+  it('refuses a transfer to its own account when the account role is unknown', () => {
+    const draft = transferAdapter.compile(
+      {
+        ...header,
+        amount: '10',
+        currency: 'USD',
+        from: 'Cash:Wallet',
+        to: 'Cash:Wallet',
+        extraItems: [],
+      },
+      ctx
+    );
+    expect(transferAdapter.detect(draft)).toBeNull();
+    expect(transferAdapter.refusal?.(draft)).toBe(
+      'Source and destination must differ.'
+    );
+  });
+});

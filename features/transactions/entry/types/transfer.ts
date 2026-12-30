@@ -1,5 +1,10 @@
 import type { DraftState } from '../draftReducer';
-import { classifyAccount, isFundingRole, isMoneyRole } from './accountRole';
+import {
+  classifyAccount,
+  isFundingRole,
+  isMoneyRole,
+  isSameAccount,
+} from './accountRole';
 import {
   type HeaderFields,
   type TransactionTypeAdapter,
@@ -25,6 +30,12 @@ export type TransferFields = HeaderFields & {
   to: string;
   extraItems: ExtraItem[];
 };
+
+/** Why a transfer cannot be saved: to its own account, it moves nothing. */
+export const transferAccountsRefusal = (
+  f: Pick<TransferFields, 'from' | 'to'>
+): string | null =>
+  isSameAccount(f.from, f.to) ? 'Source and destination must differ.' : null;
 
 export const transferAdapter: TransactionTypeAdapter<TransferFields> = {
   id: 'transfer',
@@ -60,6 +71,15 @@ export const transferAdapter: TransactionTypeAdapter<TransferFields> = {
       ...balancingPostings(f.from, items),
     ]);
   },
+  // detect turns away a transfer to its own account, so the accounts are read
+  // where compile puts them: the destination first, the source last.
+  refusal: (draft) =>
+    transferAdapter.detect(draft)
+      ? null
+      : transferAccountsRefusal({
+          from: draft.postings.at(-1)?.account ?? '',
+          to: draft.postings[0]?.account ?? '',
+        }),
   detect: (draft): TransferFields | null => {
     const postings = draft.postings;
     if (postings.length < 2) return null;

@@ -137,3 +137,25 @@ describe('exchangeAdapter.detect', () => {
     ).toEqual(fields);
   });
 });
+
+describe('exchangeAdapter.refusal', () => {
+  it('refuses one currency swapped for itself in an account of unknown role', () => {
+    const draft = exchangeAdapter.compile(
+      {
+        ...header,
+        gaveAmount: '10',
+        gaveCurrency: 'USD',
+        gaveFrom: 'Cash:Wallet',
+        gotAmount: '9',
+        gotCurrency: 'USD',
+        gotInto: 'Cash:Wallet',
+        extraItems: [],
+      },
+      ctx
+    );
+    expect(exchangeAdapter.detect(draft)).toBeNull();
+    expect(exchangeAdapter.refusal?.(draft)).toBe(
+      'Pick a different account or a different currency to receive.'
+    );
+  });
+});
