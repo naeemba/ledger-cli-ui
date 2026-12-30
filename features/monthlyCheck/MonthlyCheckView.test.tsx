@@ -119,6 +119,7 @@ describe('MonthlyCheckView preview', () => {
     expect(screen.getByText(/^Nothing is missing/).textContent).toBe(
       'Nothing is missing: every place you typed matches its balance on 2026-12-30.'
     );
+    expect(screen.queryByText(/differences cancel out/)).toBeNull();
   });
 
   it('says the differences cancel out when none goes to an expense account', async () => {
