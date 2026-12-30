@@ -467,9 +467,10 @@ const MonthlyCheckView = ({
           role="alert"
           className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
         >
-          {booksDate} can&apos;t be checked. Your journal, with the files it
-          includes, is not in date order around that day, so the check would
-          count the wrong entries and book a difference that isn&apos;t there.
+          {booksDate} can&apos;t be checked. The check would go into your main
+          journal file, where entries from later days come before its place, or
+          earlier ones come after it, the files it includes counted in. It would
+          book them as a difference that isn&apos;t there.
         </p>
       ) : (
         <div className="flex gap-2">
