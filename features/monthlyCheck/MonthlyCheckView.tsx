@@ -182,18 +182,19 @@ const MonthlyCheckView = ({
                     <span className="sm:hidden"> {place.commodity}</span>
                   </td>
                   <td>
-                    <AmountInput
-                      aria-label={`What the app shows for ${place.account} in ${place.commodity}`}
-                      className="w-24 sm:w-36"
-                      value={amount}
-                      onChange={(raw) => {
-                        setAmounts((current) => ({
-                          ...current,
-                          [key]: raw,
-                        }));
-                        edited();
-                      }}
-                    />
+                    <div className="w-24 sm:w-36">
+                      <AmountInput
+                        aria-label={`What the app shows for ${place.account} in ${place.commodity}`}
+                        value={amount}
+                        onChange={(raw) => {
+                          setAmounts((current) => ({
+                            ...current,
+                            [key]: raw,
+                          }));
+                          edited();
+                        }}
+                      />
+                    </div>
                     <DecimalsHint
                       amount={amount}
                       currency={place.commodity}

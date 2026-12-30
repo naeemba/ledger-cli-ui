@@ -1,6 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect } from 'vitest';
-import { QUICK_ENTRY_SPECS, type QuickEntryContext } from './quickEntrySpecs';
+import { DECIMALS_REFUSED } from './AmountInput.util';
+import { quickEntryRefusal } from './quickEntryKit';
+import {
+  expenseSpec,
+  QUICK_ENTRY_SPECS,
+  type QuickEntryContext,
+} from './quickEntrySpecs';
 
 const ctx: QuickEntryContext = {
   accounts: [
@@ -249,5 +255,30 @@ describe('fix-balance quick dialog', () => {
       />
     );
     expect(out).toContain('Reading the balance');
+  });
+});
+
+describe('quickEntryRefusal', () => {
+  const fields = expenseSpec.makeEmpty({
+    accounts: [],
+    defaultCurrency: 'USD',
+  });
+  const extra = { account: 'Expenses:Tip', amount: '0,5', currency: 'USD' };
+
+  it.each([
+    ['the amount', { ...fields, amount: '12,50' }],
+    ['a split row', { ...fields, amount: '12', extraItems: [extra] }],
+  ])('names the decimals in %s of a comma journal', (_name, typed) => {
+    expect(quickEntryRefusal(expenseSpec, typed, true)).toBe(DECIMALS_REFUSED);
+    expect(quickEntryRefusal(expenseSpec, typed, false)).toMatch(
+      /^(Enter an amount|Pick a category)/
+    );
+  });
+
+  it('leaves a whole number to the form', () => {
+    const typed = { ...fields, amount: '12' };
+    expect(quickEntryRefusal(expenseSpec, typed, true)).toBe(
+      'Pick a category.'
+    );
   });
 });

@@ -41,6 +41,12 @@ const typeKeys = async (mark: DecimalMark, text: string) => {
   return { emitted, input };
 };
 
+const describedText = (input: Element): string =>
+  (input.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent)
+    .join(' ');
+
 const isSavable = (amount: string) =>
   transactionDraftSchema.safeParse({
     date: '2026-12-01',
@@ -57,7 +63,32 @@ describe('AmountInput', () => {
     expect(emitted).toBe('1,234');
     expect(isSavable(emitted)).toBe(false);
     expect(input.getAttribute('aria-invalid')).toBe('true');
-    expect(input.title).toContain('decimals with a comma');
+    expect(describedText(input)).toContain('decimals with a comma');
+  });
+
+  it("adds the reason to the field's own description, or points at the form's", async () => {
+    await renderInDom(
+      <DecimalMarkProvider mark=",">
+        <span id="hint">Anna owes you</span>
+        <AmountInput
+          aria-label="Amount"
+          aria-describedby="hint"
+          value="12.50"
+          onChange={() => {}}
+        />
+        <span id="reason">Shown by the form</span>
+        <AmountInput
+          aria-label="Other"
+          refusalId="reason"
+          value="12,50"
+          onChange={() => {}}
+        />
+      </DecimalMarkProvider>
+    );
+    const [first, second] = document.querySelectorAll('input');
+    expect(describedText(first)).toMatch(/^Anna owes you This journal writes/);
+    expect(describedText(second)).toBe('Shown by the form');
+    expect(document.querySelectorAll('[role=status]')).toHaveLength(1);
   });
 
   it('takes a whole number in a comma journal, without a grouping comma', async () => {

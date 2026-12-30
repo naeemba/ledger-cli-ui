@@ -94,7 +94,7 @@ export function ExtraItemsField({
             // An extra item is a fee or a tip more often than food.
             placeholder="Account, e.g. Fees"
           />
-          <div className="flex items-center gap-2 @sm:contents">
+          <div className="flex flex-wrap items-center gap-2 @sm:contents">
             <AmountInput
               aria-label="Amount"
               value={item.amount}
