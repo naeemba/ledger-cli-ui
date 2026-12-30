@@ -68,3 +68,47 @@ it('cannot check a day with an earlier entry below a later one', async () => {
     checkable: false,
   });
 });
+
+it('cannot check a day an included card file runs past', async () => {
+  const card = `2026/11/10 Shop
+    Expenses:Shop                    USD 20
+    Liabilities:Visa
+
+2026/12/05 Shop
+    Expenses:Shop                    USD 500
+    Liabilities:Visa
+`;
+  const main = `include card.ledger\n\n${OPENING}`;
+  expect(await booksOn('2026-11-30', main, { 'card.ledger': card })).toEqual({
+    balances: bank('100'),
+    checkable: false,
+  });
+});
+
+it('can check a day whose leftover only later decimals bring up', async () => {
+  const journal = `2026/11/01 Opening
+    Assets:Exchange                  USDT 100.00
+    Equity:Opening
+
+2026/11/10 Buy
+    Assets:Exchange                  BTC 0.0015 @ USDT 66666.60
+    Assets:Exchange
+
+2026/12/05 Reward
+    Assets:Exchange                  USDT 0.1234
+    Income:Reward
+`;
+  expect(await booksOn('2026-11-30', journal)).toMatchObject({
+    checkable: true,
+  });
+});
+
+it('can check a day with only a virtual posting out of order', async () => {
+  const later = `2026/12/01 Set aside
+    (Assets:Bank)                    USD -30
+`;
+  expect(await booksOn('2026-11-30', [later, OPENING].join('\n'))).toEqual({
+    balances: bank('100'),
+    checkable: true,
+  });
+});

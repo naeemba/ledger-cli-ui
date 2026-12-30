@@ -1,6 +1,7 @@
 import 'server-only';
 import {
   BOOK_BALANCES_ARGS,
+  CHECKABLE_BALANCES_ARGS,
   parseLedgerAmounts,
   type LedgerAmount,
 } from './monthlyCheck';
@@ -13,7 +14,7 @@ import { withOwnerJournal, type OwnerFiles } from '@/utils/withLedgerJournal';
 type BookBalances = {
   /** What each place held on the day: the page's rows and its Books column. */
   balances: LedgerAmount[];
-  /** Whether a check saved on the day would settle against those balances. */
+  /** Whether a check saved on the day would settle against what the journal held on it. */
   checkable: boolean;
 };
 
@@ -24,10 +25,8 @@ type BookBalances = {
  * the journal is not one file in date order, and a check would then book the
  * later entries as money gone missing.
  *
- * Books counts virtual postings too, which a check does not settle against.
- *
- * ponytail: ledger lists no balance too small for the decimals it has seen, so
- * a leftover that only a later entry's decimals bring up refuses its day too.
+ * The verdict reads its own balances, not Books: Books leaves out places a
+ * check can name, and counts virtual postings, which a check skips.
  */
 export const loadBookBalances = (
   files: JournalFiles,
@@ -36,11 +35,15 @@ export const loadBookBalances = (
   date: string
 ): Promise<BookBalances> =>
   withJournalBefore(files, userId, layout, { date }, async (runBefore) => {
-    const [onDay, before] = await Promise.all([
+    const upToDay = ['--limit', `date <= [${date}]`];
+    const [[books, onDay], before] = await Promise.all([
       withOwnerJournal(layout, '', (run) =>
-        run([...BOOK_BALANCES_ARGS, '--limit', `date <= [${date}]`])
+        Promise.all([
+          run([...BOOK_BALANCES_ARGS, ...upToDay]),
+          run([...CHECKABLE_BALANCES_ARGS, ...upToDay]),
+        ])
       ),
-      runBefore(BOOK_BALANCES_ARGS),
+      runBefore(CHECKABLE_BALANCES_ARGS),
     ]);
-    return { balances: parseLedgerAmounts(onDay), checkable: onDay === before };
+    return { balances: parseLedgerAmounts(books), checkable: onDay === before };
   });

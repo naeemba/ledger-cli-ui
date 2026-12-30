@@ -30,7 +30,7 @@ const amountPartsFormat = (expression: string) =>
 
 /**
  * The `balance` args for one line per account and commodity it holds, over
- * what `selection` picks.
+ * what `selection` picks, for the balances `display` holds for.
  * `--group-by commodity` splits a multi-commodity balance so each line's amount
  * is a single amount ledger can hand back as quantity and commodity.
  *
@@ -38,10 +38,11 @@ const amountPartsFormat = (expression: string) =>
  * sub-accounts (`display_total`): a balance assignment sets the own balance,
  * so listing the total would make `Assets:Bank` show its savings sub-account's
  * money too, and typing that number back would book it as a gain.
- * `--display amount` drops a parent whose own balance is zero: `--flat` keeps
- * it for its sub-accounts' money, and its empty row would have no commodity.
+ * `display` must test the amount, to drop a parent whose own balance is zero:
+ * `--flat` keeps it for its sub-accounts' money, and its empty row would have
+ * no commodity.
  */
-const ownBalancesArgs = (...selection: string[]): string[] => [
+const ownBalancesArgs = (display: string, ...selection: string[]): string[] => [
   'balance',
   ...selection,
   '--flat',
@@ -49,7 +50,7 @@ const ownBalancesArgs = (...selection: string[]): string[] => [
   '--group-by',
   'commodity',
   '--display',
-  'amount',
+  display,
   '--format',
   amountPartsFormat('amount'),
 ];
@@ -59,10 +60,25 @@ const ownBalancesArgs = (...selection: string[]): string[] => [
  * a place they can look at.
  */
 export const BOOK_BALANCES_ARGS = ownBalancesArgs(
+  'amount',
   '^Assets',
   'and',
   'not',
   '^Assets:Receivable'
+);
+
+/**
+ * Every balance a check can settle against: "Add a place" takes receivables
+ * and liabilities too, and an assignment skips virtual postings.
+ * `quantity` tests the exact number. A plain `amount` is tested at the decimals
+ * ledger has seen its commodity with, which entries after the day can raise.
+ */
+export const CHECKABLE_BALANCES_ARGS = ownBalancesArgs(
+  'quantity(amount)',
+  '^Assets',
+  '^Liabilities',
+  '--real',
+  '--empty'
 );
 
 /**
@@ -76,6 +92,7 @@ export const balancesBeforeArgs = (accounts: string[]): string[] => {
     .map((account) => `account == ${quotedLedgerString(account)}`)
     .join(' or ');
   return ownBalancesArgs(
+    'amount',
     '--real',
     '--empty',
     '--limit',

@@ -25,7 +25,7 @@ import { useRouter } from 'next/navigation';
 
 type Props = {
   balances: LedgerAmount[];
-  /** Whether a check dated `booksDate` would settle against `balances`. */
+  /** Whether a check dated `booksDate` would settle against what the journal held on it. */
   checkable: boolean;
   /** The day `balances` were read for. */
   booksDate: string;
