@@ -12,12 +12,15 @@ vi.mock('./actions', () => ({
   previewMonthlyCheckAction,
   saveMonthlyCheckAction,
 }));
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 describe('MonthlyCheckView, read by a screen reader', () => {
   it("names the new place's commodity picker after its label", async () => {
     await renderInDom(
       <MonthlyCheckView
         balances={[]}
+        booksDate="2026-12-30"
         accounts={['Assets:Checking']}
         feeAccount=""
         unexplainedAccount=""
@@ -28,8 +31,8 @@ describe('MonthlyCheckView, read by a screen reader', () => {
 });
 
 describe('MonthlyCheckView preview', () => {
-  // Books counts the rent due next month and the check does not, so 67 beside
-  // a difference of 3 would not add up to the 100 typed.
+  // Books counts virtual postings and an assignment does not, so 67 beside a
+  // difference of 3 would not add up to the 100 typed.
   it('shows the balance on the day beside each place typed', async () => {
     const wallet = { account: 'Assets:Wallet', commodity: 'USDT' };
     const cash = { account: 'Assets:Cash', commodity: 'USD' };
@@ -52,6 +55,7 @@ describe('MonthlyCheckView preview', () => {
           { ...cash, quantity: '10' },
           { ...bank, quantity: '50' },
         ]}
+        booksDate="2026-12-30"
         accounts={[]}
         feeAccount=""
         unexplainedAccount=""
@@ -76,7 +80,7 @@ describe('MonthlyCheckView preview', () => {
       screen.getAllByText(/^Balance on/).map((line) => line.textContent)
     ).toEqual([
       'Balance on 2026-12-30: USDT 97',
-      // Everything it holds comes later, so ledger has no row for it yet.
+      // All it holds is virtual, so ledger has no row for it.
       'Balance on 2026-12-30: USD 0',
     ]);
     expect(screen.getByText(/^Nothing is missing/).textContent).toBe(
@@ -104,6 +108,7 @@ describe('MonthlyCheckView date', () => {
     await renderInDom(
       <MonthlyCheckView
         balances={[]}
+        booksDate="2026-12-15"
         accounts={[]}
         feeAccount=""
         unexplainedAccount=""
@@ -116,6 +121,13 @@ describe('MonthlyCheckView date', () => {
 
   it('starts at today', () => {
     expect(dateField().value).toBe('2026-12-15');
+  });
+
+  it('loads the books of the picked date', async () => {
+    await typeIntoInput(dateField(), '2026-11-30');
+    expect(router.replace).toHaveBeenLastCalledWith('?date=2026-11-30', {
+      scroll: false,
+    });
   });
 
   it('previews and saves the check on the picked date', async () => {

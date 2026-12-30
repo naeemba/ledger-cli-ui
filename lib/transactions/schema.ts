@@ -12,7 +12,7 @@ const CURRENCY_MAX = 10;
 const MIN_POSTINGS = 2;
 const MAX_POSTINGS = 50;
 
-const dateSchema = z
+export const dateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD')
   .refine((s) => !Number.isNaN(Date.parse(s)), 'Date is not a real date');

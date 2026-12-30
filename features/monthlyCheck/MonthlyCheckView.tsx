@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { previewMonthlyCheckAction, saveMonthlyCheckAction } from './actions';
 import {
   DEFAULT_TARGET,
@@ -20,9 +20,14 @@ import {
   Field,
 } from '@/features/transactions/entry/typeForms/fields';
 import { toISODate } from '@/utils/date';
+import { useRouter } from 'next/navigation';
 
 type Props = {
   balances: LedgerAmount[];
+  /** The day `balances` were read for. */
+  booksDate: string;
+  /** The day the page's address names; none on a first visit. */
+  pickedDate?: string;
   accounts: string[];
   feeAccount: string;
   unexplainedAccount: string;
@@ -43,11 +48,13 @@ const formatLedgerAmount = (amount: LedgerAmount) =>
 
 const MonthlyCheckView = ({
   balances,
+  booksDate,
+  pickedDate,
   accounts,
   feeAccount: rememberedFeeAccount,
   unexplainedAccount: rememberedUnexplainedAccount,
 }: Props) => {
-  const [date, setDate] = useState(() => toISODate(new Date()));
+  const [date, setDate] = useState(() => pickedDate ?? toISODate(new Date()));
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [targets, setTargets] = useState<Record<string, DifferenceTarget>>({});
   const [hidden, setHidden] = useState<string[]>([]);
@@ -62,6 +69,14 @@ const MonthlyCheckView = ({
   );
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [pending, startTransition] = useTransition();
+  const router = useRouter();
+
+  // Not only on a pick: on a first visit the server's today can be another day
+  // than the owner's, in a time zone ahead of it.
+  useEffect(() => {
+    if (!date || date === booksDate) return;
+    startTransition(() => router.replace(`?date=${date}`, { scroll: false }));
+  }, [date, booksDate, router]);
 
   const preview = outcome?.kind === 'preview' ? outcome.preview : null;
   // Offered when adding a place: ledger commodities are case-sensitive, so a
@@ -195,7 +210,7 @@ const MonthlyCheckView = ({
                   </td>
                   <td className="hidden sm:table-cell">{place.commodity}</td>
                   <td className="text-right tabular-nums">
-                    {books ? books.quantity : '0'}
+                    {date === booksDate ? (books?.quantity ?? '0') : '…'}
                     {/* A phone folds the commodity column in here. */}
                     <span className="sm:hidden"> {place.commodity}</span>
                     {checked && (

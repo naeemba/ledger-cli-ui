@@ -1,21 +1,31 @@
 import MonthlyCheckView from './MonthlyCheckView';
+import { loadBookBalances } from './bookBalances';
 import {
-  BOOK_BALANCES_ARGS,
   DEFAULT_FEE_ACCOUNT,
   DEFAULT_UNEXPLAINED_ACCOUNT,
-  parseLedgerAmounts,
 } from './monthlyCheck';
 import Help from '@/components/Help';
 import PageContainer from '@/components/PageContainer';
 import { requireUser } from '@/lib/auth/require-user';
+import { journalRepository } from '@/lib/journal';
 import { userSettingRepository } from '@/lib/settings';
+import { dateSchema } from '@/lib/transactions/schema';
 import { getAccountSuggestions } from '@/lib/transactions/suggestions';
-import runLedger from '@/utils/runLedger';
+import { toISODate } from '@/utils/date';
 
-const MonthlyCheck = async () => {
+type Props = {
+  /** The `?date=` of the page's address, as typed there. */
+  date?: string | string[];
+};
+
+const MonthlyCheck = async ({ date }: Props) => {
   const user = await requireUser();
-  const [balancesStdout, accounts, setting] = await Promise.all([
-    runLedger(BOOK_BALANCES_ARGS, { sortByDate: false }),
+  const pickedDate = dateSchema.safeParse(date).data;
+  const booksDate = pickedDate ?? toISODate(new Date());
+  // Resolved first: a pull takes the lock loadBookBalances holds.
+  const { layout } = await journalRepository.pullAndResolveLayout(user.id);
+  const [balances, accounts, setting] = await Promise.all([
+    loadBookBalances(journalRepository, user.id, layout, booksDate),
     getAccountSuggestions(),
     userSettingRepository.get(user.id),
   ]);
@@ -37,13 +47,14 @@ const MonthlyCheck = async () => {
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
           Pick a date and type what each place held at the end of that day;
-          leave a row empty to skip it. Books counts everything entered so far,
-          including entries after that date; Preview leaves those out and shows
-          the balance on the day.
+          leave a row empty to skip it. The rows and Books show what your
+          journal held on that day, without the entries after it.
         </p>
       </div>
       <MonthlyCheckView
-        balances={parseLedgerAmounts(balancesStdout)}
+        balances={balances}
+        booksDate={booksDate}
+        pickedDate={pickedDate}
         accounts={accounts}
         feeAccount={setting?.monthlyCheckFeeAccount ?? DEFAULT_FEE_ACCOUNT}
         unexplainedAccount={
