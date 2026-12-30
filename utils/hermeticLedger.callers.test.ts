@@ -102,7 +102,15 @@ describe.each([
     run: async () => {
       const { previewMonthlyCheck } =
         await import('@/features/monthlyCheck/preview');
-      return previewMonthlyCheck(layout, [], []);
+      const draft = {
+        date: '2026-01-01',
+        payee: 'Monthly check',
+        status: 'none' as const,
+        note: '',
+        postings: [],
+      };
+      const files = { readFile: async () => '' };
+      return previewMonthlyCheck(files, 'u1', layout, [draft], []);
     },
     judged: ownerFiles,
   },

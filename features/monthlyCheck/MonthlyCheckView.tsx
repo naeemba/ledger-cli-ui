@@ -81,13 +81,14 @@ const MonthlyCheckView = ({
     ])
   );
 
+  const beforeByKey = new Map(
+    (preview?.before ?? []).map((balance) => [keyOf(balance), balance])
+  );
+
   // Any edit makes ledger's last answer stale.
   const edited = () => setOutcome(null);
 
-  // Always today: ledger assigns a balance against every posting before it in
-  // file order, and the preview reads the candidates after the whole journal,
-  // so a past date would be previewed against later-dated entries the save,
-  // placed in date order, comes before.
+  // Always today: the apps show what each place holds now.
   const input = () => ({
     date: toISODate(new Date()),
     feeAccount,
@@ -160,9 +161,16 @@ const MonthlyCheckView = ({
               const books = booksByKey.get(key);
               const difference = differenceByKey.get(key);
               const amount = amounts[key] ?? '';
+              const before = beforeByKey.get(key);
+              // ledger answers in its own spelling, so a row typed under a
+              // commodity's alias has none of the three: showing 0 for it
+              // would hide a real balance.
+              const checked =
+                preview !== null &&
+                amount.trim() !== '' &&
+                Boolean(before || books || difference);
               const differenceText =
-                difference?.quantity ??
-                (preview && amount.trim() !== '' ? '0' : '');
+                difference?.quantity ?? (checked ? '0' : '');
               return (
                 <tr key={key} className="border-t align-top">
                   <td>
@@ -180,6 +188,15 @@ const MonthlyCheckView = ({
                     {books ? books.quantity : '0'}
                     {/* A phone folds the commodity column in here. */}
                     <span className="sm:hidden"> {place.commodity}</span>
+                    {checked && (
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        Balance on {preview.date}:{' '}
+                        {formatLedgerAmount({
+                          ...place,
+                          quantity: before?.quantity ?? '0',
+                        })}
+                      </span>
+                    )}
                   </td>
                   <td>
                     <AmountInput
@@ -318,21 +335,28 @@ const MonthlyCheckView = ({
 
       {preview && (
         <div className="flex flex-col gap-2 rounded-lg border p-4 text-sm">
-          {preview.booked.length === 0 ? (
-            <p>Nothing is missing: every place you typed matches the books.</p>
-          ) : (
-            [...new Set(preview.booked.map((amount) => amount.account))].map(
-              (account) => (
-                <p key={account}>
-                  Goes to {account}:{' '}
-                  <span className="font-medium tabular-nums">
-                    {preview.booked
-                      .filter((amount) => amount.account === account)
-                      .map(formatLedgerAmount)
-                      .join(' + ')}
-                  </span>
-                </p>
-              )
+          {preview.differences.length === 0 && (
+            <p>
+              Nothing is missing: every place you typed matches its balance on{' '}
+              {preview.date}.
+            </p>
+          )}
+          {preview.differences.length > 0 && preview.booked.length === 0 && (
+            <p>
+              The differences cancel out, so nothing goes to an expense account.
+            </p>
+          )}
+          {[...new Set(preview.booked.map((amount) => amount.account))].map(
+            (account) => (
+              <p key={account}>
+                Goes to {account}:{' '}
+                <span className="font-medium tabular-nums">
+                  {preview.booked
+                    .filter((amount) => amount.account === account)
+                    .map(formatLedgerAmount)
+                    .join(' + ')}
+                </span>
+              </p>
             )
           )}
           {preview.gains.map((gain) => (
@@ -351,7 +375,7 @@ const MonthlyCheckView = ({
       )}
       {outcome?.kind === 'saved' && (
         <p className="text-sm text-green-600">
-          Saved. The books now match what you typed.
+          Saved. Each place you typed now holds that amount as of today.
         </p>
       )}
 

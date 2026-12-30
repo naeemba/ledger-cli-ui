@@ -20,6 +20,7 @@ vi.mock('@/lib/rate-limit', () => ({
 vi.mock('@/lib/journal', () => ({
   journalRepository: {
     ensureLayoutCached: async () => ({ mainPath, userPriceDbPath }),
+    readFile: (file: string) => fs.readFile(file, 'utf8'),
   },
 }));
 
