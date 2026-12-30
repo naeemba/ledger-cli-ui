@@ -44,6 +44,19 @@ const openTab = (name: string) =>
 const pickType = (name: RegExp) =>
   act(async () => screen.getByRole('button', { name }).click());
 
+const editInRaw = async (edit: (text: string) => string) => {
+  await openTab('Raw');
+  const editor = EditorView.findFromDOM(
+    document.querySelector<HTMLElement>('.cm-editor')!
+  )!;
+  const text = editor.state.doc.toString();
+  await act(async () =>
+    editor.dispatch({
+      changes: { from: 0, to: text.length, insert: edit(text) },
+    })
+  );
+};
+
 describe('TransactionEntry, fixing a balance on Types', () => {
   const differencePicker = () =>
     screen.getByRole('combobox', { name: 'Difference goes to' });
@@ -173,19 +186,8 @@ describe('TransactionEntry, blanking a checked amount on Types', () => {
       { account: 'Assets:Checking', amount: '1000', currency: 'USD' },
       { account: 'Income:Salary', amount: '-1000', currency: 'USD' },
     ]);
-    await openTab('Raw');
-    const editor = EditorView.findFromDOM(
-      document.querySelector<HTMLElement>('.cm-editor')!
-    )!;
-    const text = editor.state.doc.toString();
-    const checkedText = text.replace(
-      /Assets:Checking.*/,
-      'Assets:Checking  USD 1000 = USD 5000'
-    );
-    await act(async () =>
-      editor.dispatch({
-        changes: { from: 0, to: text.length, insert: checkedText },
-      })
+    await editInRaw((text) =>
+      text.replace(/Assets:Checking.*/, 'Assets:Checking  USD 1000 = USD 5000')
     );
     await openTab('Types');
     await typeIntoInput(
@@ -214,6 +216,27 @@ describe('TransactionEntry, blanking a checked amount on Types', () => {
     expect(
       screen.queryByRole('combobox', { name: 'Difference goes to' })
     ).toBeNull();
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it('still refuses the save when Fix balance is picked for an expense', async () => {
+    await renderOnTypes([
+      { account: 'Expenses:Fees:MovingMoney', amount: '10', currency: 'USD' },
+      { account: 'Assets:Checking', amount: '-10', currency: 'USD' },
+    ]);
+    await editInRaw((text) =>
+      text.replace(/Assets:Checking.*/, 'Assets:Checking  USD -10 = USD 95')
+    );
+    await openTab('Types');
+    await typeIntoInput(
+      document.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!,
+      ''
+    );
+    expect(saveButton().disabled).toBe(true);
+    await pickType(/Fix balance/);
+    expect(saveButton().disabled).toBe(true);
+    await openTab('Form');
+    await openTab('Types');
     expect(saveButton().disabled).toBe(true);
   });
 });
