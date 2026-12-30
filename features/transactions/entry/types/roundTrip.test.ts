@@ -97,15 +97,21 @@ describe('detect -> compile round trip', () => {
     );
   });
 
-  it('fix-balance: rebuilds the original postings', () => {
+  it('fix-balance: rebuilds the original postings, each comment on its own line', () => {
     const draft = draftOf([
       {
         account: 'Assets:Checking',
         amount: '',
         currency: '',
         assertion: { amount: '95', currency: 'USD' },
+        comment: 'counted',
       },
-      { account: 'Expenses:Fees:MovingMoney', amount: '', currency: '' },
+      {
+        account: 'Expenses:Fees:MovingMoney',
+        amount: '',
+        currency: '',
+        comment: 'lost',
+      },
     ]);
     const detected = fixBalanceAdapter.detect(draft);
     if (!detected) throw new Error('expected fix-balance to be detected');
@@ -452,6 +458,20 @@ describe('detect -> compile keeps what the form does not show', () => {
     );
     expect(compiled.postings[1]).toEqual(checkedTip);
     expect(compiled.note).toBe('');
+  });
+
+  it('moves the comment of a line the transfer form does not read to the note', () => {
+    const savings = { account: 'Assets:Savings', currency: 'USD' };
+    const detected = transferAdapter.detect(
+      draftOf([
+        { ...savings, amount: '100' },
+        { ...savings, amount: '-5', comment: 'bank fee' },
+        { account: 'Assets:Bank', amount: '-95', currency: 'USD' },
+      ])
+    )!;
+    const compiled = transferAdapter.compile(detected, ctx);
+    expect(compiled.note).toBe('bank fee');
+    expect(compiled.postings.some((p) => p.comment)).toBe(false);
   });
 
   describe('a comment follows its own line when several lines change at once', () => {
