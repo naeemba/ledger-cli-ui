@@ -5,6 +5,8 @@ import 'server-only';
 import type { JournalLayout } from '@/lib/journal/repository';
 import { execHermeticLedger, type LedgerFiles } from '@/utils/hermeticLedger';
 
+type OwnerFiles = Pick<JournalLayout, 'mainPath' | 'userPriceDbPath'>;
+
 type Body<T> = (
   run: (args: string[]) => Promise<string>,
   journal: string
@@ -38,14 +40,24 @@ export const withLedgerJournal = <T>(
  * throwaway journal's place, which lies outside their folder.
  */
 export const withOwnerJournal = <T>(
-  owner: Pick<JournalLayout, 'mainPath' | 'userPriceDbPath'>,
+  owner: OwnerFiles,
+  text: string,
+  body: Body<T>
+): Promise<T> =>
+  withOwnerText(owner, `include ${owner.mainPath}\n\n${text}\n`, body);
+
+/**
+ * {@link withOwnerJournal} with `text` in place of the whole journal: lines
+ * taken from the owner's journal, such as those ahead of one entry.
+ */
+export const withOwnerText = <T>(
+  { mainPath, userPriceDbPath }: OwnerFiles,
   text: string,
   body: Body<T>
 ): Promise<T> => {
-  const { mainPath, userPriceDbPath } = owner;
   const priceDbInclude = userPriceDbPath ? `include ${userPriceDbPath}\n` : '';
   return withThrowawayJournal(
-    `${priceDbInclude}include ${mainPath}\n\n${text}\n`,
+    `${priceDbInclude}${text}`,
     body,
     {},
     { mainPath, userPriceDbPath }
