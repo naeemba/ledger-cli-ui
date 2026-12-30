@@ -14,8 +14,8 @@ vi.mock('./actions/deleteBudget', () => ({ deleteBudgetAction: vi.fn() }));
 
 /**
  * EUR and GBP have no price: all of Food and part of Rent and Fun is spent in
- * EUR, Travel is both budgeted and spent in GBP, and Gifts is budgeted in EUR
- * and spent in USD. Fun has no budget.
+ * EUR, Travel is budgeted in GBP and spent in GBP and EUR, and Gifts is
+ * budgeted in EUR and spent in USD. Fun has no budget.
  */
 const SPENT_THIS_MONTH = `2026/07/02 Shopping
     Expenses:Food     EUR 5.00
@@ -23,6 +23,7 @@ const SPENT_THIS_MONTH = `2026/07/02 Shopping
     Expenses:Rent     EUR 3.00
     Expenses:Taxi     USD 5.00
     Expenses:Travel   GBP 10.00
+    Expenses:Travel   EUR 6.00
     Expenses:Gifts    USD 7.00
     Expenses:Fun      USD 2.00
     Expenses:Fun      EUR 7.00
@@ -77,6 +78,7 @@ const expectBudgetRowsMarked = () => {
   expect(rowText('Expenses:Taxi')).toContain('USD 5.00');
   expect(rowText('Expenses:Taxi')).not.toMatch(/no price/i);
   expect(rowText('Expenses:Travel')).toContain('GBP 10.00');
+  expect(rowText('Expenses:Travel')).toContain('EUR 6.00');
   expect(rowText('Expenses:Travel')).toMatch(/no price/i);
 };
 
@@ -121,9 +123,9 @@ describe('budgets with amounts in a currency ledger has no price for', () => {
       budgeted: '',
       difference: '',
       noPrice: {
-        actual: ['GBP 10.00'],
+        actual: ['EUR 6.00', 'GBP 10.00'],
         budgeted: ['GBP 40.00'],
-        difference: ['GBP -30.00'],
+        difference: ['EUR 6.00', 'GBP -30.00'],
       },
     });
   });
@@ -222,8 +224,30 @@ describe('budgets with amounts in a currency ledger has no price for', () => {
 
     expectBudgetRowsMarked();
     expect(rowText('Expenses:Travel')).toContain(
-      'GBP 10.00 / GBP 40.00 no price'
+      'EUR 6.00 + GBP 10.00 / GBP 40.00 no price'
     );
+    expect(screen.getByText('0 / EUR 40.00').textContent).toMatch(/no price$/);
     expect(textOutsideRows()).toMatch(/no price/i);
+  });
+
+  it('shows no note when every amount has a price', async () => {
+    const report = await loadReport(`2026/07/02 Shopping
+    Expenses:Food   USD 5.00
+    Expenses:Fun    USD 2.00
+    Assets:Cash
+
+~ Monthly
+    Expenses:Food   USD 40.00
+    Assets:Cash
+`);
+
+    await renderBudgetsPage(report);
+    expect(rowText('Expenses:Food')).toContain('USD 5.00');
+    expect(rowText('Expenses:Fun')).toContain('USD 2.00');
+    expect(document.body.textContent).not.toMatch(/no price/i);
+
+    await renderInDom(<BudgetsWidget month={report.month} />);
+    expect(document.body.textContent).toContain('USD 5.00 / USD 40.00');
+    expect(document.body.textContent).not.toMatch(/no price/i);
   });
 });
