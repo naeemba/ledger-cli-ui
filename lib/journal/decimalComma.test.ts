@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { decimalCommaLines, pointAmountRefusal } from './decimalComma';
+import {
+  decimalCommaLines,
+  misreadAmountLines,
+  pointAmountRefusal,
+} from './decimalComma';
 
 const isDecimal = (value: string, usesDecimalComma = false) =>
   decimalCommaLines(
@@ -36,6 +40,19 @@ describe('decimalCommaLines', () => {
       '    Assets:Fund 1,5  10 USD',
     ].join('\n');
     expect(decimalCommaLines(entry, true)).toEqual([]);
+  });
+});
+
+describe('misreadAmountLines', () => {
+  it('finds a point only in the amounts, and only under --decimal-comma', () => {
+    const entry = [
+      '2026-12-01 Lunch 1.234',
+      '    ; note  1.234',
+      '    Assets:Fund 1.5  1.234 USD',
+      '    Assets:Bank  10 "FUND 1.5"  ; paid 1.234',
+    ].join('\n');
+    expect(misreadAmountLines(entry, true)).toEqual([entry.split('\n')[2]]);
+    expect(misreadAmountLines(entry, false)).toEqual([]);
   });
 });
 

@@ -62,11 +62,12 @@ describe('the newest transaction for a payee', () => {
     expect(data?.postings[0].account).toBe('Expenses:Coffee');
   });
 
-  it('is none when its amounts have a decimal comma, which a form would misread', () => {
+  it('is none when a form would misread its amounts', () => {
     const printed = (amount: string) =>
       `2026/01/03 Cafe\n    Expenses:Food  ${amount} USD\n    Assets:Bank\n`;
     expect(parseLatestPayeeTransaction(printed('87,75'), false)).toBeNull();
     expect(parseLatestPayeeTransaction(printed('1,234'), true)).toBeNull();
+    expect(parseLatestPayeeTransaction(printed('1.234'), true)).toBeNull();
     expect(
       parseLatestPayeeTransaction(printed('1,234'), false)?.postings[0].amount
     ).toBe('1234');

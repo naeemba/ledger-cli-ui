@@ -1,4 +1,4 @@
-import { decimalCommaLines } from '@/lib/journal/decimalComma';
+import { misreadAmountLines } from '@/lib/journal/decimalComma';
 import {
   Transaction,
   type TransactionData,
@@ -17,7 +17,7 @@ export const toTransactionRow = (
   usesDecimalComma = false
 ): TransactionRow => ({
   ...Transaction.from(data).toRow(),
-  ...(decimalCommaLines(data.rawBlock ?? '', usesDecimalComma).length > 0
-    ? { isDecimalComma: true }
+  ...(misreadAmountLines(data.rawBlock ?? '', usesDecimalComma).length > 0
+    ? { hasMisreadAmount: true }
     : {}),
 });

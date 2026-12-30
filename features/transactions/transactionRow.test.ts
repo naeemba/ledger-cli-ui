@@ -40,7 +40,7 @@ const withAssertion: TransactionData = {
 };
 
 describe('toTransactionRow', () => {
-  it('offers no template of an entry with a decimal comma', () => {
+  it('offers no template of an entry whose amount is misread', () => {
     const view = (amount: string, usesDecimalComma = false) =>
       transactionRowToView(
         toTransactionRow(
@@ -53,6 +53,8 @@ describe('toTransactionRow', () => {
       );
     expect(view('87,75').templateDraft).toBeUndefined();
     expect(view('7,025', true).templateDraft).toBeUndefined();
+    expect(view('7.025', true).templateDraft).toBeUndefined();
+    expect(view('7.025').templateDraft).toBeDefined();
     expect(view('7,025').templateDraft).toBeDefined();
   });
 

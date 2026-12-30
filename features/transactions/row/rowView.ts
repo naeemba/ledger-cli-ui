@@ -38,6 +38,6 @@ export const transactionRowToView = (
     accountsSummary: tx.accountsSummary(),
     amount: row.amount ?? '',
     // A template would carry the misread amount into every entry made from it.
-    templateDraft: row.isDecimalComma ? undefined : tx.toTemplate(),
+    templateDraft: row.hasMisreadAmount ? undefined : tx.toTemplate(),
   };
 };

@@ -58,14 +58,14 @@ export function pickEditSurface(
 
 // How Raw shows an entry with an unreadable line. The server refuses any edit
 // of it, so an edit gets the text read-only with Save off; a copy stays
-// editable and is told which line it leaves out, unless the line holds a
-// decimal comma: the copy would carry the misread amount.
+// editable and is told which line it leaves out, unless the line's
+// amount was misread: the copy would carry the wrong number.
 export function unreadableView(
   mode: EditTransactionTarget['mode'],
   unreadable?: UnreadableEntry
 ): { locked?: UnreadableEntry; notice?: string } {
   if (unreadable === undefined) return {};
-  if (mode === 'edit' || unreadable.isDecimalComma)
+  if (mode === 'edit' || unreadable.hasMisreadAmount)
     return { locked: unreadable };
   return { notice: unreadableCopyMessage(unreadable.lines[0]) };
 }

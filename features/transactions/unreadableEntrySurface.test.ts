@@ -122,8 +122,17 @@ describe('opening an entry with a decimal comma', () => {
   });
 
   it('locks 1,234 only where the journal sets --decimal-comma', () => {
-    expect(open(lunch('1,234'), true).unreadable?.isDecimalComma).toBe(true);
+    expect(open(lunch('1,234'), true).unreadable?.hasMisreadAmount).toBe(true);
     expect(open(lunch('1,234')).unreadable).toBeUndefined();
+  });
+
+  it('locks 1.234 only where the journal sets --decimal-comma', () => {
+    const { unreadable } = open(lunch('1.234'), true);
+    expect(unreadable?.lines).toEqual(['    Expenses:Food  1.234 USD']);
+    for (const mode of ['edit', 'duplicate'] as const)
+      expect(unreadableView(mode, unreadable)).toEqual({ locked: unreadable });
+    expect(lockedEntryMessage(unreadable!)).toMatch(/point.*thousands/);
+    expect(open(lunch('1.234')).unreadable).toBeUndefined();
   });
 });
 

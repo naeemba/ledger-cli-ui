@@ -1,4 +1,4 @@
-import { decimalCommaLines } from '@/lib/journal/decimalComma';
+import { misreadAmountLines } from '@/lib/journal/decimalComma';
 import { parseBlock } from '@/lib/journal/parser';
 import { quotedLedgerString } from '@/lib/ledger/valuation';
 import { Transaction, type TransactionData } from '@/lib/transactions/model';
@@ -20,14 +20,14 @@ export const latestPayeeTransactionArgs = (payee: string): string[] => [
 
 /**
  * The transaction `latestPayeeTransactionArgs` printed, or `null` for none and
- * for one with a decimal comma, whose amounts would fill the form misread.
+ * for one whose amounts would fill the form misread.
  */
 export const parseLatestPayeeTransaction = (
   stdout: string,
   usesDecimalComma: boolean
 ): TransactionData | null => {
   const text = stdout.trim();
-  if (decimalCommaLines(text, usesDecimalComma).length > 0) return null;
+  if (misreadAmountLines(text, usesDecimalComma).length > 0) return null;
   const block = parseBlock(text);
   return block ? Transaction.fromParsedBlock(block).toData() : null;
 };

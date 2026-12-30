@@ -1,4 +1,4 @@
-import { decimalCommaLines, decimalCommaMessage } from './decimalComma';
+import { misreadAmountLines, misreadAmountMessage } from './decimalComma';
 import type { Transaction } from '@/lib/transactions/model';
 
 /**
@@ -10,10 +10,11 @@ export type UnreadableEntry = {
   text: string;
   lines: readonly string[];
   /**
-   * The lines did parse, but to another number: `87,75` to 8775. A copy would
-   * save that number, so it is refused like an edit.
+   * The lines did parse, but to another number: `87,75` to 8775, or 1234
+   * written `1.234` to 1.234. A copy would hold that number, so it is refused
+   * like an edit.
    */
-  isDecimalComma?: true;
+  hasMisreadAmount?: true;
 };
 
 export const unreadableEntryOf = (
@@ -21,9 +22,9 @@ export const unreadableEntryOf = (
   usesDecimalComma: boolean
 ): UnreadableEntry | undefined => {
   const text = transaction.rawBlock ?? '';
-  const commaLines = decimalCommaLines(text, usesDecimalComma);
-  if (commaLines.length > 0)
-    return { text, lines: commaLines, isDecimalComma: true };
+  const misreadLines = misreadAmountLines(text, usesDecimalComma);
+  if (misreadLines.length > 0)
+    return { text, lines: misreadLines, hasMisreadAmount: true };
   const lines = transaction.unparsedLines ?? [];
   if (lines.length === 0) return undefined;
   return { text: transaction.rawBlock ?? lines.join('\n'), lines };
@@ -35,8 +36,8 @@ export const unreadableLineMessage = (line: string): string =>
 
 /** Why the entry is shown read-only. */
 export const lockedEntryMessage = (entry: UnreadableEntry): string =>
-  entry.isDecimalComma
-    ? decimalCommaMessage(entry.lines[0])
+  entry.hasMisreadAmount
+    ? misreadAmountMessage(entry.lines[0])
     : unreadableLineMessage(entry.lines[0]);
 
 export const unreadableCopyMessage = (line: string): string =>
