@@ -286,3 +286,47 @@ describe('payeePageRows quantity', () => {
     ]);
   });
 });
+
+describe('payeePageRows with a converted amount too small to show', () => {
+  // BTC shows two decimals, so 40 KIRT renders as BTC 0.00. ZZZ is a leftover
+  // too small for its own format, so Kiosk is wholly in BTC.
+  const JOURNAL = `commodity BTC
+    format BTC 1.00
+commodity ZZZ
+    format 1.00 ZZZ
+P 2026/01/01 BTC 12000000000 KIRT
+
+2026/02/01 Kiosk
+    Expenses:Food   40 KIRT
+    Expenses:Food   0.001 ZZZ
+    Assets:Cash
+
+2026/02/02 Market
+    Expenses:Food   40 KIRT
+    Expenses:Food   5 EUR
+    Assets:Cash
+`;
+
+  it('prints its digits in the amount, the quantity and the running total', async () => {
+    const rows = await withLedgerJournal(JOURNAL, async (run) =>
+      payeePageRows(run, 'BTC')
+    );
+    expect(rows).toEqual([
+      {
+        payee: 'Kiosk',
+        amount: 'BTC 0.0000000033333333',
+        inBaseCurrency: true,
+        quantity: 0.0000000033333333,
+        runningTotal: ['BTC 0.0000000033333333'],
+      },
+      {
+        payee: 'Market',
+        amount: 'BTC 0.0000000033333333',
+        otherAmounts: ['5 EUR'],
+        inBaseCurrency: false,
+        quantity: 0,
+        runningTotal: ['BTC 0.0000000066666667', '5 EUR'],
+      },
+    ]);
+  });
+});

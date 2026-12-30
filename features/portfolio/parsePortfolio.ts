@@ -1,5 +1,7 @@
 import {
   ACCOUNT_TOTAL_FORMAT,
+  convertedQuantity,
+  HELD_ACCOUNTS,
   parseBalanceRows,
   rowAmounts,
   shownAmount,
@@ -22,7 +24,7 @@ export type PortfolioRow = {
   converted: string[];
 };
 
-const BALANCE_FORMAT = ['--format', ACCOUNT_TOTAL_FORMAT];
+const BALANCE_OPTIONS = [...HELD_ACCOUNTS, '--format', ACCOUNT_TOTAL_FORMAT];
 
 /**
  * The page's three runs. `--flat` keeps the rollup hierarchy from
@@ -31,7 +33,7 @@ const BALANCE_FORMAT = ['--format', ACCOUNT_TOTAL_FORMAT];
  * holdings to one row, so the grand total comes from ledger's own rollup.
  */
 export const portfolioArgs = (holdings: string[], base: string) => ({
-  native: ['balance', ...holdings, '--flat', '--no-total', ...BALANCE_FORMAT],
+  native: ['balance', ...holdings, '--flat', '--no-total', ...BALANCE_OPTIONS],
   converted: [
     'balance',
     ...holdings,
@@ -39,7 +41,7 @@ export const portfolioArgs = (holdings: string[], base: string) => ({
     base,
     '--flat',
     '--no-total',
-    ...BALANCE_FORMAT,
+    ...BALANCE_OPTIONS,
   ],
   total: [
     'balance',
@@ -48,16 +50,24 @@ export const portfolioArgs = (holdings: string[], base: string) => ({
     base,
     '--depth',
     '1',
-    ...BALANCE_FORMAT,
+    ...BALANCE_OPTIONS,
   ],
 });
+
+/**
+ * The commodity of a row's `total`. A parent its sub-accounts cancel has a zero
+ * total, which carries none, so it is read from the account's own `amount`.
+ */
+const HOLDING_COMMODITY =
+  'commodity(unrounded(scrub(total)) ? scrub(total) : scrub(amount))';
 
 /**
  * The CSV export's run: one row per account and commodity, its quantity and
  * commodity split by ledger and its value in `base`. `--group-by commodity`
  * makes ledger report each commodity on its own, so an account holding
  * several never hands `quantity()` a multi-commodity balance (which it throws
- * on). `total` is the holding, the last field its value.
+ * on). `total` is the holding, the last field its value. Plain `quantity()`
+ * would read 0 for a holding a division left with only hidden digits.
  */
 export const holdingsCsvArgs = (holdings: string[], base: string): string[] => [
   'balance',
@@ -68,8 +78,9 @@ export const holdingsCsvArgs = (holdings: string[], base: string): string[] => [
   '--no-total',
   '--group-by',
   'commodity',
+  ...HELD_ACCOUNTS,
   '--format',
-  `%A|%(quantity(scrub(total)))|%(commodity(scrub(total)))|%${shownAmount('display_total')}\n`,
+  `%A|%${convertedQuantity('scrub(total)')}|%(${HOLDING_COMMODITY})|%${shownAmount('display_total')}\n`,
 ];
 
 /** Parse {@link holdingsCsvArgs}' output; its group headings carry no `|`. */

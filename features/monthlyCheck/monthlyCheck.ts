@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { classifyAccount } from '@/features/transactions/entry/types/accountRole';
+import { quotedLedgerString } from '@/lib/ledger/valuation';
 import {
   transactionDraftSchema,
   type TransactionDraft,
@@ -28,8 +29,8 @@ const amountPartsFormat = (expression: string) =>
   `%(account)|%(quantity(scrub(${expression})))|%(commodity(scrub(${expression})))\n`;
 
 /**
- * Every Assets account except receivables (money owed to the owner is not in
- * a place they can look at), one line per account and commodity it holds.
+ * The `balance` args for one line per account and commodity it holds, over
+ * what `selection` picks.
  * `--group-by commodity` splits a multi-commodity balance so each line's amount
  * is a single amount ledger can hand back as quantity and commodity.
  *
@@ -37,24 +38,56 @@ const amountPartsFormat = (expression: string) =>
  * sub-accounts (`display_total`): a balance assignment sets the own balance,
  * so listing the total would make `Assets:Bank` show its savings sub-account's
  * money too, and typing that number back would book it as a gain.
- * `--display amount` drops a parent whose own balance is zero: `--flat` keeps
- * it for its sub-accounts' money, and its empty row would have no commodity.
+ * `--empty` keeps a parent whose sub-accounts cancel it (Bank -20 beside
+ * Bank:Savings 20), which ledger drops for its zero total. `--display` then
+ * drops one whose own balance is zero: `--flat` keeps it for its sub-accounts'
+ * money, and its empty row would have no commodity. It tests the amount as
+ * displayed: ledger takes an assignment as met when the gap rounds to zero at
+ * the commodity's decimals, so typing 0 for USDT 0.00315853 would book nothing
+ * and the row would come back every month.
  */
-export const BOOK_BALANCES_ARGS = [
+const ownBalancesArgs = (...selection: string[]): string[] => [
   'balance',
-  '^Assets',
-  'and',
-  'not',
-  '^Assets:Receivable',
+  ...selection,
   '--flat',
   '--no-total',
   '--group-by',
   'commodity',
+  '--empty',
   '--display',
-  'amount',
+  'scrub(amount)',
   '--format',
   amountPartsFormat('amount'),
 ];
+
+/**
+ * Every Assets account except receivables: money owed to the owner is not in
+ * a place they can look at.
+ */
+export const BOOK_BALANCES_ARGS = ownBalancesArgs(
+  '^Assets',
+  'and',
+  'not',
+  '^Assets:Receivable'
+);
+
+/**
+ * What the candidates' balance assignments settle against: each checked
+ * account's balance ahead of them. `--real` because an assignment skips virtual
+ * postings. `--empty` keeps a parent its sub-accounts cancel to zero, whose
+ * own balance is not.
+ */
+export const balancesBeforeArgs = (accounts: string[]): string[] => {
+  const checked = [...new Set(accounts)]
+    .map((account) => `account == ${quotedLedgerString(account)}`)
+    .join(' or ');
+  return ownBalancesArgs(
+    '--real',
+    '--empty',
+    '--limit',
+    `not has_tag("${PREVIEW_TAG}") and (${checked})`
+  );
+};
 
 /** Every posting ledger computed for the candidates, led by its draft's index. */
 export const PREVIEW_ARGS = [
@@ -202,13 +235,21 @@ export const buildMonthlyCheckDrafts = (
   };
 };
 
-export type MonthlyCheckPreview = {
+/** What ledger makes of the check's own transactions. */
+type CheckSummary = {
   /** What ledger moved in each place: its assigned amount, by commodity. */
   differences: LedgerAmount[];
   /** What ledger put on each target account's posting, by commodity. */
   booked: LedgerAmount[];
-  /** One line per place holding more than the books, when a target is negative. */
+  /** One line per place holding more than its balance on the day, when a target is negative. */
   gains: string[];
+};
+
+export type MonthlyCheckPreview = CheckSummary & {
+  /** The day the check is dated, which decides its place in the journal. */
+  date: string;
+  /** Each checked account's own balance ahead of the check, by commodity. */
+  before: LedgerAmount[];
 };
 
 const leafName = (account: string) => account.split(':').at(-1) ?? account;
@@ -218,13 +259,13 @@ const isNegative = (quantity: string) => quantity.startsWith('-');
 /**
  * One candidate transaction's postings, split into the per-place differences
  * and what its target account takes. A target below zero means more money
- * than the books expected; the places that grew in that commodity are named,
+ * than the balance on the day; the places that grew in that commodity are named,
  * since the likely cause is an income or conversion not entered yet.
  */
 const summarizeTransaction = (
   postings: LedgerAmount[],
   targetAccounts: string[]
-): MonthlyCheckPreview => {
+): CheckSummary => {
   const isTarget = (posting: LedgerAmount) =>
     targetAccounts.includes(posting.account);
   const booked = postings.filter(isTarget);
@@ -242,7 +283,7 @@ const summarizeTransaction = (
     )
     .map(
       (difference) =>
-        `${leafName(difference.account)} has ${difference.quantity} ${difference.commodity} more than your books. Probably an income or conversion you have not entered yet.`
+        `${leafName(difference.account)} has ${difference.quantity} ${difference.commodity} more than its balance on the day. Probably an income or conversion you have not entered yet.`
     );
   return { differences, booked, gains };
 };
@@ -256,7 +297,7 @@ const summarizeTransaction = (
 export const summarizePreview = (
   stdout: string,
   targetAccounts: string[]
-): MonthlyCheckPreview => {
+): CheckSummary => {
   const postingsByDraft = Map.groupBy(
     stdout.split('\n').flatMap((line) => {
       const indexEnd = line.indexOf('|');

@@ -11,7 +11,9 @@ import {
   type CheckedPlace,
 } from './monthlyCheck';
 import { previewMonthlyCheck } from './preview';
+import { insertInDateOrder } from '@/lib/journal/dateOrder';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { TINY_HOLDING_JOURNAL } from '@/lib/test-utils/tinyHoldingJournal';
 import { formatTransaction } from '@/lib/transactions/schema';
 
 // The card's rehearsal: 0.1 BTC opened in Wallet1, 0.05 BTC sold on LBank for
@@ -68,6 +70,8 @@ const previewOf = (
 ) => {
   const { drafts, targetAccounts } = build(places);
   return previewMonthlyCheck(
+    { readFile: (file) => fs.readFile(file, 'utf8') },
+    'someone',
     { mainPath, userPriceDbPath },
     drafts,
     targetAccounts
@@ -115,6 +119,35 @@ describe('monthly check against the real ledger', () => {
     ]);
   });
 
+  it('lists a parent account whose sub-account cancels it to zero, not an emptied one', async () => {
+    const journal = `2026/01/01 Opening
+    Assets:Bank                      USD -20
+    Assets:Bank:Savings              USD 20
+    Assets:Emptied                   USD 5
+    Equity:Opening
+
+2026/01/02 Spent
+    Assets:Emptied                   USD -5
+    Expenses:Food
+`;
+    const stdout = await withLedgerJournal(journal, (run) =>
+      run(BOOK_BALANCES_ARGS)
+    );
+    expect(parseLedgerAmounts(stdout)).toEqual([
+      { account: 'Assets:Bank', quantity: '-20', commodity: 'USD' },
+      { account: 'Assets:Bank:Savings', quantity: '20', commodity: 'USD' },
+    ]);
+  });
+
+  it('leaves out an amount too small for an assignment to book', async () => {
+    const stdout = await withLedgerJournal(TINY_HOLDING_JOURNAL, (run) =>
+      run(BOOK_BALANCES_ARGS)
+    );
+    expect(parseLedgerAmounts(stdout)).toEqual([
+      { account: 'Assets:Tangem First', quantity: '0.91', commodity: 'BTC' },
+    ]);
+  });
+
   it('writes one transaction of balance assignments, skipping empty rows', () => {
     const { drafts } = build(REHEARSAL_PLACES);
     expect(drafts).toHaveLength(1);
@@ -153,7 +186,7 @@ describe('monthly check against the real ledger', () => {
       { account: DEFAULT_FEE_ACCOUNT, quantity: '-120', commodity: 'USDT' },
     ]);
     expect(preview.gains).toEqual([
-      'LBank has 120 USDT more than your books. Probably an income or conversion you have not entered yet.',
+      'LBank has 120 USDT more than its balance on the day. Probably an income or conversion you have not entered yet.',
     ]);
   });
 
@@ -162,7 +195,7 @@ describe('monthly check against the real ledger', () => {
       place('Assets:Bank', 'USD', '100'),
       place('Assets:Bank:Savings', 'USD', '50'),
     ]);
-    expect(preview).toEqual({ differences: [], booked: [], gains: [] });
+    expect(preview).toMatchObject({ differences: [], booked: [], gains: [] });
   });
 
   // ledger takes one blank posting per transaction, so the fee and the
@@ -190,6 +223,65 @@ describe('monthly check against the real ledger', () => {
     expect(preview.booked).toEqual([
       { account: DEFAULT_FEE_ACCOUNT, quantity: '15', commodity: 'USDT' },
       { account: DEFAULT_UNEXPLAINED_ACCOUNT, quantity: '4', commodity: 'USD' },
+    ]);
+  });
+
+  it('leaves out an entry dated after the check, as the save does', async () => {
+    const laterRent = [
+      '2026/12/01 Opening',
+      '    Assets:Wallet                    USDT 97',
+      '    Equity:Opening',
+      '',
+      '2027/01/15 Rent',
+      '    Expenses:Rent                    USDT 30',
+      '    Assets:Wallet',
+      '',
+    ].join('\n');
+    const laterPath = path.join(directory, 'later.ledger');
+    await fs.writeFile(laterPath, laterRent);
+    const checked = [place('Assets:Wallet', 'USDT', '100')];
+    const preview = await previewOf(laterPath, checked);
+
+    const [draft] = build(checked).drafts;
+    const saved = await withLedgerJournal(
+      insertInDateOrder(laterRent, draft.date, formatTransaction(draft)),
+      (run) => run(['balance', DEFAULT_FEE_ACCOUNT, '--flat', '--no-total'])
+    );
+    expect(saved.trim()).toBe(`USDT -3  ${DEFAULT_FEE_ACCOUNT}`);
+    expect(preview.booked).toEqual([
+      { account: DEFAULT_FEE_ACCOUNT, quantity: '-3', commodity: 'USDT' },
+    ]);
+    expect(preview.differences).toEqual([
+      { account: 'Assets:Wallet', quantity: '3', commodity: 'USDT' },
+    ]);
+    expect(preview.date).toBe('2026-12-31');
+    expect(preview.before).toEqual([
+      { account: 'Assets:Wallet', quantity: '97', commodity: 'USDT' },
+    ]);
+  });
+
+  // An assignment skips virtual postings and sets the own balance, so a parent
+  // its sub-account cancels to zero still has one to settle against.
+  it('reads the balance an assignment settles against', async () => {
+    const cancelledPath = path.join(directory, 'cancelled.ledger');
+    await fs.writeFile(
+      cancelledPath,
+      [
+        '2026/01/01 Move to savings',
+        '    Assets:Bank                      USD -20',
+        '    Assets:Bank:Savings              USD 20',
+        '    (Assets:Bank)                    USD 7',
+        '',
+      ].join('\n')
+    );
+    const preview = await previewOf(cancelledPath, [
+      place('Assets:Bank', 'USD', '5'),
+    ]);
+    expect(preview.before).toEqual([
+      { account: 'Assets:Bank', quantity: '-20', commodity: 'USD' },
+    ]);
+    expect(preview.differences).toEqual([
+      { account: 'Assets:Bank', quantity: '25', commodity: 'USD' },
     ]);
   });
 
@@ -221,7 +313,7 @@ describe('monthly check against the real ledger', () => {
     expect(alone.gains).toEqual([]);
     expect(withUnexplained.gains).toEqual([
       ...alone.gains,
-      'Savings has 4 USD more than your books. Probably an income or conversion you have not entered yet.',
+      'Savings has 4 USD more than its balance on the day. Probably an income or conversion you have not entered yet.',
     ]);
   });
 

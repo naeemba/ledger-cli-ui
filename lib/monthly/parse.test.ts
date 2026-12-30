@@ -255,3 +255,38 @@ P 2026/10/01 USD 119042.9090 Kirt
     );
   });
 });
+
+// BTC shows two decimals, so 40 KIRT renders as BTC 0.00. ZZZ is a leftover too
+// small for its own format, so February is wholly in BTC.
+const TINY_JOURNAL = `commodity BTC
+    format BTC 1.00
+commodity ZZZ
+    format 1.00 ZZZ
+P 2026/01/01 BTC 12000000000 KIRT
+
+2026/01/05 Snack
+    Expenses:Food    40 KIRT
+    Expenses:Food     5 EUR
+    Assets:Bank
+
+2026/02/05 Gum
+    Expenses:Food    40 KIRT
+    Expenses:Food     0.001 ZZZ
+    Assets:Bank
+`;
+
+describe('loadCashFlow with a converted amount too small to show', () => {
+  it('prints its digits beside another currency, and as the number of a month in base', async () => {
+    const months = byMonth(await cashFlow(TINY_JOURNAL, 'BTC'));
+    expect(months['2026-01-01'].expenses).toEqual({
+      lines: ['BTC 0.0000000033333333', '5 EUR'],
+      value: null,
+      inBaseCurrency: false,
+    });
+    expect(months['2026-02-01'].expenses).toEqual({
+      lines: ['BTC 0.0000000033333333'],
+      value: 0.0000000033333333,
+      inBaseCurrency: true,
+    });
+  });
+});
