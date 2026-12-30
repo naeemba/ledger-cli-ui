@@ -435,6 +435,25 @@ describe('detect -> compile keeps what the form does not show', () => {
     expect(compiled.postings.some((p) => p.comment)).toBe(false);
   });
 
+  it('keeps the comment and balance check of an extra item removed and added again', () => {
+    const tip = { account: 'Expenses:Tip', amount: '2', currency: 'USD' };
+    const checkedTip = { ...tip, comment: 'for the waiter', assertion: bank };
+    const detected = expenseAdapter.detect(
+      draftOf([
+        { account: 'Expenses:Food', amount: '10', currency: 'USD' },
+        checkedTip,
+        { account: 'Assets:Cash', amount: '', currency: '' },
+      ])
+    )!;
+    // The form adds a row as a new item, so it has no `origin`.
+    const compiled = expenseAdapter.compile(
+      { ...detected, extraItems: [tip] },
+      ctx
+    );
+    expect(compiled.postings[1]).toEqual(checkedTip);
+    expect(compiled.note).toBe('');
+  });
+
   describe('a comment follows its own line when several lines change at once', () => {
     const detected = expenseAdapter.detect(
       draftOf([

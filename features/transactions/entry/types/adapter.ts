@@ -95,22 +95,47 @@ export const headerOf = (
 };
 
 /**
+ * The index in `parts` each line was read from. Only an extra item can lack an
+ * `origin`; one removed and added again takes back the part it left, found by
+ * account among the parts after the main and paying lines. Those two are never
+ * looked up by account: an exchange can pay and receive in one.
+ */
+const originsOf = (
+  lines: readonly TracedPosting[],
+  parts: readonly PostingParts[]
+): (number | undefined)[] => {
+  const taken = new Set(lines.map((line) => line.origin));
+  return lines.map((line) => {
+    if (line.origin !== undefined) return line.origin;
+    const index = parts.findIndex(
+      (part, index) =>
+        index >= FIRST_EXTRA_LINE &&
+        !taken.has(index) &&
+        part.account === line.account
+    );
+    if (index === -1) return undefined;
+    taken.add(index);
+    return index;
+  });
+};
+
+/**
  * The entry a typed form compiles to, with each kept part back on the line it
- * was read from. The line is known by its `origin`, never looked up by
- * account: an exchange can pay and receive in one account. A comment follows
- * its line to a new account. An assertion stays only on its own account. On a
- * blank posting it stays too, so no lens loses it: the entry then cannot be
- * saved until the person gives the line an amount or removes the check (see
- * `blankedAssertion` in registry.ts and the edit path's own refusal). A comment
- * whose line the form removed lands on the entry's note rather than being
- * dropped.
+ * was read from (see {@link originsOf}). A comment follows its line to a new
+ * account. An assertion stays only on its own account. On a blank posting it
+ * stays too, so no lens loses it: the entry then cannot be saved until the
+ * person gives the line an amount or removes the check (see `blankedAssertion`
+ * in registry.ts and the edit path's own refusal). A comment whose line the
+ * form removed lands on the entry's note rather than being dropped.
  */
 export const compileWithPostingParts = (
   f: HeaderFields,
   lines: readonly TracedPosting[]
 ): DraftState => {
   const parts = f.postingParts ?? [];
-  const kept = lines.map(({ origin, ...posting }) => {
+  const origins = originsOf(lines, parts);
+  const kept = lines.map(({ origin: _origin, ...posting }, index) => {
+    const origin = origins[index];
     const part = origin === undefined ? undefined : parts[origin];
     if (!part || !hasParts(part)) return posting;
     const keepAssertion =
@@ -123,8 +148,7 @@ export const compileWithPostingParts = (
       }),
     };
   });
-  const placed = new Set(lines.map((line) => line.origin));
-  const leftOver = parts.filter((_, index) => !placed.has(index));
+  const leftOver = parts.filter((_, index) => !origins.includes(index));
   const note = noteWithComments(f.note, leftOver);
   return Transaction.fromHeader(
     { date: f.date, payee: f.payee, status: f.status, note, uid: f.uid },
