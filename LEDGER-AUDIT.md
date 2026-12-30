@@ -342,8 +342,9 @@ query. Verified by attempting (and failing) the candidate replacements.
   `0`, while KIRT 40000.00 gives `0.4` and hides the problem. `unrounded()`
   adds no digits: KIRT 100 stays `USD 0.00`. Never test it for zero, and try
   a new query on a whole-number amount. Compare the amount
-  itself (`scrub(x) > 0`), and multiply by `1.00000000` before `unrounded()`
-  to see the digits (`USD 0.001`). Verified on 3.4.1 (card 260dce47).
+  itself (`scrub(x) > 0`), and divide by 1 twice (`/ 1 / 1`) before
+  `unrounded()` to see the digits (`USD 0.001`). Verified on 3.4.1 (card
+  260dce47).
   For the bare number, divide by 1 after `quantity()`, never inside it
   (`convertedQuantity` in `lib/balance/parse.ts`); each division keeps six more
   decimals. A `1.000…` factor stops ledger under `--decimal-comma` with
