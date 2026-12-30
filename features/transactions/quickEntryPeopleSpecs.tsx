@@ -203,10 +203,10 @@ type SettleFields = HeaderFields & {
   cashAccount: string;
 };
 
-// The fields picking a person can fill in, as the form opens.
-const debtDefaults = (
-  defaultCurrency: string
-): Pick<SettleFields, 'direction' | 'amount' | 'currency'> => ({
+// The fields picking a person can fill in.
+type DebtSide = Pick<SettleFields, 'direction' | 'amount' | 'currency'>;
+
+const debtDefaults = (defaultCurrency: string): DebtSide => ({
   direction: 'they-paid-you',
   amount: '',
   currency: defaultCurrency,
@@ -242,8 +242,8 @@ const SettleForm = ({
   const latestPerson = useRef('');
   const [hint, setHint] = useState('');
   // What the user set by hand, which outlives a suggestion.
-  const chosen = useRef<Partial<ReturnType<typeof debtDefaults>>>({});
-  const choose = (patch: typeof chosen.current) => {
+  const chosen = useRef<Partial<DebtSide>>({});
+  const choose = (patch: Partial<DebtSide>) => {
     chosen.current = { ...chosen.current, ...patch };
     update(patch);
   };
