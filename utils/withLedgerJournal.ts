@@ -5,7 +5,7 @@ import 'server-only';
 import type { JournalLayout } from '@/lib/journal/repository';
 import { execHermeticLedger, type LedgerFiles } from '@/utils/hermeticLedger';
 
-type OwnerFiles = Pick<JournalLayout, 'mainPath' | 'userPriceDbPath'>;
+export type OwnerFiles = Pick<JournalLayout, 'mainPath' | 'userPriceDbPath'>;
 
 type Body<T> = (
   run: (args: string[]) => Promise<string>,

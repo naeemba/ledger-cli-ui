@@ -8,14 +8,12 @@ import {
   type MonthlyCheckPreview,
 } from './monthlyCheck';
 import { withJournalBefore } from '@/lib/journal/journalBefore';
-import type {
-  JournalLayout,
-  JournalRepository,
-} from '@/lib/journal/repository';
+import type { JournalRepository } from '@/lib/journal/repository';
 import {
   formatTransaction,
   type TransactionDraft,
 } from '@/lib/transactions/schema';
+import type { OwnerFiles } from '@/utils/withLedgerJournal';
 
 /**
  * What ledger makes of the check's transactions, without touching the
@@ -32,7 +30,7 @@ import {
 export const previewMonthlyCheck = async (
   files: Pick<JournalRepository, 'readFile'>,
   userId: string,
-  layout: Pick<JournalLayout, 'mainPath' | 'userPriceDbPath'>,
+  layout: OwnerFiles,
   drafts: TransactionDraft[],
   targetAccounts: string[]
 ): Promise<MonthlyCheckPreview> => {

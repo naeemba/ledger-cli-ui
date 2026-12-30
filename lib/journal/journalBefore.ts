@@ -5,8 +5,8 @@ import { includeTarget, spelledIncludeTarget } from './confinement';
 import { insertInDateOrder, replaceInDateOrder } from './dateOrder';
 import { parseJournal } from './loader';
 import { withUserLock } from './mutex';
-import type { JournalLayout, JournalRepository } from './repository';
-import { withOwnerText } from '@/utils/withLedgerJournal';
+import type { JournalRepository } from './repository';
+import { withOwnerText, type OwnerFiles } from '@/utils/withLedgerJournal';
 
 type Files = Pick<JournalRepository, 'readFile'>;
 
@@ -103,7 +103,7 @@ const journalBefore = async (
 export const withJournalBefore = <T>(
   files: Files,
   userId: string,
-  layout: Pick<JournalLayout, 'mainPath' | 'userPriceDbPath'>,
+  layout: OwnerFiles,
   entry: { date: string; editedUid?: string; text?: string },
   body: (run: (args: string[]) => Promise<string>) => Promise<T>
 ): Promise<T> =>
