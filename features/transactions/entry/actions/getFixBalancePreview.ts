@@ -10,6 +10,7 @@ import {
 import { requireUser } from '@/lib/auth/require-user';
 import { journalRepository } from '@/lib/journal';
 import { journalBefore } from '@/lib/journal/journalBefore';
+import { withUserLock } from '@/lib/journal/mutex';
 import { withOwnerText } from '@/utils/withLedgerJournal';
 import { unstable_rethrow } from 'next/navigation';
 
@@ -42,19 +43,22 @@ export async function getFixBalancePreview(
   try {
     const user = await requireUser();
     const { layout } = await journalRepository.pullAndResolveLayout(user.id);
-    const before = await journalBefore(
-      journalRepository,
-      layout.mainPath,
-      input.date,
-      input.editedUid
-    );
-    if (before === null) return 'failed';
-    return await withOwnerText(layout, before, async (run) => {
-      const [own, inCommodity] = await Promise.all([
-        run(ownBalanceArgs(account)),
-        aimed ? run(inCommodityArgs(account, target, unit)) : null,
-      ]);
-      return previewFrom(own, inCommodity, account, target, unit);
+    // The pull takes this lock itself, so it stays outside.
+    return await withUserLock(user.id, async () => {
+      const before = await journalBefore(
+        journalRepository,
+        layout.mainPath,
+        input.date,
+        input.editedUid
+      );
+      if (before === null) return 'failed';
+      return withOwnerText(layout, before, async (run) => {
+        const [own, inCommodity] = await Promise.all([
+          run(ownBalanceArgs(account)),
+          aimed ? run(inCommodityArgs(account, target, unit)) : null,
+        ]);
+        return previewFrom(own, inCommodity, account, target, unit);
+      });
     });
   } catch (error) {
     // An expired session redirects to sign-in rather than reading as a failure.

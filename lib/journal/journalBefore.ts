@@ -58,7 +58,9 @@ const readUpTo = async (
  * Null when that entry is no longer in the journal.
  *
  * The text can be read from any folder. It holds only whole lines of the
- * owner's journal, so a guard that has judged the journal has judged it too.
+ * owner's journal, so a guard that has judged the journal has judged it too,
+ * as long as nothing writes in between: hold `withUserLock` from this call
+ * until ledger has read the text.
  */
 export const journalBefore = async (
   files: Files,

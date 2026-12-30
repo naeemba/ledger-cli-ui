@@ -1,16 +1,26 @@
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+  afterEach,
+  onTestFinished,
+} from 'vitest';
 import {
   getFixBalancePreview,
   type FixBalancePreviewResult,
 } from './getFixBalancePreview';
 import { insertInDateOrder, replaceInDateOrder } from '@/lib/journal/dateOrder';
+import { withUserLock } from '@/lib/journal/mutex';
 import { JournalRepository } from '@/lib/journal/repository';
 import { formatTransaction } from '@/lib/transactions/schema';
 import { execHermeticLedger } from '@/utils/hermeticLedger';
 import { redirect } from 'next/navigation';
+import { setTimeout as sleep } from 'timers/promises';
 
 const requireUser = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/auth/require-user', () => ({ requireUser }));
@@ -204,6 +214,34 @@ describe('getFixBalancePreview', () => {
     });
     expect(figures(await preview('2026-01-03', '100'))).toMatchObject({
       adjustment: '3.00 USDT',
+    });
+  });
+
+  it('holds back a write that would hide a refused journal from the guard', async () => {
+    const outside = `${directory}-outside.ledger`;
+    onTestFinished(() => fs.rm(outside, { force: true }));
+    await fs.writeFile(outside, OPENING);
+    await write({ 'main.ledger': `include ${outside}\n` });
+
+    const { readFile } = repository.current;
+    let queued: Promise<void> | undefined;
+    vi.spyOn(repository.current, 'readFile').mockImplementationOnce(
+      async (file) => {
+        const text = await readFile.call(repository.current, file);
+        queued = withUserLock('someone', () =>
+          write({ 'main.ledger': OPENING })
+        );
+        // Time for the write to land if nothing holds it back; waiting for it
+        // alone would never end while the preview holds the lock.
+        await Promise.race([queued, sleep(200)]);
+        return text;
+      }
+    );
+    expect(await preview('2026-01-03', '100')).toBe('failed');
+
+    await queued;
+    expect(figures(await preview('2026-01-03', '100'))).toMatchObject({
+      before: ['97.00 USDT'],
     });
   });
 
