@@ -81,7 +81,12 @@ describe('transferAdapter.detect', () => {
       from: 'Assets:Checking',
       to: 'Assets:Savings',
       extraItems: [
-        { account: 'Expenses:WireFee', amount: '15', currency: 'USD' },
+        {
+          account: 'Expenses:WireFee',
+          amount: '15',
+          currency: 'USD',
+          origin: 2,
+        },
       ],
     };
     expect(

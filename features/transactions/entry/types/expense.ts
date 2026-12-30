@@ -6,6 +6,8 @@ import {
   type TypeContext,
   compileWithPostingParts,
   headerOf,
+  MAIN_LINE,
+  PAYING_LINE,
 } from './adapter';
 import { absAmount, negateAmount } from './amount';
 import {
@@ -42,7 +44,12 @@ export const expenseAdapter: TransactionTypeAdapter<ExpenseFields> = {
     extraItems: [],
   }),
   compile: (f, _ctx): DraftState => {
-    const base = { account: f.spentOn, amount: f.amount, currency: f.currency };
+    const base = {
+      account: f.spentOn,
+      amount: f.amount,
+      currency: f.currency,
+      origin: MAIN_LINE,
+    };
     const extras = extraItemPostings(f.extraItems);
     if (extras.length === 0) {
       return compileWithPostingParts(f, [
@@ -51,6 +58,7 @@ export const expenseAdapter: TransactionTypeAdapter<ExpenseFields> = {
           account: f.paidFrom,
           amount: negateAmount(f.amount),
           currency: f.currency,
+          origin: PAYING_LINE,
         },
       ]);
     }
@@ -78,15 +86,15 @@ export const expenseAdapter: TransactionTypeAdapter<ExpenseFields> = {
     const balanceKind = computeBalance(postings).kind;
     if (balanceKind !== 'balanced' && balanceKind !== 'auto-balance')
       return null;
-    const base = expensePostings[0];
+    const [base, ...extras] = expensePostings;
     if (base.amount === '' || !(Number(base.amount) > 0)) return null;
     return {
-      ...headerOf(draft),
+      ...headerOf(draft, [base, payingPostings[0], ...extras]),
       amount: absAmount(base.amount),
       currency: base.currency,
       paidFrom,
       spentOn: base.account,
-      extraItems: toExtraItems(expensePostings.slice(1)),
+      extraItems: toExtraItems(extras),
     };
   },
 };

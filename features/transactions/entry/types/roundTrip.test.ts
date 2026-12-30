@@ -435,6 +435,74 @@ describe('detect -> compile keeps what the form does not show', () => {
     expect(compiled.postings.some((p) => p.comment)).toBe(false);
   });
 
+  describe('a comment follows its own line when several lines change at once', () => {
+    const detected = expenseAdapter.detect(
+      draftOf([
+        {
+          account: 'Assets:Cash',
+          amount: '',
+          currency: '',
+          comment: 'from the jar',
+        },
+        {
+          account: 'Expenses:Food',
+          amount: '10',
+          currency: 'USD',
+          comment: ':food:',
+        },
+        {
+          account: 'Expenses:Tip',
+          amount: '2',
+          currency: 'USD',
+          comment: 'for the waiter',
+        },
+      ])
+    )!;
+    const added = { account: 'Expenses:Taxi', amount: '5', currency: 'USD' };
+
+    it.each([
+      {
+        name: 'an item is removed and the paying account changed',
+        patch: { extraItems: [], paidFrom: 'Assets:Bank' },
+        comments: [
+          ['Expenses:Food', ':food:'],
+          ['Assets:Bank', 'from the jar'],
+        ],
+        note: 'for the waiter',
+      },
+      {
+        name: 'an item is added and the paying account changed',
+        patch: {
+          extraItems: [...detected.extraItems, added],
+          paidFrom: 'Assets:Bank',
+        },
+        comments: [
+          ['Expenses:Food', ':food:'],
+          ['Expenses:Tip', 'for the waiter'],
+          ['Expenses:Taxi', undefined],
+          ['Assets:Bank', 'from the jar'],
+        ],
+        note: '',
+      },
+      {
+        name: 'both accounts change and the paying line was written first',
+        patch: { spentOn: 'Expenses:Dining', paidFrom: 'Assets:Bank' },
+        comments: [
+          ['Expenses:Dining', ':food:'],
+          ['Expenses:Tip', 'for the waiter'],
+          ['Assets:Bank', 'from the jar'],
+        ],
+        note: '',
+      },
+    ])('$name', ({ patch, comments, note }) => {
+      const compiled = expenseAdapter.compile({ ...detected, ...patch }, ctx);
+      expect(compiled.postings.map((p) => [p.account, p.comment])).toEqual(
+        comments
+      );
+      expect(compiled.note).toBe(note);
+    });
+  });
+
   it('puts comments on the note, not on a line of another role, when the type changes', () => {
     const draft = draftOf([
       {
@@ -457,6 +525,64 @@ describe('detect -> compile keeps what the form does not show', () => {
     );
     expect(compiled.note).toBe(':food:');
     expect(compiled.postings.some((p) => p.comment)).toBe(false);
+  });
+
+  describe('an exchange within one account, its paying line written first', () => {
+    const stock = {
+      account: 'Assets:Broker',
+      amount: '1',
+      currency: 'AAPL',
+      cost: { amount: '200', currency: 'USD' },
+    };
+    const fee = { account: 'Expenses:Fees', amount: '1', currency: 'USD' };
+    const paid = {
+      account: 'Assets:Broker',
+      amount: '-200',
+      currency: 'USD',
+      comment: 'settled in cash',
+    };
+    const checkedPaid = {
+      ...paid,
+      assertion: { amount: '800', currency: 'USD' },
+    };
+    const blankPaid = { ...paid, amount: '', currency: '' };
+
+    it.each([
+      {
+        name: 'the balance check and comment on the paying line',
+        written: [checkedPaid, stock],
+        saved: [stock, checkedPaid],
+      },
+      {
+        name: 'the comment on a paying line the save leaves blank',
+        written: [{ ...paid, amount: '-201' }, stock, fee],
+        saved: [stock, fee, blankPaid],
+      },
+      {
+        name: 'the comment on a paying line written blank',
+        written: [blankPaid, stock],
+        saved: [stock, paid],
+      },
+    ])('keeps $name', ({ written, saved }) => {
+      const detected = exchangeAdapter.detect(draftOf(written));
+      if (!detected) throw new Error('expected exchange to be detected');
+      const compiled = exchangeAdapter.compile(detected, ctx);
+      expect(compiled.postings).toEqual(saved);
+      expect(compiled.note).toBe('');
+    });
+
+    it('leaves two paying lines that cannot be told apart to the raw editor', () => {
+      const half = { ...paid, amount: '-100' };
+      expect(
+        exchangeAdapter.detect(
+          draftOf([
+            { ...half, comment: 'first half' },
+            { ...half, comment: 'second half' },
+            stock,
+          ])
+        )
+      ).toBeNull();
+    });
   });
 
   it('leaves a balance assignment to the raw editor', () => {

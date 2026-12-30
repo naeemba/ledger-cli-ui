@@ -43,7 +43,7 @@ describe('balancingPostings', () => {
       { account: 'Expenses:Fees', amount: '2', currency: 'EUR' },
     ]);
     expect(out).toEqual([
-      { account: 'Assets:Checking', amount: '', currency: '' },
+      { account: 'Assets:Checking', amount: '', currency: '', origin: 1 },
     ]);
   });
 
@@ -75,7 +75,9 @@ describe('toExtraItems', () => {
       toExtraItems([
         { account: 'Expenses:Tips', amount: '20', currency: 'USD' },
       ])
-    ).toEqual([{ account: 'Expenses:Tips', amount: '20', currency: 'USD' }]);
+    ).toEqual([
+      { account: 'Expenses:Tips', amount: '20', currency: 'USD', origin: 2 },
+    ]);
   });
 });
 
@@ -87,6 +89,19 @@ describe('singleAccount', () => {
         { account: 'Assets:Checking', amount: '-2', currency: 'EUR' },
       ])
     ).toBe('Assets:Checking');
+  });
+  it('returns null when one of several postings has a comment to keep', () => {
+    expect(
+      singleAccount([
+        { account: 'Assets:Checking', amount: '-120', currency: 'USD' },
+        {
+          account: 'Assets:Checking',
+          amount: '-2',
+          currency: 'EUR',
+          comment: 'card fee',
+        },
+      ])
+    ).toBeNull();
   });
   it('returns null for zero or multiple distinct accounts', () => {
     expect(singleAccount([])).toBeNull();

@@ -18,12 +18,16 @@ vi.mock('./actions/getFixBalancePreview', () => ({
   getFixBalancePreview: vi.fn().mockResolvedValue(null),
 }));
 
-const renderOnTypes = (postings: PostingDraft[]) =>
+const renderOnTypes = (
+  postings: PostingDraft[],
+  mode: 'create' | 'edit' = 'create'
+) =>
   renderInDom(
     <TransactionEntry
       accounts={['Assets:Checking', 'Expenses:Fees:MovingMoney']}
-      payees={[]}
+      payees={['Corner Shop']}
       defaultCurrency="USD"
+      mode={mode}
       submitAction={async () => ({ ok: true })}
       tabOrder={['types', 'form', 'raw']}
       initialDraft={{
@@ -323,6 +327,37 @@ describe('TransactionEntry, the same account on both sides on Types', () => {
       'Assets:Broker'
     );
     expect(saveButton().disabled).toBe(false);
+  });
+
+  it('keeps the balance check and comment on the paying line when only the payee is edited', async () => {
+    const stock = {
+      account: 'Assets:Broker',
+      amount: '1',
+      currency: 'AAPL',
+      cost: { amount: '200', currency: 'USD' },
+    };
+    const paid = {
+      account: 'Assets:Broker',
+      amount: '-200',
+      currency: 'USD',
+      assertion: { amount: '800', currency: 'USD' },
+      comment: 'settled in cash',
+    };
+    await renderOnTypes([paid, stock], 'edit');
+    const [row] = await typeIntoCombobox(
+      screen.getByRole('combobox', { name: 'Payee' }),
+      'Corner Shop'
+    );
+    await act(async () => row.click());
+    const submitted = JSON.parse(
+      document.querySelector<HTMLInputElement>('input[name="draft"]')!.value
+    );
+    expect(submitted.payee).toBe('Corner Shop');
+    expect(submitted.postings).toEqual([stock, paid]);
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Save changes' })
+        .disabled
+    ).toBe(false);
   });
 
   it('saves a transfer whose source is both its first and last line', async () => {

@@ -7,6 +7,8 @@ import {
   type TypeContext,
   compileWithPostingParts,
   headerOf,
+  MAIN_LINE,
+  PAYING_LINE,
 } from './adapter';
 import { isBalanceAssignment } from '@/lib/transactions/posting';
 
@@ -51,8 +53,14 @@ export const fixBalanceAdapter: TransactionTypeAdapter<FixBalanceFields> = {
         amount: '',
         currency: '',
         assertion: { amount: f.targetAmount, currency: f.targetCurrency },
+        origin: MAIN_LINE,
       },
-      { account: f.differenceAccount, amount: '', currency: '' },
+      {
+        account: f.differenceAccount,
+        amount: '',
+        currency: '',
+        origin: PAYING_LINE,
+      },
     ]),
   refusal: (draft) => {
     const fix = fixBalanceAdapter.detect(draft);
@@ -67,7 +75,7 @@ export const fixBalanceAdapter: TransactionTypeAdapter<FixBalanceFields> = {
     if (difference.amount !== '' || difference.assertion || difference.cost)
       return null;
     return {
-      ...headerOf(draft),
+      ...headerOf(draft, [asserted, difference]),
       account: asserted.account,
       targetAmount: asserted.assertion.amount,
       targetCurrency: asserted.assertion.currency,

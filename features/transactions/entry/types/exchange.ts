@@ -7,6 +7,8 @@ import {
   type TypeContext,
   compileWithPostingParts,
   headerOf,
+  MAIN_LINE,
+  PAYING_LINE,
 } from './adapter';
 import { absAmount } from './amount';
 import {
@@ -68,6 +70,7 @@ export const exchangeAdapter: TransactionTypeAdapter<ExchangeFields> = {
       amount: f.gotAmount,
       currency: f.gotCurrency,
       cost: { amount: f.gaveAmount, currency: f.gaveCurrency },
+      origin: MAIN_LINE,
     };
     const extras = extraItemPostings(f.extraItems);
     if (extras.length === 0) {
@@ -77,6 +80,7 @@ export const exchangeAdapter: TransactionTypeAdapter<ExchangeFields> = {
           account: f.gaveFrom,
           amount: `-${absAmount(f.gaveAmount)}`,
           currency: f.gaveCurrency,
+          origin: PAYING_LINE,
         },
       ]);
     }
@@ -123,7 +127,7 @@ export const exchangeAdapter: TransactionTypeAdapter<ExchangeFields> = {
     if (balanceKind !== 'balanced' && balanceKind !== 'auto-balance')
       return null;
     return {
-      ...headerOf(draft),
+      ...headerOf(draft, [got, gavePostings[0], ...expensePostings]),
       gaveAmount: cost.amount,
       gaveCurrency: cost.currency,
       gaveFrom,

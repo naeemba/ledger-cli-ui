@@ -6,6 +6,8 @@ import {
   type TypeContext,
   compileWithPostingParts,
   headerOf,
+  MAIN_LINE,
+  PAYING_LINE,
 } from './adapter';
 import { absAmount, negateAmount } from './amount';
 import {
@@ -46,11 +48,17 @@ export const incomeAdapter: TransactionTypeAdapter<IncomeFields> = {
       account: f.from,
       amount: negateAmount(f.amount),
       currency: f.currency,
+      origin: MAIN_LINE,
     };
     const extras = extraItemPostings(f.extraItems);
     if (extras.length === 0) {
       return compileWithPostingParts(f, [
-        { account: f.receivedInto, amount: f.amount, currency: f.currency },
+        {
+          account: f.receivedInto,
+          amount: f.amount,
+          currency: f.currency,
+          origin: PAYING_LINE,
+        },
         source,
       ]);
     }
@@ -87,7 +95,7 @@ export const incomeAdapter: TransactionTypeAdapter<IncomeFields> = {
     const base = incomePostings[0];
     if (base.amount === '' || !(Number(base.amount) < 0)) return null;
     return {
-      ...headerOf(draft),
+      ...headerOf(draft, [base, assetPostings[0], ...expensePostings]),
       amount: absAmount(base.amount),
       currency: base.currency,
       receivedInto,

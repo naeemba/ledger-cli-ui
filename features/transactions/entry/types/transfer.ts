@@ -11,6 +11,8 @@ import {
   type TypeContext,
   compileWithPostingParts,
   headerOf,
+  MAIN_LINE,
+  PAYING_LINE,
 } from './adapter';
 import { absAmount, negateAmount } from './amount';
 import {
@@ -53,7 +55,12 @@ export const transferAdapter: TransactionTypeAdapter<TransferFields> = {
     extraItems: [],
   }),
   compile: (f, _ctx): DraftState => {
-    const to = { account: f.to, amount: f.amount, currency: f.currency };
+    const to = {
+      account: f.to,
+      amount: f.amount,
+      currency: f.currency,
+      origin: MAIN_LINE,
+    };
     const extras = extraItemPostings(f.extraItems);
     if (extras.length === 0) {
       return compileWithPostingParts(f, [
@@ -62,6 +69,7 @@ export const transferAdapter: TransactionTypeAdapter<TransferFields> = {
           account: f.from,
           amount: negateAmount(f.amount),
           currency: f.currency,
+          origin: PAYING_LINE,
         },
       ]);
     }
@@ -107,12 +115,13 @@ export const transferAdapter: TransactionTypeAdapter<TransferFields> = {
     // `from` is the other funding account. Its amount may be blank —
     // ledger auto-balances the outflow — so identify it by account, not by
     // sign (a `< 0` filter would miss the amount-less balancing posting).
-    const from = singleAccount(
-      fundingPostings.filter((p) => p.account !== to.account)
+    const fromPostings = fundingPostings.filter(
+      (p) => p.account !== to.account
     );
+    const from = singleAccount(fromPostings);
     if (!from || from === to.account) return null;
     return {
-      ...headerOf(draft),
+      ...headerOf(draft, [to, fromPostings[0], ...expensePostings]),
       amount: absAmount(to.amount),
       currency: to.currency,
       from,

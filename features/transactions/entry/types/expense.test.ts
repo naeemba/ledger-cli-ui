@@ -98,7 +98,9 @@ describe('expenseAdapter.detect', () => {
       currency: 'USD',
       paidFrom: 'Assets:Cash',
       spentOn: 'Expenses:Coffee',
-      extraItems: [{ account: 'Expenses:Tips', amount: '5', currency: 'USD' }],
+      extraItems: [
+        { account: 'Expenses:Tips', amount: '5', currency: 'USD', origin: 2 },
+      ],
     };
     expect(expenseAdapter.detect(expenseAdapter.compile(fields, ctx))).toEqual(
       fields
