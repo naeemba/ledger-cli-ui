@@ -27,6 +27,12 @@ export type TransactionTypeAdapter<F> = {
   emptyFields: (ctx: TypeContext) => F;
   compile: (fields: F, ctx: TypeContext) => DraftState;
   detect: (draft: DraftState) => F | null;
+  /**
+   * Why an entry last written as this type cannot be saved. The entry may be
+   * one `detect` turns away: the form writes the draft while still being
+   * filled in.
+   */
+  refusal?: (draft: DraftState) => string | null;
 };
 
 // A balance assignment is no part to keep: a form that reads one (Fix

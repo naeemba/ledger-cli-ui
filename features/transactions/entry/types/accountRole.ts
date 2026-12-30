@@ -76,3 +76,7 @@ const buildUnderRole = (
   const roleRoot = roots.find((name) => ROOT_TO_ROLE[name] === role);
   return roleRoot ? `${roleRoot}:${typed}` : typed;
 };
+
+/** Whether two account fields name one account; two blank ones do not. */
+export const isSameAccount = (one: string, other: string): boolean =>
+  one.trim() !== '' && one.trim() === other.trim();

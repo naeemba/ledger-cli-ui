@@ -3,7 +3,7 @@ import type { DraftState } from '../draftReducer';
 import type { HeaderFields, TransactionTypeAdapter } from './adapter';
 import { exchangeAdapter } from './exchange';
 import { expenseAdapter } from './expense';
-import { differenceAccountRefusal, fixBalanceAdapter } from './fixBalance';
+import { fixBalanceAdapter } from './fixBalance';
 import { incomeAdapter } from './income';
 import { transferAdapter } from './transfer';
 import {
@@ -71,11 +71,16 @@ export const typeLensRefusal = (
   startingPostings: readonly CheckedLine[] = []
 ): string | null => {
   if (writtenBy === null) return null;
-  const fix =
-    writtenBy === fixBalanceAdapter.id ? fixBalanceAdapter.detect(draft) : null;
-  return fix
-    ? differenceAccountRefusal(fix)
-    : blankedAssertion(draft, startingPostings);
+  const adapter = TYPE_ADAPTERS.find(({ id }) => id === writtenBy);
+  // A fix is a balance assignment by design, so it blanked nothing.
+  const isFix =
+    writtenBy === fixBalanceAdapter.id &&
+    fixBalanceAdapter.detect(draft) !== null;
+  return (
+    (isFix ? null : blankedAssertion(draft, startingPostings)) ??
+    adapter?.refusal?.(draft) ??
+    null
+  );
 };
 
 /**

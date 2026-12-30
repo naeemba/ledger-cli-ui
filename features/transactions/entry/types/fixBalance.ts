@@ -1,5 +1,6 @@
 // features/transactions/entry/types/fixBalance.ts
 import type { DraftState } from '../draftReducer';
+import { isSameAccount } from './accountRole';
 import {
   type HeaderFields,
   type TransactionTypeAdapter,
@@ -25,7 +26,7 @@ export type FixBalanceFields = HeaderFields & {
 export const differenceAccountRefusal = (
   f: Pick<FixBalanceFields, 'account' | 'differenceAccount'>
 ): string | null =>
-  f.account.trim() !== '' && f.account.trim() === f.differenceAccount.trim()
+  isSameAccount(f.account, f.differenceAccount)
     ? 'The account being fixed and the one its difference goes to must differ.'
     : null;
 
@@ -53,6 +54,10 @@ export const fixBalanceAdapter: TransactionTypeAdapter<FixBalanceFields> = {
       },
       { account: f.differenceAccount, amount: '', currency: '' },
     ]),
+  refusal: (draft) => {
+    const fix = fixBalanceAdapter.detect(draft);
+    return fix && differenceAccountRefusal(fix);
+  },
   detect: (draft): FixBalanceFields | null => {
     if (draft.postings.length !== 2) return null;
     // Read by position: compile writes the balance line first, so an entry
