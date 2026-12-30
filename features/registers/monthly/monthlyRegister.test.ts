@@ -81,4 +81,26 @@ commodity AU$
       { month: '2026/03/01', lines: ['-15.00 USD'], inBaseCurrency: true },
     ]);
   });
+
+  it('prints the digits of a tiny converted amount beside another currency', async () => {
+    const journal = `commodity BTC
+    format BTC 1.00
+P 2026/01/01 BTC 12000000000 KIRT
+
+2026-01-05 Opening balances
+    Assets:Bank    40 KIRT
+    Assets:Bank     5 EUR
+    Equity:Opening
+`;
+    const months = await withLedgerJournal(journal, async (run) =>
+      parseMonthlyRegister(await run(monthlyRegisterArgs('Assets:Bank', 'BTC')))
+    );
+    expect(months).toEqual([
+      {
+        month: '2026/01/01',
+        lines: ['BTC 0.0000000033333333', '5 EUR'],
+        inBaseCurrency: false,
+      },
+    ]);
+  });
 });

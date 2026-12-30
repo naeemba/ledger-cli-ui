@@ -139,7 +139,7 @@ it('sees past a digit in the name of a commodity (ledger 3.4.1)', async () => {
 // A whole-number price converts to an amount ledger tests as non-zero, unlike
 // the journal above, and one that holds only hidden parts has no `quantity()`.
 it('reads a value converted at a whole-number price (ledger 3.4.1)', async () => {
-  const rows = (expression: string) =>
+  const rows = (expression: string, conversion: string[] = ['-X', 'BTC']) =>
     withLedgerJournal(
       `commodity BTC
     format BTC 1.00
@@ -157,8 +157,7 @@ P 2026/07/01 BTC 12000000000 KIRT
         ledger([
           'balance',
           'Assets',
-          '-X',
-          'BTC',
+          ...conversion,
           '--flat',
           '--empty',
           '--no-total',
@@ -169,9 +168,12 @@ P 2026/07/01 BTC 12000000000 KIRT
   expect(await rows(shownAmount('display_total'))).toBe(
     'Assets:Both|BTC 0.0000000033333333\nAssets:Forty|BTC 0.0000000033333333\n'
   );
-  expect(await rows(shownQuantity('display_total'))).toBe(
-    'Assets:Both|0.0000000033333333\nAssets:Forty|0.0000000033333333\n'
-  );
+  const quantities =
+    'Assets:Both|0.0000000033333333\nAssets:Forty|0.0000000033333333\n';
+  expect(await rows(shownQuantity('display_total'))).toBe(quantities);
+  expect(
+    await rows(shownQuantity('display_total', 'BTC'), valuedAtEndOf('BTC'))
+  ).toBe(quantities);
 });
 
 describe('a tiny converted amount beside another currency (ledger 3.4.1)', () => {
