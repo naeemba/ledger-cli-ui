@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  dateSchema,
   formatTransaction,
   transactionDraftSchema,
   transactionDraftSchemaFor,
@@ -208,5 +209,18 @@ describe('transactionDraftSchemaFor — commodity-less amounts', () => {
     expect(
       currencyErrors(transactionDraftSchemaFor(lunch).safeParse(draft(edited)))
     ).toEqual(['postings.1.currency']);
+  });
+});
+
+describe('dateSchema', () => {
+  it.each(['2026-02-30', '2026-13-01', '0202-11-30'])(
+    'refuses %s, which ledger cannot read',
+    (date) => {
+      expect(dateSchema.safeParse(date).success).toBe(false);
+    }
+  );
+
+  it.each(['1400-01-01', '2024-02-29', '2026-12-31'])('takes %s', (date) => {
+    expect(dateSchema.safeParse(date).success).toBe(true);
   });
 });

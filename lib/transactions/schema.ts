@@ -15,7 +15,16 @@ const MAX_POSTINGS = 50;
 export const dateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD')
-  .refine((s) => !Number.isNaN(Date.parse(s)), 'Date is not a real date');
+  // Date.parse rolls 30 February over into March, and ledger reads no year
+  // before 1400: it fails on either.
+  .refine((s) => {
+    const parsed = new Date(s);
+    return (
+      s >= '1400' &&
+      !Number.isNaN(parsed.getTime()) &&
+      parsed.toISOString().startsWith(s)
+    );
+  }, 'Date is not a real date');
 
 const accountSchema = z
   .string()
