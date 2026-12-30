@@ -188,7 +188,7 @@ describe('previewFrom', () => {
         'USD'
       )
     ).toEqual({
-      now: ['10.00 USD'],
+      before: ['10.00 USD'],
       adjustment: '90.00 USD',
       children: '5.00 USD',
     });
@@ -196,7 +196,7 @@ describe('previewFrom', () => {
 
   it('adjusts by the whole target when the account holds none of it', () => {
     expect(previewFrom(own, '', 'Assets:Cash', '1200', 'AUD')).toEqual({
-      now: ['10.00 USD'],
+      before: ['10.00 USD'],
       adjustment: '1,200 AUD',
       children: null,
     });
@@ -204,7 +204,7 @@ describe('previewFrom', () => {
 
   it('shows no adjustment or children without a target to aim at', () => {
     expect(previewFrom(own, null, 'Assets:Cash', '', '')).toEqual({
-      now: ['10.00 USD'],
+      before: ['10.00 USD'],
       adjustment: null,
       children: null,
     });

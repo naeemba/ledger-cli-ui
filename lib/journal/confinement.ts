@@ -60,10 +60,24 @@ const physicalPath = async (file: string): Promise<string | null> => {
   return folder && `${folder}/${path.basename(file)}`;
 };
 
-// The path `include <target>` spells from `hostFile` (a physicalPath), or null
-// for a `~name` target. ledger expands `~` to $HOME and `~name` to that
-// account's home, which this can't follow.
-const includeTarget = (hostFile: string, target: string): string | null => {
+/**
+ * The target of an `include` line as spelled, or null for any other line. Read
+ * by the guard's own grammar, so whoever rewrites or follows an include sees
+ * every one the guard judges.
+ */
+export const spelledIncludeTarget = (line: string): string | null => {
+  const match = line.trimEnd().match(DIRECTIVE_LINE_REGEX);
+  return match?.[1] === 'include' ? (match[2] ?? null) : null;
+};
+
+// The path `include <target>` spells from `hostFile`, or null for a `~name`
+// target. The guard passes a physicalPath, since it compares the result; the
+// OS follows the same links from an unresolved one. ledger expands `~` to
+// $HOME and `~name` to that account's home, which this can't follow.
+export const includeTarget = (
+  hostFile: string,
+  target: string
+): string | null => {
   if (/^~[^/]/.test(target)) return null;
   const expanded = target.startsWith('~')
     ? os.homedir() + target.slice(1)

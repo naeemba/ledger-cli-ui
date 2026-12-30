@@ -65,6 +65,8 @@ export function FixBalanceForm({
           account={fields.account}
           targetAmount={fields.targetAmount}
           targetCurrency={fields.targetCurrency}
+          date={fields.date}
+          editedUid={fields.uid}
         />
 
         <DifferenceAccountField

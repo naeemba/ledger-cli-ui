@@ -4,8 +4,8 @@ import { quotedLedgerString } from '@/lib/ledger/valuation';
 
 /** What a balance assignment on an account would do, as ledger reads it. */
 export type FixBalancePreview = {
-  /** The account's own amounts, one per commodity, unconverted. */
-  now: string[];
+  /** The account's own amounts ahead of the fix, one per commodity, unconverted. */
+  before: string[];
   /** Target minus the account's own amount in the target's commodity. */
   adjustment: string | null;
   /** What sub-accounts hold in the target's commodity, when not zero. */
@@ -23,11 +23,13 @@ export type FixBalancePreview = {
  * its own postings without the children rolled up beneath it. `--empty`
  * keeps a row whose total is zero but whose own amount is not (a parent
  * cancelled by its sub-accounts), which `balance` would otherwise hide.
+ * `--real` leaves out virtual postings, as a balance assignment does.
  */
 const ownRowArgs = (account: string): string[] => [
   'balance',
   '--no-total',
   '--empty',
+  '--real',
   '--depth',
   String(account.split(':').length),
 ];
@@ -122,7 +124,7 @@ export const previewFrom = (
       ? null
       : extractInCommodity(inCommodityStdout, account);
   return {
-    now: extractOwnAmounts(ownStdout, account),
+    before: extractOwnAmounts(ownStdout, account),
     adjustment:
       inCommodityStdout === null
         ? null
