@@ -23,7 +23,17 @@ P 2026-07-01 BTC 12000000000 KIRT
   Equity    -40000 KIRT
 `;
 
-describe('a commodity priced only by the inverse of a whole-number price', () => {
+// No price directive: ledger works the price out from what each lot cost.
+const COST_JOURNAL = `2026-07-01 * buy
+  Assets:A   1190000 KIRT @@ 10 USD
+  Equity
+
+2026-07-02 * buy
+  Assets:A   300000000 KIRT @@ 100 USD
+  Equity
+`;
+
+describe('a commodity whose price ledger works out from whole numbers', () => {
   let ctx: TestDbContext;
   let service: PriceService;
 
@@ -64,5 +74,30 @@ describe('a commodity priced only by the inverse of a whole-number price', () =>
     expect(await service.listPriceHistory('owen', 'KIRT')).toEqual([
       { date: '2026-07-01', price: 0.00001, quote: 'USD' },
     ]);
+  });
+
+  describe('from the cost of each purchase', () => {
+    beforeEach(() => seedUser(ctx, 'anna', COST_JOURNAL, 'USD'));
+
+    // Prices are checked times the quantity bought, since any small number is
+    // close to 0.
+    it('keeps every digit in the price history', async () => {
+      const [first, second, ...rest] = await service.listPriceHistory(
+        'anna',
+        'KIRT'
+      );
+      expect(rest).toEqual([]);
+      expect(first).toMatchObject({ date: '2026-07-01', quote: 'USD' });
+      expect(first.price * 1190000).toBeCloseTo(10, 6);
+      expect(second).toMatchObject({ date: '2026-07-02', quote: 'USD' });
+      expect(second.price * 300000000).toBeCloseTo(100, 6);
+    });
+
+    it('keeps every digit in the known price', async () => {
+      const rows = await service.listKnownPrices('anna');
+      const kirt = rows.find((row) => row.symbol === 'KIRT');
+      expect(kirt?.quote).toBe('USD');
+      expect((kirt?.price ?? 0) * 300000000).toBeCloseTo(100, 6);
+    });
   });
 });

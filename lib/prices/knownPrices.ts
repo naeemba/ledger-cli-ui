@@ -8,8 +8,7 @@ import { convertedQuantity } from '@/lib/balance/parse';
  * price is denominated in (e.g. `$`). Must be passed verbatim to
  * `ledger prices <symbol> --prices-format <PRICES_FORMAT>`.
  */
-export const PRICES_FORMAT =
-  "%(format_date(date,'%Y-%m-%d'))|%(quantity(scrub(display_amount)))|%(commodity(scrub(display_amount)))\n";
+export const PRICES_FORMAT = `%(format_date(date,'%Y-%m-%d'))|%${convertedQuantity('scrub(display_amount)')}|%(commodity(scrub(display_amount)))\n`;
 
 /**
  * Machine-parseable balance format for base-currency valuation: one

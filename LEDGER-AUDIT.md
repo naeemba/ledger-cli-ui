@@ -351,6 +351,11 @@ query. Verified by attempting (and failing) the candidate replacements.
   1.2345678901234 loses its last digits, and an empty `get_at(display_total,
   0)` in `budget` stops ledger with `Cannot multiply an uninitialized value
   with an amount`. Verified on 3.4.1 (card e5b765f0).
+  A price `ledger prices` takes from a posting's cost is rounded too, to the
+  decimals of the quantity plus those of the cost plus six: `1190000 KIRT @@
+  10 USD` reads `0.000008` and `300000000 KIRT @@ 100 USD` reads `0`, where
+  `convertedQuantity` gives 0.0000084034 and 0.00000033333. The price on a `P`
+  line keeps all its digits either way. Verified on 3.4.1.
 - `to_string(x)` of a balance drops a part too small to show at its
   commodity's display precision, but `commodity()` and `quantity()` still see
   it and stop with `Cannot convert a balance with multiple commodities to an
