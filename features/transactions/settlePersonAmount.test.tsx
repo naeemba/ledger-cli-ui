@@ -47,8 +47,10 @@ const JOURNAL = [
   '',
 ].join('\n');
 
-const { replies } = vi.hoisted(() => ({
+const { replies, ledgerGate } = vi.hoisted(() => ({
   replies: [] as Promise<string>[],
+  // A test that types before ledger answers holds the answer back with this.
+  ledgerGate: { opened: Promise.resolve() },
 }));
 
 vi.mock('@/lib/auth/require-user', () => ({
@@ -56,18 +58,48 @@ vi.mock('@/lib/auth/require-user', () => ({
 }));
 vi.mock('@/utils/runLedger', () => ({
   default: (args: string[]) => {
-    const reply = withLedgerJournal(JOURNAL, (ledger) =>
-      ledger(['--sort', '-date', ...args])
+    const reply = ledgerGate.opened.then(() =>
+      withLedgerJournal(JOURNAL, (ledger) =>
+        ledger(['--sort', '-date', ...args])
+      )
     );
     replies.push(reply);
     return reply;
   },
+}));
+vi.mock('@/features/currencies/actions', () => ({
+  upsertMappingAction: vi.fn(),
+  loadCommodityContextAction: vi.fn(async () => ({})),
+  searchCommoditiesAction: vi.fn(async () => [
+    {
+      symbol: 'EUR',
+      kind: 'fiat',
+      providerId: null,
+      label: 'Euro',
+      detail: null,
+    },
+  ]),
 }));
 
 const settleSpec = QUICK_ENTRY_SPECS.find((spec) => spec.kind === 'settle')!;
 
 const amount = () =>
   screen.getByLabelText<HTMLInputElement>('Amount of the debt');
+
+// The amount's accessible description, null when it has none.
+const hint = () => {
+  const id = amount().getAttribute('aria-describedby');
+  return id && document.getElementById(id)?.textContent;
+};
+
+// The debt's currency; the second picker is for the money that moved.
+const currency = () => screen.getAllByRole('combobox', { name: 'Currency' })[0];
+
+const pickEuro = async () => {
+  await typeIntoCombobox(currency(), 'EUR');
+  const option = await screen.findByText('Euro');
+  await act(async () => option.click());
+};
 
 const pressed = () =>
   screen
@@ -94,6 +126,7 @@ const answered = async () => {
 describe('settle up suggests the open balance (ledger 3.4.1)', () => {
   beforeEach(async () => {
     replies.length = 0;
+    ledgerGate.opened = Promise.resolve();
     await renderInDom(
       <Dialog open>
         <QuickTypeForm
@@ -132,12 +165,27 @@ describe('settle up suggests the open balance (ledger 3.4.1)', () => {
     expect(pressed()).toEqual(['They paid you back']);
   });
 
-  it('keeps an amount the user typed, and the direction with it', async () => {
+  it('keeps a typed amount with its currency and direction, and shows the open balance beside it', async () => {
     await typeIntoInput(amount(), '50');
     await pick('Shayan_Vahdati');
     await answered();
-    expect(screen.getByText('KIRT')).toBeTruthy();
     expect(amount().value).toBe('50');
+    expect(currency().textContent).toBe('USD');
+    expect(pressed()).toEqual(['They paid you back']);
+    expect(hint()).toBe('You owe Shayan_Vahdati KIRT 3,000');
+  });
+
+  it('keeps an amount typed before ledger answers, with its currency and direction', async () => {
+    let open = () => {};
+    ledgerGate.opened = new Promise((resolve) => (open = resolve));
+    await pick('Shayan_Vahdati');
+    await typeIntoInput(amount(), '50');
+    expect(hint()).toBeNull();
+    open();
+    await answered();
+    expect(hint()).toBe('You owe Shayan_Vahdati KIRT 3,000');
+    expect(amount().value).toBe('50');
+    expect(currency().textContent).toBe('USD');
     expect(pressed()).toEqual(['They paid you back']);
   });
 
@@ -156,26 +204,53 @@ describe('settle up suggests the open balance (ledger 3.4.1)', () => {
     }
   );
 
-  it('keeps only what the user set by hand when the person changes', async () => {
+  it('overrides a direction and currency set by hand when no amount was typed', async () => {
     await act(async () => screen.getByText('You paid them back').click());
+    await pickEuro();
+    expect(currency().textContent).toBe('EUR');
     await pick('Alex');
     await answered();
+    expect(amount().value).toBe('1,250.5');
+    expect(currency().textContent).toBe('AUD');
     expect(pressed()).toEqual(['They paid you back']);
+  });
+
+  it('keeps an amount typed over a suggestion in the currency and direction it was typed in', async () => {
+    await pick('Shayan_Vahdati');
+    await answered();
     await typeIntoInput(amount(), '40');
+    const expectKept = () => {
+      expect(amount().value).toBe('40');
+      expect(currency().textContent).toBe('KIRT');
+      expect(pressed()).toEqual(['You paid them back']);
+    };
+
+    replies.length = 0;
+    await pick('Alex');
+    await answered();
+    expectKept();
+    expect(hint()).toBe('Alex owes you AUD 1250.50');
+
     await pick('Stranger');
-    expect(amount().value).toBe('40');
-    expect(pressed()).toEqual(['You paid them back']);
-    expect(screen.queryByText('AUD')).toBeNull();
-    expect(screen.getByText('USD')).toBeTruthy();
+    expectKept();
+    expect(hint()).toBeNull();
   });
 
   it.each([
-    ['held in several currencies', 'Fred'],
-    ['too small to show', 'Penny'],
-  ])('leaves the amount empty for a balance %s', async (_case, person) => {
-    await pick(person);
-    await answered();
-    expect(amount().value).toBe('');
-    expect(pressed()).toEqual(['They paid you back']);
-  });
+    [
+      'held in several currencies',
+      'Fred',
+      'Fred owes you KIRT 700, You owe Fred USD 20.00',
+    ],
+    ['too small to show', 'Penny', null],
+  ])(
+    'leaves the amount empty for a balance %s',
+    async (_case, person, shown) => {
+      await pick(person);
+      await answered();
+      expect(amount().value).toBe('');
+      expect(pressed()).toEqual(['They paid you back']);
+      expect(hint()).toBe(shown);
+    }
+  );
 });

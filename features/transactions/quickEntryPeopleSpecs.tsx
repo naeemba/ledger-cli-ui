@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AccountField,
   AmountRow,
@@ -22,6 +22,7 @@ import {
 } from './quickEntryKit';
 import Combobox from '@/components/Combobox';
 import { personBalancesAction } from '@/features/debts/actions/personBalances';
+import type { OpenBalance } from '@/features/debts/parse';
 
 // --- Debt (money owed) -----------------------------------------------------
 // Not a registry adapter: a debt is mechanically a two-posting transfer, so it
@@ -221,6 +222,15 @@ const settleAccounts = (
     ? [f.cashAccount, `${RECEIVABLE_ROOT}:${person}`]
     : [`${PAYABLE_ROOT}:${person}`, f.cashAccount];
 
+const balanceHint = (person: string, balances: OpenBalance[]): string =>
+  balances
+    .map(({ amount, direction }) =>
+      direction === 'owes-you'
+        ? `${person} owes you ${amount}`
+        : `You owe ${person} ${amount}`
+    )
+    .join(', ');
+
 const SettleForm = ({
   fields,
   update,
@@ -230,6 +240,7 @@ const SettleForm = ({
   const theyPaid = fields.direction === 'they-paid-you';
   const people = knownPeople(accounts);
   const latestPerson = useRef('');
+  const [hint, setHint] = useState('');
   // What the user set by hand, which outlives a suggestion.
   const chosen = useRef<Partial<ReturnType<typeof debtDefaults>>>({});
   const choose = (patch: typeof chosen.current) => {
@@ -240,21 +251,31 @@ const SettleForm = ({
   // the currency and amount ledger holds their balance in, and the direction
   // that clears it — the same amount the other way round would double the debt.
   // Several currencies is ambiguous, so the pick stays the user's; a reply for
-  // a name since changed is dropped, and an amount the user typed is kept.
+  // a name since changed is dropped. An amount the user typed means what it says
+  // in the currency beside it, so then nothing is filled in or undone, and the
+  // balance is only shown.
+  const amountTyped = () => Boolean(chosen.current.amount?.trim());
   const choosePerson = (person: string) => {
     // A suggestion belongs to the person it was read for, so all of it goes.
-    update({ person, ...debtDefaults(defaultCurrency), ...chosen.current });
+    update(
+      amountTyped()
+        ? { person }
+        : { person, ...debtDefaults(defaultCurrency), ...chosen.current }
+    );
+    setHint('');
     const name = cleanPerson(person);
     latestPerson.current = name;
     if (!people.includes(name)) return;
     void personBalancesAction(name).then((balances) => {
-      if (latestPerson.current !== name || balances.length !== 1) return;
-      const [{ commodity, magnitude, direction }] = balances;
-      update({ currency: commodity });
+      if (latestPerson.current !== name) return;
       // A balance too small to show at its commodity's precision reads 0.
-      if (chosen.current.amount?.trim() || !isPositive(magnitude)) return;
+      const open = balances.filter(({ magnitude }) => isPositive(magnitude));
+      setHint(balanceHint(name, open));
+      if (amountTyped() || open.length !== 1) return;
+      const [{ commodity, magnitude, direction }] = open;
       update({
         amount: magnitude,
+        currency: commodity,
         direction: direction === 'owes-you' ? 'they-paid-you' : 'you-paid-them',
       });
     });
@@ -287,6 +308,7 @@ const SettleForm = ({
         currency={fields.currency || defaultCurrency}
         onAmount={(amount) => choose({ amount })}
         onCurrency={(currency) => choose({ currency })}
+        hint={hint}
       />
 
       <AmountRow

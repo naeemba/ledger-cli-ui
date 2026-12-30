@@ -207,6 +207,7 @@ export const AmountRow = ({
   onAmount,
   onCurrency,
   placeholder = '0.00',
+  hint,
 }: {
   label: string;
   amount: string;
@@ -214,13 +215,17 @@ export const AmountRow = ({
   onAmount: (value: string) => void;
   onCurrency: (value: string) => void;
   placeholder?: string;
+  /** Shown under the amount, and read out with it. */
+  hint?: string;
 }) => {
   const id = useId();
+  const hintId = useId();
   return (
     <Field label={label} htmlFor={id}>
       <div className="flex gap-2">
         <AmountInput
           id={id}
+          aria-describedby={hint ? hintId : undefined}
           value={amount}
           onChange={onAmount}
           placeholder={placeholder}
@@ -232,6 +237,11 @@ export const AmountRow = ({
           className="w-24"
         />
       </div>
+      {hint && (
+        <span id={hintId} className="text-xs text-muted-foreground">
+          {hint}
+        </span>
+      )}
       <DecimalsHint amount={amount} currency={currency} />
     </Field>
   );

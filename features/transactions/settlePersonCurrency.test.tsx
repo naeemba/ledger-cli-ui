@@ -77,7 +77,9 @@ describe('settle up defaults the debt currency from the person', () => {
     personBalancesAction.mockResolvedValue([owes('AUD')]);
     pickName.current('Alex');
     await flush();
-    expect(currencyUpdates()).toEqual([[{ currency: 'AUD' }]]);
+    expect(currencyUpdates()).toEqual([
+      [{ amount: '300', currency: 'AUD', direction: 'you-paid-them' }],
+    ]);
   });
 
   it('several currencies leave the pick to the user', async () => {
