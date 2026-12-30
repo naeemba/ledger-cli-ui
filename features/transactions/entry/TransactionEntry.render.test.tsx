@@ -11,9 +11,12 @@ import type { PostingDraft } from '@/lib/transactions/schema';
 import { EditorView } from '@codemirror/view';
 import { screen } from '@testing-library/dom';
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
-}));
+// One router for every render, as in the app: a new one would re-run the save
+// effect while the save is pending.
+vi.mock('next/navigation', () => {
+  const router = { push: vi.fn(), refresh: vi.fn() };
+  return { useRouter: () => router };
+});
 vi.mock('./actions/getFixBalancePreview', () => ({
   getFixBalancePreview: vi.fn().mockResolvedValue(null),
 }));
@@ -392,8 +395,8 @@ describe('TransactionEntry, the same account on both sides on Types', () => {
   });
 });
 
-describe('TransactionEntry, returning to a type that cannot show the entry', () => {
-  it('starts the form empty instead of dropping a line', async () => {
+describe('TransactionEntry, a transfer with an extra item on its destination', () => {
+  const addItemOnDestination = async () => {
     await renderOnTypes([
       { account: 'Assets:Savings', amount: '100', currency: 'USD' },
       { account: 'Assets:Checking', amount: '-100', currency: 'USD' },
@@ -414,7 +417,10 @@ describe('TransactionEntry, returning to a type that cannot show the entry', () 
       { account: 'Assets:Savings', amount: '-10', currency: 'USD' },
       { account: 'Assets:Checking', amount: '', currency: '' },
     ]);
+  };
 
+  it('starts the form empty instead of dropping a line', async () => {
+    await addItemOnDestination();
     await pickType(/Expense/);
     await pickType(/Transfer/);
     expect(
@@ -424,5 +430,14 @@ describe('TransactionEntry, returning to a type that cannot show the entry', () 
     const empty = { account: '', amount: '', currency: 'USD' };
     expect(postings).toEqual([empty, empty]);
     expect(saveButton().disabled).toBe(true);
+  });
+
+  it('stays on Transfer after "Save & add another"', async () => {
+    await addItemOnDestination();
+    await act(async () =>
+      screen.getByRole('button', { name: 'Save & add another' }).click()
+    );
+    expect(submittedDraft().payee).toBe('');
+    expect(screen.queryByRole('combobox', { name: 'To' })).not.toBeNull();
   });
 });
