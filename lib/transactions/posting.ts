@@ -51,27 +51,27 @@ export const withoutDatedAssertions = <P extends Posting>(
   return postings.map(({ assertion: _dropped, ...posting }) => posting as P);
 };
 
-const annotationsMatch = (a?: Annotation, b?: Annotation): boolean =>
-  (a?.amount ?? '') === (b?.amount ?? '') &&
-  (a?.currency ?? '') === (b?.currency ?? '');
+const annotationsMatch = (left?: Annotation, right?: Annotation): boolean =>
+  (left?.amount ?? '') === (right?.amount ?? '') &&
+  (left?.currency ?? '') === (right?.currency ?? '');
 
 /** Whether two entries have the same lines, in the same order. */
 export const postingsMatch = (
-  a: readonly Posting[],
-  b: readonly Posting[]
+  left: readonly Posting[],
+  right: readonly Posting[]
 ): boolean =>
-  a.length === b.length &&
-  a.every((p, i) => {
-    const q = b[i];
+  left.length === right.length &&
+  left.every((posting, index) => {
+    const other = right[index];
     return (
-      p.account === q.account &&
-      p.amount === q.amount &&
+      posting.account === other.account &&
+      posting.amount === other.amount &&
       // An amount-less posting has no meaningful currency — ledger fills the
       // amount on parse, and the edit loader stamps the default currency onto
       // it — so only compare currencies when an amount is present.
-      (p.amount === '' || p.currency === q.currency) &&
-      annotationsMatch(p.cost, q.cost) &&
-      annotationsMatch(p.assertion, q.assertion) &&
-      (p.comment ?? '') === (q.comment ?? '')
+      (posting.amount === '' || posting.currency === other.currency) &&
+      annotationsMatch(posting.cost, other.cost) &&
+      annotationsMatch(posting.assertion, other.assertion) &&
+      (posting.comment ?? '') === (other.comment ?? '')
     );
   });
