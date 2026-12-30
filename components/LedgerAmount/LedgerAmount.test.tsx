@@ -81,9 +81,12 @@ describe('LedgerAmount', () => {
       </DecimalMarkProvider>
     );
     await stream.allReady;
-    const html = (await new Response(stream).text()).replaceAll('<!-- -->', '');
-    expect(html).toContain('USD\u00a0(87,75)');
-    expect(html).toContain('text-negative');
-    expect(html).toContain('KIRT\u00a020.000');
+    const markup = (await new Response(stream).text()).replaceAll(
+      '<!-- -->',
+      ''
+    );
+    expect(markup).toContain('USD\u00a0(87,75)');
+    expect(markup).toContain('text-negative');
+    expect(markup).toContain('KIRT\u00a020.000');
   });
 });
