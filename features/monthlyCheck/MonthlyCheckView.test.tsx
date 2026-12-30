@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MonthlyCheckView from './MonthlyCheckView';
 import type { LedgerAmount, MonthlyCheckPreview } from './monthlyCheck';
-import { renderInDom } from '@/lib/test-utils/renderInDom';
+import { mountInDom, renderInDom } from '@/lib/test-utils/renderInDom';
 import {
   pickFromCombobox,
   typeIntoInput,
@@ -184,45 +185,101 @@ describe('MonthlyCheckView date', () => {
   const dateField = () => screen.getByLabelText<HTMLInputElement>('Date');
   const click = (name: string) =>
     act(async () => fireEvent.click(screen.getByRole('button', { name })));
+  const bank = { account: 'Assets:Bank', commodity: 'USD', quantity: '140' };
+  const pause = () => act(async () => vi.advanceTimersByTime(300));
+  const viewOn = (booksDate: string, pickedDate?: string) => (
+    <MonthlyCheckView
+      balances={[bank]}
+      booksDate={booksDate}
+      pickedDate={pickedDate}
+      accounts={[]}
+      feeAccount=""
+      unexplainedAccount=""
+    />
+  );
+  const answer = {
+    ok: true,
+    date: '2026-11-30',
+    before: [],
+    differences: [],
+    booked: [],
+    gains: [],
+  };
 
-  beforeEach(async () => {
-    vi.setSystemTime(new Date(2026, 11, 15));
-    previewMonthlyCheckAction.mockResolvedValue({
-      ok: true,
-      date: '2026-11-30',
-      before: [],
-      differences: [],
-      booked: [],
-      gains: [],
+  beforeEach(() => {
+    vi.useFakeTimers({
+      now: new Date(2026, 11, 15),
+      toFake: ['Date', 'setTimeout', 'clearTimeout'],
     });
+    router.replace.mockClear();
+    previewMonthlyCheckAction.mockResolvedValue(answer);
     saveMonthlyCheckAction.mockResolvedValue({ ok: true });
-    await renderInDom(
-      <MonthlyCheckView
-        balances={[]}
-        booksDate="2026-12-15"
-        accounts={[]}
-        feeAccount=""
-        unexplainedAccount=""
-      />
-    );
   });
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it('starts at today', () => {
+  it('starts at today', async () => {
+    await renderInDom(viewOn('2026-12-15'));
+    await pause();
     expect(dateField().value).toBe('2026-12-15');
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
-  it('loads the books of the picked date', async () => {
+  it("loads the owner's today when the server is on another day", async () => {
+    await renderInDom(viewOn('2026-12-14'));
+    await pause();
+    expect(dateField().value).toBe('2026-12-15');
+    expect(router.replace).toHaveBeenLastCalledWith('?date=2026-12-15', {
+      scroll: false,
+    });
+  });
+
+  it('first renders the day the server did', () => {
+    const page = renderToString(viewOn('2026-12-14'));
+    expect(page).toContain('value="2026-12-14"');
+    expect(page).toContain('140');
+  });
+
+  it('goes back to today when the address loses its day', async () => {
+    const { rerender } = await mountInDom(viewOn('2026-11-30', '2026-11-30'));
+    expect(dateField().value).toBe('2026-11-30');
+    await rerender(viewOn('2026-12-15'));
+    await pause();
+    expect(dateField().value).toBe('2026-12-15');
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('loads the books of the picked date, and shows no others meanwhile', async () => {
+    await renderInDom(viewOn('2026-12-15'));
+    expect(screen.getByText('140')).toBeTruthy();
     await typeIntoInput(dateField(), '2026-11-30');
+    expect(screen.queryByText('140')).toBeNull();
+    await pause();
     expect(router.replace).toHaveBeenLastCalledWith('?date=2026-11-30', {
       scroll: false,
     });
   });
 
+  it('loads once for a year typed digit by digit', async () => {
+    await renderInDom(viewOn('2026-11-30', '2026-11-30'));
+    for (const year of ['0002', '0020', '0202', '2025'])
+      await typeIntoInput(dateField(), `${year}-11-30`);
+    await pause();
+    expect(router.replace.mock.calls).toEqual([
+      ['?date=2025-11-30', { scroll: false }],
+    ]);
+  });
+
+  it('does not load a year ledger cannot read', async () => {
+    await renderInDom(viewOn('2026-11-30', '2026-11-30'));
+    await typeIntoInput(dateField(), '0202-11-30');
+    await pause();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
   it('previews and saves the check on the picked date', async () => {
-    await typeIntoInput(dateField(), '2026-11-30');
+    await renderInDom(viewOn('2026-11-30', '2026-11-30'));
     await click('Preview');
     expect(previewMonthlyCheckAction).toHaveBeenLastCalledWith(
       expect.objectContaining({ date: '2026-11-30' })
@@ -235,6 +292,7 @@ describe('MonthlyCheckView date', () => {
   });
 
   it('drops the preview when the date changes', async () => {
+    await renderInDom(viewOn('2026-11-30', '2026-11-30'));
     await click('Preview');
     expect(screen.getByText(/^Nothing is missing/)).toBeTruthy();
     await typeIntoInput(dateField(), '2026-10-31');
@@ -242,7 +300,7 @@ describe('MonthlyCheckView date', () => {
   });
 
   it('drops a preview that arrives after the date changed', async () => {
-    const answer = await previewMonthlyCheckAction();
+    await renderInDom(viewOn('2026-11-30', '2026-11-30'));
     const reply = Promise.withResolvers();
     previewMonthlyCheckAction.mockReturnValue(reply.promise);
     await click('Preview');

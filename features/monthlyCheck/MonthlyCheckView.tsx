@@ -19,6 +19,7 @@ import {
   AccountField,
   Field,
 } from '@/features/transactions/entry/typeForms/fields';
+import { dateSchema } from '@/lib/transactions/schema';
 import { toISODate } from '@/utils/date';
 import { useRouter } from 'next/navigation';
 
@@ -54,7 +55,7 @@ const MonthlyCheckView = ({
   feeAccount: rememberedFeeAccount,
   unexplainedAccount: rememberedUnexplainedAccount,
 }: Props) => {
-  const [date, setDate] = useState(() => pickedDate ?? toISODate(new Date()));
+  const [date, setDate] = useState(pickedDate ?? booksDate);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [targets, setTargets] = useState<Record<string, DifferenceTarget>>({});
   const [hidden, setHidden] = useState<string[]>([]);
@@ -72,11 +73,30 @@ const MonthlyCheckView = ({
   const [pending, startTransition] = useTransition();
   const router = useRouter();
 
-  // Not only on a pick: on a first visit the server's today can be another day
-  // than the owner's, in a time zone ahead of it.
+  // With no day in the address the check is for the owner's own today, which
+  // only the browser knows: on a first visit, and when the menu's link leads
+  // back here from a picked day, since Next.js then keeps this state.
   useEffect(() => {
-    if (!date || date === booksDate) return;
-    startTransition(() => router.replace(`?date=${date}`, { scroll: false }));
+    if (pickedDate) return;
+    previewId.current++;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setOutcome(null);
+    setDate(toISODate(new Date()));
+  }, [pickedDate]);
+
+  // Not only on a pick: on a first visit the server's today can be another day
+  // than the owner's, who may be in another time zone. Waits for a pause: a date
+  // field changes on every digit typed, and each load runs ledger.
+  useEffect(() => {
+    if (date === booksDate || !dateSchema.safeParse(date).success) return;
+    const timer = setTimeout(
+      () =>
+        startTransition(() =>
+          router.replace(`?date=${date}`, { scroll: false })
+        ),
+      300
+    );
+    return () => clearTimeout(timer);
   }, [date, booksDate, router]);
 
   const preview = outcome?.kind === 'preview' ? outcome.preview : null;
