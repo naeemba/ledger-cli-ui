@@ -4,6 +4,7 @@
 import React, { useMemo, useState } from 'react';
 import { FUNDING_ROLES, MONEY_ROLES } from '../types/accountRole';
 import { headerForOtherType } from '../types/adapter';
+import { readAs } from '../types/registry';
 import { transferAdapter, type TransferFields } from '../types/transfer';
 import { ExtraItemsField } from './ExtraItemsField';
 import { HeaderFieldsEditor } from './HeaderFields';
@@ -21,7 +22,7 @@ export function TransferForm({
   const ctx = useMemo(() => ({ defaultCurrency }), [defaultCurrency]);
   const [fields, setFields] = useState<TransferFields>(
     () =>
-      transferAdapter.detect(draft) ?? {
+      readAs(transferAdapter, draft) ?? {
         ...transferAdapter.emptyFields(ctx),
         ...headerForOtherType(draft),
       }

@@ -4,6 +4,7 @@
 import React, { useMemo, useState } from 'react';
 import { headerForOtherType } from '../types/adapter';
 import { incomeAdapter, type IncomeFields } from '../types/income';
+import { readAs } from '../types/registry';
 import { ExtraItemsField } from './ExtraItemsField';
 import { HeaderFieldsEditor } from './HeaderFields';
 import { AmountRow, SectionLabel, AccountField } from './fields';
@@ -20,7 +21,7 @@ export function IncomeForm({
   const ctx = useMemo(() => ({ defaultCurrency }), [defaultCurrency]);
   const [fields, setFields] = useState<IncomeFields>(
     () =>
-      incomeAdapter.detect(draft) ?? {
+      readAs(incomeAdapter, draft) ?? {
         ...incomeAdapter.emptyFields(ctx),
         ...headerForOtherType(draft),
       }

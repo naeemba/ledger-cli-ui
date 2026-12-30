@@ -391,3 +391,38 @@ describe('TransactionEntry, the same account on both sides on Types', () => {
     expect((await editPayee()).postings).toEqual(lines);
   });
 });
+
+describe('TransactionEntry, returning to a type that cannot show the entry', () => {
+  it('starts the form empty instead of dropping a line', async () => {
+    await renderOnTypes([
+      { account: 'Assets:Savings', amount: '100', currency: 'USD' },
+      { account: 'Assets:Checking', amount: '-100', currency: 'USD' },
+    ]);
+    await act(async () =>
+      screen.getByRole('button', { name: '+ Add item' }).click()
+    );
+    const itemAccount = () => screen.getByRole('combobox', { name: 'Account' });
+    const [row] = await typeIntoCombobox(itemAccount(), 'Assets:Savings');
+    await act(async () => row.click());
+    expect(itemAccount().textContent).toBe('Assets:Savings');
+    await typeIntoInput(
+      document.querySelector<HTMLInputElement>('input[aria-label="Amount"]')!,
+      '-10'
+    );
+    expect(submittedDraft().postings).toEqual([
+      { account: 'Assets:Savings', amount: '100', currency: 'USD' },
+      { account: 'Assets:Savings', amount: '-10', currency: 'USD' },
+      { account: 'Assets:Checking', amount: '', currency: '' },
+    ]);
+
+    await pickType(/Expense/);
+    await pickType(/Transfer/);
+    expect(
+      screen.getByRole('combobox', { name: 'To' }).textContent
+    ).not.toContain('Assets:Savings');
+    const { postings } = await editPayee();
+    const empty = { account: '', amount: '', currency: 'USD' };
+    expect(postings).toEqual([empty, empty]);
+    expect(saveButton().disabled).toBe(true);
+  });
+});

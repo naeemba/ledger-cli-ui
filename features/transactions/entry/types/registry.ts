@@ -23,9 +23,23 @@ export const TYPE_ADAPTERS: readonly TransactionTypeAdapter<unknown>[] = [
 ] as TransactionTypeAdapter<unknown>[];
 
 /**
- * The type whose form can show this entry and write it back unchanged. A form
- * has one line per role, so an entry it would drop or merge a line of is left
- * to the Form and Raw lenses.
+ * The entry as this type's form shows it, or null unless the form writes it
+ * back unchanged. A form has one line per role, so it would drop or merge a
+ * line of some entries `detect` reads.
+ */
+export const readAs = <F>(
+  adapter: TransactionTypeAdapter<F>,
+  draft: DraftState
+): F | null => {
+  const fields = adapter.detect(draft);
+  if (!fields) return null;
+  const compiled = adapter.compile(fields, { defaultCurrency: '' });
+  return isSameEntry(draft.postings, compiled.postings) ? fields : null;
+};
+
+/**
+ * The type whose form can show this entry and write it back unchanged. Any
+ * other entry is left to the Form and Raw lenses.
  */
 export const detectType = (
   draft: DraftState
@@ -36,11 +50,8 @@ export const detectType = (
     return null;
   }
   for (const adapter of TYPE_ADAPTERS) {
-    const fields = adapter.detect(draft);
-    if (!fields) continue;
-    const compiled = adapter.compile(fields, { defaultCurrency: '' });
-    if (isSameEntry(draft.postings, compiled.postings))
-      return { id: adapter.id, fields };
+    const fields = readAs(adapter, draft);
+    if (fields) return { id: adapter.id, fields };
   }
   return null;
 };

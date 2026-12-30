@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { FUNDING_ROLES, MONEY_ROLES } from '../types/accountRole';
 import { headerForOtherType } from '../types/adapter';
 import { exchangeAdapter, type ExchangeFields } from '../types/exchange';
+import { readAs } from '../types/registry';
 import { ExtraItemsField } from './ExtraItemsField';
 import { HeaderFieldsEditor } from './HeaderFields';
 import { AmountRow, SectionLabel, AccountField } from './fields';
@@ -19,7 +20,7 @@ export function ExchangeForm({
   const ctx = useMemo(() => ({ defaultCurrency }), [defaultCurrency]);
   const [fields, setFields] = useState<ExchangeFields>(
     () =>
-      exchangeAdapter.detect(draft) ?? {
+      readAs(exchangeAdapter, draft) ?? {
         ...exchangeAdapter.emptyFields(ctx),
         ...headerForOtherType(draft),
       }

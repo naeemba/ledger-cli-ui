@@ -5,6 +5,7 @@ import React, { useMemo, useState } from 'react';
 import { FUNDING_ROLES } from '../types/accountRole';
 import { headerForOtherType } from '../types/adapter';
 import { expenseAdapter, type ExpenseFields } from '../types/expense';
+import { readAs } from '../types/registry';
 import { ExtraItemsField } from './ExtraItemsField';
 import { HeaderFieldsEditor } from './HeaderFields';
 import { AmountRow, SectionLabel, AccountField } from './fields';
@@ -21,7 +22,7 @@ export function ExpenseForm({
   const ctx = useMemo(() => ({ defaultCurrency }), [defaultCurrency]);
   const [fields, setFields] = useState<ExpenseFields>(
     () =>
-      expenseAdapter.detect(draft) ?? {
+      readAs(expenseAdapter, draft) ?? {
         ...expenseAdapter.emptyFields(ctx),
         ...headerForOtherType(draft),
       }
