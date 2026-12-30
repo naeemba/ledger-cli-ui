@@ -40,8 +40,9 @@ export const periodicBalanceScope = (
 
 /**
  * The Periodic Balance page's command.
- * Each chunk is `<account>|<own in base>|<total in base>|<own quantity>|<own>|<total>`; the two
- * amounts go last because one in several commodities spans several lines.
+ * Each chunk is
+ * `<account>|<own in base>|<total in base>|<own quantity>|<own>|<total>`; the
+ * two amounts go last because one in several commodities spans several lines.
  */
 export const periodicBalanceArgs = (
   currency: string,

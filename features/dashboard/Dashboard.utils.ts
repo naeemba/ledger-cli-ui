@@ -13,8 +13,9 @@ import { totalLines } from '@/utils/totalLines';
 /**
  * This month's spending per expense account (its own postings, not its
  * children's), converted to `currency`, each row flagged by ledger as wholly
- * in `currency` or not. Each chunk is `<account>|<in base>|<quantity>|<amount>`;
- * the amount goes last because one in several commodities spans several lines.
+ * in `currency` or not. Each chunk is
+ * `<account>|<in base>|<quantity>|<amount>`; the amount goes last because one
+ * in several commodities spans several lines.
  */
 export const highestExpenseArgs = (currency: string): string[] => [
   'reg',

@@ -28,8 +28,8 @@ const WRITTEN_WITH: Record<DecimalMark, RegExp> = {
  * The decimal mark `magnitude` is written with: the journal's, unless it cannot
  * be read that way. One commodity can be declared `1.000,00 EUR` in a journal
  * that otherwise writes points. `1,234` reads either way, so there the
- * journal's mark decides, and a commodity that differs from it is misread. For a
- * number to rank or chart, have ledger print the quantity (`shownQuantity`).
+ * journal's mark decides, and a commodity that differs from it is misread. For
+ * a number to rank or chart, have ledger print the quantity (`shownQuantity`).
  */
 const decimalMarkOf = (
   magnitude: string,
