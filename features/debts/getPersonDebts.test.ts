@@ -390,7 +390,7 @@ describe('getPersonDebts with `$` under a USD base (ledger 3.4.1)', () => {
 });
 
 // Dana is USD 0.00333333 short of square, which USD shows as 0.00. Exact is
-// square.
+// square, and so is Casey, whose last posting is itself too small to show.
 const LEFTOVER = [
   'commodity USD',
   '    format USD 1,000.00',
@@ -409,6 +409,18 @@ const LEFTOVER = [
   '',
   '2026/01/04 Exact paid it back',
   '    Assets:Receivable:Exact      USD -10.00',
+  '    Assets:Cash',
+  '',
+  '2026/01/05 Lent Casey',
+  '    Assets:Receivable:Casey      USD 10.00',
+  '    Assets:Cash',
+  '',
+  '2026/01/06 Casey paid a third back',
+  '    Assets:Receivable:Casey      (USD -29.99 / 3)',
+  '    Assets:Cash',
+  '',
+  '2026/01/07 Casey cleared the leftover',
+  '    Assets:Receivable:Casey      (USD -0.01 / 3)',
   '    Assets:Cash',
   '',
 ].join('\n');
@@ -439,5 +451,10 @@ describe('a leftover too small to show at its precision (ledger 3.4.1)', () => {
   it('reads a full repayment as settled', async () => {
     expect(await personBalances('Exact')).toEqual([]);
     expect(await netForPerson('USD', 'Exact')).toBeNull();
+  });
+
+  it('reads a debt cleared by a posting too small to show as settled', async () => {
+    expect(await personBalances('Casey')).toEqual([]);
+    expect(await netForPerson('USD', 'Casey')).toBeNull();
   });
 });

@@ -250,6 +250,11 @@ query. Verified by attempting (and failing) the candidate replacements.
   3.4.1-20251025: Kirt 6758 posted 2026/10/20, `$ -1875` on 10/25, the only
   Kirt price dated 11/01 — the full register throws, `--tail 1` and `balance
   -X` both give `-1874.93`. A commodity with no price at all still throws.
+- `register` leaves out a row whose own amount displays as zero, so `--tail 1`
+  can end on a stale total. With `format USD 1,000.00` and postings of `USD
+  10.00`, `USD -9.999` and `USD -0.001`, `register --collapse --tail 1` ends on
+  a total of 0.001; `--collapse --empty --tail 1` ends on 0, as `balance
+  --empty` does. Verified on 3.4.1.
 - A name ledger has already auto-created cannot become an `alias`: `P … USD`
   read before `commodity $` / `alias USD` aborts with the pool.cc:110
   assertion. `--price-db` is read before every `--file`, wherever it sits on

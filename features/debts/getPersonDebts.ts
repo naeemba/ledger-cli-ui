@@ -28,9 +28,10 @@ const NET_FORMAT = `%(quantity(scrub(display_total)))|%(commodity(scrub(display_
  * (`--sort date --tail 1`): an earlier row values its total at that row's
  * date, when a commodity may have had no price yet, and `quantity()` throws
  * on the multi-commodity total that leaves. The last row is ledger's
- * revaluation at the latest price, the same net `balance -X` reports. Run it
- * without runLedger's `-date` sort. `--` stops option parsing so a pattern
- * can't smuggle a flag.
+ * revaluation at the latest price, the same net `balance -X` reports.
+ * `--empty` keeps that row when its own amount shows as zero. Run it without
+ * runLedger's `-date` sort. `--` stops option parsing so a pattern can't
+ * smuggle a flag.
  */
 export const netArgs = (
   base: string,
@@ -41,6 +42,7 @@ export const netArgs = (
   '-X',
   base,
   '--collapse',
+  '--empty',
   '--sort',
   'date',
   '--tail',

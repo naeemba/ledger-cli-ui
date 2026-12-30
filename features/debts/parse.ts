@@ -133,7 +133,9 @@ export const NET_AMOUNT_FIELD = `%(${displayedQuantity(NET_MAGNITUDE)} == 0 ? un
  * per group, then its last collapsed row (`--tail` counts per group), whose
  * running total is that commodity's net. The key is the posting's own
  * commodity: a total that nets to zero renders with none, which would leave a
- * settled commodity's last non-zero row standing as its net.
+ * settled commodity's last non-zero row standing as its net. `--empty` keeps a
+ * row whose own amount shows as zero: without it, a last posting that small is
+ * skipped and `--tail 1` ends on the total before it.
  * `side` lets a caller flip the sign (`--amount -amount` reads it from the
  * other person's side). `--` stops option parsing so a person name can't
  * smuggle a flag.
@@ -147,6 +149,7 @@ export const netByCommodityArgs = (
   '--group-by',
   'commodity',
   '--collapse',
+  '--empty',
   '--tail',
   '1',
   '--format',

@@ -111,6 +111,24 @@ describe('shared debt ledger queries', () => {
     expect(net).toEqual([{ amount: '$0.00333333', direction: 'viewer-owes' }]);
   });
 
+  it('returns nothing once a posting too small to show clears the debt', async () => {
+    const cleared = `
+2026-01-01 Lent
+    Assets:Receivable:Bashir   $10.00
+    Assets:Cash
+2026-01-02 Repaid
+    Assets:Receivable:Bashir   ($-29.99 / 3)
+    Assets:Cash
+2026-01-03 Cleared the leftover
+    Assets:Receivable:Bashir   ($-0.01 / 3)
+    Assets:Cash
+`;
+    const net = await withLedgerJournal(cleared, async (run) =>
+      parseSharedNet(await run(sharedNetArgs('Bashir')))
+    );
+    expect(net).toEqual([]);
+  });
+
   it('orders rows by date, not file order, so balances follow the dates', async () => {
     const backdated = `
 2026-03-01 Lent ten
