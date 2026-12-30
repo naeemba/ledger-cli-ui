@@ -98,17 +98,28 @@ const holdsCommodities = (value: string): string =>
   `(to_string(${value}) =~ /./ and ${spansCommodities(`unrounded(${value})`)})`;
 
 /**
- * The digits of an `amount` ledger shows as zero, with no commodity: ledger
- * cuts a product that still has one to its display decimals plus six
- * (LEDGER-AUDIT.md). 8 decimals; 16 for a value those would lose; every digit
- * for one 16 would lose.
+ * `digits`, an `amount` with every digit ledger worked out, cut for reading: 8
+ * decimals; 16 for a value those would lose; every digit for one 16 would lose.
  */
-const hiddenDigits = (amount: string): string => {
+const readableDigits = (amount: string, digits: string): string => {
   const quantity = convertedQuantity(`scrub(${amount})`);
   // Scaled up to whole-number limits: a `0.00…1` literal would stop ledger under
   // `--decimal-comma`.
-  return `(abs(${quantity}) * 100000000000000 < 1 ? ${quantity} : roundto(${quantity}, abs(${quantity}) * 100000000 < 1 ? 16 : 8))`;
+  return `(abs(${quantity}) * 100000000000000 < 1 ? ${digits} : roundto(${digits}, abs(${quantity}) * 100000000 < 1 ? 16 : 8))`;
 };
+
+/**
+ * An `amount` ledger shows as zero, as an amount that prints its digits.
+ * `unrounded()` goes inside the divisions: ledger cuts a quotient that still has
+ * its commodity to that commodity's decimals plus six, unless the amount is
+ * unrounded already (LEDGER-AUDIT.md).
+ */
+const hiddenAmount = (amount: string): string =>
+  readableDigits(amount, `(unrounded(scrub(${amount})) / 1 / 1 / 1 / 1)`);
+
+/** {@link hiddenAmount}'s plain number. */
+const hiddenQuantity = (amount: string): string =>
+  readableDigits(amount, convertedQuantity(`scrub(${amount})`));
 
 /**
  * A ledger expression for `amount` as every page and export shows a converted
@@ -123,22 +134,17 @@ export const shownAmount = (amount: string): string => {
   const value = `scrub(${amount})`;
   // As `%T` does: `justify` prints a commodity such as `1INCH` without quotes.
   const rendered = `justify(${value}, 0, 0)`;
-  const digits = `to_string(${hiddenDigits(amount)})`;
-  // Unrounded: a balance shown as zero renders as a bare `0`, no commodity.
-  const placement = `to_string(unrounded(${value}))`;
-  const space = `(${placement} =~ / / ? " " : "")`;
-  const withCommodity = `(${placement} =~ /^[-0-9]/ ? ${digits} + ${space} + commodity(${value}) : commodity(${value}) + ${space} + ${digits})`;
   // A digit other than 0 ahead of any quoted commodity name (`"1INCH"`) settles
   // it for nearly every row; the checks after it double a long register's time.
   const showsDigit = `to_string(${value}) =~ /^[^"]*[1-9]/`;
   // Compared, never tested bare: whether an amount shown as zero is true
   // depends on the price's own decimals (LEDGER-AUDIT.md).
-  return `(${showsDigit} or ${holdsCommodities(value)} ? ${rendered} : (${displayedQuantity(amount)} != 0 ? ${rendered} : (${convertedQuantity(value)} == 0 ? 0 : ${withCommodity})))`;
+  return `(${showsDigit} or ${holdsCommodities(value)} ? ${rendered} : (${displayedQuantity(amount)} != 0 ? ${rendered} : (${convertedQuantity(value)} == 0 ? 0 : to_string(${hiddenAmount(amount)}))))`;
 };
 
 /** {@link shownAmount}'s plain number; empty for one in several commodities. */
 export const shownQuantity = (amount: string): string =>
-  `(${spansCommodities(`scrub(${amount})`)} ? "" : (${displayedQuantity(amount)} != 0 or ${holdsCommodities(`scrub(${amount})`)} ? ${displayedQuantity(amount)} : ${hiddenDigits(amount)}))`;
+  `(${spansCommodities(`scrub(${amount})`)} ? "" : (${displayedQuantity(amount)} != 0 or ${holdsCommodities(`scrub(${amount})`)} ? ${displayedQuantity(amount)} : ${hiddenQuantity(amount)}))`;
 
 /** A format field that prints {@link inBaseExpression}: `true` or `false`. */
 export const inBaseField = (
