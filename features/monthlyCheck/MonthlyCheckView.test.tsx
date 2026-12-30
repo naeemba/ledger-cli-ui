@@ -4,7 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import MonthlyCheckView from './MonthlyCheckView';
 import type { LedgerAmount, MonthlyCheckPreview } from './monthlyCheck';
 import { renderInDom } from '@/lib/test-utils/renderInDom';
-import { typeIntoInput } from '@/lib/test-utils/typeIntoCombobox';
+import {
+  typeIntoCombobox,
+  typeIntoInput,
+} from '@/lib/test-utils/typeIntoCombobox';
 import { fireEvent, screen } from '@testing-library/dom';
 
 const previewMonthlyCheckAction = vi.hoisted(() => vi.fn());
@@ -43,6 +46,22 @@ const amountInput = ({ account, commodity }: Place) =>
   screen.getByLabelText<HTMLInputElement>(
     `What the app shows for ${account} in ${commodity}`
   );
+
+const pick = async (name: string, text: string) => {
+  const [option] = await typeIntoCombobox(
+    screen.getByRole('combobox', { name }),
+    text
+  );
+  await act(async () => option.click());
+};
+
+const addPlace = async ({ account, commodity }: Place) => {
+  await pick('Add a place', account);
+  await pick('Commodity', commodity);
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Add row' }))
+  );
+};
 
 const showPreview = async (answer: Partial<MonthlyCheckPreview>) => {
   previewMonthlyCheckAction.mockResolvedValue({
@@ -123,5 +142,38 @@ describe('MonthlyCheckView preview', () => {
       )
     ).toBeTruthy();
     expect(screen.queryByText(/Nothing is missing/)).toBeNull();
+  });
+
+  it('shows a balance of 0 for an added place the books do not hold', async () => {
+    await renderView([]);
+    await addPlace(bank);
+    await typeIntoInput(amountInput(bank), '500');
+    await showPreview({ differences: [{ ...bank, quantity: '500' }] });
+    expect(balanceLines()).toEqual(['Balance on 2026-12-30: USD 0']);
+  });
+
+  // ledger answers for AUD, so a 0 on the AU$ row would hide the 290 held.
+  it("shows no balance or difference for a place added under a commodity's alias", async () => {
+    const held = { account: 'Assets:Bank', commodity: 'AUD', quantity: '290' };
+    const alias = { account: 'Assets:Bank', commodity: 'AU$' };
+    await renderView([held]);
+    await addPlace(alias);
+    await typeIntoInput(amountInput(alias), '300');
+    await showPreview({
+      before: [held],
+      differences: [{ ...held, quantity: '10' }],
+      booked: [
+        {
+          account: 'Expenses:Unexplained',
+          commodity: 'AUD',
+          quantity: '-10',
+        },
+      ],
+    });
+    // The row is as empty before the answer arrives.
+    expect(screen.getByText(/^Goes to/)).toBeTruthy();
+    const row = amountInput(alias).closest('tr')!;
+    expect(row.textContent).not.toContain('Balance on');
+    expect(row.textContent).not.toContain('Difference');
   });
 });

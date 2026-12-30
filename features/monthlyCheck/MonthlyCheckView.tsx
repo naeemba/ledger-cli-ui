@@ -162,7 +162,13 @@ const MonthlyCheckView = ({
               const difference = differenceByKey.get(key);
               const amount = amounts[key] ?? '';
               const before = beforeByKey.get(key);
-              const checked = preview !== null && amount.trim() !== '';
+              // ledger answers in its own spelling, so a row typed under a
+              // commodity's alias has none of the three: showing 0 for it
+              // would hide a real balance.
+              const checked =
+                preview !== null &&
+                amount.trim() !== '' &&
+                Boolean(before || books || difference);
               const differenceText =
                 difference?.quantity ?? (checked ? '0' : '');
               return (
