@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { parseNet, peopleFromBalance, personAccountPatterns } from './parse';
+import {
+  isSettled,
+  parseNet,
+  parseNetByCommodity,
+  peopleFromBalance,
+  personAccountPatterns,
+} from './parse';
+import {
+  FIELD_SEPARATOR,
+  RECORD_SEPARATOR,
+} from '@/features/transactions/row/registerRows';
 
 describe('personAccountPatterns anchors a person to their own account tree', () => {
   it('emits an exact-account and a sub-account pattern', () => {
@@ -73,5 +83,25 @@ describe('parseNet reads the final running-total line', () => {
   it('no matching postings → null', () => {
     expect(parseNet('\n')).toBeNull();
     expect(parseNet('')).toBeNull();
+  });
+});
+
+describe('isSettled', () => {
+  const row = (...fields: string[]) =>
+    `${RECORD_SEPARATOR}${fields.join(FIELD_SEPARATOR)}\n`;
+  const zeroDollars = row('0', 'USD', '0', '0');
+
+  it('is settled when every currency is back to zero', () => {
+    const balances = parseNetByCommodity(
+      zeroDollars + row('0', 'KIRT', '0', '0')
+    );
+    expect(isSettled(balances)).toBe(true);
+  });
+
+  it('is open while one currency is', () => {
+    const balances = parseNetByCommodity(
+      zeroDollars + row('40000', 'KIRT', 'KIRT 40,000', '40000')
+    );
+    expect(isSettled(balances)).toBe(false);
   });
 });

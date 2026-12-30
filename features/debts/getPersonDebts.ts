@@ -5,6 +5,7 @@ import {
   PAYABLE_ROOT,
   RECEIVABLE_ROOT,
   type PersonDebt,
+  isSettled,
   netByCommodityArgs,
   parseNet,
   parseNetByCommodity,
@@ -84,9 +85,8 @@ export const personBalances = async (
 };
 
 /**
- * What a person owes or is owed, or null once they are settled. Settled is read
- * from their balances as booked, never from the converted net, which can be
- * zero while a debt is open. The net is in `base`; where there is none to show
+ * What a person owes or is owed, or null once they are settled (see
+ * `isSettled`). The net is in `base`; where there is none to show
  * (see `noNet`) the balances stand in for it, so one such person never fails
  * the whole page.
  */
@@ -104,7 +104,7 @@ export const netForPerson = async (
     }),
     personBalances(person),
   ]);
-  if (balances.length === 0) return null;
+  if (isSettled(balances)) return null;
   if (net === null) return { person, balances, noNet: 'cancels-out' };
   // A balance wholly in one unpriced commodity passes `-X` through unchanged
   // instead of throwing; it is no more a net in `base`.

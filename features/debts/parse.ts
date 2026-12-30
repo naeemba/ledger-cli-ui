@@ -186,3 +186,12 @@ export const parseNetByCommodity = (stdout: string): OpenBalance[] => {
     ({ quantity }) => Number.isFinite(quantity) && quantity !== 0
   );
 };
+
+/**
+ * Whether one person's debt is settled: every currency, as booked, is back to
+ * zero. Takes the balances `parseNetByCommodity` returns, never a converted net
+ * or a net over several people: both can be zero while a debt is open. A
+ * leftover too small to show at its currency's precision still counts as open.
+ */
+export const isSettled = (balances: OpenBalance[]): boolean =>
+  balances.length === 0;
