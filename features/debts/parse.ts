@@ -2,7 +2,11 @@ import {
   FIELD_SEPARATOR,
   RECORD_SEPARATOR,
 } from '@/features/transactions/row/registerRows';
-import { type BalanceRow, displayedQuantity } from '@/lib/balance/parse';
+import {
+  type BalanceRow,
+  displayedQuantity,
+  shownAmount,
+} from '@/lib/balance/parse';
 
 export const RECEIVABLE_ROOT = 'Assets:Receivable';
 export const PAYABLE_ROOT = 'Liabilities:Payable';
@@ -122,13 +126,10 @@ const NET_MAGNITUDE = 'abs(scrub(display_total))';
 
 /**
  * A format field for the size of a net as the reader sees it. A settled net is
- * dropped by the parsers, so one that ledger shows as 0.00 is a real leftover:
- * it prints its hidden digits (`USD 0.00333333`) rather than a debt of nothing.
- * The factor adds decimals: a whole-number amount converted at a whole-number
- * price has none for `unrounded` to show, and KIRT 100 at `USD 100000 KIRT`
- * would read USD 0.00.
+ * dropped by the parsers, so one ledger shows as 0.00 is a real leftover and
+ * prints its hidden digits (`USD 0.00333333`) rather than a debt of nothing.
  */
-export const NET_AMOUNT_FIELD = `%(${displayedQuantity(NET_MAGNITUDE)} == 0 ? unrounded(${NET_MAGNITUDE} * 1.00000000) : ${NET_MAGNITUDE})`;
+export const NET_AMOUNT_FIELD = `%${shownAmount(NET_MAGNITUDE)}`;
 
 /**
  * One person's net per commodity, as booked (no `-X`). `quantity()` can't read

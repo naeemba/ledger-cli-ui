@@ -1,4 +1,4 @@
-import { inBaseField } from '@/lib/balance/parse';
+import { inBaseField, shownAmount } from '@/lib/balance/parse';
 import { valuedAtEndOf } from '@/lib/ledger/valuation';
 import { totalLines } from '@/utils/totalLines';
 
@@ -31,7 +31,7 @@ export const monthlyRegisterArgs = (
   '--collapse',
   ...valuedAtEndOf(base),
   '--format',
-  `NNN%D|${inBaseField(base, 'display_amount')}|%t\n`,
+  `NNN%D|${inBaseField(base, 'display_amount')}|%${shownAmount('display_amount')}\n`,
 ];
 
 /** Parse `monthlyRegisterArgs` output, every line of each amount kept. */

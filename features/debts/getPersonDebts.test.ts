@@ -447,6 +447,48 @@ describe('a leftover too small to show at its precision (ledger 3.4.1)', () => {
   });
 });
 
+// Nothing is booked in USD, so ledger has no amount to learn its cents from.
+const NOTHING_IN_BASE = [
+  'P 2026/01/01 USD 100000 KIRT',
+  '',
+  '2026/01/10 Lent Nima',
+  '    Assets:Receivable:Nima       KIRT 149,000',
+  '    Assets:Cash',
+  '',
+].join('\n');
+
+describe('a base currency nothing is booked in (ledger 3.4.1)', () => {
+  it('shows a converted net with the cents of the base', async () => {
+    useJournal(NOTHING_IN_BASE);
+    expect(await getPersonDebts('USD')).toEqual([
+      expect.objectContaining({ person: 'Nima', amount: 'USD 1.49' }),
+    ]);
+  });
+
+  it('shows a debt worth next to nothing in the base', async () => {
+    useJournal(
+      [
+        'P 2026/07/01 BTC 12000000000 KIRT',
+        '',
+        '2026/07/02 Bought coins',
+        '    Assets:Wallet                BTC 1.00',
+        '    Equity:Opening',
+        '',
+        '2026/07/03 Lent Nima',
+        '    Assets:Receivable:Nima       KIRT 40',
+        '    Assets:Cash',
+        '',
+      ].join('\n')
+    );
+    expect(await getPersonDebts('BTC')).toEqual([
+      expect.objectContaining({
+        person: 'Nima',
+        amount: 'BTC 0.0000000033333333',
+      }),
+    ]);
+  });
+});
+
 // At a whole-number price ledger converts with no decimals, so `quantity()` of
 // Nima's USD 0.40 is 0. Omid's two currencies convert to exactly zero.
 const ONLY_KIRT = [
@@ -531,7 +573,7 @@ describe('a debt that is next to nothing in the base currency (ledger 3.4.1)', (
   it('shows the digits when the journal books nothing in the base', async () => {
     useJournal(ONLY_KIRT);
     expect(await getPersonDebts('USD')).toEqual([
-      expect.objectContaining({ person: 'Nima', amount: 'USD0.4' }),
+      expect.objectContaining({ person: 'Nima', amount: 'USD 0.40' }),
     ]);
   });
 

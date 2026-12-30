@@ -1,4 +1,4 @@
-import { displayedQuantity, inBaseField } from '@/lib/balance/parse';
+import { inBaseField, shownAmount, shownQuantity } from '@/lib/balance/parse';
 import { toISODate } from '@/utils/date';
 
 /**
@@ -49,7 +49,7 @@ export const netWorthRegisterArguments = (
   '--sort',
   'date',
   '--format',
-  `NNN%(format_date(date, "%Y/%m/01"))|${inBaseField(currency, 'display_total')}|%${displayedQuantity('display_total')}|%T\n`,
+  `NNN%(format_date(date, "%Y/%m/01"))|${inBaseField(currency, 'display_total')}|%${shownQuantity('display_total')}|%${shownAmount('display_total')}\n`,
 ];
 
 /**

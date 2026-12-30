@@ -9,9 +9,10 @@ import {
   type CommodityAmount,
 } from '@/lib/balance/byCommodity';
 import {
-  displayedQuantity,
   inBaseExpression,
   inBaseField,
+  shownAmount,
+  shownQuantity,
   type BalanceRow,
 } from '@/lib/balance/parse';
 import { valuedAtEndOf } from '@/lib/ledger/valuation';
@@ -118,9 +119,9 @@ const payeeRegisterArgs = (
   [
     `${RECORD_SEPARATOR}%P`,
     inBaseField(currency, 'display_amount'),
-    `%(${inBaseExpression(currency, 'display_amount')} ? ${displayedQuantity('display_amount')} : 0)`,
-    '%t',
-    '%T\n',
+    `%(${inBaseExpression(currency, 'display_amount')} ? ${shownQuantity('display_amount')} : 0)`,
+    `%${shownAmount('display_amount')}`,
+    `%${shownAmount('display_total')}\n`,
   ].join(FIELD_SEPARATOR),
 ];
 

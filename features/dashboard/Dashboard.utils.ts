@@ -1,6 +1,7 @@
 import {
   inBaseField,
   parseBalanceRows,
+  shownAmount,
   type BalanceRow,
 } from '@/lib/balance/parse';
 import type { NetWorthRow } from '@/lib/netWorth/parse';
@@ -22,7 +23,7 @@ export const highestExpenseArgs = (currency: string): string[] => [
   '-X',
   currency,
   '--format',
-  `%A|${inBaseField(currency, 'display_amount')}|%t\n`,
+  `%A|${inBaseField(currency, 'display_amount')}|%${shownAmount('display_amount')}\n`,
 ];
 
 export type HighestExpenseData = {
@@ -127,7 +128,7 @@ export const getSafeToSpend = async (
     currency,
     '--collapse',
     '--format',
-    '%T\n',
+    `%${shownAmount('display_total')}\n`,
   ]);
   return {
     amounts: totalLines(stdout),
@@ -155,7 +156,7 @@ export const getNetWorthChange = async (
   if (!previousClose) return totalLines(close);
   const operand = (amount: string) => `((${totalLines(amount).join(') + (')}))`;
   const stdout = await runLedger(
-    ['eval', `${operand(close)} - ${operand(previousClose)}`],
+    ['eval', shownAmount(`${operand(close)} - ${operand(previousClose)}`)],
     { sortByDate: false }
   );
   return totalLines(stdout);

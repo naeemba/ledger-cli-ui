@@ -1,4 +1,4 @@
-import { inBaseField, type BalanceRow } from './parse';
+import { inBaseField, shownAmount, type BalanceRow } from './parse';
 import { valuedAtEndOf } from '@/lib/ledger/valuation';
 import { dayAfter } from '@/utils/date';
 import { totalLines } from '@/utils/totalLines';
@@ -45,7 +45,7 @@ export const periodicBalanceArgs = (
   'Expenses',
   ...periodicBalanceScope(currency, start, end),
   '--format',
-  `NNN%A|${inBaseField(currency, 'display_amount')}|${inBaseField(currency, 'display_total')}|%t|%T\n`,
+  `NNN%A|${inBaseField(currency, 'display_amount')}|${inBaseField(currency, 'display_total')}|%${shownAmount('display_amount')}|%${shownAmount('display_total')}\n`,
 ];
 
 /** A row from one of ledger's amounts, every line of it kept. */

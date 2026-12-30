@@ -1,10 +1,14 @@
-import { convertedQuantity } from '@/lib/balance/parse';
+import {
+  ACCOUNT_TOTAL_FORMAT,
+  convertedQuantity,
+  shownAmount,
+} from '@/lib/balance/parse';
 import runLedger from '@/utils/runLedger';
 
 const ACTUAL = 'get_at(display_total, 0)';
 const BUDGETED = '0 - get_at(display_total, 1)';
 
-export const BUDGET_ROW_FORMAT = `%A|%(${ACTUAL})|%(${BUDGETED})|%(${ACTUAL} + get_at(display_total, 1))|%${convertedQuantity(ACTUAL)}|%${convertedQuantity(BUDGETED)}\n`;
+export const BUDGET_ROW_FORMAT = `%A|%${shownAmount(ACTUAL)}|%${shownAmount(BUDGETED)}|%${shownAmount(`${ACTUAL} + get_at(display_total, 1)`)}|%${convertedQuantity(ACTUAL)}|%${convertedQuantity(BUDGETED)}\n`;
 
 export type BudgetRow = {
   account: string;
@@ -117,7 +121,7 @@ export const getBudgetReport = async (
         currency,
         '--flat',
         '--format',
-        '%A|%T\n',
+        ACCOUNT_TOTAL_FORMAT,
       ],
       { sortByDate: false }
     ),

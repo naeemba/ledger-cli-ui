@@ -1,4 +1,9 @@
-import { parseBalanceRows, rowAmounts } from '@/lib/balance/parse';
+import {
+  ACCOUNT_TOTAL_FORMAT,
+  parseBalanceRows,
+  rowAmounts,
+  shownAmount,
+} from '@/lib/balance/parse';
 import type { PortfolioCsvRow } from '@/lib/portfolio/csv';
 
 // `ledger bal <holdings> [-X CCY] --flat --no-total --format '%A|%T\n'` emits
@@ -17,7 +22,7 @@ export type PortfolioRow = {
   converted: string[];
 };
 
-const BALANCE_FORMAT = ['--format', '%A|%T\n'];
+const BALANCE_FORMAT = ['--format', ACCOUNT_TOTAL_FORMAT];
 
 /**
  * The page's three runs. `--flat` keeps the rollup hierarchy from
@@ -64,7 +69,7 @@ export const holdingsCsvArgs = (holdings: string[], base: string): string[] => [
   '--group-by',
   'commodity',
   '--format',
-  '%A|%(quantity(scrub(total)))|%(commodity(scrub(total)))|%T\n',
+  `%A|%(quantity(scrub(total)))|%(commodity(scrub(total)))|%${shownAmount('display_total')}\n`,
 ];
 
 /** Parse {@link holdingsCsvArgs}' output; its group headings carry no `|`. */

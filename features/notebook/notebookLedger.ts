@@ -16,6 +16,7 @@ import {
   splitRegisterRows,
 } from '@/features/transactions/row/registerRows';
 import type { TransactionRowView } from '@/features/transactions/row/rowView';
+import { shownAmount } from '@/lib/balance/parse';
 import { unquote } from '@/lib/commodities/blocks';
 import { totalLines } from '@/utils/totalLines';
 import { unstable_rethrow } from 'next/navigation';
@@ -43,7 +44,7 @@ export const monthTotalArgs = (query: string[], base: string): string[] => [
   base,
   '--collapse',
   '--format',
-  '%T\n',
+  `%${shownAmount('display_total')}\n`,
   ...query,
 ];
 
@@ -60,7 +61,7 @@ export const spentByCategoryArgs = (base: string): string[] => [
   '--flat',
   '--no-total',
   '--format',
-  `${RECORD_SEPARATOR}%A${FIELD_SEPARATOR}%t\n`,
+  `${RECORD_SEPARATOR}%A${FIELD_SEPARATOR}%${shownAmount('display_amount')}\n`,
   ...SPENT_QUERY,
 ];
 
@@ -90,7 +91,11 @@ export const peopleNetArgs = (base: string): string[] =>
  * leaves only the final total.
  */
 export const peopleTotalArgs = (base: string): string[] =>
-  netArgs(base, [`^${RECEIVABLE_ROOT}:`, `^${PAYABLE_ROOT}:`], '%T\n');
+  netArgs(
+    base,
+    [`^${RECEIVABLE_ROOT}:`, `^${PAYABLE_ROOT}:`],
+    `%${shownAmount('display_total')}\n`
+  );
 
 /**
  * Everyone's debts netted in `base`: one amount with its direction, or, when

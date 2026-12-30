@@ -3,7 +3,11 @@ import Help from '@/components/Help';
 import PageContainer from '@/components/PageContainer';
 import { Card } from '@/components/ui/card';
 import { TableScroll } from '@/components/ui/table';
-import { parseBalanceRows, rowAmounts } from '@/lib/balance/parse';
+import {
+  ACCOUNT_TOTAL_FORMAT,
+  parseBalanceRows,
+  rowAmounts,
+} from '@/lib/balance/parse';
 import { getBaseCurrency } from '@/lib/settings';
 import formatAmount from '@/utils/formatAmount';
 import runLedger from '@/utils/runLedger';
@@ -18,7 +22,7 @@ const Balance = async () => {
     '-X',
     defaultCurrency,
     '--format',
-    '%A|%T\n',
+    ACCOUNT_TOTAL_FORMAT,
   ]);
   const rows = parseBalanceRows(stdout);
   const totalRow = rows.find((r) => r.account === 'Total');

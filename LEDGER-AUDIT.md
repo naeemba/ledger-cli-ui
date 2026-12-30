@@ -351,6 +351,25 @@ query. Verified by attempting (and failing) the candidate replacements.
   1.2345678901234 loses its last digits, and an empty `get_at(display_total,
   0)` in `budget` stops ledger with `Cannot multiply an uninitialized value
   with an amount`. Verified on 3.4.1 (card e5b765f0).
+- ledger learns a commodity's display decimals from the amounts booked in it,
+  never from `P` lines: under `-X USD` with `P … USD 100000 KIRT` and only
+  KIRT postings, KIRT 149000 prints `USD1`. A `commodity USD` / `format USD
+  1000.00` read **after** the journal prints `USD 1.49` and only raises the
+  decimals: a `format` or `D` line the journal has wins, as do more decimals
+  or a symbol written last. Read before the journal it would instead cap
+  `USD 5.123` at `USD 5.12`. `execHermeticLedger` feeds it on stdin
+  (`--file -`) for every `-X` or `market()` to a currency `exchangeFormat`
+  knows. A journal that writes `1.234,56 EUR` refuses `1000.00` (`Incorrect
+  use of thousand-mark period`), so that run is repeated with `1000,00`.
+  Verified on 3.4.1-20251025 (card d019c18f).
+- `%t` and `%T` print a value under its commodity's decimals as zero: KIRT 40
+  is `BTC 0.00` in a journal that writes `BTC 1.00`. Print a converted amount
+  with `shownAmount` (`lib/balance/parse.ts`) instead, which gives `BTC
+  0.0000000033333333`: `roundto(quantity(x) * 1.00000000000000000000, 16)`,
+  with the commodity put back as text. A part that small beside another
+  commodity still prints as zero, since `quantity()` cannot read a balance in
+  several. `balance` and `register` leave the whole row out when it shows as
+  zero; `--empty` keeps it. Verified on 3.4.1-20251025 (card d019c18f).
 - `to_string(x)` of a balance drops a part too small to show at its
   commodity's display precision, but `commodity()` and `quantity()` still see
   it and stop with `Cannot convert a balance with multiple commodities to an

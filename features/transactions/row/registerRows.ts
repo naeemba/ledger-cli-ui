@@ -1,4 +1,5 @@
 import type { TransactionRowView } from './rowView';
+import { shownAmount } from '@/lib/balance/parse';
 import { uidFromNote } from '@/lib/journal/uid';
 
 // Record/field separators for `ledger reg --format`. ASCII RS (0x1e) and US
@@ -20,7 +21,12 @@ export const registerFormat = (leadingFields: string[]): string =>
 // Row separator `RECORD_SEPARATOR`; fields joined by `FIELD_SEPARATOR`. `%T` (total) may
 // span multiple commodities (embedded newlines, no field sep); `%(note)` is
 // taken as the rejoined remainder after its four leading fields.
-export const REGISTER_FORMAT = registerFormat(['%D', '%P', '%t', '%T']);
+export const REGISTER_FORMAT = registerFormat([
+  '%D',
+  '%P',
+  `%${shownAmount('display_amount')}`,
+  `%${shownAmount('display_total')}`,
+]);
 
 export type RegisterRow = {
   /** Trimmed leading fixed fields, positional per surface. */
