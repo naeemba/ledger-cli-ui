@@ -4,7 +4,9 @@ import 'server-only';
 import { includeTarget, spelledIncludeTarget } from './confinement';
 import { insertInDateOrder, replaceInDateOrder } from './dateOrder';
 import { parseJournal } from './loader';
-import type { JournalRepository } from './repository';
+import { withUserLock } from './mutex';
+import type { JournalLayout, JournalRepository } from './repository';
+import { withOwnerText } from '@/utils/withLedgerJournal';
 
 type Files = Pick<JournalRepository, 'readFile'>;
 
@@ -63,10 +65,9 @@ const readUpTo = async (
  *
  * The text can be read from any folder. It holds only whole lines of the
  * owner's journal, so a guard that has judged the journal has judged it too,
- * as long as nothing writes in between: hold `withUserLock` from this call
- * until ledger has read the text.
+ * as long as nothing writes in between (see {@link withJournalBefore}).
  */
-export const journalBefore = async (
+const journalBefore = async (
   files: Files,
   mainPath: string,
   date: string,
@@ -89,3 +90,31 @@ export const journalBefore = async (
   const [head] = placed.split(marker);
   return readUpTo(files, mainPath, file, head);
 };
+
+/**
+ * Runs ledger on the journal as it stands ahead of `entry` (see
+ * {@link journalBefore}), then the entry's own `text` when given. Throws when
+ * the edited entry is no longer in the journal.
+ *
+ * Holds the user's lock until `body` is done, so no write lands between the
+ * cut, the guard and ledger. A pull takes that lock itself: resolve `layout`
+ * before calling.
+ */
+export const withJournalBefore = <T>(
+  files: Files,
+  userId: string,
+  layout: Pick<JournalLayout, 'mainPath' | 'userPriceDbPath'>,
+  entry: { date: string; editedUid?: string; text?: string },
+  body: (run: (args: string[]) => Promise<string>) => Promise<T>
+): Promise<T> =>
+  withUserLock(userId, async () => {
+    const before = await journalBefore(
+      files,
+      layout.mainPath,
+      entry.date,
+      entry.editedUid
+    );
+    if (before === null)
+      throw new Error('The edited entry is no longer in the journal.');
+    return withOwnerText(layout, `${before}\n${entry.text ?? ''}\n`, body);
+  });
