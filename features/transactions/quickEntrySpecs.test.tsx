@@ -87,7 +87,7 @@ describe('same-account guards', () => {
     {
       name: 'exchange rejects one account in one currency',
       gotCurrency: 'USD',
-      expected: 'Paid-from and received-into accounts must differ.',
+      expected: 'Pick a different account or a different currency to receive.',
     },
     {
       name: 'exchange accepts one account in two currencies',

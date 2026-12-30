@@ -251,7 +251,7 @@ const exchangeSpec: QuickEntrySpec<ExchangeFields> = {
   icon: '💱',
   compile: exchangeAdapter.compile,
   // Seed only the paid-from side; leave received-into blank so the two account
-  // pickers don't default to the same account (validate then guards equality).
+  // pickers don't default to the same account.
   makeEmpty: (ctx) => ({
     ...seed(exchangeAdapter, ctx),
     gaveFrom: firstMoneyAccount(ctx.accounts),

@@ -42,7 +42,7 @@ export const exchangeAccountsRefusal = (
 ): string | null =>
   isSameAccount(f.gaveFrom, f.gotInto) &&
   f.gaveCurrency.trim() === f.gotCurrency.trim()
-    ? 'Paid-from and received-into accounts must differ.'
+    ? 'Pick a different account or a different currency to receive.'
     : null;
 
 export const exchangeAdapter: TransactionTypeAdapter<ExchangeFields> = {

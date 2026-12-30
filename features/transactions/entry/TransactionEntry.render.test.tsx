@@ -293,7 +293,7 @@ describe('TransactionEntry, the same account on both sides on Types', () => {
         },
       ],
       paid: '-10',
-      message: 'Paid-from and received-into accounts must differ.',
+      message: 'Pick a different account or a different currency to receive.',
     },
   ])('refuses to save the $type', async ({ picker, lines, paid, message }) => {
     await renderOnTypes([
