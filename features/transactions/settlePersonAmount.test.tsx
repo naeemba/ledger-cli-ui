@@ -215,6 +215,14 @@ describe('settle up suggests the open balance (ledger 3.4.1)', () => {
     expect(pressed()).toEqual(['They paid you back']);
   });
 
+  it('keeps a direction and currency set by hand when the person has no open balance', async () => {
+    await act(async () => screen.getByText('You paid them back').click());
+    await pickEuro();
+    await pick('Stranger');
+    expect(currency().textContent).toBe('EUR');
+    expect(pressed()).toEqual(['You paid them back']);
+  });
+
   it('keeps an amount typed over a suggestion in the currency and direction it was typed in', async () => {
     await pick('Shayan_Vahdati');
     await answered();
