@@ -122,6 +122,27 @@ describe('budgets with amounts in a currency ledger has no price for', () => {
     });
   });
 
+  it("keeps ledger's account order when only some accounts have a price", async () => {
+    const { month } = await loadReport(`~ Monthly
+    Expenses:Car        EUR 5.00
+    Expenses:Food       USD 40.00
+    Expenses:Food:Out   EUR 5.00
+    Expenses:Food-Pets  USD 40.00
+    Assets:Cash
+
+2026/07/02 Shopping
+    Expenses:Food       USD 5.00
+    Assets:Cash
+`);
+
+    expect(month.map((row) => row.account)).toEqual([
+      'Expenses:Car',
+      'Expenses:Food',
+      'Expenses:Food:Out',
+      'Expenses:Food-Pets',
+    ]);
+  });
+
   it('shows them unconverted on the Budgets page, marked "no price", with a note', async () => {
     await renderBudgetsPage(await loadReport());
 

@@ -119,7 +119,14 @@ const parseNoPriceRows = (stdout: string): Map<string, NoPriceBudget> => {
   );
 };
 
-/** Each row with its part that has no price, then the accounts with no other. */
+/**
+ * Ledger's account order: a parent, its children, then the next account. A
+ * plain comparison puts `Food-X` between `Food` and `Food:Bar`.
+ */
+const accountOrder = ({ account }: { account: string }): string =>
+  account.replaceAll(':', '\0');
+
+/** The priced rows and a row for each account where nothing has a price. */
 const withNoPrice = <Row extends { account: string }, NoPrice>(
   rows: Row[],
   noPriceByAccount: Map<string, NoPrice>,
@@ -134,7 +141,7 @@ const withNoPrice = <Row extends { account: string }, NoPrice>(
     ...[...noPriceByAccount]
       .filter(([account]) => !priced.has(account))
       .map(([account, noPrice]) => ({ ...emptyRow, account, noPrice })),
-  ];
+  ].sort((a, b) => (accountOrder(a) < accountOrder(b) ? -1 : 1));
 };
 
 /**
