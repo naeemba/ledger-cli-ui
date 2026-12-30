@@ -129,8 +129,8 @@ ${SEVERAL_COMMODITIES_JOURNAL}
     });
   });
 
-  // 0.000001 USD is 0.0000015 AU$, nothing at AU$'s precision, so ledger prints the
-  // row as `5 EUR` alone, though it still holds both commodities.
+  // 0.000001 USD is 0.0000015 AU$, nothing at AU$'s precision, so ledger's own
+  // rendering is `5 EUR` alone, though the row still holds both commodities.
   it('keeps a base remainder too small to show beside an unpriced commodity', async () => {
     const journal = `${SEVERAL}
 2026-01-04 Dust
@@ -141,14 +141,15 @@ ${SEVERAL_COMMODITIES_JOURNAL}
     const stdout = await withLedgerJournal(journal, (run) =>
       run(periodicBalanceArgs('AUD', '2026-01-04', '2026-01-04'))
     );
-    expect(parsePeriodicBalance(stdout).rows).toEqual([
-      {
-        account: 'Expenses:Fees',
-        amount: '5 EUR',
-        inBaseCurrency: false,
-        quantity: 5,
-      },
-    ]);
+    const spend = {
+      amount: '0.0000015 AU$',
+      otherAmounts: ['5 EUR'],
+      inBaseCurrency: false,
+    };
+    expect(parsePeriodicBalance(stdout)).toEqual({
+      rows: [{ account: 'Expenses:Fees', ...spend, quantity: 0 }],
+      total: { account: 'Total', ...spend },
+    });
   });
 
   // ZZZ shows no decimals and has no price, so ledger prints 45 AU$ beside

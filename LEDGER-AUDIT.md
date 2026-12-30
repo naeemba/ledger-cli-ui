@@ -381,13 +381,17 @@ query. Verified by attempting (and failing) the candidate replacements.
 - `%t` and `%T` print a value under its commodity's decimals as zero: KIRT 40
   is `BTC 0.00` in a journal that writes `BTC 1.00`. Print a converted amount
   with `shownAmount` (`lib/balance/parse.ts`) instead, which gives `BTC
-  0.0000000033333333`: the digits come from `quantity(x) *
-  1.00000000000000000000`, with the commodity put back as text. Never test
+  0.0000000033333333`: `unrounded(x) / 1 / 1 / 1 / 1` keeps every digit and the
+  commodity, where `unrounded(x / 1 / 1)` is cut to the commodity's decimals
+  plus six. Never test
   such an amount bare (`x ? a : b`): it is true under `P … BTC 12000000000
   KIRT` and false under `P … KIRT BTC 0.000000000083333333333`. A hidden part
-  beside another commodity still prints as zero or not at all, since
-  `quantity()` cannot read a balance in several; `to_string(unrounded(x)) =~
-  /\n/` finds one. `balance` and `register` leave the whole row out when it
+  beside another commodity prints as zero under the first price and not at all
+  under the second, and `quantity()` cannot read a balance in several.
+  `to_string(unrounded(x)) =~ /\n/` finds one, and `top_amount(x)` takes one part
+  off it, in no fixed order, so a lambda that is handed itself walks them all
+  (`convertedPart`); a named function cannot be defined in a format. `exchange`
+  gives the report's `-X` value, empty under `market()`. `balance` and `register` leave the whole row out when it
   shows as zero; `--empty` keeps it. Verified on 3.4.1-20251025 (card
   d019c18f).
 - `to_string(x)` of a balance drops a part too small to show at its
