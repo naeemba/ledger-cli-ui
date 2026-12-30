@@ -127,6 +127,16 @@ describe('fixBalanceAdapter.detect', () => {
       )
     ).toBeNull();
   });
+  it('rejects a fix written with the difference first, which a save would swap', () => {
+    expect(
+      fixBalanceAdapter.detect(
+        Transaction.of(draft.date, draft.payee, draft.status, draft.note, [
+          draft.postings[1],
+          draft.postings[0],
+        ])
+      )
+    ).toBeNull();
+  });
   it('rejects a plain expense pair', () => {
     expect(
       fixBalanceAdapter.detect(

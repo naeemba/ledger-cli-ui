@@ -55,11 +55,12 @@ export const fixBalanceAdapter: TransactionTypeAdapter<FixBalanceFields> = {
     ]),
   detect: (draft): FixBalanceFields | null => {
     if (draft.postings.length !== 2) return null;
-    const asserted = draft.postings.find(isBalanceAssignment);
-    const difference = draft.postings.find(
-      (p) => p.amount === '' && !p.assertion && !p.cost
-    );
-    if (!asserted?.assertion || !difference) return null;
+    // Read by position: compile writes the balance line first, so an entry
+    // with its lines the other way round would be swapped on save.
+    const [asserted, difference] = draft.postings;
+    if (!isBalanceAssignment(asserted) || !asserted.assertion) return null;
+    if (difference.amount !== '' || difference.assertion || difference.cost)
+      return null;
     return {
       ...headerOf(draft),
       account: asserted.account,
