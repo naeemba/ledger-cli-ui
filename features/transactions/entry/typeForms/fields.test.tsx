@@ -186,7 +186,7 @@ describe('fields primitives', () => {
     const offered = (typed: string) =>
       freeTextOption(typed, options, combobox.freeTextValue!);
 
-    it('still offers "Use …" for a leaf name an account ends in, prefixed', () => {
+    it('still offers a new account for a leaf name an account ends in, prefixed', () => {
       expect(offered('Blubank')).toBe('Assets:Blubank');
     });
 

@@ -35,6 +35,8 @@ type Props = {
   'allowFreeText'?: boolean;
   /** What typed text becomes when picked as a new value; itself by default. */
   'freeTextValue'?: (typed: string) => string;
+  /** Words the row offering that new value; undefined keeps `Use "…"`. */
+  'freeTextLabel'?: (newValue: string, typed: string) => string | undefined;
   'triggerClassName'?: string;
 };
 
@@ -48,6 +50,7 @@ const Combobox = ({
   emptyMessage = 'No matches',
   allowFreeText = true,
   freeTextValue = (typed) => typed,
+  freeTextLabel,
   triggerClassName,
 }: Props) => {
   const isMobile = useIsMobile();
@@ -114,7 +117,7 @@ const Combobox = ({
               value={FREE_TEXT_ITEM_VALUE}
               onSelect={() => commit(freeText)}
             >
-              Use &quot;{freeText}&quot;
+              {freeTextLabel?.(freeText, trimmed) ?? `Use "${freeText}"`}
             </CommandItem>
           )}
         </CommandGroup>
