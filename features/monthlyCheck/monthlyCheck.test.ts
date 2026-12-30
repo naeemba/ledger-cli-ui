@@ -12,6 +12,7 @@ import {
 } from './monthlyCheck';
 import { previewMonthlyCheck } from './preview';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { TINY_HOLDING_JOURNAL } from '@/lib/test-utils/tinyHoldingJournal';
 import { formatTransaction } from '@/lib/transactions/schema';
 
 // The card's rehearsal: 0.1 BTC opened in Wallet1, 0.05 BTC sold on LBank for
@@ -132,6 +133,15 @@ describe('monthly check against the real ledger', () => {
     expect(parseLedgerAmounts(stdout)).toEqual([
       { account: 'Assets:Bank', quantity: '-20', commodity: 'USD' },
       { account: 'Assets:Bank:Savings', quantity: '20', commodity: 'USD' },
+    ]);
+  });
+
+  it('leaves out an amount too small for an assignment to book', async () => {
+    const stdout = await withLedgerJournal(TINY_HOLDING_JOURNAL, (run) =>
+      run(BOOK_BALANCES_ARGS)
+    );
+    expect(parseLedgerAmounts(stdout)).toEqual([
+      { account: 'Assets:Tangem First', quantity: '0.91', commodity: 'BTC' },
     ]);
   });
 

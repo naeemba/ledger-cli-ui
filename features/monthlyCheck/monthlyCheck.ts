@@ -40,7 +40,10 @@ const amountPartsFormat = (expression: string) =>
  * `--empty` keeps a parent whose sub-accounts cancel it (Bank -20 beside
  * Bank:Savings 20), which ledger drops for its zero total. `--display` then
  * drops one whose own balance is zero: `--flat` keeps it for its sub-accounts'
- * money, and its empty row would have no commodity.
+ * money, and its empty row would have no commodity. It tests the amount as
+ * displayed: ledger takes an assignment as met when the gap rounds to zero at
+ * the commodity's decimals, so typing 0 for USDT 0.00315853 would book nothing
+ * and the row would come back every month.
  */
 export const BOOK_BALANCES_ARGS = [
   'balance',
@@ -54,7 +57,7 @@ export const BOOK_BALANCES_ARGS = [
   'commodity',
   '--empty',
   '--display',
-  'unrounded(scrub(amount))',
+  'scrub(amount)',
   '--format',
   amountPartsFormat('amount'),
 ];
