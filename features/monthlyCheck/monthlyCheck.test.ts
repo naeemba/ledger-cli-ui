@@ -156,7 +156,7 @@ describe('monthly check against the real ledger', () => {
       { account: DEFAULT_FEE_ACCOUNT, quantity: '-120', commodity: 'USDT' },
     ]);
     expect(preview.gains).toEqual([
-      'LBank has 120 USDT more than your books. Probably an income or conversion you have not entered yet.',
+      'LBank has 120 USDT more than its balance on the day. Probably an income or conversion you have not entered yet.',
     ]);
   });
 
@@ -283,7 +283,7 @@ describe('monthly check against the real ledger', () => {
     expect(alone.gains).toEqual([]);
     expect(withUnexplained.gains).toEqual([
       ...alone.gains,
-      'Savings has 4 USD more than your books. Probably an income or conversion you have not entered yet.',
+      'Savings has 4 USD more than its balance on the day. Probably an income or conversion you have not entered yet.',
     ]);
   });
 

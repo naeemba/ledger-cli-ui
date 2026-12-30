@@ -235,7 +235,7 @@ type CheckSummary = {
   differences: LedgerAmount[];
   /** What ledger put on each target account's posting, by commodity. */
   booked: LedgerAmount[];
-  /** One line per place holding more than the books, when a target is negative. */
+  /** One line per place holding more than its balance on the day, when a target is negative. */
   gains: string[];
 };
 
@@ -253,7 +253,7 @@ const isNegative = (quantity: string) => quantity.startsWith('-');
 /**
  * One candidate transaction's postings, split into the per-place differences
  * and what its target account takes. A target below zero means more money
- * than the books expected; the places that grew in that commodity are named,
+ * than the balance on the day; the places that grew in that commodity are named,
  * since the likely cause is an income or conversion not entered yet.
  */
 const summarizeTransaction = (
@@ -277,7 +277,7 @@ const summarizeTransaction = (
     )
     .map(
       (difference) =>
-        `${leafName(difference.account)} has ${difference.quantity} ${difference.commodity} more than your books. Probably an income or conversion you have not entered yet.`
+        `${leafName(difference.account)} has ${difference.quantity} ${difference.commodity} more than its balance on the day. Probably an income or conversion you have not entered yet.`
     );
   return { differences, booked, gains };
 };

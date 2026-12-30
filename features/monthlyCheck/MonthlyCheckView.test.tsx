@@ -78,5 +78,8 @@ describe('MonthlyCheckView preview', () => {
       // Everything it holds comes later, so ledger has no row for it yet.
       'Balance on 2026-12-30: USD 0',
     ]);
+    expect(screen.getByText(/^Nothing is missing/).textContent).toBe(
+      'Nothing is missing: every place you typed matches its balance on 2026-12-30.'
+    );
   });
 });
