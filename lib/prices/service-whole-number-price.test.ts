@@ -44,6 +44,10 @@ P 2026-07-01 GOLD 1234 USD
 2026-07-02 * buy
   Assets:A   2 SILVER @@ 10,50 USD
   Equity
+
+2026-07-02 * hold
+  Assets:A   10 EUR
+  Equity
 `;
 
 describe('a commodity whose price ledger works out from whole numbers', () => {
@@ -139,6 +143,21 @@ describe('a commodity whose price ledger works out from whole numbers', () => {
     it('reads the price history', async () => {
       expect(await service.listPriceHistory('dora', 'SILVER')).toEqual([
         { date: '2026-07-02', price: 5.25, quote: 'USD' },
+      ]);
+    });
+
+    it('reads the price history of a currency priced through the pivot', async () => {
+      const fetchedAt = new Date('2026-07-01T00:00:00Z');
+      await new CommodityPriceRepository(ctx.db).insert(
+        [
+          { symbol: 'USDT', quote: 'USD', price: 1 },
+          { symbol: 'USDT', quote: 'EUR', price: 0.8 },
+        ].map((row) => ({ ...row, fetchedAt, fetchedDate: '2026-07-01' }))
+      );
+      await service.regenerateUserPriceDb('dora');
+
+      expect(await service.listPriceHistory('dora', 'EUR')).toEqual([
+        { date: '2026-07-01', price: 1.25, quote: 'USD' },
       ]);
     });
   });
