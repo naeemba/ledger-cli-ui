@@ -1,39 +1,17 @@
 import type { EditTransactionTarget } from './editTransactionStore';
 import type { DraftState } from './entry/draftReducer';
 import type { HeaderFields, TypeContext } from './entry/types/adapter';
-import { fixBalanceAdapter } from './entry/types/fixBalance';
 import { detectType } from './entry/types/registry';
 import { QUICK_ENTRY_SPECS, type QuickEntrySpec } from './quickEntrySpecs';
 import {
   unreadableCopyMessage,
   type UnreadableEntry,
 } from '@/lib/journal/unreadableEntry';
-import type { Posting } from '@/lib/transactions/posting';
+import { postingsMatch } from '@/lib/transactions/posting';
 
 export type EditSurface =
   | { kind: 'type'; spec: QuickEntrySpec<HeaderFields>; fields: HeaderFields }
   | { kind: 'raw'; seed?: DraftState; seedDirty?: boolean };
-
-const annotationsMatch = (a: Posting['cost'], b: Posting['cost']): boolean =>
-  (a?.amount ?? '') === (b?.amount ?? '') &&
-  (a?.currency ?? '') === (b?.currency ?? '');
-
-const postingsMatch = (a: readonly Posting[], b: readonly Posting[]): boolean =>
-  a.length === b.length &&
-  a.every((p, i) => {
-    const q = b[i];
-    return (
-      p.account === q.account &&
-      p.amount === q.amount &&
-      // An amount-less posting has no meaningful currency — ledger fills the
-      // amount on parse, and the edit loader stamps the default currency onto
-      // it — so only compare currencies when an amount is present.
-      (p.amount === '' || p.currency === q.currency) &&
-      annotationsMatch(p.cost, q.cost) &&
-      annotationsMatch(p.assertion, q.assertion) &&
-      (p.comment ?? '') === (q.comment ?? '')
-    );
-  });
 
 // True when compiling the detected fields reproduces the draft's postings
 // exactly — the guarantee that opening the simple form and re-saving unchanged
@@ -72,13 +50,9 @@ export function pickEditSurface(
   const spec = QUICK_ENTRY_SPECS.find((entry) => entry.kind === detected.id);
   if (!spec) return { kind: 'raw' };
   const fields = detected.fields as HeaderFields;
-  // fix-balance's form re-derives the balance from a target rather than
-  // reproducing the postings, so compile is intentionally not its inverse
-  // (see fixBalance.ts / roundTrip.test.ts) — exempt it. Every other type must
-  // round-trip losslessly, or editing through the simple form could silently
-  // rewrite a posting the form can't represent.
-  if (detected.id !== fixBalanceAdapter.id && !roundTrips(spec, fields, draft))
-    return { kind: 'raw' };
+  // Every type must round-trip losslessly, or editing through the simple form
+  // could silently rewrite a posting the form can't represent.
+  if (!roundTrips(spec, fields, draft)) return { kind: 'raw' };
   return { kind: 'type', spec, fields };
 }
 

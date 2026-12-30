@@ -10,6 +10,7 @@ import {
   isFundingRole,
   type AccountRole,
 } from '../types/accountRole';
+import { newAccountLabel } from '../types/newAccountLabel';
 import Combobox from '@/components/Combobox';
 import CommodityCombobox from '@/components/CommodityCombobox';
 import { Label, labelText } from '@/components/ui/label';
@@ -133,7 +134,9 @@ export const AccountCombobox = ({
     value={value}
     onChange={onChange}
     options={optionsForRoles(accounts, role)}
-    // "Use …" spells out the account a new name becomes before it is picked.
+    // Every account, not only the offered ones: one left out still exists.
+    freeTextLabel={newAccountLabel(accounts)}
+    // The row spells out the account a new name becomes before it is picked.
     freeTextValue={(typed) =>
       accountUnderRole(typed, createUnder ?? newAccountRole(role), accounts)
     }

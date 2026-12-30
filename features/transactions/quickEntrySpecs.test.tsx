@@ -97,6 +97,19 @@ describe('same-account guards', () => {
       'Paid-from and received-into accounts must differ.'
     );
   });
+
+  // ledger books the difference and takes it straight back, so the balance
+  // the person asked for is never reached.
+  it('fix-balance rejects sending the difference to the fixed account', () => {
+    const spec = specOf('fix-balance');
+    const fields = {
+      ...spec.makeEmpty(ctx),
+      account: 'Assets:Checking',
+      targetAmount: '100',
+      differenceAccount: 'Assets:Checking',
+    };
+    expect(spec.validate(fields)).toMatch(/must differ/);
+  });
 });
 
 describe('resolvePayee falls back to a sensible leaf/label', () => {
@@ -205,6 +218,17 @@ describe('splits surface extra category lines to the adapter', () => {
 });
 
 describe('fix-balance quick dialog', () => {
+  it('refuses a blank difference account', () => {
+    const spec = specOf('fix-balance');
+    const fields = {
+      ...spec.makeEmpty(ctx),
+      account: 'Assets:Checking',
+      targetAmount: '100',
+      differenceAccount: ' ',
+    };
+    expect(spec.validate(fields)).toMatch(/^Pick /);
+  });
+
   it('shows the balance preview the full-page form shows', () => {
     const spec = specOf('fix-balance');
     const out = renderToStaticMarkup(

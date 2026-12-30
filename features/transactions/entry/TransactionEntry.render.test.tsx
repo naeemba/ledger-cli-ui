@@ -1,0 +1,260 @@
+// @vitest-environment happy-dom
+import { act } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import TransactionEntry from './TransactionEntry';
+import { renderInDom } from '@/lib/test-utils/renderInDom';
+import {
+  typeIntoCombobox,
+  typeIntoInput,
+} from '@/lib/test-utils/typeIntoCombobox';
+import type { PostingDraft } from '@/lib/transactions/schema';
+import { EditorView } from '@codemirror/view';
+import { screen } from '@testing-library/dom';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}));
+vi.mock('./actions/getFixBalancePreview', () => ({
+  getFixBalancePreview: vi.fn().mockResolvedValue(null),
+}));
+
+const renderOnTypes = (postings: PostingDraft[]) =>
+  renderInDom(
+    <TransactionEntry
+      accounts={['Assets:Checking', 'Expenses:Fees:MovingMoney']}
+      payees={[]}
+      defaultCurrency="USD"
+      submitAction={async () => ({ ok: true })}
+      tabOrder={['types', 'form', 'raw']}
+      initialDraft={{
+        date: '2026-12-30',
+        payee: 'Test',
+        status: 'none',
+        postings,
+      }}
+    />
+  );
+
+const saveButton = () =>
+  screen.getByRole<HTMLButtonElement>('button', { name: 'Add transaction' });
+
+const openTab = (name: string) =>
+  act(async () => screen.getByRole('tab', { name }).click());
+
+const pickType = (name: RegExp) =>
+  act(async () => screen.getByRole('button', { name }).click());
+
+const editInRaw = async (edit: (text: string) => string) => {
+  await openTab('Raw');
+  const editor = EditorView.findFromDOM(
+    document.querySelector<HTMLElement>('.cm-editor')!
+  )!;
+  const text = editor.state.doc.toString();
+  await act(async () =>
+    editor.dispatch({
+      changes: { from: 0, to: text.length, insert: edit(text) },
+    })
+  );
+};
+
+describe('TransactionEntry, fixing a balance on Types', () => {
+  const differencePicker = () =>
+    screen.getByRole('combobox', { name: 'Difference goes to' });
+  const sendDifferenceTo = async (account: string) => {
+    const [row] = await typeIntoCombobox(differencePicker(), account);
+    await act(async () => row.click());
+  };
+  const renderFix = () =>
+    renderOnTypes([
+      {
+        account: 'Assets:Checking',
+        amount: '',
+        currency: '',
+        assertion: { amount: '95', currency: 'USD' },
+      },
+      { account: 'Equity:Adjustments', amount: '', currency: '' },
+    ]);
+
+  it('submits the picked difference account as the blank posting', async () => {
+    await renderFix();
+    expect(differencePicker().textContent).toBe('Equity:Adjustments');
+    await sendDifferenceTo('Expenses:Fees:MovingMoney');
+    const submitted = document.querySelector<HTMLInputElement>(
+      'input[name="draft"]'
+    )!.value;
+    expect(JSON.parse(submitted).postings[1]).toEqual({
+      account: 'Expenses:Fees:MovingMoney',
+      amount: '',
+      currency: '',
+    });
+    expect(saveButton().disabled).toBe(false);
+  });
+
+  it('refuses to send the difference to the account being fixed', async () => {
+    await renderFix();
+    expect(saveButton().disabled).toBe(false);
+    await sendDifferenceTo('Assets:Checking');
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it('reopens Fix balance after another type was only looked at', async () => {
+    await renderOnTypes([
+      {
+        account: 'Expenses:Fees:MovingMoney',
+        amount: '10',
+        currency: 'USD',
+      },
+      { account: 'Assets:Checking', amount: '-10', currency: 'USD' },
+    ]);
+    await pickType(/Fix balance/);
+    const [row] = await typeIntoCombobox(
+      screen.getByRole('combobox', { name: 'Account' }),
+      'Assets:Checking'
+    );
+    await act(async () => row.click());
+    await typeIntoInput(
+      document.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!,
+      '95'
+    );
+    expect(saveButton().disabled).toBe(false);
+
+    await pickType(/Expense/);
+    expect(saveButton().disabled).toBe(false);
+    await openTab('Form');
+    await openTab('Types');
+    expect(differencePicker().textContent).toBe('Equity:Adjustments');
+    expect(saveButton().disabled).toBe(false);
+  });
+
+  it('saves a fix typed in Raw with its blank line first', async () => {
+    // Starts without the fix: an assignment the entry began with always saves.
+    await renderOnTypes([
+      { account: 'Expenses:Fees:MovingMoney', amount: '10', currency: 'USD' },
+      { account: 'Assets:Checking', amount: '-10', currency: 'USD' },
+    ]);
+    await editInRaw((text) =>
+      [
+        text.split('\n')[0],
+        '    Equity:Adjustments',
+        '    Assets:Checking  = USD 95',
+      ].join('\n')
+    );
+    expect(saveButton().disabled).toBe(false);
+    await openTab('Types');
+    expect(saveButton().disabled).toBe(false);
+  });
+});
+
+describe('TransactionEntry, blanking a checked amount on Types', () => {
+  // The blanked entry has the same postings as a Fix balance entry.
+  const blankCheckedIncome = async () => {
+    await renderOnTypes([
+      {
+        account: 'Assets:Checking',
+        amount: '1000',
+        currency: 'USD',
+        assertion: { amount: '5000', currency: 'USD' },
+      },
+      { account: 'Income:Salary', amount: '-1000', currency: 'USD' },
+    ]);
+    await typeIntoInput(
+      document.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!,
+      ''
+    );
+  };
+
+  it('still refuses the save when the entry is an income', async () => {
+    await blankCheckedIncome();
+    expect(document.body.textContent).toContain(
+      'This line has a balance check (= USD 5000); give it an amount'
+    );
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it('still refuses the save after leaving Types and coming back', async () => {
+    await blankCheckedIncome();
+    await openTab('Form');
+    await openTab('Types');
+    expect(saveButton().disabled).toBe(true);
+    // The second visit opens no form, and the third must not forget why.
+    await openTab('Raw');
+    await openTab('Types');
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it('opens Fix balance for one written in Form after leaving Types', async () => {
+    await blankCheckedIncome();
+    await openTab('Form');
+    const [row] = await typeIntoCombobox(
+      screen.getAllByRole('combobox', { name: /account/i })[1],
+      'Expenses:Fees:MovingMoney'
+    );
+    await act(async () => row.click());
+    await openTab('Types');
+    expect(
+      screen.getByRole('combobox', { name: 'Difference goes to' }).textContent
+    ).toBe('Expenses:Fees:MovingMoney');
+    expect(saveButton().disabled).toBe(false);
+  });
+
+  // A check the entry started with blocks changing the type, so this one is
+  // typed in Raw.
+  const blankIncomeCheckedInRaw = async () => {
+    await renderOnTypes([
+      { account: 'Assets:Checking', amount: '1000', currency: 'USD' },
+      { account: 'Income:Salary', amount: '-1000', currency: 'USD' },
+    ]);
+    await editInRaw((text) =>
+      text.replace(/Assets:Checking.*/, 'Assets:Checking  USD 1000 = USD 5000')
+    );
+    await openTab('Types');
+    await typeIntoInput(
+      document.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!,
+      ''
+    );
+    expect(saveButton().disabled).toBe(true);
+  };
+
+  it('reopens Fix balance once it was picked for the blanked entry', async () => {
+    await blankIncomeCheckedInRaw();
+    await pickType(/Fix balance/);
+    await openTab('Form');
+    await openTab('Types');
+    expect(
+      screen.getByRole('combobox', { name: 'Difference goes to' }).textContent
+    ).toBe('Income:Salary');
+    expect(saveButton().disabled).toBe(false);
+  });
+
+  it('still refuses the save after another type was only looked at', async () => {
+    await blankIncomeCheckedInRaw();
+    await pickType(/Expense/);
+    await openTab('Form');
+    await openTab('Types');
+    expect(
+      screen.queryByRole('combobox', { name: 'Difference goes to' })
+    ).toBeNull();
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it('still refuses the save when Fix balance is picked for an expense', async () => {
+    await renderOnTypes([
+      { account: 'Expenses:Fees:MovingMoney', amount: '10', currency: 'USD' },
+      { account: 'Assets:Checking', amount: '-10', currency: 'USD' },
+    ]);
+    await editInRaw((text) =>
+      text.replace(/Assets:Checking.*/, 'Assets:Checking  USD -10 = USD 95')
+    );
+    await openTab('Types');
+    await typeIntoInput(
+      document.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!,
+      ''
+    );
+    expect(saveButton().disabled).toBe(true);
+    await pickType(/Fix balance/);
+    expect(saveButton().disabled).toBe(true);
+    await openTab('Form');
+    await openTab('Types');
+    expect(saveButton().disabled).toBe(true);
+  });
+});

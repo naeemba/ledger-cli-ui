@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { FormLens, addedPostingCurrency } from './FormLens';
 import { initDraft } from './draftReducer';
 import { renderInDom } from '@/lib/test-utils/renderInDom';
+import { typeIntoCombobox } from '@/lib/test-utils/typeIntoCombobox';
 import { screen } from '@testing-library/dom';
 
 const html = (node: React.ReactNode) => renderToStaticMarkup(node);
@@ -47,6 +48,24 @@ describe('FormLens', () => {
       />
     );
     expect(out).toContain('2026-06-29');
+  });
+
+  it('labels a posting account typed as the end of an existing one a new account', async () => {
+    await renderInDom(
+      <FormLens
+        draft={draft}
+        dispatch={() => {}}
+        accounts={['Assets:Bank:Blubank']}
+        payees={[]}
+        defaultCurrency="USD"
+      />
+    );
+    const [picker] = screen.getAllByRole('combobox', { name: 'Account' });
+    const rows = await typeIntoCombobox(picker, 'Blubank');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      'Assets:Bank:Blubank',
+      'Blubank (new account)',
+    ]);
   });
 });
 

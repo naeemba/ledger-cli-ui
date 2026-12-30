@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { FUNDING_ROLES, type AccountRole } from '../types/accountRole';
+import {
+  ALL_ROLES,
+  FUNDING_ROLES,
+  type AccountRole,
+} from '../types/accountRole';
 import { AccountField, AmountRow } from './fields';
 import { renderInDom } from '@/lib/test-utils/renderInDom';
 import {
@@ -20,7 +24,10 @@ const accounts = [
   'Assets:Bank',
   'Assets:Bank:Blubank',
   'Assets:Wallet',
+  // Under no known root, so no picker lists it.
+  'Dinner',
   'Equity:Opening',
+  'Expenses:Dinner',
   'Expenses:Food',
   'Expenses:Restaurant',
 ];
@@ -59,13 +66,24 @@ describe('AccountField, typed into', () => {
     expect(picker.rows).toEqual(['Use "Expenses:Rent"', 'Expenses:Restaurant']);
   });
 
-  it('highlights the account holding the typed name over "Use …"', async () => {
+  it('lists an account ending in the typed name first, and labels the other a new account', async () => {
     const picker = await typeInto('Paid from', FUNDING_ROLES, 'blubank');
     expect(picker.highlighted).toBe('Assets:Bank:Blubank');
     expect(picker.rows).toEqual([
       'Assets:Bank:Blubank',
-      'Use "Assets:blubank"',
+      'Assets:blubank (new account)',
     ]);
+  });
+
+  it('keeps "Use …" when the typed text is only part of an account name', async () => {
+    const picker = await typeInto('Paid from', FUNDING_ROLES, 'Blu');
+    expect(picker.highlighted).toBe('Assets:Bank:Blubank');
+    expect(picker.rows).toEqual(['Assets:Bank:Blubank', 'Use "Assets:Blu"']);
+  });
+
+  it('does not call an existing account the picker leaves out a new one', async () => {
+    const picker = await typeInto('Spent on', ALL_ROLES, 'dinner');
+    expect(picker.rows).toEqual(['Expenses:Dinner', 'Use "Dinner"']);
   });
 });
 

@@ -11,6 +11,7 @@ import {
   STATUS_OPTIONS,
   SectionLabel,
 } from './typeForms/fields';
+import { newAccountLabel } from './types/newAccountLabel';
 import Combobox from '@/components/Combobox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -190,6 +191,7 @@ const PostingRow = ({
       value={posting.account}
       onChange={(v) => onChange({ account: v })}
       options={accounts}
+      freeTextLabel={newAccountLabel(accounts)}
       placeholder="Account (e.g. Expenses:Food)"
     />
     <div className="flex items-center gap-2 @sm:contents">

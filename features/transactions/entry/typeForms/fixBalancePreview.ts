@@ -33,6 +33,13 @@ const ownRowArgs = (account: string): string[] => [
 ];
 
 /**
+ * `scrub` merges the lots an exchange (`@@`) leaves, as `%T` does by itself.
+ * Unscrubbed, `5 KIRT {1 USDT}` beside `-3 KIRT` prints as two amounts, and
+ * `2 KIRT` less them is a balance over several lines, not an adjustment.
+ */
+const OWN_AMOUNT = 'scrub(display_amount)';
+
+/**
  * The account's own amounts in every commodity it holds, unconverted: a
  * balance assignment changes one commodity and leaves the others alone, so
  * a `-X` total would show a figure the assignment never touches.
@@ -40,7 +47,7 @@ const ownRowArgs = (account: string): string[] => [
 export const ownBalanceArgs = (account: string): string[] => [
   ...ownRowArgs(account),
   '--format',
-  '%A|%(display_amount)\n',
+  `%A|%(${OWN_AMOUNT})\n`,
 ];
 
 /**
@@ -56,13 +63,13 @@ export const inCommodityArgs = (
   currency: string
 ): string[] => {
   const unit = quotedLedgerString(currency);
-  const children = '(display_total - display_amount)';
+  const children = 'scrub(display_total - display_amount)';
   return [
     ...ownRowArgs(account),
     '--limit',
     `commodity == commodity({1 ${unit}})`,
     '--format',
-    `%A|%({${target} ${unit}} - display_amount)|%(${children} ? ${children} : "")\n`,
+    `%A|%({${target} ${unit}} - ${OWN_AMOUNT})|%(${children} ? ${children} : "")\n`,
   ];
 };
 

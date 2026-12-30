@@ -1,7 +1,7 @@
 // features/transactions/entry/TypeLens.tsx
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ExchangeForm } from './typeForms/ExchangeForm';
 import { ExpenseForm } from './typeForms/ExpenseForm';
 import { FixBalanceForm } from './typeForms/FixBalanceForm';
@@ -10,9 +10,13 @@ import { TransferForm } from './typeForms/TransferForm';
 import type { TypeFormProps } from './typeForms/props';
 import {
   initialPickForDraft,
+  reopensBlankedEntry,
   resolveTypeLensState,
+  type ShownLines,
   typeChangeRefusal,
+  writerOfLines,
 } from './typeLensState';
+import { fixBalanceAdapter } from './types/fixBalance';
 import { TYPE_ADAPTERS } from './types/registry';
 import { Button } from '@/components/ui/button';
 import type { CheckedLine } from '@/lib/transactions/balanceChecks';
@@ -23,25 +27,56 @@ type Props = TypeFormProps & {
   /** The postings the entry started with, whose balance checks a type
    *  change may not drop. */
   startingPostings?: readonly CheckedLine[];
+  /** What this tab showed when it was last open. */
+  lastShown?: ShownLines | null;
+  /** Told which type the lines were written as; the draft alone cannot say. */
+  onLinesShown?: (shown: ShownLines) => void;
 };
 
 export function TypeLens(props: Props): React.JSX.Element {
-  const { draft, emptyType, startingPostings, ...formProps } = props;
+  const {
+    draft,
+    emptyType,
+    startingPostings,
+    lastShown = null,
+    onLinesShown,
+    ...formProps
+  } = props;
+  const [writtenBy, setWrittenBy] = useState(() =>
+    writerOfLines(draft, lastShown)
+  );
+  const [reopenedBlanked] = useState(() =>
+    reopensBlankedEntry(draft, writtenBy)
+  );
   const [picked, setPicked] = useState<string | null>(() =>
     initialPickForDraft(draft, emptyType)
   );
 
-  const { selectedId, chipsDisabled } = resolveTypeLensState(draft, picked);
+  const { selectedId, chipsDisabled } = reopenedBlanked
+    ? { selectedId: null, chipsDisabled: true }
+    : resolveTypeLensState(draft, picked);
+  useEffect(
+    () => onLinesShown?.({ postings: draft.postings, writtenBy }),
+    [draft.postings, writtenBy, onLinesShown]
+  );
   const [switchRefusal, setSwitchRefusal] = useState<string | null>(null);
 
   const pick = (id: string) => {
     const refusal = typeChangeRefusal(id, selectedId, draft, startingPostings);
     setSwitchRefusal(refusal);
-    if (!refusal) setPicked(id);
+    if (refusal) return;
+    setPicked(id);
+    // Choosing Fix balance accepts the lines as a fix, whoever wrote them.
+    if (id === fixBalanceAdapter.id) setWrittenBy(id);
+  };
+
+  const dispatchFromForm: TypeFormProps['dispatch'] = (action) => {
+    setWrittenBy(selectedId);
+    formProps.dispatch(action);
   };
 
   const renderForm = () => {
-    const shared = { draft, ...formProps };
+    const shared = { draft, ...formProps, dispatch: dispatchFromForm };
     switch (selectedId) {
       case 'expense':
         return <ExpenseForm key="expense" {...shared} />;
