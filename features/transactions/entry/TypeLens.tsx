@@ -10,7 +10,9 @@ import { TransferForm } from './typeForms/TransferForm';
 import type { TypeFormProps } from './typeForms/props';
 import {
   initialPickForDraft,
+  reopensBlankedEntry,
   resolveTypeLensState,
+  type ShownType,
   typeChangeRefusal,
 } from './typeLensState';
 import { TYPE_ADAPTERS } from './types/registry';
@@ -23,19 +25,35 @@ type Props = TypeFormProps & {
   /** The postings the entry started with, whose balance checks a type
    *  change may not drop. */
   startingPostings?: readonly CheckedLine[];
+  /** What this tab showed when it was last open. */
+  lastShown?: ShownType | null;
   /** Told which type's form is open, which the draft alone does not say. */
-  onTypeShown?: (type: string | null) => void;
+  onTypeShown?: (shown: ShownType) => void;
 };
 
 export function TypeLens(props: Props): React.JSX.Element {
-  const { draft, emptyType, startingPostings, onTypeShown, ...formProps } =
-    props;
+  const {
+    draft,
+    emptyType,
+    startingPostings,
+    lastShown = null,
+    onTypeShown,
+    ...formProps
+  } = props;
+  const [reopenedBlanked] = useState(() =>
+    reopensBlankedEntry(draft, lastShown)
+  );
   const [picked, setPicked] = useState<string | null>(() =>
     initialPickForDraft(draft, emptyType)
   );
 
-  const { selectedId, chipsDisabled } = resolveTypeLensState(draft, picked);
-  useEffect(() => onTypeShown?.(selectedId), [selectedId, onTypeShown]);
+  const { selectedId, chipsDisabled } = reopenedBlanked
+    ? { selectedId: null, chipsDisabled: true }
+    : resolveTypeLensState(draft, picked);
+  useEffect(
+    () => onTypeShown?.({ type: selectedId, postings: draft.postings }),
+    [selectedId, draft.postings, onTypeShown]
+  );
   const [switchRefusal, setSwitchRefusal] = useState<string | null>(null);
 
   const pick = (id: string) => {

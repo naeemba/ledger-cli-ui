@@ -80,7 +80,7 @@ describe('TransactionEntry, fixing a balance on Types', () => {
 
 describe('TransactionEntry, blanking a checked amount on Types', () => {
   // The blanked entry has the same postings as a Fix balance entry.
-  it('still refuses the save when the entry is an income', async () => {
+  const blankCheckedIncome = async () => {
     await renderOnTypes([
       {
         account: 'Assets:Checking',
@@ -94,9 +94,41 @@ describe('TransactionEntry, blanking a checked amount on Types', () => {
       document.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!,
       ''
     );
+  };
+  const openTab = (name: string) =>
+    act(async () => screen.getByRole('tab', { name }).click());
+
+  it('still refuses the save when the entry is an income', async () => {
+    await blankCheckedIncome();
     expect(document.body.textContent).toContain(
       'This line has a balance check (= USD 5000); give it an amount'
     );
     expect(saveButton().disabled).toBe(true);
+  });
+
+  it('still refuses the save after leaving Types and coming back', async () => {
+    await blankCheckedIncome();
+    await openTab('Form');
+    await openTab('Types');
+    expect(saveButton().disabled).toBe(true);
+    // The second visit opens no form, and the third must not forget why.
+    await openTab('Raw');
+    await openTab('Types');
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it('opens Fix balance for one written in Form after leaving Types', async () => {
+    await blankCheckedIncome();
+    await openTab('Form');
+    const [row] = await typeIntoCombobox(
+      screen.getAllByRole('combobox', { name: /account/i })[1],
+      'Expenses:Fees:MovingMoney'
+    );
+    await act(async () => row.click());
+    await openTab('Types');
+    expect(
+      screen.getByRole('combobox', { name: 'Difference goes to' }).textContent
+    ).toBe('Expenses:Fees:MovingMoney');
+    expect(saveButton().disabled).toBe(false);
   });
 });

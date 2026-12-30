@@ -1,12 +1,31 @@
 // features/transactions/entry/typeLensState.ts
 import type { DraftState } from './draftReducer';
 import { isEmptyDraft } from './typeForms/isEmptyDraft';
+import { fixBalanceAdapter } from './types/fixBalance';
 import { detectType, TYPE_ADAPTERS } from './types/registry';
 import {
   balanceChecks,
   type CheckedLine,
   typeChangeBalanceCheckMessage,
 } from '@/lib/transactions/balanceChecks';
+import { type Posting, postingsMatch } from '@/lib/transactions/posting';
+
+/** What the Types tab last showed: the open form's type, and the lines. */
+export type ShownType = { type: string | null; postings: readonly Posting[] };
+
+/**
+ * Whether the Types tab is reopening on an entry whose checked amount another
+ * type's form left blank. Its lines are the same as a Fix balance entry's, so
+ * detection alone would open that form and let the entry save.
+ */
+export const reopensBlankedEntry = (
+  draft: DraftState,
+  lastShown: ShownType | null
+): boolean =>
+  lastShown !== null &&
+  lastShown.type !== fixBalanceAdapter.id &&
+  fixBalanceAdapter.detect(draft) !== null &&
+  postingsMatch(lastShown.postings, draft.postings);
 
 /**
  * The type to preselect when the Types tab first mounts for a draft. A
