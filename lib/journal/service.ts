@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { promises as fs } from 'fs';
 import path from 'path';
 import AdmZip from 'adm-zip';
@@ -74,6 +75,13 @@ export type BackfillResult = {
   uidsAdded: number;
 };
 
+// The walk reads every journal file twice, and one render asks from several
+// places at once.
+const cachedUsesDecimalComma = cache(
+  async (repository: JournalRepository, userId: string): Promise<boolean> =>
+    setsDecimalComma(await repository.ensureLayoutCached(userId))
+);
+
 const invalidateCache = (_userId: string) => {
   // Cache invalidation is best-effort outside the Next.js runtime context
   // (e.g. inside vitest); inside Next, revalidatePath fires normally.
@@ -135,9 +143,12 @@ export class JournalService {
     return this.repo.find(userId, uid);
   }
 
-  /** Whether the journal, as last pulled, sets `--decimal-comma`. */
-  async usesDecimalComma(userId: string): Promise<boolean> {
-    return setsDecimalComma(await this.repo.getLayout(userId));
+  /**
+   * Whether the stored journal sets `--decimal-comma`. Pulls it first, under
+   * the user's lock: never call this while holding `withUserLock`.
+   */
+  usesDecimalComma(userId: string): Promise<boolean> {
+    return cachedUsesDecimalComma(this.repo, userId);
   }
 
   // ---- mutations ------------------------------------------------------------

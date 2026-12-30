@@ -1,6 +1,6 @@
 import { promises as fs } from 'fs';
 import path from 'path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getJournalDir } from './layout';
 import { parseJournalFile } from './parser';
 import { JournalRepository } from './repository';
@@ -13,6 +13,11 @@ import {
 } from '@/lib/test-utils/db';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 import type { TransactionDraft } from '@/lib/transactions/schema';
+
+// Rebuilds the price file through the app's own database, not the test's.
+vi.mock('@/lib/prices/firstRead', () => ({
+  rebuildPriceDbOnFirstRead: async () => {},
+}));
 
 const UID = '01HZX5G5KJDS9HQRYK8E5T0DJC';
 const USER = 'test-user';
@@ -225,13 +230,21 @@ describe('saving an entry by its decimal mark', () => {
 
   it('finds the option in an included file, and only as an option line', async () => {
     const included = path.join(path.dirname(file), 'options.ledger');
-    await fs.writeFile(file, 'include options.ledger\n');
     await fs.writeFile(included, '--decimal-comma\n');
+    await store('include options.ledger\n');
     expect(await service.usesDecimalComma(USER)).toBe(true);
     await fs.writeFile(included, '; --decimal-comma\n--strict\n');
+    await push(USER);
     expect(await service.usesDecimalComma(USER)).toBe(false);
     // Every save refuses such a journal already.
-    await fs.writeFile(file, '--decimal-comma\ninclude /etc/passwd\n');
+    await store('--decimal-comma\ninclude /etc/passwd\n');
     expect(await service.usesDecimalComma(USER)).toBe(false);
+  });
+
+  // The local folder is only a cache, and is empty after a deploy.
+  it('finds the option of a stored journal not yet on local disk', async () => {
+    await store('--decimal-comma\n');
+    await fs.rm(getJournalDir(USER), { recursive: true });
+    expect(await service.usesDecimalComma(USER)).toBe(true);
   });
 });
