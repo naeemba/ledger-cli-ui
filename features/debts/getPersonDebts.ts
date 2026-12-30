@@ -21,8 +21,8 @@ import runLedger from '@/utils/runLedger';
 
 // The sign gives the direction; the third column is the absolute magnitude so
 // the view can show "owes you $30" rather than "$-30". Compared, not read with
-// `quantity()`: that rounds a conversion to its price's decimals, so KIRT 40000
-// at `USD 100000 KIRT` (USD 0.40) would give 0.
+// `quantity()`: that rounds a conversion to the amount's decimals plus the
+// price's, so KIRT 40000 at `USD 100000 KIRT` (USD 0.40) would give 0.
 const NET_FORMAT = `%(scrub(display_total) > 0 ? 1 : (scrub(display_total) < 0 ? -1 : 0))|%(commodity(scrub(display_total)))|${NET_AMOUNT_FIELD}\n`;
 
 /**

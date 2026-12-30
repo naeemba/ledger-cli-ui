@@ -336,10 +336,12 @@ query. Verified by attempting (and failing) the candidate replacements.
   the number as shown. A zero balance renders empty there and `to_amount`
   throws `No quantity specified for amount`, so test `x` for zero first.
   Verified on 3.4.1-20251025 (card e47731df).
-- `quantity()` of a conversion is rounded to the decimals of the price it
-  went through: KIRT 40000 under `-X USD` with `P … USD 100000 KIRT` prints
-  `USD 0.40`, but its `quantity()` is `0` (and `unrounded()` adds no digits:
-  KIRT 100 stays `USD 0.00`). Never test it for zero. Compare the amount
+- `quantity()` of a conversion through an inverted price is rounded to the
+  amount's decimals plus the price's: under `-X USD` with
+  `P … USD 100000 KIRT`, KIRT 40000 prints `USD 0.40` but its `quantity()` is
+  `0`, while KIRT 40000.00 gives `0.4` and hides the problem. `unrounded()`
+  adds no digits: KIRT 100 stays `USD 0.00`. Never test it for zero, and try
+  a new query on a whole-number amount. Compare the amount
   itself (`scrub(x) > 0`), and multiply by `1.00000000` before `unrounded()`
   to see the digits (`USD 0.001`). Verified on 3.4.1 (card 260dce47).
 - `to_string(x)` of a balance drops a part too small to show at its

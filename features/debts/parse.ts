@@ -124,8 +124,9 @@ const NET_MAGNITUDE = 'abs(scrub(display_total))';
  * A format field for the size of a net as the reader sees it. A settled net is
  * dropped by the parsers, so one that ledger shows as 0.00 is a real leftover:
  * it prints its hidden digits (`USD 0.00333333`) rather than a debt of nothing.
- * The factor adds decimals: a conversion at a whole-number price has none for
- * `unrounded` to show, and KIRT 100 at `USD 100000 KIRT` would read USD 0.00.
+ * The factor adds decimals: a whole-number amount converted at a whole-number
+ * price has none for `unrounded` to show, and KIRT 100 at `USD 100000 KIRT`
+ * would read USD 0.00.
  */
 export const NET_AMOUNT_FIELD = `%(${displayedQuantity(NET_MAGNITUDE)} == 0 ? unrounded(${NET_MAGNITUDE} * 1.00000000) : ${NET_MAGNITUDE})`;
 
