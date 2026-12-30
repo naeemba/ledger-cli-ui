@@ -14,7 +14,9 @@ import {
   resolveTypeLensState,
   type ShownType,
   typeChangeRefusal,
+  writerOfLines,
 } from './typeLensState';
+import { fixBalanceAdapter } from './types/fixBalance';
 import { TYPE_ADAPTERS } from './types/registry';
 import { Button } from '@/components/ui/button';
 import type { CheckedLine } from '@/lib/transactions/balanceChecks';
@@ -27,7 +29,8 @@ type Props = TypeFormProps & {
   startingPostings?: readonly CheckedLine[];
   /** What this tab showed when it was last open. */
   lastShown?: ShownType | null;
-  /** Told which type's form is open, which the draft alone does not say. */
+  /** Told which type's form is open and which wrote the lines; the draft alone
+   *  says neither. */
   onTypeShown?: (shown: ShownType) => void;
 };
 
@@ -40,8 +43,11 @@ export function TypeLens(props: Props): React.JSX.Element {
     onTypeShown,
     ...formProps
   } = props;
+  const [writtenBy, setWrittenBy] = useState(() =>
+    writerOfLines(draft, lastShown)
+  );
   const [reopenedBlanked] = useState(() =>
-    reopensBlankedEntry(draft, lastShown)
+    reopensBlankedEntry(draft, writtenBy)
   );
   const [picked, setPicked] = useState<string | null>(() =>
     initialPickForDraft(draft, emptyType)
@@ -51,19 +57,28 @@ export function TypeLens(props: Props): React.JSX.Element {
     ? { selectedId: null, chipsDisabled: true }
     : resolveTypeLensState(draft, picked);
   useEffect(
-    () => onTypeShown?.({ type: selectedId, postings: draft.postings }),
-    [selectedId, draft.postings, onTypeShown]
+    () =>
+      onTypeShown?.({ type: selectedId, postings: draft.postings, writtenBy }),
+    [selectedId, draft.postings, writtenBy, onTypeShown]
   );
   const [switchRefusal, setSwitchRefusal] = useState<string | null>(null);
 
   const pick = (id: string) => {
     const refusal = typeChangeRefusal(id, selectedId, draft, startingPostings);
     setSwitchRefusal(refusal);
-    if (!refusal) setPicked(id);
+    if (refusal) return;
+    setPicked(id);
+    // Choosing Fix balance accepts the lines as a fix, whoever wrote them.
+    if (id === fixBalanceAdapter.id) setWrittenBy(id);
+  };
+
+  const dispatchFromForm: TypeFormProps['dispatch'] = (action) => {
+    setWrittenBy(selectedId);
+    formProps.dispatch(action);
   };
 
   const renderForm = () => {
-    const shared = { draft, ...formProps };
+    const shared = { draft, ...formProps, dispatch: dispatchFromForm };
     switch (selectedId) {
       case 'expense':
         return <ExpenseForm key="expense" {...shared} />;

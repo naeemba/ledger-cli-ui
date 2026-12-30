@@ -11,7 +11,22 @@ import {
 import { type Posting, postingsMatch } from '@/lib/transactions/posting';
 
 /** What the Types tab last showed: the open form's type, and the lines. */
-export type ShownType = { type: string | null; postings: readonly Posting[] };
+export type ShownType = {
+  type: string | null;
+  postings: readonly Posting[];
+  /** The type whose form wrote `postings`; null when none on this tab did.
+   *  Looking at another type changes `type` but not this. */
+  writtenBy: string | null;
+};
+
+/** The type whose form wrote the draft's lines when the Types tab last closed. */
+export const writerOfLines = (
+  draft: DraftState,
+  lastShown: ShownType | null
+): string | null =>
+  lastShown && postingsMatch(lastShown.postings, draft.postings)
+    ? lastShown.writtenBy
+    : null;
 
 /**
  * Whether the Types tab is reopening on an entry whose checked amount another
@@ -20,12 +35,11 @@ export type ShownType = { type: string | null; postings: readonly Posting[] };
  */
 export const reopensBlankedEntry = (
   draft: DraftState,
-  lastShown: ShownType | null
+  writtenBy: string | null
 ): boolean =>
-  lastShown !== null &&
-  lastShown.type !== fixBalanceAdapter.id &&
-  fixBalanceAdapter.detect(draft) !== null &&
-  postingsMatch(lastShown.postings, draft.postings);
+  writtenBy !== null &&
+  writtenBy !== fixBalanceAdapter.id &&
+  fixBalanceAdapter.detect(draft) !== null;
 
 /**
  * The type to preselect when the Types tab first mounts for a draft. A

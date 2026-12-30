@@ -37,6 +37,9 @@ const renderOnTypes = (postings: PostingDraft[]) =>
 const saveButton = () =>
   screen.getByRole<HTMLButtonElement>('button', { name: 'Add transaction' });
 
+const openTab = (name: string) =>
+  act(async () => screen.getByRole('tab', { name }).click());
+
 describe('TransactionEntry, fixing a balance on Types', () => {
   const differencePicker = () =>
     screen.getByRole('combobox', { name: 'Difference goes to' });
@@ -76,6 +79,36 @@ describe('TransactionEntry, fixing a balance on Types', () => {
     await sendDifferenceTo('Assets:Checking');
     expect(saveButton().disabled).toBe(true);
   });
+
+  it('reopens Fix balance after another type was only looked at', async () => {
+    const pickType = (name: RegExp) =>
+      act(async () => screen.getByRole('button', { name }).click());
+    await renderOnTypes([
+      {
+        account: 'Expenses:Fees:MovingMoney',
+        amount: '10',
+        currency: 'USD',
+      },
+      { account: 'Assets:Checking', amount: '-10', currency: 'USD' },
+    ]);
+    await pickType(/Fix balance/);
+    const [row] = await typeIntoCombobox(
+      screen.getByRole('combobox', { name: 'Account' }),
+      'Assets:Checking'
+    );
+    await act(async () => row.click());
+    await typeIntoInput(
+      document.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!,
+      '95'
+    );
+    expect(saveButton().disabled).toBe(false);
+
+    await pickType(/Expense/);
+    await openTab('Form');
+    await openTab('Types');
+    expect(differencePicker().textContent).toBe('Equity:Adjustments');
+    expect(saveButton().disabled).toBe(false);
+  });
 });
 
 describe('TransactionEntry, blanking a checked amount on Types', () => {
@@ -95,8 +128,6 @@ describe('TransactionEntry, blanking a checked amount on Types', () => {
       ''
     );
   };
-  const openTab = (name: string) =>
-    act(async () => screen.getByRole('tab', { name }).click());
 
   it('still refuses the save when the entry is an income', async () => {
     await blankCheckedIncome();
