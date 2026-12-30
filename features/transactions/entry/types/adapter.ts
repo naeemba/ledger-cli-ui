@@ -54,16 +54,36 @@ const noteWithComments = (
     .filter(Boolean)
     .join('\n');
 
-const hasParts = (part: PostingParts): boolean =>
+export const hasParts = (part: PostingParts): boolean =>
   Boolean(part.comment || part.assertion);
 
 /**
- * The header a typed form keeps. When any posting has a part to keep, every
- * posting gets an entry, so a save can tell an account the form changed from
- * one the entry already had.
+ * Where a typed form's main and paying lines sit in `postingParts`; the extra
+ * items follow them. `headerOf` takes its lines in this order.
  */
-export const headerOf = (draft: DraftState): HeaderFields => {
-  const postingParts = draft.postings.map(partOf);
+export const MAIN_LINE = 0;
+export const PAYING_LINE = 1;
+export const FIRST_EXTRA_LINE = 2;
+
+/**
+ * A line a form compiles, with the index in `postingParts` of the line it was
+ * read from. A line the form added has none.
+ */
+export type TracedPosting = Posting & { origin?: number };
+
+/**
+ * The header a typed form keeps. `lines` are the entry's postings the form
+ * reads, in the order of {@link MAIN_LINE}; any it leaves out come last, so
+ * their parts are still accounted for on save.
+ */
+export const headerOf = (
+  draft: DraftState,
+  lines: readonly Posting[]
+): HeaderFields => {
+  const postingParts = [
+    ...lines,
+    ...draft.postings.filter((posting) => !lines.includes(posting)),
+  ].map(partOf);
   return {
     date: draft.date,
     payee: draft.payee,
@@ -75,54 +95,23 @@ export const headerOf = (draft: DraftState): HeaderFields => {
 };
 
 /**
- * Which kept part belongs on which compiled posting: the posting to the same
- * account, else, for a posting whose account the form changed, the next
- * posting to an account the entry did not have. Parts left over belonged to
- * a posting the form removed.
- */
-const placeParts = (
-  f: HeaderFields,
-  postings: readonly Posting[]
-): { placed: (PostingParts | undefined)[]; leftOver: PostingParts[] } => {
-  const parts = f.postingParts ?? [];
-  const accountsBefore = new Set(parts.map((part) => part.account));
-  const placed: (PostingParts | undefined)[] = postings.map(() => undefined);
-  const free = (index: number) => placed[index] === undefined;
-  const renamed: PostingParts[] = [];
-  for (const part of parts) {
-    const index = postings.findIndex(
-      (posting, index) => free(index) && posting.account === part.account
-    );
-    if (index === -1) renamed.push(part);
-    else placed[index] = part;
-  }
-  const leftOver: PostingParts[] = [];
-  for (const part of renamed) {
-    const index = postings.findIndex(
-      (posting, index) => free(index) && !accountsBefore.has(posting.account)
-    );
-    if (index === -1) leftOver.push(part);
-    else placed[index] = part;
-  }
-  return { placed, leftOver };
-};
-
-/**
- * The entry a typed form compiles to, with each kept part back on its posting
- * (see {@link placeParts}). A comment follows its posting to a new account.
- * An assertion stays only on its own account. On a blank posting it stays
- * too, so no lens loses it: the entry then cannot be saved until the person
- * gives the line an amount or removes the check (see `blankedAssertion` in
- * registry.ts and the edit path's own refusal). A comment whose posting the form removed
- * lands on the entry's note rather than being dropped.
+ * The entry a typed form compiles to, with each kept part back on the line it
+ * was read from. The line is known by its `origin`, never looked up by
+ * account: an exchange can pay and receive in one account. A comment follows
+ * its line to a new account. An assertion stays only on its own account. On a
+ * blank posting it stays too, so no lens loses it: the entry then cannot be
+ * saved until the person gives the line an amount or removes the check (see
+ * `blankedAssertion` in registry.ts and the edit path's own refusal). A comment
+ * whose line the form removed lands on the entry's note rather than being
+ * dropped.
  */
 export const compileWithPostingParts = (
   f: HeaderFields,
-  postings: readonly Posting[]
+  lines: readonly TracedPosting[]
 ): DraftState => {
-  const { placed, leftOver } = placeParts(f, postings);
-  const kept = postings.map((posting, index) => {
-    const part = placed[index];
+  const parts = f.postingParts ?? [];
+  const kept = lines.map(({ origin, ...posting }) => {
+    const part = origin === undefined ? undefined : parts[origin];
     if (!part || !hasParts(part)) return posting;
     const keepAssertion =
       part.account === posting.account && !posting.assertion;
@@ -134,6 +123,8 @@ export const compileWithPostingParts = (
       }),
     };
   });
+  const placed = new Set(lines.map((line) => line.origin));
+  const leftOver = parts.filter((_, index) => !placed.has(index));
   const note = noteWithComments(f.note, leftOver);
   return Transaction.fromHeader(
     { date: f.date, payee: f.payee, status: f.status, note, uid: f.uid },
@@ -147,6 +138,6 @@ export const compileWithPostingParts = (
  * goes to the entry's note instead.
  */
 export const headerForOtherType = (draft: DraftState): HeaderFields => {
-  const { postingParts, note, ...header } = headerOf(draft);
+  const { postingParts, note, ...header } = headerOf(draft, draft.postings);
   return { ...header, note: noteWithComments(note, postingParts ?? []) };
 };

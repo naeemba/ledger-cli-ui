@@ -129,7 +129,12 @@ describe('exchangeAdapter.detect', () => {
       gotCurrency: 'BTC',
       gotInto: 'Assets:BTC',
       extraItems: [
-        { account: 'Expenses:BrokerFee', amount: '2', currency: 'USD' },
+        {
+          account: 'Expenses:BrokerFee',
+          amount: '2',
+          currency: 'USD',
+          origin: 2,
+        },
       ],
     };
     expect(

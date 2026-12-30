@@ -80,7 +80,9 @@ describe('incomeAdapter.detect', () => {
       currency: 'USD',
       receivedInto: 'Assets:Checking',
       from: 'Income:Salary',
-      extraItems: [{ account: 'Expenses:Fees', amount: '30', currency: 'USD' }],
+      extraItems: [
+        { account: 'Expenses:Fees', amount: '30', currency: 'USD', origin: 2 },
+      ],
     };
     expect(incomeAdapter.detect(incomeAdapter.compile(fields, ctx))).toEqual(
       fields

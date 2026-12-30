@@ -1,6 +1,15 @@
+import {
+  FIRST_EXTRA_LINE,
+  hasParts,
+  PAYING_LINE,
+  type TracedPosting,
+} from './adapter';
 import type { Posting } from '@/lib/transactions/posting';
 
-export type ExtraItem = { account: string; amount: string; currency: string };
+export type ExtraItem = Pick<
+  TracedPosting,
+  'account' | 'amount' | 'currency' | 'origin'
+>;
 
 /**
  * Net amount per currency across postings, honoring `@@` cost annotations
@@ -44,39 +53,45 @@ export const residualByCurrency = (
 export const balancingPostings = (
   account: string,
   others: readonly Posting[]
-): Posting[] => {
+): TracedPosting[] => {
   const hasResidual = [...residualByCurrency(others).values()].some(
     (total) => Math.abs(total) > 1e-9
   );
-  return hasResidual ? [{ account, amount: '', currency: '' }] : [];
+  return hasResidual
+    ? [{ account, amount: '', currency: '', origin: PAYING_LINE }]
+    : [];
 };
 
 /**
- * Map extra-item rows to postings, dropping rows that lack an account or an
- * amount. A row with only one field filled is a partially-entered fee line, not
+ * The extra-item rows that are postings, without those that lack an account or
+ * an amount. A row with only one field filled is a partially-entered fee line, not
  * a posting: emitting it (e.g. a blank amount) would silently fold into
  * auto-balance rather than the intended fee, so both fields are required.
  */
-export const extraItemPostings = (items: readonly ExtraItem[]): Posting[] =>
-  items
-    .filter((item) => item.account.trim() !== '' && item.amount.trim() !== '')
-    .map((item) => ({
-      account: item.account,
-      amount: item.amount,
-      currency: item.currency,
-    }));
+export const extraItemPostings = (
+  items: readonly ExtraItem[]
+): TracedPosting[] =>
+  items.filter(
+    (item) => item.account.trim() !== '' && item.amount.trim() !== ''
+  );
 
-/** Project postings back to plain extra-item rows. */
+/** Project the postings after the main and paying lines to extra-item rows. */
 export const toExtraItems = (postings: readonly Posting[]): ExtraItem[] =>
-  postings.map((posting) => ({
+  postings.map((posting, index) => ({
     account: posting.account,
     amount: posting.amount,
     currency: posting.currency,
+    origin: FIRST_EXTRA_LINE + index,
   }));
 
-/** The one account shared by every posting, or null if none / more than one. */
+/**
+ * The one account shared by every posting, or null if none / more than one. A
+ * form shows them all as one line, so several are null too when one has a
+ * comment or balance check: nothing says which of them the one line is.
+ */
 export const singleAccount = (postings: readonly Posting[]): string | null => {
   const accounts = new Set(postings.map((posting) => posting.account));
   if (accounts.size !== 1) return null;
+  if (postings.length > 1 && postings.some(hasParts)) return null;
   return [...accounts][0] ?? null;
 };
