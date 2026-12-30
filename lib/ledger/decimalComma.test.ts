@@ -9,6 +9,14 @@ import {
   parseNetByCommodity,
 } from '@/features/debts/parse';
 import {
+  monthlyRegisterArgs,
+  parseMonthlyRegister,
+} from '@/features/registers/monthly/monthlyRegister';
+import {
+  parsePeriodicBalance,
+  periodicBalanceArgs,
+} from '@/lib/balance/parsePeriodic';
+import {
   USED_DECIMALS_ARGS,
   parseUsedDecimals,
 } from '@/lib/commodities/usedDecimals';
@@ -89,6 +97,24 @@ describe('a journal that writes 1.234,56', () => {
     expect([month.income.value, month.expenses.value, month.net.value]).toEqual(
       [1100.25, 1244.25, -144]
     );
+  });
+
+  it('charts the periodic balance and an account by month', async () => {
+    const day = `${MONTH.replace('/', '-')}-01`;
+    const { rows } = await onJournal(async (run) =>
+      parsePeriodicBalance(await run(periodicBalanceArgs('USD', day, day)))
+    );
+    expect(rows.map((row) => [row.account, row.quantity])).toEqual([
+      ['Expenses:Food', 1234.5],
+      ['Expenses:Taxi', 9.75],
+    ]);
+
+    const months = await onJournal(async (run) =>
+      parseMonthlyRegister(
+        await run(monthlyRegisterArgs('Expenses:Taxi', 'USD'))
+      )
+    );
+    expect(months.map((month) => month.quantity)).toEqual([9.75]);
   });
 
   it('counts the decimals postings use', async () => {
