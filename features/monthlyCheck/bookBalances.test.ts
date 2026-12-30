@@ -85,6 +85,17 @@ it('cannot check a day an included card file runs past', async () => {
   });
 });
 
+it('cannot check a day an included file runs past under another root', async () => {
+  const files = {
+    '2026.ledger': [OPENING, SALARY]
+      .join('\n')
+      .replaceAll('Assets:Bank', 'Aktiva:Bank'),
+  };
+  expect(
+    await booksOn('2026-11-30', 'include 2026.ledger\n', files)
+  ).toMatchObject({ checkable: false });
+});
+
 it('can check a day whose leftover only later decimals bring up', async () => {
   const journal = `2026/11/01 Opening
     Assets:Exchange                  USDT 100.00
