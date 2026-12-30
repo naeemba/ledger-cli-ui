@@ -44,7 +44,8 @@ export type PayeeRow = Pick<BalanceRow, 'amount' | 'otherAmounts'> & {
  * The by-payee register the Payees page and its CSV export both run, each
  * adding its own sort and format: one converted row per payee over the
  * range, `start` and `end` both inclusive, every posting valued at the end of
- * the To day.
+ * the To day. `--empty` keeps a payee whose spend is too small to show at the
+ * currency's decimals; both print its digits.
  */
 const payeeRegisterScope = (
   currency: string,
@@ -56,6 +57,7 @@ const payeeRegisterScope = (
   ...valuedAtEndOf(currency, end),
   '--by-payee',
   '--collapse',
+  '--empty',
   ...(start ? ['-b', start] : []),
   ...(end ? ['-e', dayAfter(end)] : []),
 ];

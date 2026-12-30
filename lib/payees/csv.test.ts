@@ -104,6 +104,35 @@ describe('payee CSV export', () => {
     );
   });
 
+  // At a price written this way ledger shows 40 KIRT as nothing at all, and
+  // drops the payee without `--empty`.
+  it('lists a payee whose whole spend is too small to show, as the page does', async () => {
+    const journal = `commodity BTC
+    format BTC 1.00
+P 2026/07/01 KIRT BTC 0.000000000083333333333
+
+2026/07/02 Tiny
+    Expenses:Food       40 KIRT
+    Assets:Bank
+
+2026/07/03 Even
+    Expenses:Food       40 KIRT
+    Expenses:Fun       -40 KIRT
+`;
+    const [page, csv] = await withLedgerJournal(journal, (run) =>
+      Promise.all([
+        payeePageRows(run, 'BTC'),
+        run(payeeByCommodityArgs('BTC')).then(payeesCsv),
+      ])
+    );
+    expect(page.map((row) => [row.payee, ...rowAmounts(row)])).toEqual([
+      ['Tiny', 'BTC 0.0000000033333333'],
+    ]);
+    expect(csv).toBe(
+      'payee,amount,currency\n' + 'Tiny,0.0000000033333333,BTC\n'
+    );
+  });
+
   it('counts spending dated on the From and the To date only', async () => {
     expect(await exportOf(JOURNAL, '2026-01-02', '2026-01-03')).toBe(
       'payee,amount,currency\n' +
