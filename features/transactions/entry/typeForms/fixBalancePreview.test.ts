@@ -71,6 +71,17 @@ include price-db.ledger
     Assets:Blubank:Saver        5.00 AUD
     Expenses:Fees:Bank    0.00002223 BTC
     Equity:Opening
+
+2026/01/02 Open wallet
+    Assets:Wallet             100.00 AU$
+    Assets:Wallet              10000 KIRT
+    Assets:Wallet:Saver        10.00 AU$
+    Equity:Opening
+
+2026/01/03 Exchange
+    Assets:Wallet              50.00 AU$ @@ 4500 KIRT
+    Assets:Wallet:Saver         5.00 AU$ @@ 400 KIRT
+    Assets:Wallet
 `;
   const priceDb = 'P 2026/01/01 AU$ 100 KIRT\n';
   const preview = (account: string, target: string, currency: string) =>
@@ -114,6 +125,13 @@ include price-db.ledger
         adjustment: '10.00000000 BTC',
         children: '0.00002223 BTC',
       },
+    });
+  });
+
+  it('shows one total per commodity after an exchange, without its lots', async () => {
+    expect(await preview('Assets:Wallet', '200', 'AU$')).toEqual({
+      now: ['150.00 AU$', '5100 KIRT'],
+      inCommodity: { adjustment: '50.00 AU$', children: '15.00 AU$' },
     });
   });
 
