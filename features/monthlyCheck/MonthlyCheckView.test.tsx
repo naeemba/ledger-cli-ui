@@ -5,7 +5,7 @@ import MonthlyCheckView from './MonthlyCheckView';
 import type { LedgerAmount, MonthlyCheckPreview } from './monthlyCheck';
 import { renderInDom } from '@/lib/test-utils/renderInDom';
 import {
-  typeIntoCombobox,
+  pickFromCombobox,
   typeIntoInput,
 } from '@/lib/test-utils/typeIntoCombobox';
 import { fireEvent, screen } from '@testing-library/dom';
@@ -47,13 +47,8 @@ const amountInput = ({ account, commodity }: Place) =>
     `What the app shows for ${account} in ${commodity}`
   );
 
-const pick = async (name: string, text: string) => {
-  const [option] = await typeIntoCombobox(
-    screen.getByRole('combobox', { name }),
-    text
-  );
-  await act(async () => option.click());
-};
+const pick = (name: string, text: string) =>
+  pickFromCombobox(screen.getByRole('combobox', { name }), text);
 
 const addPlace = async ({ account, commodity }: Place) => {
   await pick('Add a place', account);

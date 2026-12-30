@@ -33,3 +33,12 @@ export const typeIntoCombobox = async (
   );
   return [...document.querySelectorAll<HTMLElement>('[cmdk-item]')];
 };
+
+/**
+ * For a test under happy-dom: types `text` into the picker behind `trigger`
+ * and chooses the first row it then offers.
+ */
+export const pickFromCombobox = async (trigger: HTMLElement, text: string) => {
+  const [option] = await typeIntoCombobox(trigger, text);
+  await act(async () => option.click());
+};
