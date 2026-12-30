@@ -45,6 +45,19 @@ const JOURNAL = [
   '    Assets:Checking                       EUR 3.33',
   '    Assets:Receivable:Penny',
   '',
+  // The same EUR 0.00 leftover, beside a debt still open in KIRT.
+  '2026/12/16 Lent to Quinn',
+  '    Assets:Receivable:Quinn               (EUR 10.00 / 3)',
+  '    Assets:Checking',
+  '',
+  '2026/12/17 Quinn paid me back',
+  '    Assets:Checking                       EUR 3.33',
+  '    Assets:Receivable:Quinn',
+  '',
+  '2026/12/18 Quinn covered the groceries',
+  '    Expenses:Groceries                    KIRT 3,000',
+  '    Liabilities:Payable:Quinn',
+  '',
 ].join('\n');
 
 const { replies, ledgerGate } = vi.hoisted(() => ({
@@ -136,6 +149,7 @@ describe('settle up suggests the open balance (ledger 3.4.1)', () => {
             'Assets:Receivable:Alex',
             'Assets:Receivable:Penny',
             'Liabilities:Payable:Fred',
+            'Liabilities:Payable:Quinn',
             'Liabilities:Payable:Shayan_Vahdati',
           ]}
           defaultCurrency="USD"
@@ -163,6 +177,14 @@ describe('settle up suggests the open balance (ledger 3.4.1)', () => {
     await answered();
     expect(amount().value).toBe('1,250.5');
     expect(pressed()).toEqual(['They paid you back']);
+  });
+
+  it('fills the one real balance beside a leftover too small to show', async () => {
+    await pick('Quinn');
+    await answered();
+    expect(amount().value).toBe('3,000');
+    expect(currency().textContent).toBe('KIRT');
+    expect(pressed()).toEqual(['You paid them back']);
   });
 
   it('keeps a typed amount with its currency and direction, and shows the open balance beside it', async () => {
