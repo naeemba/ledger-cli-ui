@@ -48,7 +48,7 @@ const NO_PRICE_ROW_FORMAT = rowFormat([]);
  * The part of a budget row ledger has no price for, each amount in its own
  * commodity and none of it in the row's converted amounts.
  */
-export type NoPriceAmounts = {
+type NoPriceBudget = {
   actual: string[];
   budgeted: string[];
   difference: string[];
@@ -61,7 +61,7 @@ export type BudgetRow = {
   budgeted: string;
   difference: string; // negative = under budget
   usedRatio: number | null; // actualQuantity / budgetedQuantity, ONLY for bar width; null when budgeted quantity is 0
-  noPrice?: NoPriceAmounts;
+  noPrice?: NoPriceBudget;
 };
 
 export type UnbudgetedRow = {
@@ -102,7 +102,7 @@ const parseBudgetRows = (stdout: string): BudgetRow[] =>
     }
   );
 
-const parseNoPriceRows = (stdout: string): Map<string, NoPriceAmounts> => {
+const parseNoPriceRows = (stdout: string): Map<string, NoPriceBudget> => {
   const amounts = (field: string) =>
     totalLines(field).filter((line) => line !== '0');
   return new Map(
