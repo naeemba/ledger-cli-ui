@@ -153,6 +153,21 @@ describe('pickEditSurface', () => {
     if (surface.kind === 'type') expect(surface.spec.kind).toBe('fix-balance');
   });
 
+  it('routes a fix written with the difference first to raw, so a save keeps its order', () => {
+    const surface = pickEditSurface(
+      draftOf([
+        { account: 'Expenses:Fees', amount: '', currency: '' },
+        {
+          account: 'Assets:Checking',
+          amount: '',
+          currency: '',
+          assertion: { amount: '95', currency: 'USD' },
+        },
+      ])
+    );
+    expect(surface.kind).toBe('raw');
+  });
+
   // Accepted simplification: a receivable/payable debt pair opens the Transfer
   // form. Assert the routing so a change to transferAdapter.detect can't silently
   // send it to Raw (or worse, another type) and corrupt the debt on save. The

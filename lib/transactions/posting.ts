@@ -50,3 +50,28 @@ export const withoutDatedAssertions = <P extends Posting>(
   if (isFixBalance) return [...postings];
   return postings.map(({ assertion: _dropped, ...posting }) => posting as P);
 };
+
+const annotationsMatch = (left?: Annotation, right?: Annotation): boolean =>
+  (left?.amount ?? '') === (right?.amount ?? '') &&
+  (left?.currency ?? '') === (right?.currency ?? '');
+
+/** Whether two entries have the same lines, in the same order. */
+export const postingsMatch = (
+  left: readonly Posting[],
+  right: readonly Posting[]
+): boolean =>
+  left.length === right.length &&
+  left.every((posting, index) => {
+    const other = right[index];
+    return (
+      posting.account === other.account &&
+      posting.amount === other.amount &&
+      // An amount-less posting has no meaningful currency — ledger fills the
+      // amount on parse, and the edit loader stamps the default currency onto
+      // it — so only compare currencies when an amount is present.
+      (posting.amount === '' || posting.currency === other.currency) &&
+      annotationsMatch(posting.cost, other.cost) &&
+      annotationsMatch(posting.assertion, other.assertion) &&
+      (posting.comment ?? '') === (other.comment ?? '')
+    );
+  });
