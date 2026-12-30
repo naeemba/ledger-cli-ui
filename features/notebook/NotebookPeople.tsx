@@ -4,7 +4,7 @@ import { total } from './notebookStyles';
 import LedgerTotal from '@/components/LedgerTotal';
 import { directionClass } from '@/features/debts/parse';
 
-/** The People tile's body: the net debt, per commodity, settled, or failed. */
+/** The People tile's body: the net debt, per commodity, net to zero, settled, or failed. */
 const NotebookPeople = ({ people }: { people: NotebookData['people'] }) => {
   if (!people) return <NotebookUnavailable page="Debts" />;
   if (people.lines.length > 0)
@@ -14,6 +14,13 @@ const NotebookPeople = ({ people }: { people: NotebookData['people'] }) => {
           net, in several currencies
         </span>
         <LedgerTotal lines={people.lines} className={total} />
+      </>
+    );
+  if (people.cancelsOut)
+    return (
+      <>
+        <span className="text-xs text-muted-foreground">debts still open</span>
+        <span className={total}>Net to zero</span>
       </>
     );
   if (!people.net)

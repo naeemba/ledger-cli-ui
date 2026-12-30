@@ -155,7 +155,11 @@ describe('notebook ledger queries', () => {
       // The single-amount net cannot read USD + GBP; the fallback can.
       await expect(run([...NOW, ...peopleNetArgs('USD')])).rejects.toThrow();
       const people = await loadPeople('USD', (args) => run([...NOW, ...args]));
-      expect(people).toEqual({ net: null, lines: ['GBP -20', 'USD 50'] });
+      expect(people).toEqual({
+        net: null,
+        lines: ['GBP -20', 'USD 50'],
+        cancelsOut: false,
+      });
     }));
 
   it("lists this month's expenses newest first, the last written on top within a day", () =>
