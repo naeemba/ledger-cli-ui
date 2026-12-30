@@ -103,6 +103,28 @@ it('can check a day whose leftover only later decimals bring up', async () => {
   });
 });
 
+it('can check a day when a place holds two lots of one commodity', async () => {
+  const journal = `2026/11/01 Opening
+    Assets:Exchange                  USDT 1000.00
+    Equity:Opening
+
+2026/11/10 Buy
+    Assets:Exchange                  BTC 0.0015 @ USDT 66666.60
+    Assets:Exchange
+
+2026/11/12 Buy
+    Assets:Exchange                  BTC 0.0010 @ USDT 70000.00
+    Assets:Exchange
+`;
+  expect(await booksOn('2026-11-30', journal)).toEqual({
+    balances: [
+      { account: 'Assets:Exchange', quantity: '0.0025', commodity: 'BTC' },
+      { account: 'Assets:Exchange', quantity: '830.0001', commodity: 'USDT' },
+    ],
+    checkable: true,
+  });
+});
+
 it('can check a day with only a virtual posting out of order', async () => {
   const later = `2026/12/01 Set aside
     (Assets:Bank)                    USD -30

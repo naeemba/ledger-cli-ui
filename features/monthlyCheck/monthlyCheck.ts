@@ -72,9 +72,10 @@ export const BOOK_BALANCES_ARGS = ownBalancesArgs(
  * and liabilities too, and an assignment skips virtual postings.
  * `quantity` tests the exact number. A plain `amount` is tested at the decimals
  * ledger has seen its commodity with, which entries after the day can raise.
+ * `scrub` joins lots of one commodity, which `quantity` refuses apart.
  */
 export const CHECKABLE_BALANCES_ARGS = ownBalancesArgs(
-  'quantity(amount)',
+  'quantity(scrub(amount))',
   '^Assets',
   '^Liabilities',
   '--real',
