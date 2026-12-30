@@ -146,12 +146,12 @@ export const netByCommodityArgs = (
 ];
 
 /**
- * Keep the last row per commodity (its final net) and read only the sign of
- * ledger's quantity. A zero net is a settled commodity and is dropped, and so
- * is a quantity that is not a number rather than guess its direction.
+ * One balance per row, reading only the sign of ledger's quantity. A zero net
+ * is a settled commodity and is dropped, and so is a quantity that is not a
+ * number rather than guess its direction.
  */
 export const parseNetByCommodity = (stdout: string): OpenBalance[] => {
-  const lastByCommodity = new Map<string, OpenBalance>();
+  const balances: OpenBalance[] = [];
   for (const record of stdout.split(RECORD_SEPARATOR)) {
     // A group header follows the previous row on its own line; keep line one.
     const [quantityText, commodity, amount, magnitude] = (
@@ -159,7 +159,7 @@ export const parseNetByCommodity = (stdout: string): OpenBalance[] => {
     ).split(FIELD_SEPARATOR);
     if (magnitude === undefined) continue;
     const quantity = Number(quantityText);
-    lastByCommodity.set(commodity.trim(), {
+    balances.push({
       quantity,
       commodity: commodity.trim(),
       amount: amount.trim(),
@@ -167,7 +167,7 @@ export const parseNetByCommodity = (stdout: string): OpenBalance[] => {
       direction: quantity > 0 ? 'owes-you' : 'you-owe',
     });
   }
-  return [...lastByCommodity.values()].filter(
+  return balances.filter(
     ({ quantity }) => Number.isFinite(quantity) && quantity !== 0
   );
 };
