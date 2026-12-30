@@ -61,6 +61,24 @@ const editInRaw = async (edit: (text: string) => string) => {
   );
 };
 
+/** The draft a save would send. */
+const submittedDraft = () =>
+  JSON.parse(
+    document.querySelector<HTMLInputElement>('input[name="draft"]')!.value
+  );
+
+/** Picks another payee and answers with the draft a save would send. */
+const editPayee = async () => {
+  const [row] = await typeIntoCombobox(
+    screen.getByRole('combobox', { name: 'Payee' }),
+    'Corner Shop'
+  );
+  await act(async () => row.click());
+  const submitted = submittedDraft();
+  expect(submitted.payee).toBe('Corner Shop');
+  return submitted;
+};
+
 describe('TransactionEntry, fixing a balance on Types', () => {
   const differencePicker = () =>
     screen.getByRole('combobox', { name: 'Difference goes to' });
@@ -344,32 +362,32 @@ describe('TransactionEntry, the same account on both sides on Types', () => {
       comment: 'settled in cash',
     };
     await renderOnTypes([paid, stock], 'edit');
-    const [row] = await typeIntoCombobox(
-      screen.getByRole('combobox', { name: 'Payee' }),
-      'Corner Shop'
-    );
-    await act(async () => row.click());
-    const submitted = JSON.parse(
-      document.querySelector<HTMLInputElement>('input[name="draft"]')!.value
-    );
-    expect(submitted.payee).toBe('Corner Shop');
-    expect(submitted.postings).toEqual([stock, paid]);
+    expect((await editPayee()).postings).toEqual([paid, stock]);
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: 'Save changes' })
         .disabled
     ).toBe(false);
   });
 
-  it('saves a transfer whose source is both its first and last line', async () => {
+  it('leaves a transfer with two source lines to Form and Raw', async () => {
     const paidPart = {
       account: 'Assets:Checking',
       amount: '-5',
       currency: 'USD',
     };
     await renderOnTypes([paidPart, savings, paidPart]);
-    expect(screen.getByRole('combobox', { name: 'To' }).textContent).toBe(
-      'Assets:Savings'
-    );
+    expect(screen.queryByRole('combobox', { name: 'To' })).toBeNull();
+    expect(screen.getByText(/doesn't map to a quick type/)).toBeTruthy();
     expect(saveButton().disabled).toBe(false);
+  });
+
+  it('keeps a second line on the destination when only the payee is edited', async () => {
+    const lines = [
+      { account: 'Assets:Savings', amount: '100', currency: 'USD' },
+      { account: 'Assets:Savings', amount: '-10', currency: 'USD' },
+      { account: 'Assets:Checking', amount: '-90', currency: 'USD' },
+    ];
+    await renderOnTypes(lines, 'edit');
+    expect((await editPayee()).postings).toEqual(lines);
   });
 });
