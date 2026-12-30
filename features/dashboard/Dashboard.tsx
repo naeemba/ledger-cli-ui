@@ -19,7 +19,7 @@ import PageContainer from '@/components/PageContainer';
 import { buttonVariants } from '@/components/ui/button';
 import { Card as ShadcnCard } from '@/components/ui/card';
 import BudgetsWidget from '@/features/budgets/BudgetsWidget';
-import { getBudgetReport } from '@/features/budgets/report';
+import { getMonthBudgets } from '@/features/budgets/report';
 import CashFlowAmount from '@/features/monthlyComparison/CashFlowAmount';
 import { getCashFlow } from '@/features/monthlyComparison/MonthlyComparison.utils';
 import NetWorthClose from '@/features/netWorth/NetWorthClose';
@@ -90,7 +90,7 @@ const Dashboard = async () => {
     { series: netWorthSeries, change: netWorthChange },
     cashFlow,
     widgets,
-    budgetReport,
+    monthBudgets,
   ] = await Promise.all([
     // The Notebook's own queries, so "Spent this month" means the same thing
     // on both pages: spending leaves out the cost of moving money, which is
@@ -120,7 +120,7 @@ const Dashboard = async () => {
     // ponytail: data for hidden widgets is still fetched; skip the fetches if
     // the ledger calls ever get slow enough to matter.
     getDashboardWidgets(),
-    getBudgetReport(currency, upcomingStart),
+    getMonthBudgets(currency),
   ]);
 
   const lastMonthReview =
@@ -365,7 +365,7 @@ const Dashboard = async () => {
         </ShadcnCard>
       </section>
     ),
-    budgets: <BudgetsWidget month={budgetReport.month} />,
+    budgets: <BudgetsWidget month={monthBudgets} />,
   };
 
   return (

@@ -1,25 +1,74 @@
 import {
+  FIELD_SEPARATOR,
+  RECORD_SEPARATOR,
+  splitRegisterRows,
+} from '@/features/transactions/row/registerRows';
+import {
   ACCOUNT_TOTAL_FORMAT,
   convertedQuantity,
+  parseBalanceRows,
   parseQuantity,
+  rowAmounts,
   shownAmount,
 } from '@/lib/balance/parse';
+import { marketValue, quotedLedgerString } from '@/lib/ledger/valuation';
 import runLedger from '@/utils/runLedger';
+import { totalLines } from '@/utils/totalLines';
 
-const ACTUAL = 'get_at(display_total, 0)';
-const BUDGETED = '0 - get_at(display_total, 1)';
+/**
+ * One side of a `budget` total. A side with no posting is empty, not zero, and
+ * ledger stops on arithmetic with it.
+ */
+const budgetSide = (index: 0 | 1): string => {
+  const side = `get_at(display_total, ${index})`;
+  return `(to_string(${side}) =~ /./ ? ${side} : 0)`;
+};
+const ACTUAL = budgetSide(0);
+const NEGATED_ALLOWANCE = budgetSide(1);
+const BUDGETED = `(0 - ${NEGATED_ALLOWANCE})`;
 
-export const BUDGET_ROW_FORMAT = `%A|%${shownAmount(ACTUAL)}|%${shownAmount(BUDGETED)}|%${shownAmount(`${ACTUAL} + get_at(display_total, 1)`)}|%${convertedQuantity(ACTUAL)}|%${convertedQuantity(BUDGETED)}\n`;
+const rowFormat = (quantities: string[]): string =>
+  `${RECORD_SEPARATOR}${[
+    '%A',
+    `%${shownAmount(ACTUAL)}`,
+    `%${shownAmount(BUDGETED)}`,
+    `%${shownAmount(`${ACTUAL} + ${NEGATED_ALLOWANCE}`)}`,
+    ...quantities,
+  ].join(FIELD_SEPARATOR)}\n`;
+
+/** For amounts all in one commodity: `quantity()` stops ledger on several. */
+const BUDGET_ROW_FORMAT = rowFormat([
+  `%${convertedQuantity(ACTUAL)}`,
+  `%${convertedQuantity(BUDGETED)}`,
+]);
+
+const NO_PRICE_ROW_FORMAT = rowFormat([]);
+
+/**
+ * The part of a budget row ledger has no price for, each amount in its own
+ * commodity and none of it in the row's converted amounts.
+ */
+export type NoPriceAmounts = {
+  actual: string[];
+  budgeted: string[];
+  difference: string[];
+};
 
 export type BudgetRow = {
   account: string;
-  actual: string; // ledger-rendered, e.g. "$ 1,850.00"
-  budgeted: string; // ledger-rendered
-  difference: string; // ledger-rendered, negative = under budget
+  // Ledger-rendered, e.g. "$ 1,850.00"; empty when no part of the row has a price.
+  actual: string;
+  budgeted: string;
+  difference: string; // negative = under budget
   usedRatio: number | null; // actualQuantity / budgetedQuantity, ONLY for bar width; null when budgeted quantity is 0
+  noPrice?: NoPriceAmounts;
 };
 
-export type UnbudgetedRow = { account: string; amount: string };
+export type UnbudgetedRow = {
+  account: string;
+  amount: string; // empty when no part of the spending has a price
+  noPrice?: string[];
+};
 
 export type BudgetReport = {
   month: BudgetRow[]; // current month
@@ -27,42 +76,143 @@ export type BudgetReport = {
   unbudgeted: UnbudgetedRow[];
 };
 
-export const parseBudgetRows = (stdout: string): BudgetRow[] =>
-  stdout
-    .split('\n')
-    .filter((line) => line.trim() !== '' && !line.startsWith('-'))
-    .map((line) => line.split('|'))
-    .filter((fields) => fields.length === 6 && fields[0] !== '')
-    .map(
-      ([
+const parseBudgetRows = (stdout: string): BudgetRow[] =>
+  splitRegisterRows(stdout).map(
+    ({
+      cols: [
         account,
         actual,
         budgeted,
         difference,
         actualQuantity,
         budgetedQuantity,
-      ]) => {
-        const budgetedNumber = parseQuantity(budgetedQuantity);
-        return {
-          account,
-          actual,
-          budgeted,
-          difference,
-          usedRatio:
-            budgetedNumber === 0
-              ? null
-              : parseQuantity(actualQuantity) / budgetedNumber,
-        };
-      }
-    );
+      ],
+    }) => {
+      const budgetedNumber = parseQuantity(budgetedQuantity);
+      return {
+        account,
+        actual,
+        budgeted,
+        difference,
+        usedRatio:
+          budgetedNumber === 0
+            ? null
+            : parseQuantity(actualQuantity) / budgetedNumber,
+      };
+    }
+  );
 
-export const parseUnbudgetedRows = (stdout: string): UnbudgetedRow[] =>
-  stdout
-    .split('\n')
-    .filter((line) => line.trim() !== '')
-    .map((line) => line.split('|'))
-    .filter((fields) => fields.length === 2 && fields[0] !== '')
-    .map(([account, amount]) => ({ account, amount }));
+const parseNoPriceRows = (stdout: string): Map<string, NoPriceAmounts> => {
+  const amounts = (field: string) =>
+    totalLines(field).filter((line) => line !== '0');
+  return new Map(
+    splitRegisterRows(stdout).map(
+      ({ cols: [account, actual, budgeted, difference] }) => [
+        account,
+        {
+          actual: amounts(actual),
+          budgeted: amounts(budgeted),
+          difference: amounts(difference),
+        },
+      ]
+    )
+  );
+};
+
+/** Each row with its part that has no price, then the accounts with no other. */
+const withNoPrice = <Row extends { account: string }, NoPrice>(
+  rows: Row[],
+  noPriceByAccount: Map<string, NoPrice>,
+  emptyRow: Omit<Row, 'account' | 'noPrice'>
+) => {
+  const priced = new Set(rows.map((row) => row.account));
+  return [
+    ...rows.map((row) => ({
+      ...row,
+      noPrice: noPriceByAccount.get(row.account),
+    })),
+    ...[...noPriceByAccount]
+      .filter(([account]) => !priced.has(account))
+      .map(([account, noPrice]) => ({ ...emptyRow, account, noPrice })),
+  ];
+};
+
+/**
+ * A ledger expression, true for a posting ledger can convert to `currency`.
+ * `now` is when `budget -X` values. A budget's allowance comes as the pair
+ * `(0, amount)`, which `market()` cannot take.
+ */
+const hasPrice = (currency: string): string => {
+  const converted = marketValue(
+    '(is_seq(amount) ? get_at(amount, 1) : amount)',
+    'now',
+    currency
+  );
+  return `commodity(${converted}) == commodity({1 ${quotedLedgerString(currency)}})`;
+};
+
+/**
+ * One report as two runs: the postings `currency` has a price for, converted,
+ * and the rest as booked. In one run `budget -X` prints an account's actual as
+ * nothing when all of it has no price, and `quantity()` stops on a mixed one
+ * (LEDGER-AUDIT.md, "Budget report"). `--only`, never `--limit`: allowances
+ * count from the first posting `--limit` lets through.
+ */
+const runByPrice = (
+  args: string[],
+  currency: string,
+  format: string,
+  noPriceFormat: string
+): Promise<[string, string]> => {
+  const priced = hasPrice(currency);
+  const run = (rest: string[]) =>
+    runLedger([...args, '--flat', '--no-total', ...rest], {
+      sortByDate: false,
+    });
+  return Promise.all([
+    run(['--only', priced, '-X', currency, '--format', format]),
+    run(['--only', `!(${priced})`, '--format', noPriceFormat]),
+  ]);
+};
+
+const loadBudgetRows = async (
+  range: string[],
+  currency: string
+): Promise<BudgetRow[]> => {
+  const [priced, noPrice] = await runByPrice(
+    ['budget', '^Expenses', ...range],
+    currency,
+    BUDGET_ROW_FORMAT,
+    NO_PRICE_ROW_FORMAT
+  );
+  return withNoPrice(parseBudgetRows(priced), parseNoPriceRows(noPrice), {
+    actual: '',
+    budgeted: '',
+    difference: '',
+    usedRatio: null,
+  });
+};
+
+const loadUnbudgetedRows = async (
+  currency: string
+): Promise<UnbudgetedRow[]> => {
+  const [priced, noPrice] = await runByPrice(
+    ['bal', '^Expenses', '--unbudgeted', '-p', 'this month'],
+    currency,
+    ACCOUNT_TOTAL_FORMAT,
+    ACCOUNT_TOTAL_FORMAT
+  );
+  return withNoPrice(
+    parseBalanceRows(priced).map(({ account, amount }) => ({
+      account,
+      amount,
+    })),
+    new Map(
+      parseBalanceRows(noPrice).map((row) => [row.account, rowAmounts(row)])
+    ),
+    { amount: '' }
+  );
+};
 
 // UTC string arithmetic (same style as lib/journal/schedule.ts) — no local
 // timezone Date parsing.
@@ -76,61 +226,21 @@ const startOfNextMonth = (today: string): string => {
   return `${nextYear}/${String(nextMonth).padStart(2, '0')}/01`;
 };
 
+/** This month's budget rows alone, without the runs the full report adds. */
+export const getMonthBudgets = (currency: string): Promise<BudgetRow[]> =>
+  loadBudgetRows(['-p', 'this month'], currency);
+
 export const getBudgetReport = async (
   currency: string,
   today: string
 ): Promise<BudgetReport> => {
-  const [monthStdout, yearToDateStdout, unbudgetedStdout] = await Promise.all([
-    runLedger(
-      [
-        'budget',
-        '^Expenses',
-        '-p',
-        'this month',
-        '-X',
-        currency,
-        '--flat',
-        '--format',
-        BUDGET_ROW_FORMAT,
-      ],
-      { sortByDate: false }
+  const [month, yearToDate, unbudgeted] = await Promise.all([
+    getMonthBudgets(currency),
+    loadBudgetRows(
+      ['-b', startOfYear(today), '-e', startOfNextMonth(today)],
+      currency
     ),
-    runLedger(
-      [
-        'budget',
-        '^Expenses',
-        '-b',
-        startOfYear(today),
-        '-e',
-        startOfNextMonth(today),
-        '-X',
-        currency,
-        '--flat',
-        '--format',
-        BUDGET_ROW_FORMAT,
-      ],
-      { sortByDate: false }
-    ),
-    runLedger(
-      [
-        'bal',
-        '^Expenses',
-        '--unbudgeted',
-        '-p',
-        'this month',
-        '-X',
-        currency,
-        '--flat',
-        '--format',
-        ACCOUNT_TOTAL_FORMAT,
-      ],
-      { sortByDate: false }
-    ),
+    loadUnbudgetedRows(currency),
   ]);
-
-  return {
-    month: parseBudgetRows(monthStdout),
-    yearToDate: parseBudgetRows(yearToDateStdout),
-    unbudgeted: parseUnbudgetedRows(unbudgetedStdout),
-  };
+  return { month, yearToDate, unbudgeted };
 };

@@ -2,6 +2,8 @@
 
 import { Trash2 } from 'lucide-react';
 import { useActionState, useState, useTransition } from 'react';
+import NoPriceAmounts from './NoPriceAmounts';
+import NoPriceNote from './NoPriceNote';
 import { createBudgetAction } from './actions/createBudget';
 import { deleteBudgetAction } from './actions/deleteBudget';
 import type { BudgetActionState } from './actions/types';
@@ -288,6 +290,9 @@ const BudgetsView = ({
 
       <section className="space-y-2">
         <h2 className="text-lg font-medium">This month</h2>
+        {report.month.some(
+          (row) => row.noPrice ?? yearToDateByAccount.get(row.account)?.noPrice
+        ) && <NoPriceNote />}
         <TableScroll>
           <table className="w-full text-sm">
             <thead>
@@ -319,10 +324,22 @@ const BudgetsView = ({
                         />
                       </div>
                     </td>
-                    <td>{row.actual}</td>
-                    <td>{row.budgeted}</td>
-                    <td>{row.difference}</td>
-                    <td>{ytd?.difference ?? ''}</td>
+                    <td>
+                      {row.actual}
+                      <NoPriceAmounts amounts={row.noPrice?.actual} />
+                    </td>
+                    <td>
+                      {row.budgeted}
+                      <NoPriceAmounts amounts={row.noPrice?.budgeted} />
+                    </td>
+                    <td>
+                      {row.difference}
+                      <NoPriceAmounts amounts={row.noPrice?.difference} />
+                    </td>
+                    <td>
+                      {ytd?.difference ?? ''}
+                      <NoPriceAmounts amounts={ytd?.noPrice?.difference} />
+                    </td>
                     <td className="text-right">
                       {!accountsWithBudgetLines.has(row.account) && (
                         <span className="text-muted-foreground text-xs">
@@ -343,6 +360,7 @@ const BudgetsView = ({
       {report.unbudgeted.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-lg font-medium">Not budgeted</h2>
+          {report.unbudgeted.some((row) => row.noPrice) && <NoPriceNote />}
           <TableScroll>
             <table className="w-full text-sm">
               <thead>
@@ -355,7 +373,10 @@ const BudgetsView = ({
                 {report.unbudgeted.map((row) => (
                   <tr key={row.account} className="border-t">
                     <td className="py-1">{row.account}</td>
-                    <td>{row.amount}</td>
+                    <td>
+                      {row.amount}
+                      <NoPriceAmounts amounts={row.noPrice} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
