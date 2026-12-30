@@ -62,8 +62,8 @@ const PARSING_FILE = /^\s*While parsing file "([^"]+)", line (\d+):/;
 
 // `KIRT 25,768.4364`: the commodity first, as the app shows amounts, in
 // ledger's spelling, and the number from `amount` with thousands grouped.
-// A refused journal cannot be asked for its decimal mark, so a point is
-// assumed, and an amount that cannot be read with one (`87,75`) keeps its comma.
+// A point is assumed for now, so under `--decimal-comma` `1251 KIRT` shows as
+// `KIRT 1,251`. An amount a point cannot read (`87,75`) keeps its comma.
 const displayAmount = (amount: string, commodity: string): string => {
   const { negative, magnitude } = parseAmountParts(amount, '.');
   const grouped = groupMagnitude(magnitude, '.');
