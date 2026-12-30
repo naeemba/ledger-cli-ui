@@ -1,5 +1,6 @@
 import 'server-only';
 import {
+  NET_AMOUNT_FIELD,
   type OpenBalance,
   PAYABLE_ROOT,
   RECEIVABLE_ROOT,
@@ -19,8 +20,7 @@ import runLedger from '@/utils/runLedger';
 
 // quantity keeps the sign (direction); the third column is the absolute
 // magnitude so the view can show "owes you $30" rather than "$-30".
-const NET_FORMAT =
-  '%(quantity(scrub(display_total)))|%(commodity(scrub(display_total)))|%(abs(scrub(display_total)))\n';
+const NET_FORMAT = `%(quantity(scrub(display_total)))|%(commodity(scrub(display_total)))|${NET_AMOUNT_FIELD}\n`;
 
 /**
  * A collapsed register whose final running total nets `patterns` into one

@@ -95,6 +95,22 @@ describe('shared debt ledger queries', () => {
     );
     expect(net).toEqual([]);
   });
+
+  it('shows the digits of a leftover too small for its precision', async () => {
+    const leftover = `
+2026-01-01 Lent
+    Assets:Receivable:Bashir   $10.00
+    Assets:Cash
+2026-01-02 Repaid
+    Assets:Receivable:Bashir   ($-29.99 / 3)
+    Assets:Cash
+`;
+    const net = await withLedgerJournal(leftover, async (run) =>
+      parseSharedNet(await run(sharedNetArgs('Bashir')))
+    );
+    expect(net).toEqual([{ amount: '$0.00333333', direction: 'viewer-owes' }]);
+  });
+
   it('orders rows by date, not file order, so balances follow the dates', async () => {
     const backdated = `
 2026-03-01 Lent ten

@@ -14,7 +14,7 @@ export type DebtAmount = {
   quantity: number;
   // The commodity ledger reports the total in, e.g. "AUD".
   commodity: string;
-  // Ledger-rendered magnitude, e.g. "$ 30.00".
+  // Ledger-rendered magnitude, e.g. "$ 30.00"; see NET_AMOUNT_FIELD.
   amount: string;
   direction: 'owes-you' | 'you-owe';
 };
@@ -113,6 +113,15 @@ export const parseNet = (stdout: string): DebtAmount | null => {
   };
 };
 
+const NET_MAGNITUDE = 'abs(scrub(display_total))';
+
+/**
+ * A format field for the size of a net as the reader sees it. A settled net is
+ * dropped by the parsers, so one that ledger shows as 0.00 is a real leftover:
+ * it prints its hidden digits (`USD 0.00333333`) rather than a debt of nothing.
+ */
+export const NET_AMOUNT_FIELD = `%(${displayedQuantity(NET_MAGNITUDE)} == 0 ? unrounded(${NET_MAGNITUDE}) : ${NET_MAGNITUDE})`;
+
 /**
  * One person's net per commodity, as booked (no `-X`). `quantity()` can't read
  * a multi-commodity total, so ledger groups by commodity: a bare header line
@@ -139,7 +148,7 @@ export const netByCommodityArgs = (
   '--tail',
   '1',
   '--format',
-  `${RECORD_SEPARATOR}%(quantity(scrub(display_total)))${FIELD_SEPARATOR}%(commodity)${FIELD_SEPARATOR}%(abs(scrub(display_total)))${FIELD_SEPARATOR}%${displayedQuantity('abs(scrub(display_total))')}\n`,
+  `${RECORD_SEPARATOR}%(quantity(scrub(display_total)))${FIELD_SEPARATOR}%(commodity)${FIELD_SEPARATOR}${NET_AMOUNT_FIELD}${FIELD_SEPARATOR}%${displayedQuantity(NET_MAGNITUDE)}\n`,
   '--',
   ...personPatterns(person),
 ];

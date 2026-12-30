@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   getPersonDebts,
   netArgs,
+  netForPerson,
   personBalances,
   personRegister,
 } from './getPersonDebts';
@@ -385,4 +386,68 @@ describe('getPersonDebts with `$` under a USD base (ledger 3.4.1)', () => {
       }),
     ]);
   });
+});
+
+// Dana is USD 0.00333333 short of square, which USD shows as 0.00. Exact and
+// Ravi are square, Ravi's repayment made in another currency.
+const LEFTOVER = [
+  'commodity USD',
+  '    format USD 1,000.00',
+  '',
+  '2026/01/01 Lent Dana',
+  '    Assets:Receivable:Dana       USD 10.00',
+  '    Assets:Cash',
+  '',
+  '2026/01/02 Dana paid a third back',
+  '    Assets:Receivable:Dana       (USD -29.99 / 3)',
+  '    Assets:Cash',
+  '',
+  '2026/01/03 Lent Exact',
+  '    Assets:Receivable:Exact      USD 10.00',
+  '    Assets:Cash',
+  '',
+  '2026/01/04 Exact paid it back',
+  '    Assets:Receivable:Exact      USD -10.00',
+  '    Assets:Cash',
+  '',
+  '2026/01/05 Ravi paid my subscription',
+  '    Expenses:Subscriptions       AUD 367.82',
+  '    Liabilities:Payable:Ravi',
+  '',
+  '2026/01/06 Settle up with Ravi',
+  '    Liabilities:Payable:Ravi     AUD 367.82 @@ USDT 239.31',
+  '    Assets:Crypto                USDT -239.31',
+  '',
+].join('\n');
+
+describe('a leftover too small to show at its precision (ledger 3.4.1)', () => {
+  beforeEach(() => {
+    runLedger.mockReset();
+    runLedger.mockImplementation((args: string[]) =>
+      withLedgerJournal(LEFTOVER, (ledger) => ledger(args))
+    );
+  });
+
+  it('shows its digits, never a debt of 0.00', async () => {
+    const leftover = {
+      quantity: 0.00333333,
+      commodity: 'USD',
+      amount: 'USD 0.00333333',
+      direction: 'owes-you',
+    };
+    expect(await netForPerson('USD', 'Dana')).toEqual({
+      ...leftover,
+      person: 'Dana',
+      // Settle up fills in what USD can hold, which is nothing.
+      balances: [{ ...leftover, magnitude: '0' }],
+    });
+  });
+
+  it.each(['Exact', 'Ravi'])(
+    'reads a full repayment by %s as settled',
+    async (person) => {
+      expect(await personBalances(person)).toEqual([]);
+      expect(await netForPerson('USD', person)).toBeNull();
+    }
+  );
 });
