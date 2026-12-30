@@ -4,8 +4,10 @@ import {
   parseLedgerAmounts,
   type LedgerAmount,
 } from './monthlyCheck';
-import { withJournalBefore } from '@/lib/journal/journalBefore';
-import type { JournalRepository } from '@/lib/journal/repository';
+import {
+  withJournalBefore,
+  type JournalFiles,
+} from '@/lib/journal/journalBefore';
 import type { OwnerFiles } from '@/utils/withLedgerJournal';
 
 /**
@@ -15,7 +17,7 @@ import type { OwnerFiles } from '@/utils/withLedgerJournal';
  * counts virtual postings too, which a check does not settle against.
  */
 export const loadBookBalances = async (
-  files: Pick<JournalRepository, 'readFile'>,
+  files: JournalFiles,
   userId: string,
   layout: OwnerFiles,
   date: string

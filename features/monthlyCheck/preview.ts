@@ -7,8 +7,10 @@ import {
   summarizePreview,
   type MonthlyCheckPreview,
 } from './monthlyCheck';
-import { withJournalBefore } from '@/lib/journal/journalBefore';
-import type { JournalRepository } from '@/lib/journal/repository';
+import {
+  withJournalBefore,
+  type JournalFiles,
+} from '@/lib/journal/journalBefore';
 import {
   formatTransaction,
   type TransactionDraft,
@@ -28,7 +30,7 @@ import type { OwnerFiles } from '@/utils/withLedgerJournal';
  * whole 290 as a gain.
  */
 export const previewMonthlyCheck = async (
-  files: Pick<JournalRepository, 'readFile'>,
+  files: JournalFiles,
   userId: string,
   layout: OwnerFiles,
   drafts: TransactionDraft[],
