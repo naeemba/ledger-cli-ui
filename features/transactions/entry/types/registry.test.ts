@@ -232,12 +232,8 @@ describe('detectType, only for an entry its form writes back unchanged', () => {
       ],
     ],
     [
-      'an exchange in one account with its paying line first',
-      ['Assets:Broker  USD -200', 'Assets:Broker  1 AAPL @@ 200 USD'],
-    ],
-    [
-      'an expense whose checked paying line is first',
-      ['Assets:Cash  USD -10 = USD 90', 'Expenses:Food  USD 10'],
+      'an exchange in one account with its checked paying line first',
+      ['Assets:Broker  USD -200 = USD 800', 'Assets:Broker  1 AAPL @@ 200 USD'],
     ],
     [
       'a split whose checked paying amount would go blank',
@@ -275,6 +271,21 @@ describe('detectType, only for an entry its form writes back unchanged', () => {
       'expense',
       'its paying line first',
       ['Assets:Cash  USD -10', 'Expenses:Food  USD 10'],
+    ],
+    [
+      'expense',
+      'its checked paying line first',
+      ['Assets:Cash  USD -10 = USD 90', 'Expenses:Food  USD 10'],
+    ],
+    [
+      'income',
+      'its checked bank line second',
+      ['Income:Salary  USD -1000', 'Assets:Bank  USD 1000 = USD 5000'],
+    ],
+    [
+      'exchange',
+      'one account and its paying line first',
+      ['Assets:Broker  USD -200', 'Assets:Broker  1 AAPL @@ 200 USD'],
     ],
   ])('opens as %s an entry with %s', (type, _name, lines) => {
     expect(typeOf(lines)).toBe(type);

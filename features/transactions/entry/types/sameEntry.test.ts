@@ -12,6 +12,7 @@ const line = (
 const food = line('Expenses:Food', '10');
 const tip = line('Expenses:Tip', '2');
 const paid = line('Assets:Cash', '-12');
+const refund = line('Assets:Cash', '5');
 const blank = line('Assets:Cash', '', { currency: '' });
 const check = { assertion: { amount: '88', currency: 'USD' } };
 
@@ -64,16 +65,16 @@ describe('isSameEntry', () => {
     expect(isSameEntry([food, food, paid], [food, tip, paid])).toBe(false);
   });
 
-  it('refuses two lines of one account changing places', () => {
-    const refund = line('Assets:Cash', '5');
-    expect(isSameEntry([paid, refund, food], [refund, paid, food])).toBe(false);
-    expect(isSameEntry([paid, refund, food], [food, paid, refund])).toBe(true);
+  it('accepts two lines of one account changing places', () => {
+    expect(isSameEntry([paid, refund, food], [refund, paid, food])).toBe(true);
   });
 
-  it('refuses a line moving past one with a balance check', () => {
+  it('refuses a line moving past a balance check on its own account', () => {
     const checked = { ...paid, ...check };
-    expect(isSameEntry([checked, food, tip], [food, tip, checked])).toBe(false);
-    expect(isSameEntry([food, tip, checked], [tip, food, checked])).toBe(true);
+    expect(isSameEntry([checked, food, tip], [food, tip, checked])).toBe(true);
+    expect(isSameEntry([checked, refund, food], [refund, checked, food])).toBe(
+      false
+    );
   });
 });
 
@@ -102,6 +103,13 @@ describe('what ledger makes of the changes isSameEntry decides on', () => {
     const food = '    Expenses:Food  USD 15\n';
     await expect(amounts(checked + refund + food)).resolves.toContain('-20');
     await expect(amounts(refund + checked + food)).rejects.toThrow();
+  });
+
+  it('reads a balance check the same before and after lines on other accounts', async () => {
+    const checked = '    Assets:Cash  USD -10 = USD 90\n';
+    const others = '    Expenses:Food  USD 8\n    Expenses:Tip  USD 2\n';
+    await expect(amounts(checked + others)).resolves.toContain('-10');
+    await expect(amounts(others + checked)).resolves.toContain('-10');
   });
 
   it('refuses an entry whose written figure is a hair off', async () => {

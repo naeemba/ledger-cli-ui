@@ -48,13 +48,11 @@ const pairLines = (
 };
 
 /**
- * ledger evaluates balance checks from the top of an entry down, so lines on
- * one account, and any line beside a checked one, must keep their order.
+ * ledger compares a balance check with its own account's balance after the
+ * lines above it, so only a line on that same account must not move past it.
  */
 const orderMatters = (left: Posting, right: Posting): boolean =>
-  left.account === right.account ||
-  Boolean(left.assertion) ||
-  Boolean(right.assertion);
+  left.account === right.account && Boolean(left.assertion || right.assertion);
 
 /**
  * Whether `compiled` says what `original` does: the same lines with their
