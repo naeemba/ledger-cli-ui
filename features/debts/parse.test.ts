@@ -50,7 +50,7 @@ describe('peopleFromBalance', () => {
 });
 
 describe('parseNet reads the final running-total line', () => {
-  it('positive net → owes you', () => {
+  it('negative net → you owe', () => {
     expect(parseNet('1|$|$ 10.00\n-1|$|$ 100.00\n')).toEqual({
       commodity: '$',
       amount: '$ 100.00',
@@ -58,7 +58,7 @@ describe('parseNet reads the final running-total line', () => {
     });
   });
 
-  it('positive net → owes you (direction from sign)', () => {
+  it('positive net → owes you', () => {
     expect(parseNet('1|$|$ 50.00\n1|$|$ 30.00\n')).toEqual({
       commodity: '$',
       amount: '$ 30.00',
