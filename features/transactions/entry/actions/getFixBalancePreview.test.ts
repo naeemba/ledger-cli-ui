@@ -197,6 +197,26 @@ describe('getFixBalancePreview', () => {
     expect(await booked()).toBe('4.00 USDT');
   });
 
+  it('reads an include whose name holds a carriage return', async () => {
+    await write({
+      'main.ledger': `include odd\rname.ledger\n\n${SPENT}`,
+      'odd\rname.ledger': OPENING,
+    });
+    expect(figures(await preview('2026-01-03', '100'))).toMatchObject({
+      adjustment: '3.00 USDT',
+    });
+  });
+
+  it('ends its search when files include each other', async () => {
+    await write({
+      'main.ledger': '!include loop.ledger\ninclude year.ledger\n',
+      'loop.ledger': '!include main.ledger\n',
+      'year.ledger': fixed('2026-01-03', '100'),
+    });
+    // ledger refuses such a journal itself; the search must get that far.
+    expect(await preview('2026-01-03', '100', FIX)).toBe('failed');
+  });
+
   it('reads only the balance without a number to aim at', async () => {
     await write({ 'main.ledger': OPENING });
     expect(figures(await preview('2026-01-03', 'abc'))).toEqual({
