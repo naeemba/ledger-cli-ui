@@ -238,7 +238,11 @@ export const AmountRow = ({
         />
       </div>
       {hint && (
-        <span id={hintId} className="text-xs text-muted-foreground">
+        <span
+          id={hintId}
+          role="status"
+          className="text-xs text-muted-foreground"
+        >
           {hint}
         </span>
       )}

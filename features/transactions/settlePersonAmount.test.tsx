@@ -173,6 +173,7 @@ describe('settle up suggests the open balance (ledger 3.4.1)', () => {
     expect(currency().textContent).toBe('USD');
     expect(pressed()).toEqual(['They paid you back']);
     expect(hint()).toBe('You owe Shayan_Vahdati KIRT 3,000');
+    expect(screen.getByRole('status').textContent).toBe(hint());
   });
 
   it('keeps an amount typed before ledger answers, with its currency and direction', async () => {
