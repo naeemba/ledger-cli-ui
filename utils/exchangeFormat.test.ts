@@ -107,4 +107,26 @@ ${booked('EUR 1.234,56')}
     );
     expect(net).toBe('EUR 1,49');
   });
+
+  // `1000.000` reads as a thousands mark, which such a journal does not refuse.
+  it.each([
+    ['TND 1234,50', 'TND 1234,500', 'TND 1,496'],
+    ['TND 1234.50', 'TND 1234.500', 'TND 1.496'],
+  ])(
+    'keeps the mark of %s in a currency with three decimals',
+    async (amount, bank, net) => {
+      const journal = `P 2026/01/01 TND 100000 KIRT
+${booked(amount)}
+2026/01/12 Lent Nima
+    Assets:Receivable:Nima       KIRT 149567
+    Assets:Cash
+`;
+      const shown = (account: string) =>
+        withLedgerJournal(journal, (ledger) =>
+          ledger(['balance', '-X', 'TND', '--format', '%T', account])
+        );
+      expect(await shown('Bank')).toBe(bank);
+      expect(await shown('Nima')).toBe(net);
+    }
+  );
 });

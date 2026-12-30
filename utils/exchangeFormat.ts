@@ -62,9 +62,13 @@ export const exchangeFormat = (
   if (commodity === undefined) return null;
   const decimals = currencyDecimals(commodity);
   if (decimals === undefined) return null;
-  const sample = (1000).toFixed(decimals).replace('.', decimalMark);
-  // A space here would override a journal that writes `$5`; one that writes
-  // `$ 5` keeps its own.
+  // A space after a symbol would override a journal that writes `$5`; one that
+  // writes `$ 5` keeps its own.
   const space = /\p{Sc}$/u.test(commodity) ? '' : ' ';
-  return `commodity ${commodity}\n    format ${commodity}${space}${sample}\n`;
+  const formatLine = (sampleDecimals: number) =>
+    `    format ${commodity}${space}${(1000).toFixed(sampleDecimals).replace('.', decimalMark)}\n`;
+  // ledger takes the mark in `1000.000` for a thousands mark, so it does not
+  // refuse the wrong one; the shorter sample makes it, and lowers no decimals.
+  const refusal = decimals === 3 ? formatLine(2) : '';
+  return `commodity ${commodity}\n${formatLine(decimals)}${refusal}`;
 };
