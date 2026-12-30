@@ -1,28 +1,27 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React from 'react';
+import { type SettleFields, SettleForm, debtDefaults } from './SettleForm';
 import {
   AccountField,
   AmountRow,
   ChoiceToggle,
   Field,
 } from './entry/typeForms/fields';
-import { FUNDING_ROLES, type AccountRole } from './entry/types/accountRole';
+import type { AccountRole } from './entry/types/accountRole';
 import type { HeaderFields } from './entry/types/adapter';
 import { exchangeAdapter } from './entry/types/exchange';
 import { transferAdapter } from './entry/types/transfer';
 import {
-  type FieldsProps,
-  MONEY_ROLES,
   asTransfer,
+  cleanPerson,
   firstMoneyAccount,
   isPositive,
+  knownPeople,
   todayLocal,
   type QuickEntrySpec,
 } from './quickEntryKit';
 import Combobox from '@/components/Combobox';
-import { personBalancesAction } from '@/features/debts/actions/personBalances';
-import type { OpenBalance } from '@/features/debts/parse';
 
 // --- Debt (money owed) -----------------------------------------------------
 // Not a registry adapter: a debt is mechanically a two-posting transfer, so it
@@ -59,24 +58,6 @@ type DebtFields = HeaderFields & {
   amount: string;
   currency: string;
   otherAccount: string;
-};
-
-// A person name becomes a single account segment: colons would fake a
-// sub-hierarchy and doubled spaces are rejected by the account schema.
-const cleanPerson = (raw: string) =>
-  raw.replace(/:/g, ' ').replace(/\s+/g, ' ').trim();
-
-// Existing people, parsed from the receivable/payable account leaves, so the
-// same person reuses the same account instead of spawning a near-duplicate.
-const knownPeople = (accounts: string[]): string[] => {
-  const people = new Set<string>();
-  for (const account of accounts) {
-    const match = account.match(
-      /^(?:Assets:Receivable|Liabilities:Payable):([^:]+)$/
-    );
-    if (match) people.add(match[1]);
-  }
-  return [...people];
 };
 
 // Resolve the person account and its opposite side for a direction, so
@@ -186,31 +167,6 @@ export const debtSpec: QuickEntrySpec<DebtFields> = {
 //
 // Unlike creating a debt, settling one always moves cash, so this picker stays
 // on the money accounts.
-//
-// A debt lives in one currency, but the repayment may move another (an AUD debt
-// paid back in USDT). Then `amount`/`currency` is how much of the debt it
-// clears and `paidAmount`/`paidCurrency` is what actually moved; there is no
-// rate field — the two totals are what the people agreed that day.
-type SettleDirection = 'they-paid-you' | 'you-paid-them';
-
-type SettleFields = HeaderFields & {
-  direction: SettleDirection;
-  person: string;
-  amount: string;
-  currency: string;
-  paidAmount: string;
-  paidCurrency: string;
-  cashAccount: string;
-};
-
-// The fields picking a person can fill in.
-type DebtSide = Pick<SettleFields, 'direction' | 'amount' | 'currency'>;
-
-const debtDefaults = (defaultCurrency: string): DebtSide => ({
-  direction: 'they-paid-you',
-  amount: '',
-  currency: defaultCurrency,
-});
 
 const paidInAnotherCurrency = (f: SettleFields) => f.paidAmount.trim() !== '';
 
@@ -221,115 +177,6 @@ const settleAccounts = (
   f.direction === 'they-paid-you'
     ? [f.cashAccount, `${RECEIVABLE_ROOT}:${person}`]
     : [`${PAYABLE_ROOT}:${person}`, f.cashAccount];
-
-const balanceHint = (person: string, balances: OpenBalance[]): string =>
-  balances
-    .map(({ amount, direction }) =>
-      direction === 'owes-you'
-        ? `${person} owes you ${amount}`
-        : `You owe ${person} ${amount}`
-    )
-    .join(', ');
-
-const SettleForm = ({
-  fields,
-  update,
-  accounts,
-  defaultCurrency,
-}: FieldsProps<SettleFields>) => {
-  const theyPaid = fields.direction === 'they-paid-you';
-  const people = knownPeople(accounts);
-  const latestPerson = useRef('');
-  const [hint, setHint] = useState('');
-  // What the user set by hand, which outlives a suggestion.
-  const chosen = useRef<Partial<DebtSide>>({});
-  const choose = (patch: Partial<DebtSide>) => {
-    chosen.current = { ...chosen.current, ...patch };
-    update(patch);
-  };
-  // Suggests settling the whole open balance, in the direction that clears it:
-  // the same amount the other way round would double the debt. Several
-  // currencies is ambiguous, so the pick stays the user's. An amount the user
-  // typed means what it says in the currency beside it, so it is left alone.
-  const amountTyped = () => Boolean(chosen.current.amount?.trim());
-  const choosePerson = (person: string) => {
-    // A suggestion belongs to the person it was read for, so all of it goes.
-    update(
-      amountTyped()
-        ? { person }
-        : { person, ...debtDefaults(defaultCurrency), ...chosen.current }
-    );
-    setHint('');
-    const name = cleanPerson(person);
-    latestPerson.current = name;
-    if (!people.includes(name)) return;
-    void personBalancesAction(name).then((balances) => {
-      if (latestPerson.current !== name) return;
-      // A balance too small to show at its commodity's precision reads 0.
-      const open = balances.filter(({ magnitude }) => isPositive(magnitude));
-      setHint(balanceHint(name, open));
-      if (amountTyped() || open.length !== 1) return;
-      const [{ commodity, magnitude, direction }] = open;
-      update({
-        amount: magnitude,
-        currency: commodity,
-        direction: direction === 'owes-you' ? 'they-paid-you' : 'you-paid-them',
-      });
-    });
-  };
-  return (
-    <>
-      <ChoiceToggle
-        aria-label="Who paid whom"
-        value={fields.direction}
-        onChange={(direction) => choose({ direction })}
-        options={[
-          { value: 'they-paid-you', label: 'They paid you back' },
-          { value: 'you-paid-them', label: 'You paid them back' },
-        ]}
-      />
-
-      <Field label="Name" htmlFor="settle-person">
-        <Combobox
-          id="settle-person"
-          value={fields.person}
-          onChange={choosePerson}
-          options={people}
-          placeholder="e.g. Alex"
-        />
-      </Field>
-
-      <AmountRow
-        label="Amount of the debt"
-        amount={fields.amount}
-        currency={fields.currency || defaultCurrency}
-        onAmount={(amount) => choose({ amount })}
-        onCurrency={(currency) => choose({ currency })}
-        hint={hint}
-      />
-
-      <AmountRow
-        label={
-          theyPaid
-            ? 'Received in another currency (optional)'
-            : 'Paid in another currency (optional)'
-        }
-        amount={fields.paidAmount}
-        currency={fields.paidCurrency}
-        onAmount={(paidAmount) => update({ paidAmount })}
-        onCurrency={(paidCurrency) => update({ paidCurrency })}
-      />
-
-      <AccountField
-        label={theyPaid ? 'Received into' : 'Paid from'}
-        role={theyPaid ? MONEY_ROLES : FUNDING_ROLES}
-        accounts={accounts}
-        value={fields.cashAccount}
-        onChange={(cashAccount) => update({ cashAccount })}
-      />
-    </>
-  );
-};
 
 export const settleSpec: QuickEntrySpec<SettleFields> = {
   kind: 'settle',

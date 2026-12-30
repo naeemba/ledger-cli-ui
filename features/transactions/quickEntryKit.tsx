@@ -53,6 +53,24 @@ export const isPositive = (raw: string) => Number(raw) > 0;
 export const isNumber = (raw: string) =>
   raw.trim() !== '' && !Number.isNaN(Number(raw));
 
+// A person name becomes a single account segment: colons would fake a
+// sub-hierarchy and doubled spaces are rejected by the account schema.
+export const cleanPerson = (raw: string) =>
+  raw.replace(/:/g, ' ').replace(/\s+/g, ' ').trim();
+
+// Existing people, parsed from the receivable/payable account leaves, so the
+// same person reuses the same account instead of spawning a near-duplicate.
+export const knownPeople = (accounts: string[]): string[] => {
+  const people = new Set<string>();
+  for (const account of accounts) {
+    const match = account.match(
+      /^(?:Assets:Receivable|Liabilities:Payable):([^:]+)$/
+    );
+    if (match) people.add(match[1]);
+  }
+  return [...people];
+};
+
 // Every quick entry starts with a blank description so the "(optional)" field
 // is consistently empty across types; when left blank, save() derives the payee
 // from resolvePayee/label. Adapters otherwise seed a non-empty default payee.
