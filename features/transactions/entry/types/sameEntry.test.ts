@@ -65,6 +65,11 @@ describe('isSameEntry', () => {
     expect(isSameEntry([food, food, paid], [food, tip, paid])).toBe(false);
   });
 
+  it('refuses a second changed line beside the blank one', () => {
+    const changed = { ...food, amount: '99' };
+    expect(isSameEntry([paid, food, tip], [blank, changed, tip])).toBe(false);
+  });
+
   it('accepts two lines of one account changing places', () => {
     expect(isSameEntry([paid, refund, food], [refund, paid, food])).toBe(true);
   });
