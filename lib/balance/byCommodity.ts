@@ -19,9 +19,11 @@ const DISPLAYED_COMMODITY = 'commodity(scrub(display_amount))';
  * `display_amount` (ledger 3.4.1), so this goes on a `reg` that collapses
  * each name to one row per group.
  * Each record is `<name>|<quantity>|<commodity>`; ledger prints each group's
- * title on a line of its own before it.
+ * title on a line of its own before it. `--empty` keeps a row too small to
+ * show at its commodity's decimals, which the pages print with its digits.
  */
 export const byCommodityOptions = (name: '%A' | '%P'): string[] => [
+  '--empty',
   '--group-by',
   DISPLAYED_COMMODITY,
   '--format',

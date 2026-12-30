@@ -45,7 +45,7 @@ export const periodicBalanceArgs = (
   'Expenses',
   ...periodicBalanceScope(currency, start, end),
   '--format',
-  `NNN%A|${inBaseField(currency, 'display_amount')}|${inBaseField(currency, 'display_total')}|%${shownAmount('display_amount')}|%${shownAmount('display_total')}\n`,
+  `NNN%A|${inBaseField(currency, 'display_amount')}|${inBaseField(currency, 'display_total')}|%${shownAmount('display_amount', currency)}|%${shownAmount('display_total', currency)}\n`,
 ];
 
 /** A row from one of ledger's amounts, every line of it kept. */

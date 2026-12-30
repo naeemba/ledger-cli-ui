@@ -119,9 +119,9 @@ const payeeRegisterArgs = (
   [
     `${RECORD_SEPARATOR}%P`,
     inBaseField(currency, 'display_amount'),
-    `%(${inBaseExpression(currency, 'display_amount')} ? ${shownQuantity('display_amount')} : 0)`,
-    `%${shownAmount('display_amount')}`,
-    `%${shownAmount('display_total')}\n`,
+    `%(${inBaseExpression(currency, 'display_amount')} ? ${shownQuantity('display_amount', currency)} : 0)`,
+    `%${shownAmount('display_amount', currency)}`,
+    `%${shownAmount('display_total', currency)}\n`,
   ].join(FIELD_SEPARATOR),
 ];
 

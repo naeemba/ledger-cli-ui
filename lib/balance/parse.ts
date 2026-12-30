@@ -122,29 +122,59 @@ const hiddenQuantity = (amount: string): string =>
   readableDigits(amount, convertedQuantity(`scrub(${amount})`));
 
 /**
+ * The part of a balance in several commodities that is in `base`, or in the
+ * report's `-X` currency without one; 0 when it has none. `quantity()` and
+ * `commodity()` cannot read such a balance, so this takes one part off at a time
+ * with `top_amount()`. A ledger function cannot call itself by name, so `find`
+ * is handed itself.
+ */
+const convertedPart = (value: string, base?: string): string => {
+  // Quoted with the number last, `"BTC"1` leaves the commodity's print style
+  // alone and resolves an alias, as an amount literal does.
+  const target =
+    base === undefined
+      ? `to_amount(quoted(exchange) + "1")`
+      : `{1 ${quotedLedgerString(base)}}`;
+  const find = `(commodity(top_amount(rest)) == commodity(${target}) ? top_amount(rest) : (${spansCommodities('unrounded(rest)')} ? find(find, rest - top_amount(rest)) : 0))`;
+  const part = `((find, rest) -> find(find, rest))(((find, rest) -> ${find}), ${value})`;
+  return base === undefined ? `(exchange == "" ? 0 : ${part})` : part;
+};
+
+/** True when `part`, from {@link convertedPart}, holds money ledger shows as zero. */
+const PART_IS_HIDDEN = `(${displayedQuantity('part')} == 0 and ${convertedQuantity('part')} != 0)`;
+
+/**
  * A ledger expression for `amount` as every page and export shows a converted
  * amount: ledger's own rendering, except that a value too small for its
  * commodity's decimals prints its digits (`BTC 0.0000000033333333`), never
  * 0.00. Use it in place of `%t` / `%T`. The commodity's decimals themselves
  * come from the journal, or from `exchangeFormat` when it has none. An amount
- * in several commodities prints as ledger renders it, one per line, and a part of
- * one that is too small to show stays hidden.
+ * in several commodities prints one per line, and there only the part in the
+ * currency converted to gets its digits: a leftover too small to show in any
+ * other stays hidden, so a row {@link inBaseExpression} calls all in `base`
+ * never prints a second currency. Pass `base` in a report that converts with
+ * `market()`, which ledger cannot name; `-X` it can.
  */
-export const shownAmount = (amount: string): string => {
+export const shownAmount = (amount: string, base?: string): string => {
   const value = `scrub(${amount})`;
   // As `%T` does: `justify` prints a commodity such as `1INCH` without quotes.
-  const rendered = `justify(${value}, 0, 0)`;
+  const rendered = (shown: string) => `justify(${shown}, 0, 0)`;
+  // Put back in place of itself, so ledger still orders the lines.
+  const several = `((whole, part) -> (${PART_IS_HIDDEN} ? ${rendered(`whole - part + ${hiddenAmount('part')}`)} : ${rendered('whole')}))(${value}, ${convertedPart(value, base)})`;
   // A digit other than 0 ahead of any quoted commodity name (`"1INCH"`) settles
-  // it for nearly every row; the checks after it double a long register's time.
+  // it for nearly every other row; the checks after it slow a long register.
   const showsDigit = `to_string(${value}) =~ /^[^"]*[1-9]/`;
   // Compared, never tested bare: whether an amount shown as zero is true
   // depends on the price's own decimals (LEDGER-AUDIT.md).
-  return `(${showsDigit} or ${holdsCommodities(value)} ? ${rendered} : (${displayedQuantity(amount)} != 0 ? ${rendered} : (${convertedQuantity(value)} == 0 ? 0 : to_string(${hiddenAmount(amount)}))))`;
+  return `(${holdsCommodities(value)} ? ${several} : (${showsDigit} or ${displayedQuantity(amount)} != 0 ? ${rendered(value)} : (${convertedQuantity(value)} == 0 ? 0 : to_string(${hiddenAmount(amount)}))))`;
 };
 
 /** {@link shownAmount}'s plain number; empty for one in several commodities. */
-export const shownQuantity = (amount: string): string =>
-  `(${spansCommodities(`scrub(${amount})`)} ? "" : (${displayedQuantity(amount)} != 0 or ${holdsCommodities(`scrub(${amount})`)} ? ${displayedQuantity(amount)} : ${hiddenQuantity(amount)}))`;
+export const shownQuantity = (amount: string, base?: string): string => {
+  const value = `scrub(${amount})`;
+  const measured = `(${holdsCommodities(value)} ? ${convertedPart(value, base)} : ${value})`;
+  return `(${spansCommodities(value)} ? "" : (${displayedQuantity(amount)} != 0 ? ${displayedQuantity(amount)} : ((part) -> ${hiddenQuantity('part')})(${measured})))`;
+};
 
 /** A format field that prints {@link inBaseExpression}: `true` or `false`. */
 export const inBaseField = (

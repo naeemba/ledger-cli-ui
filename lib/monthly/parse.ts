@@ -85,7 +85,7 @@ const cashFlowArgs = (
     '--date-format',
     '%Y-%m-%d',
     '--format',
-    `NNN%D|%A|${inBaseField(currency, 'display_amount')}|%${shownQuantity(amount)}|%${shownAmount(amount)}\n`,
+    `NNN%D|%A|${inBaseField(currency, 'display_amount')}|%${shownQuantity(amount, currency)}|%${shownAmount(amount, currency)}\n`,
   ];
 };
 

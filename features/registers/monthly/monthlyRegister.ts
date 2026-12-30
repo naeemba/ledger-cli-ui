@@ -31,7 +31,7 @@ export const monthlyRegisterArgs = (
   '--collapse',
   ...valuedAtEndOf(base),
   '--format',
-  `NNN%D|${inBaseField(base, 'display_amount')}|%${shownAmount('display_amount')}\n`,
+  `NNN%D|${inBaseField(base, 'display_amount')}|%${shownAmount('display_amount', base)}\n`,
 ];
 
 /** Parse `monthlyRegisterArgs` output, every line of each amount kept. */

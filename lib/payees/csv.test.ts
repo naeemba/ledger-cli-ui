@@ -80,9 +80,8 @@ describe('payee CSV export', () => {
     expect(await ledgerTotals(csvRows)).toEqual(pageTotals);
   });
 
-  // Dust's 0.000001 USD shows as nothing in KIRT, so ledger prints `5 EUR`
-  // for a spend in two commodities; Swap only gets back a commodity whose
-  // name starts with a digit.
+  // Dust's 0.000001 USD shows as nothing in KIRT: both print its digits.
+  // Swap only gets back a commodity whose name starts with a digit.
   it('lists the same payees as the export for a remainder too small to show and a "1INCH" refund', async () => {
     const journal = `${JOURNAL}
 2026-01-07 Dust
@@ -98,10 +97,10 @@ describe('payee CSV export', () => {
       payeePageRows(run, 'KIRT', '2026-01-07', '2026-01-08')
     );
     expect(page.map((row) => [row.payee, ...rowAmounts(row)])).toEqual([
-      ['Dust', '5 EUR'],
+      ['Dust', '5 EUR', '0.00120312 KIRT'],
     ]);
     expect(await exportOf(journal, '2026-01-07', '2026-01-08')).toBe(
-      'payee,amount,currency\n' + 'Dust,5,EUR\n'
+      'payee,amount,currency\n' + 'Dust,5,EUR\n' + 'Dust,0.00120312,KIRT\n'
     );
   });
 

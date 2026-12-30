@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { shownAmount, shownQuantity } from './parse';
+import { valuedAtEndOf } from '@/lib/ledger/valuation';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 
 // A base worth far more than the holdings, in a journal that shows it with two
@@ -166,11 +167,85 @@ P 2026/07/01 BTC 12000000000 KIRT
         ])
     );
   expect(await rows(shownAmount('display_total'))).toBe(
-    'Assets:Both|BTC 0.00\nAssets:Forty|BTC 0.0000000033333333\n'
+    'Assets:Both|BTC 0.0000000033333333\nAssets:Forty|BTC 0.0000000033333333\n'
   );
   expect(await rows(shownQuantity('display_total'))).toBe(
-    'Assets:Both|0\nAssets:Forty|0.0000000033333333\n'
+    'Assets:Both|0.0000000033333333\nAssets:Forty|0.0000000033333333\n'
   );
+});
+
+describe('a tiny converted amount beside another currency (ledger 3.4.1)', () => {
+  // `AAA` sorts before BTC and `EUR` after it. ZZZ is a leftover too small for
+  // its own format.
+  const rows = (price: string, conversion: string[], expression: string) =>
+    withLedgerJournal(
+      `commodity BTC
+    format BTC 1.00
+commodity ZZZ
+    format 1.00 ZZZ
+P 2026/07/01 ${price}
+
+2026/07/02 Holdings
+    Assets:Forty     40 KIRT
+    Assets:Forty      5 EUR
+    Assets:Owed     -40 KIRT
+    Assets:Owed       5 EUR
+    Assets:Three     40 KIRT
+    Assets:Three      5 EUR
+    Assets:Three      3 AAA
+    Assets:Three      0.001 ZZZ
+    Assets:Whole     24000000000 KIRT
+    Assets:Whole      0.001 ZZZ
+    Equity:Opening
+`,
+      (ledger) =>
+        ledger([
+          'balance',
+          'Assets',
+          ...conversion,
+          '--flat',
+          '--empty',
+          '--no-total',
+          '--format',
+          `%A|%${expression}\n`,
+        ])
+    );
+  const exchange = ['-X', 'BTC'];
+
+  // Ledger shows the first price's BTC part as 0.00 and drops the second's.
+  it.each(['BTC 12000000000 KIRT', 'KIRT BTC 0.000000000083333333333'])(
+    'prints its digits, at P %s',
+    async (price) => {
+      const expected = `Assets:Forty|BTC 0.0000000033333333
+5 EUR
+Assets:Owed|BTC -0.0000000033333333
+5 EUR
+Assets:Three|3 AAA
+BTC 0.0000000033333333
+5 EUR
+Assets:Whole|BTC 2.00
+`;
+      expect(await rows(price, exchange, shownAmount('display_total'))).toBe(
+        expected
+      );
+      expect(
+        await rows(
+          price,
+          valuedAtEndOf('BTC'),
+          shownAmount('display_total', 'BTC')
+        )
+      ).toBe(expected);
+    }
+  );
+
+  it('leaves a report that converts nothing as ledger renders it', async () => {
+    const stdout = await rows(
+      'BTC 12000000000 KIRT',
+      [],
+      shownAmount('display_total')
+    );
+    expect(stdout).toContain('Assets:Three|3 AAA\n5 EUR\n40 KIRT\nAssets:');
+  });
 });
 
 it('reads a converted amount in a --decimal-comma journal (ledger 3.4.1)', async () => {
