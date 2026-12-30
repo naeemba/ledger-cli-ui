@@ -115,14 +115,15 @@ ${SEVERAL_COMMODITIES_JOURNAL}
     const stdout = await withLedgerJournal(journal, (run) =>
       run(periodicBalanceArgs('AUD', '2026-01-04', '2026-01-04'))
     );
-    expect(parsePeriodicBalance(stdout).rows).toEqual([
-      {
-        account: 'Expenses:Fees',
-        amount: '0.0000015 AU$',
-        otherAmounts: ['5 EUR'],
-        inBaseCurrency: false,
-      },
-    ]);
+    const spend = {
+      amount: '0.0000015 AU$',
+      otherAmounts: ['5 EUR'],
+      inBaseCurrency: false,
+    };
+    expect(parsePeriodicBalance(stdout)).toEqual({
+      rows: [{ account: 'Expenses:Fees', ...spend }],
+      total: { account: 'Total', ...spend },
+    });
   });
 
   // ZZZ shows no decimals and has no price, so ledger prints 45 AU$ beside
