@@ -15,6 +15,24 @@ import { execHermeticLedger } from '@/utils/hermeticLedger';
 const runLedger = (file: string, rest: string[]) =>
   execHermeticLedger({ mainPath: file }, rest);
 
+/** Each budget's used ratio, from a July 2026 report converted to USD. */
+const usedRatios = async (journalLines: string[]) => {
+  const stdout = await withLedgerJournal(journalLines.join('\n'), (run) =>
+    run([
+      'budget',
+      '^Expenses',
+      '-p',
+      'jul 2026',
+      '-X',
+      'USD',
+      '--flat',
+      '--format',
+      BUDGET_ROW_FORMAT,
+    ])
+  );
+  return parseBudgetRows(stdout).map((row) => [row.account, row.usedRatio]);
+};
+
 describe('parseBudgetRows', () => {
   it('parses rows and drops the grand-total row', () => {
     const stdout = [
@@ -115,8 +133,8 @@ describe('ledger 3.4.1 budget report contract', () => {
   // of the KIRT 40000 budgets (USD 0.40) is 0. Nothing is spent on Travel, which
   // leaves ledger no actual to do arithmetic on.
   it('reads the used ratio of a budget converted at a whole-number price', async () => {
-    const stdout = await withLedgerJournal(
-      [
+    expect(
+      await usedRatios([
         'P 2026/01/01 USD 100000 KIRT',
         '',
         '2026/07/01 Groceries',
@@ -130,28 +148,30 @@ describe('ledger 3.4.1 budget report contract', () => {
         '    Expenses:Travel  KIRT 40000',
         '    Assets:Cash',
         '',
-      ].join('\n'),
-      (run) =>
-        run([
-          'budget',
-          '^Expenses',
-          '-p',
-          'jul 2026',
-          '-X',
-          'USD',
-          '--flat',
-          '--format',
-          BUDGET_ROW_FORMAT,
-        ])
-    );
-
-    expect(
-      parseBudgetRows(stdout).map((row) => [row.account, row.usedRatio])
+      ])
     ).toEqual([
       ['Expenses:Food', expect.closeTo(0.6 / 0.4, 6)],
       ['Expenses:Taxi', expect.closeTo(2.9 / 2.5, 6)],
       ['Expenses:Travel', 0],
     ]);
+  });
+
+  // Under this option ledger reads a `.` as a thousands mark.
+  it('reads the used ratio in a journal with decimal commas', async () => {
+    expect(
+      await usedRatios([
+        '--decimal-comma',
+        '',
+        '2026/07/02 Groceries',
+        '    Expenses:Food  12,50 USD',
+        '    Assets:Cash',
+        '',
+        '~ Monthly',
+        '    Expenses:Food  40,00 USD',
+        '    Assets:Cash',
+        '',
+      ])
+    ).toEqual([['Expenses:Food', expect.closeTo(12.5 / 40, 6)]]);
   });
 
   it('parseUnbudgetedRows filters grand-total from real ledger output', async () => {

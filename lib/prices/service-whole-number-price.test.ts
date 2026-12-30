@@ -33,6 +33,19 @@ const COST_JOURNAL = `2026-07-01 * buy
   Equity
 `;
 
+const DECIMAL_COMMA_JOURNAL = `--decimal-comma
+
+P 2026-07-01 GOLD 1234 USD
+
+2026-07-02 * buy
+  Assets:A   2 GOLD
+  Equity
+
+2026-07-02 * buy
+  Assets:A   2 SILVER @@ 10,50 USD
+  Equity
+`;
+
 describe('a commodity whose price ledger works out from whole numbers', () => {
   let ctx: TestDbContext;
   let service: PriceService;
@@ -98,6 +111,35 @@ describe('a commodity whose price ledger works out from whole numbers', () => {
       const kirt = rows.find((row) => row.symbol === 'KIRT');
       expect(kirt?.quote).toBe('USD');
       expect((kirt?.price ?? 0) * 300000000).toBeCloseTo(100, 6);
+    });
+  });
+
+  // Under this option ledger reads a `.` as a thousands mark, and prints a bare
+  // quantity with a comma.
+  describe('in a journal with decimal commas', () => {
+    beforeEach(() => seedUser(ctx, 'dora', DECIMAL_COMMA_JOURNAL, 'USD'));
+
+    const goldAndSilver = [
+      expect.objectContaining({ symbol: 'GOLD', price: 1234, quote: 'USD' }),
+      expect.objectContaining({ symbol: 'SILVER', price: 5.25, quote: 'USD' }),
+    ];
+
+    it('reads the known prices', async () => {
+      expect(await service.listKnownPrices('dora')).toEqual(
+        expect.arrayContaining(goldAndSilver)
+      );
+    });
+
+    it('reads the known prices in the base currency', async () => {
+      expect(await service.listKnownPricesInBase('dora', 'USD')).toEqual(
+        expect.arrayContaining(goldAndSilver)
+      );
+    });
+
+    it('reads the price history', async () => {
+      expect(await service.listPriceHistory('dora', 'SILVER')).toEqual([
+        { date: '2026-07-02', price: 5.25, quote: 'USD' },
+      ]);
     });
   });
 });

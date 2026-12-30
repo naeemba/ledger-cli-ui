@@ -73,12 +73,21 @@ export const displayedQuantity = (amount: string): string =>
  * A ledger expression for the quantity of `amount`, a value converted by `-X`
  * or a price ledger worked out from a posting's cost, with the digits plain
  * `quantity()` rounds off: KIRT 40000 at `USD 100000 KIRT` reads 0.4, not 0.
- * Keep the factor outside `quantity()`: inside, it loses digits and stops
- * ledger on an empty amount (LEDGER-AUDIT.md, "`quantity()` of a conversion").
- * Use {@link displayedQuantity} for the figure as shown.
+ * Each division by 1 keeps six more decimals. A factor of `1.000…` would stop
+ * ledger under `--decimal-comma`, and dividing inside `quantity()` loses digits
+ * (LEDGER-AUDIT.md, "`quantity()` of a conversion").
+ * Read the field with {@link parseQuantity}. Use {@link displayedQuantity} for
+ * the figure as shown.
  */
 export const convertedQuantity = (amount: string): string =>
-  `(quantity(${amount}) * 1.${'0'.repeat(20)})`;
+  `(quantity(${amount}) / 1 / 1 / 1 / 1)`;
+
+/**
+ * The number in a bare `quantity()` field. Ledger never groups its digits, so
+ * a comma is the decimal mark of a `--decimal-comma` journal.
+ */
+export const parseQuantity = (quantity: string): number =>
+  Number(quantity.replace(',', '.'));
 
 /** A format field that prints {@link inBaseExpression}: `true` or `false`. */
 export const inBaseField = (

@@ -18,12 +18,6 @@ describe('parsePriceHistory', () => {
     ]);
   });
 
-  it('strips thousands separators from the quantity', () => {
-    expect(parsePriceHistory('2026-01-01|1,234.50|$\n')).toEqual([
-      { date: '2026-01-01', price: 1234.5, quote: '$' },
-    ]);
-  });
-
   it('dedupes exact (date, price) duplicates', () => {
     const stdout =
       '2026-01-01|40000|$\n2026-01-01|40000|$\n2026-01-02|40000|$\n';
@@ -253,11 +247,6 @@ describe('parseBaseBalance', () => {
   it('keeps an unconvertible row in its own commodity', () => {
     const map = parseBaseBalance('Probe:c2|1|XOF\n');
     expect(map.get(2)).toEqual({ price: 1, commodity: 'XOF' });
-  });
-
-  it('strips thousands separators from the quantity', () => {
-    const map = parseBaseBalance('Probe:c0|1,234.50|USD\n');
-    expect(map.get(0)).toEqual({ price: 1234.5, commodity: 'USD' });
   });
 
   it('ignores offset accounts, blanks, and malformed lines', () => {
