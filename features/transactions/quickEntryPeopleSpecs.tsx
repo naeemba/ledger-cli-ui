@@ -8,7 +8,7 @@ import {
   ChoiceToggle,
   Field,
 } from './entry/typeForms/fields';
-import type { AccountRole } from './entry/types/accountRole';
+import { type AccountRole, isSameAccount } from './entry/types/accountRole';
 import type { HeaderFields } from './entry/types/adapter';
 import { exchangeAdapter } from './entry/types/exchange';
 import { transferAdapter } from './entry/types/transfer';
@@ -93,7 +93,8 @@ export const debtSpec: QuickEntrySpec<DebtFields> = {
     const [to, from] = debtAccounts(person, f);
     // The picker offers receivable/payable accounts too, so a user can pick the
     // same person's account on both sides — that nets to zero on one account.
-    if (from === to) return 'The other account must differ from the person.';
+    if (isSameAccount(from, to))
+      return 'The other account must differ from the person.';
     return null;
   },
   resolvePayee: (f) =>
@@ -199,7 +200,8 @@ export const settleSpec: QuickEntrySpec<SettleFields> = {
     if (!isPositive(f.amount)) return 'Enter an amount.';
     if (!f.cashAccount.trim()) return 'Pick an account.';
     const [to, from] = settleAccounts(person, f);
-    if (from === to) return 'The cash account must differ from the person.';
+    if (isSameAccount(from, to))
+      return 'The cash account must differ from the person.';
     if (paidInAnotherCurrency(f)) {
       if (!isPositive(f.paidAmount)) return 'Enter the amount actually paid.';
       const paidCurrency = f.paidCurrency.trim();
