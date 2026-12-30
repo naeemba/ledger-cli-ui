@@ -56,10 +56,12 @@ const RECENT_LIMIT = 10;
 const UPCOMING_DAYS = 30;
 const SPARKLINE_MONTHS = 12;
 
+// Ledger already rounded the figure as it shows it, so no digit is dropped
+// here: a net worth of BTC 0.0012 is not 0.00.
 const formatNumber = (n: number) =>
   n.toLocaleString(undefined, {
     minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    maximumFractionDigits: 20,
   });
 
 const Stat = ({ label, value }: { label: string; value: React.ReactNode }) => (

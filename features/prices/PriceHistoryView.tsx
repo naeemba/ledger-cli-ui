@@ -10,12 +10,12 @@ import {
   YAxis,
 } from 'recharts';
 import { NomarketNote } from './NomarketNote';
-import { priceFormatter } from './format.util';
 import PageContainer from '@/components/PageContainer';
 import { TableScroll } from '@/components/ui/table';
 import type { PricePoint } from '@/lib/prices';
 import type { NomarketDeclaration } from '@/lib/prices/nomarket';
 import { normalizeCommoditySymbol } from '@/lib/prices/symbols';
+import { quantityFormatter } from '@/utils/quantityFormatter';
 import Link from 'next/link';
 
 type Props = {
@@ -68,12 +68,12 @@ export const PriceHistoryView = ({ symbol, points, nomarket }: Props) => {
                   width={72}
                   domain={['auto', 'auto']}
                   tickFormatter={(value) =>
-                    priceFormatter.format(value as number)
+                    quantityFormatter.format(value as number)
                   }
                 />
                 <Tooltip
                   formatter={(value) => [
-                    `${priceFormatter.format(value as number)} ${quote}`,
+                    `${quantityFormatter.format(value as number)} ${quote}`,
                     'Price',
                   ]}
                 />
@@ -104,7 +104,7 @@ export const PriceHistoryView = ({ symbol, points, nomarket }: Props) => {
                         {point.date}
                       </td>
                       <td className="text-right tabular-nums whitespace-nowrap">
-                        {priceFormatter.format(point.price)}
+                        {quantityFormatter.format(point.price)}
                       </td>
                       <td className="whitespace-nowrap">
                         {displayQuote(point.quote)}
