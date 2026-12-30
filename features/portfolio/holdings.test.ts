@@ -250,6 +250,31 @@ describe('a holding too small to show in the base currency (ledger 3.4.1)', () =
       },
     ]);
   });
+
+  it('keeps its quantity in the CSV when a division left it', async () => {
+    const journal = `commodity USD
+    format USD 1.00
+
+2026/07/02 Split three ways
+    Assets:Third              (USD 10 / 3)
+    Equity:Opening
+
+2026/07/03 Spent
+    Assets:Third              USD -3.3333333
+    Equity:Opening
+`;
+    const rows = await withLedgerJournal(journal, (run) =>
+      run(holdingsCsvArgs(['^Assets'], 'USD'))
+    ).then(parseHoldingsCsvRows);
+    expect(rows).toEqual([
+      {
+        account: 'Assets:Third',
+        quantity: expect.stringMatching(/^0\.00000003/),
+        commodity: 'USD',
+        value: 'USD 0.00000003',
+      },
+    ]);
+  });
 });
 
 describe('a parent account its sub-account cancels', () => {

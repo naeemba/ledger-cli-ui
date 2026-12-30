@@ -1,5 +1,6 @@
 import {
   ACCOUNT_TOTAL_FORMAT,
+  convertedQuantity,
   HELD_ACCOUNTS,
   parseBalanceRows,
   rowAmounts,
@@ -65,7 +66,8 @@ const HOLDING_COMMODITY =
  * commodity split by ledger and its value in `base`. `--group-by commodity`
  * makes ledger report each commodity on its own, so an account holding
  * several never hands `quantity()` a multi-commodity balance (which it throws
- * on). `total` is the holding, the last field its value.
+ * on). `total` is the holding, the last field its value. Plain `quantity()`
+ * would read 0 for a holding a division left with only hidden digits.
  */
 export const holdingsCsvArgs = (holdings: string[], base: string): string[] => [
   'balance',
@@ -78,7 +80,7 @@ export const holdingsCsvArgs = (holdings: string[], base: string): string[] => [
   'commodity',
   ...HELD_ACCOUNTS,
   '--format',
-  `%A|%(quantity(scrub(total)))|%(${HOLDING_COMMODITY})|%${shownAmount('display_total')}\n`,
+  `%A|%${convertedQuantity('scrub(total)')}|%(${HOLDING_COMMODITY})|%${shownAmount('display_total')}\n`,
 ];
 
 /** Parse {@link holdingsCsvArgs}' output; its group headings carry no `|`. */
