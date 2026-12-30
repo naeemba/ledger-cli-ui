@@ -47,7 +47,7 @@ export const handleRecurringOccurrence = async (
   for (const file of files) {
     const fileText = await repository.readFile(file);
     const match = parseRecurringFile(file, fileText).find(
-      (r) => r.uid === input.uid
+      (candidate) => candidate.uid === input.uid
     );
     if (match) {
       rule = match;
@@ -130,12 +130,13 @@ export const handleRecurringOccurrence = async (
     }
     try {
       await repository.writeFileAtomic(mainPath, posted);
-    } catch (e) {
+    } catch (error) {
       await rollback();
       return {
         ok: false,
         reason: 'write-failed',
-        message: e instanceof Error ? e.message : 'Failed to write journal',
+        message:
+          error instanceof Error ? error.message : 'Failed to write journal',
       };
     }
   }
@@ -164,12 +165,13 @@ export const handleRecurringOccurrence = async (
     (after ? '\n' + after : '');
   try {
     await repository.writeFileAtomic(rule.file, next);
-  } catch (e) {
+  } catch (error) {
     await rollback();
     return {
       ok: false,
       reason: 'write-failed',
-      message: e instanceof Error ? e.message : 'Failed to write journal',
+      message:
+        error instanceof Error ? error.message : 'Failed to write journal',
     };
   }
 
@@ -184,12 +186,12 @@ export const handleRecurringOccurrence = async (
   }
   try {
     await push(userId);
-  } catch (e) {
+  } catch (error) {
     await rollback();
     return {
       ok: false,
       reason: 'stale',
-      message: storageFailureMessage(e),
+      message: storageFailureMessage(error),
     };
   }
   return { ok: true };
