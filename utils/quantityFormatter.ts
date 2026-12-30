@@ -10,6 +10,21 @@ export const quantityFormatter = new Intl.NumberFormat('en-US', {
   roundingPriority: 'morePrecision',
 });
 
+const smallTickFormatter = new Intl.NumberFormat('en-US', {
+  notation: 'scientific',
+  maximumSignificantDigits: 8,
+});
+
+/**
+ * A chart's axis tick: `quantityFormatter`, but `2.55E-9` for a value under
+ * 0.000001, whose zeros would take a third of a phone's chart. The tooltip
+ * shows it in full.
+ */
+export const formatAxisTick = (value: number): string =>
+  value !== 0 && Math.abs(value) < 0.000001
+    ? smallTickFormatter.format(value)
+    : quantityFormatter.format(value);
+
 const plainFormatter = new Intl.NumberFormat('en-US', {
   useGrouping: false,
   maximumFractionDigits: 20,

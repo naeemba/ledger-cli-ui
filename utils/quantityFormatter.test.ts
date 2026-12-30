@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { plainQuantity, quantityFormatter } from './quantityFormatter';
+import {
+  formatAxisTick,
+  plainQuantity,
+  quantityFormatter,
+} from './quantityFormatter';
 
 describe('quantityFormatter', () => {
   it.each([
@@ -9,6 +13,18 @@ describe('quantityFormatter', () => {
     [0, '0'],
   ])('prints %d as %s', (quantity, shown) => {
     expect(quantityFormatter.format(quantity)).toBe(shown);
+  });
+});
+
+describe('formatAxisTick', () => {
+  it.each([
+    [16000000, '16,000,000'],
+    [0, '0'],
+    [0.000001, '0.000001'],
+    [0.00000000255, '2.55E-9'],
+    [-0.00000000255, '-2.55E-9'],
+  ])('labels %d as %s', (value, tick) => {
+    expect(formatAxisTick(value)).toBe(tick);
   });
 });
 
