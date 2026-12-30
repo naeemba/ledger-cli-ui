@@ -1,4 +1,4 @@
-import { groupThousands } from '@/utils/formatAmount';
+import { groupThousands } from '@/utils/amountParts';
 
 // Strips a free-text amount field back to a raw, parseable number string:
 // a single optional leading minus, the digits, and at most one decimal point.
