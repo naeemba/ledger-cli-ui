@@ -96,6 +96,10 @@ const journalBefore = async (
  * {@link journalBefore}), then the entry's own `text` when given. Throws when
  * the edited entry is no longer in the journal.
  *
+ * The guard never sees `text`: pass only `formatTransaction` of a draft that
+ * `transactionDraftSchema` accepted. In raw text, ledger would follow an
+ * `include` to any file on the server.
+ *
  * Holds the user's lock until `body` is done, so no write lands between the
  * cut, the guard and ledger. A pull takes that lock itself: resolve `layout`
  * before calling.
