@@ -25,6 +25,8 @@ import { useRouter } from 'next/navigation';
 
 type Props = {
   balances: LedgerAmount[];
+  /** Whether a check dated `booksDate` would settle against `balances`. */
+  checkable: boolean;
   /** The day `balances` were read for. */
   booksDate: string;
   /** The day the page's address names; none on a first visit. */
@@ -49,6 +51,7 @@ const formatLedgerAmount = (amount: LedgerAmount) =>
 
 const MonthlyCheckView = ({
   balances,
+  checkable,
   booksDate,
   pickedDate,
   accounts,
@@ -99,6 +102,9 @@ const MonthlyCheckView = ({
     return () => clearTimeout(timer);
   }, [date, booksDate, router]);
 
+  const loaded = date === booksDate;
+  // Until the day's page arrives, nobody knows whether it can be checked.
+  const busy = pending || !loaded;
   const preview = outcome?.kind === 'preview' ? outcome.preview : null;
   // Offered when adding a place: ledger commodities are case-sensitive, so a
   // typed `usdt` next to the books' `USDT` would start a second commodity.
@@ -242,7 +248,7 @@ const MonthlyCheckView = ({
                   </td>
                   <td className="hidden sm:table-cell">{place.commodity}</td>
                   <td className="text-right tabular-nums">
-                    {date === booksDate ? (books?.quantity ?? '0') : '…'}
+                    {loaded ? (books?.quantity ?? '0') : '…'}
                     {/* A phone folds the commodity column in here. */}
                     <span className="sm:hidden"> {place.commodity}</span>
                     {checked && (
@@ -437,14 +443,26 @@ const MonthlyCheckView = ({
         </p>
       )}
 
-      <div className="flex gap-2">
-        <Button variant="outline" disabled={pending} onClick={runPreview}>
-          Preview
-        </Button>
-        <Button disabled={pending} onClick={save}>
-          {pending ? 'Working…' : 'Save'}
-        </Button>
-      </div>
+      {loaded && !checkable ? (
+        <p
+          role="alert"
+          className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
+        >
+          {booksDate} can&apos;t be checked. Your main journal file is not in
+          date order around that day, or it includes entries from later days, so
+          the check would count the wrong entries and book a difference that
+          isn&apos;t there.
+        </p>
+      ) : (
+        <div className="flex gap-2">
+          <Button variant="outline" disabled={busy} onClick={runPreview}>
+            Preview
+          </Button>
+          <Button disabled={busy} onClick={save}>
+            {pending ? 'Working…' : 'Save'}
+          </Button>
+        </div>
+      )}
     </div>
   );
 };

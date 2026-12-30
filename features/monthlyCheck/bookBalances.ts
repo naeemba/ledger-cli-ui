@@ -8,22 +8,39 @@ import {
   withJournalBefore,
   type JournalFiles,
 } from '@/lib/journal/journalBefore';
-import type { OwnerFiles } from '@/utils/withLedgerJournal';
+import { withOwnerJournal, type OwnerFiles } from '@/utils/withLedgerJournal';
+
+type BookBalances = {
+  /** What each place held on the day: the page's rows and its Books column. */
+  balances: LedgerAmount[];
+  /** Whether a check saved on the day would settle against those balances. */
+  checkable: boolean;
+};
 
 /**
- * What each place held on `date`: the page's rows and its Books column. ledger
- * reads the same part of the journal as the preview (see
- * {@link withJournalBefore}), so a place emptied since still has its row. Books
- * counts virtual postings too, which a check does not settle against.
+ * What the journal holds up to `date`, and whether a check can be dated then.
+ * A check settles against the entries above its place in the main file, not
+ * the ones dated before it (see {@link withJournalBefore}). The two differ when
+ * the journal is not one file in date order, and a check would then book the
+ * later entries as money gone missing.
+ *
+ * Books counts virtual postings too, which a check does not settle against.
+ *
+ * ponytail: ledger lists no balance too small for the decimals it has seen, so
+ * a leftover that only a later entry's decimals bring up refuses its day too.
  */
-export const loadBookBalances = async (
+export const loadBookBalances = (
   files: JournalFiles,
   userId: string,
   layout: OwnerFiles,
   date: string
-): Promise<LedgerAmount[]> =>
-  parseLedgerAmounts(
-    await withJournalBefore(files, userId, layout, { date }, (run) =>
-      run(BOOK_BALANCES_ARGS)
-    )
-  );
+): Promise<BookBalances> =>
+  withJournalBefore(files, userId, layout, { date }, async (runBefore) => {
+    const [onDay, before] = await Promise.all([
+      withOwnerJournal(layout, '', (run) =>
+        run([...BOOK_BALANCES_ARGS, '--limit', `date <= [${date}]`])
+      ),
+      runBefore(BOOK_BALANCES_ARGS),
+    ]);
+    return { balances: parseLedgerAmounts(onDay), checkable: onDay === before };
+  });

@@ -26,6 +26,7 @@ describe('MonthlyCheckView, read by a screen reader', () => {
     await renderInDom(
       <MonthlyCheckView
         balances={[]}
+        checkable
         booksDate="2026-12-30"
         accounts={['Assets:Checking']}
         feeAccount=""
@@ -42,6 +43,7 @@ const renderView = (balances: LedgerAmount[]) =>
   renderInDom(
     <MonthlyCheckView
       balances={balances}
+      checkable
       booksDate="2026-12-30"
       accounts={['Assets:Bank']}
       feeAccount=""
@@ -187,9 +189,10 @@ describe('MonthlyCheckView date', () => {
     act(async () => fireEvent.click(screen.getByRole('button', { name })));
   const bank = { account: 'Assets:Bank', commodity: 'USD', quantity: '140' };
   const pause = () => act(async () => vi.advanceTimersByTime(300));
-  const viewOn = (booksDate: string, pickedDate?: string) => (
+  const viewOn = (booksDate: string, pickedDate?: string, checkable = true) => (
     <MonthlyCheckView
       balances={[bank]}
+      checkable={checkable}
       booksDate={booksDate}
       pickedDate={pickedDate}
       accounts={[]}
@@ -289,6 +292,24 @@ describe('MonthlyCheckView date', () => {
       expect.objectContaining({ date: '2026-11-30' })
     );
     expect(screen.getByText(/^Saved/).textContent).toContain('2026-11-30');
+  });
+
+  it('offers no check for a day it cannot be dated on', async () => {
+    await renderInDom(viewOn('2026-11-30', '2026-11-30', false));
+    expect(screen.getByRole('alert').textContent).toContain(
+      "2026-11-30 can't be checked"
+    );
+    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('offers no check while the picked day loads', async () => {
+    await renderInDom(viewOn('2026-12-15'));
+    await typeIntoInput(dateField(), '2026-11-30');
+    const buttons = ['Preview', 'Save'].map((name) =>
+      screen.getByRole<HTMLButtonElement>('button', { name })
+    );
+    expect(buttons.map((button) => button.disabled)).toEqual([true, true]);
   });
 
   it('drops the preview when the date changes', async () => {

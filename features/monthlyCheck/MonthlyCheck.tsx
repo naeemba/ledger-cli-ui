@@ -24,7 +24,7 @@ const MonthlyCheck = async ({ date }: Props) => {
   const booksDate = pickedDate ?? toISODate(new Date());
   // Resolved first: a pull takes the lock loadBookBalances holds.
   const { layout } = await journalRepository.pullAndResolveLayout(user.id);
-  const [balances, accounts, setting] = await Promise.all([
+  const [{ balances, checkable }, accounts, setting] = await Promise.all([
     loadBookBalances(journalRepository, user.id, layout, booksDate),
     getAccountSuggestions(),
     userSettingRepository.get(user.id),
@@ -53,6 +53,7 @@ const MonthlyCheck = async ({ date }: Props) => {
       </div>
       <MonthlyCheckView
         balances={balances}
+        checkable={checkable}
         booksDate={booksDate}
         pickedDate={pickedDate}
         accounts={accounts}
