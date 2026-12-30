@@ -21,8 +21,7 @@ export type DebtAmount = {
 
 /** One commodity a person's debt is held in, as booked. */
 export type OpenBalance = DebtAmount & {
-  // `amount` without its commodity, sign or grouping, e.g. "3000": what an
-  // amount input takes.
+  // The number in `amount`, rounded as shown and ungrouped, e.g. "3000".
   magnitude: string;
 };
 

@@ -247,13 +247,10 @@ const SettleForm = ({
     chosen.current = { ...chosen.current, ...patch };
     update(patch);
   };
-  // Picking someone who already owes, or is owed, suggests settling all of it:
-  // the currency and amount ledger holds their balance in, and the direction
-  // that clears it — the same amount the other way round would double the debt.
-  // Several currencies is ambiguous, so the pick stays the user's; a reply for
-  // a name since changed is dropped. An amount the user typed means what it says
-  // in the currency beside it, so then nothing is filled in or undone, and the
-  // balance is only shown.
+  // Suggests settling the whole open balance, in the direction that clears it:
+  // the same amount the other way round would double the debt. Several
+  // currencies is ambiguous, so the pick stays the user's. An amount the user
+  // typed means what it says in the currency beside it, so it is left alone.
   const amountTyped = () => Boolean(chosen.current.amount?.trim());
   const choosePerson = (person: string) => {
     // A suggestion belongs to the person it was read for, so all of it goes.
