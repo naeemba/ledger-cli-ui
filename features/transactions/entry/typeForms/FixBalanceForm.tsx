@@ -3,8 +3,8 @@
 
 import React, { useMemo, useState } from 'react';
 import { ALL_ROLES } from '../types/accountRole';
-import { headerForOtherType } from '../types/adapter';
 import { fixBalanceAdapter, type FixBalanceFields } from '../types/fixBalance';
+import { startingFields } from '../types/registry';
 import { DifferenceAccountField } from './DifferenceAccountField';
 import { FixBalancePreviewLine } from './FixBalancePreviewLine';
 import { HeaderFieldsEditor } from './HeaderFields';
@@ -19,12 +19,8 @@ export function FixBalanceForm({
   defaultCurrency,
 }: TypeFormProps): React.JSX.Element {
   const ctx = useMemo(() => ({ defaultCurrency }), [defaultCurrency]);
-  const [fields, setFields] = useState<FixBalanceFields>(
-    () =>
-      fixBalanceAdapter.detect(draft) ?? {
-        ...fixBalanceAdapter.emptyFields(ctx),
-        ...headerForOtherType(draft),
-      }
+  const [fields, setFields] = useState<FixBalanceFields>(() =>
+    startingFields(fixBalanceAdapter, draft, ctx)
   );
   const update = (next: FixBalanceFields) => {
     setFields(next);

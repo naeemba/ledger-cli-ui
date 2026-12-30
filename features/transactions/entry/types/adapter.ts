@@ -54,7 +54,7 @@ const noteWithComments = (
     .filter(Boolean)
     .join('\n');
 
-export const hasParts = (part: PostingParts): boolean =>
+const hasParts = (part: PostingParts): boolean =>
   Boolean(part.comment || part.assertion);
 
 /**

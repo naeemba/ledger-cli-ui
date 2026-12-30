@@ -11,9 +11,12 @@ import type { PostingDraft } from '@/lib/transactions/schema';
 import { EditorView } from '@codemirror/view';
 import { screen } from '@testing-library/dom';
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
-}));
+// One router for every render, as in the app: a new one would re-run the save
+// effect while the save is pending.
+vi.mock('next/navigation', () => {
+  const router = { push: vi.fn(), refresh: vi.fn() };
+  return { useRouter: () => router };
+});
 vi.mock('./actions/getFixBalancePreview', () => ({
   getFixBalancePreview: vi.fn().mockResolvedValue(null),
 }));
@@ -59,6 +62,24 @@ const editInRaw = async (edit: (text: string) => string) => {
       changes: { from: 0, to: text.length, insert: edit(text) },
     })
   );
+};
+
+/** The draft a save would send. */
+const submittedDraft = () =>
+  JSON.parse(
+    document.querySelector<HTMLInputElement>('input[name="draft"]')!.value
+  );
+
+/** Picks another payee and answers with the draft a save would send. */
+const editPayee = async () => {
+  const [row] = await typeIntoCombobox(
+    screen.getByRole('combobox', { name: 'Payee' }),
+    'Corner Shop'
+  );
+  await act(async () => row.click());
+  const submitted = submittedDraft();
+  expect(submitted.payee).toBe('Corner Shop');
+  return submitted;
 };
 
 describe('TransactionEntry, fixing a balance on Types', () => {
@@ -344,32 +365,98 @@ describe('TransactionEntry, the same account on both sides on Types', () => {
       comment: 'settled in cash',
     };
     await renderOnTypes([paid, stock], 'edit');
-    const [row] = await typeIntoCombobox(
-      screen.getByRole('combobox', { name: 'Payee' }),
-      'Corner Shop'
-    );
-    await act(async () => row.click());
-    const submitted = JSON.parse(
-      document.querySelector<HTMLInputElement>('input[name="draft"]')!.value
-    );
-    expect(submitted.payee).toBe('Corner Shop');
-    expect(submitted.postings).toEqual([stock, paid]);
+    expect((await editPayee()).postings).toEqual([paid, stock]);
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: 'Save changes' })
         .disabled
     ).toBe(false);
   });
 
-  it('saves a transfer whose source is both its first and last line', async () => {
+  it('leaves a transfer with two source lines to Form and Raw', async () => {
     const paidPart = {
       account: 'Assets:Checking',
       amount: '-5',
       currency: 'USD',
     };
     await renderOnTypes([paidPart, savings, paidPart]);
-    expect(screen.getByRole('combobox', { name: 'To' }).textContent).toBe(
-      'Assets:Savings'
-    );
+    expect(screen.queryByRole('combobox', { name: 'To' })).toBeNull();
+    expect(screen.getByText(/doesn't map to a quick type/)).toBeTruthy();
     expect(saveButton().disabled).toBe(false);
+  });
+
+  it('keeps a second line on the destination when only the payee is edited', async () => {
+    const lines = [
+      { account: 'Assets:Savings', amount: '100', currency: 'USD' },
+      { account: 'Assets:Savings', amount: '-10', currency: 'USD' },
+      { account: 'Assets:Checking', amount: '-90', currency: 'USD' },
+    ];
+    await renderOnTypes(lines, 'edit');
+    expect((await editPayee()).postings).toEqual(lines);
+  });
+});
+
+describe('TransactionEntry, a transfer with an extra item on its destination', () => {
+  const addItemOnDestination = async () => {
+    await renderOnTypes([
+      { account: 'Assets:Savings', amount: '100', currency: 'USD' },
+      { account: 'Assets:Checking', amount: '-100', currency: 'USD' },
+    ]);
+    await act(async () =>
+      screen.getByRole('button', { name: '+ Add item' }).click()
+    );
+    const itemAccount = () => screen.getByRole('combobox', { name: 'Account' });
+    const [row] = await typeIntoCombobox(itemAccount(), 'Assets:Savings');
+    await act(async () => row.click());
+    expect(itemAccount().textContent).toBe('Assets:Savings');
+    await typeIntoInput(
+      document.querySelector<HTMLInputElement>('input[aria-label="Amount"]')!,
+      '-10'
+    );
+    expect(submittedDraft().postings).toEqual([
+      { account: 'Assets:Savings', amount: '100', currency: 'USD' },
+      { account: 'Assets:Savings', amount: '-10', currency: 'USD' },
+      { account: 'Assets:Checking', amount: '', currency: '' },
+    ]);
+  };
+
+  it('starts the form empty instead of dropping a line', async () => {
+    await addItemOnDestination();
+    await pickType(/Expense/);
+    await pickType(/Transfer/);
+    expect(
+      screen.getByRole('combobox', { name: 'To' }).textContent
+    ).not.toContain('Assets:Savings');
+    const { postings } = await editPayee();
+    const empty = { account: '', amount: '', currency: 'USD' };
+    expect(postings).toEqual([empty, empty]);
+    expect(saveButton().disabled).toBe(true);
+  });
+
+  it('stays on Transfer after "Save & add another"', async () => {
+    await addItemOnDestination();
+    await act(async () =>
+      screen.getByRole('button', { name: 'Save & add another' }).click()
+    );
+    expect(submittedDraft().payee).toBe('');
+    expect(screen.queryByRole('combobox', { name: 'To' })).not.toBeNull();
+  });
+});
+
+describe('TransactionEntry, an expense after a look at Fix balance', () => {
+  it('stays on Expense after "Save & add another"', async () => {
+    await renderOnTypes([
+      { account: 'Expenses:Fees:MovingMoney', amount: '10', currency: 'USD' },
+      { account: 'Assets:Checking', amount: '-10', currency: 'USD' },
+    ]);
+    await pickType(/Fix balance/);
+    await pickType(/Expense/);
+    await act(async () =>
+      screen.getByRole('button', { name: 'Save & add another' }).click()
+    );
+    expect(submittedDraft().payee).toBe('');
+    expect(
+      screen.queryByRole('combobox', { name: 'Difference goes to' })
+    ).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Spent on' })).not.toBeNull();
   });
 });

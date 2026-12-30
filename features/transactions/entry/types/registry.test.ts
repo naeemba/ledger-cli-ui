@@ -1,6 +1,7 @@
 // features/transactions/entry/types/registry.test.ts
 import { describe, it, expect } from 'vitest';
 import { TYPE_ADAPTERS, detectType } from './registry';
+import { parseJournalFile } from '@/lib/journal/parser';
 import { Transaction } from '@/lib/transactions/model';
 
 const draft = (postings: object[]) =>
@@ -180,5 +181,113 @@ describe('detectType with extra items', () => {
         ])
       )
     ).toBeNull();
+  });
+});
+
+describe('detectType, only for an entry its form writes back unchanged', () => {
+  const typeOf = (lines: string[]) => {
+    const [entry] = parseJournalFile(
+      'main.ledger',
+      `2026-06-29 X\n${lines.map((line) => `    ${line}\n`).join('')}`
+    );
+    expect(entry.unparsedLines).toEqual([]);
+    return detectType(entry.withDefaultCurrency('Kirt'))?.id ?? null;
+  };
+
+  it.each([
+    [
+      'a transfer with a second line on its destination',
+      [
+        'Assets:Savings  USD 100',
+        'Assets:Savings  USD -10',
+        'Assets:Checking  USD -90',
+      ],
+    ],
+    [
+      'a transfer with two source lines',
+      [
+        'Assets:Savings  USD 100',
+        'Assets:Checking  USD -60',
+        'Assets:Checking  USD -40',
+      ],
+    ],
+    [
+      'an expense partly refunded to the paying account',
+      ['Expenses:Food  USD 10', 'Assets:Cash  USD -15', 'Assets:Cash  USD 5'],
+    ],
+    [
+      'an income received in two lines',
+      [
+        'Assets:Bank  USD 600',
+        'Assets:Bank  USD 400',
+        'Income:Salary  USD -1000',
+      ],
+    ],
+    [
+      'an exchange paid in two lines',
+      [
+        'Assets:Crypto  1 BTC @@ 50 USD',
+        'Assets:Bank  USD -30',
+        'Assets:Bank  USD -20',
+      ],
+    ],
+    [
+      'an exchange in one account with its checked paying line first',
+      ['Assets:Broker  USD -200 = USD 800', 'Assets:Broker  1 AAPL @@ 200 USD'],
+    ],
+    [
+      'a split whose checked paying amount would go blank',
+      [
+        'Expenses:Food  USD 10',
+        'Expenses:Tip  USD 2',
+        'Assets:Cash  USD -12 = USD 88',
+      ],
+    ],
+  ])('leaves %s to Form and Raw', (_name, lines) => {
+    expect(typeOf(lines)).toBeNull();
+  });
+
+  it.each([
+    [
+      'expense',
+      'a fee line and a blank paying line',
+      [
+        'Expenses:Cigarette_Alcohol  7,025 Kirt',
+        'Expenses:Wage  3.55 Kirt',
+        'Assets:Bank:Blubank',
+      ],
+    ],
+    [
+      'fix-balance',
+      'a blank difference account',
+      ['Assets:Bank:Blubank  = 1,200 Kirt', 'Equity:Adjustments'],
+    ],
+    [
+      'expense',
+      'a blank paying line',
+      ['Expenses:Food  USD 10', 'Assets:Cash'],
+    ],
+    [
+      'expense',
+      'its paying line first',
+      ['Assets:Cash  USD -10', 'Expenses:Food  USD 10'],
+    ],
+    [
+      'expense',
+      'its checked paying line first',
+      ['Assets:Cash  USD -10 = USD 90', 'Expenses:Food  USD 10'],
+    ],
+    [
+      'income',
+      'its checked bank line second',
+      ['Income:Salary  USD -1000', 'Assets:Bank  USD 1000 = USD 5000'],
+    ],
+    [
+      'exchange',
+      'one account and its paying line first',
+      ['Assets:Broker  USD -200', 'Assets:Broker  1 AAPL @@ 200 USD'],
+    ],
+  ])('opens as %s an entry with %s', (type, _name, lines) => {
+    expect(typeOf(lines)).toBe(type);
   });
 });

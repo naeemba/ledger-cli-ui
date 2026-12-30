@@ -16,7 +16,7 @@ import { RawLens } from './RawLens';
 import { TabBar } from './TabBar';
 import { TypeLens } from './TypeLens';
 import { draftReducer, initDraft, serializeDraftJson } from './draftReducer';
-import type { ShownLines } from './typeLensState';
+import { type ShownLines, writerOfLines } from './typeLensState';
 import { detectType, typeLensRefusal } from './types/registry';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -316,7 +316,7 @@ const TransactionEntry = ({
                   onClick={() => {
                     saveAndAddAnother.current = {
                       date: draft.date,
-                      type: detectType(draft)?.id ?? null,
+                      type: writerOfLines(draft, lastShown),
                     };
                   }}
                 >

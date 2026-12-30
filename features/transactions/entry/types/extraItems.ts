@@ -1,9 +1,4 @@
-import {
-  FIRST_EXTRA_LINE,
-  hasParts,
-  PAYING_LINE,
-  type TracedPosting,
-} from './adapter';
+import { FIRST_EXTRA_LINE, PAYING_LINE, type TracedPosting } from './adapter';
 import type { Posting } from '@/lib/transactions/posting';
 
 export type ExtraItem = Pick<
@@ -84,14 +79,9 @@ export const toExtraItems = (postings: readonly Posting[]): ExtraItem[] =>
     origin: FIRST_EXTRA_LINE + index,
   }));
 
-/**
- * The one account shared by every posting, or null if none / more than one. A
- * form shows them all as one line, so several are null too when one has a
- * comment or balance check: nothing says which of them the one line is.
- */
+/** The one account shared by every posting, or null if none / more than one. */
 export const singleAccount = (postings: readonly Posting[]): string | null => {
   const accounts = new Set(postings.map((posting) => posting.account));
   if (accounts.size !== 1) return null;
-  if (postings.length > 1 && postings.some(hasParts)) return null;
   return [...accounts][0] ?? null;
 };

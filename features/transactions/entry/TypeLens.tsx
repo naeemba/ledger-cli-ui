@@ -66,8 +66,9 @@ export function TypeLens(props: Props): React.JSX.Element {
     setSwitchRefusal(refusal);
     if (refusal) return;
     setPicked(id);
-    // Choosing Fix balance accepts the lines as a fix, whoever wrote them.
-    if (id === fixBalanceAdapter.id) setWrittenBy(id);
+    // Choosing Fix balance accepts lines that read as a fix, whoever wrote them.
+    if (id === fixBalanceAdapter.id && fixBalanceAdapter.detect(draft))
+      setWrittenBy(id);
   };
 
   const dispatchFromForm: TypeFormProps['dispatch'] = (action) => {

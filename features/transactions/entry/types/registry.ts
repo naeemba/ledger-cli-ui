@@ -1,10 +1,16 @@
 // features/transactions/entry/types/registry.ts
 import type { DraftState } from '../draftReducer';
-import type { HeaderFields, TransactionTypeAdapter } from './adapter';
+import {
+  headerForOtherType,
+  type HeaderFields,
+  type TransactionTypeAdapter,
+  type TypeContext,
+} from './adapter';
 import { exchangeAdapter } from './exchange';
 import { expenseAdapter } from './expense';
 import { fixBalanceAdapter } from './fixBalance';
 import { incomeAdapter } from './income';
+import { isSameEntry } from './sameEntry';
 import { transferAdapter } from './transfer';
 import {
   blankedBalanceCheckMessage,
@@ -21,6 +27,39 @@ export const TYPE_ADAPTERS: readonly TransactionTypeAdapter<unknown>[] = [
   fixBalanceAdapter,
 ] as TransactionTypeAdapter<unknown>[];
 
+/**
+ * The entry as this type's form shows it, or null unless the form writes it
+ * back unchanged. A form has one line per role, so it would drop or merge a
+ * line of some entries `detect` reads.
+ */
+const readAs = <F>(
+  adapter: TransactionTypeAdapter<F>,
+  draft: DraftState
+): F | null => {
+  const fields = adapter.detect(draft);
+  if (!fields) return null;
+  const compiled = adapter.compile(fields, { defaultCurrency: '' });
+  return isSameEntry(draft.postings, compiled.postings) ? fields : null;
+};
+
+/**
+ * The fields a type's form opens with: the entry's own when the form writes it
+ * back unchanged, else empty ones under the entry's header.
+ */
+export const startingFields = <F extends HeaderFields>(
+  adapter: TransactionTypeAdapter<F>,
+  draft: DraftState,
+  ctx: TypeContext
+): F =>
+  readAs(adapter, draft) ?? {
+    ...adapter.emptyFields(ctx),
+    ...headerForOtherType(draft),
+  };
+
+/**
+ * The type whose form can show this entry and write it back unchanged. Any
+ * other entry is left to the Form and Raw lenses.
+ */
 export const detectType = (
   draft: DraftState
 ): { id: string; fields: unknown } | null => {
@@ -30,7 +69,7 @@ export const detectType = (
     return null;
   }
   for (const adapter of TYPE_ADAPTERS) {
-    const fields = adapter.detect(draft);
+    const fields = readAs(adapter, draft);
     if (fields) return { id: adapter.id, fields };
   }
   return null;
