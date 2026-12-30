@@ -1,6 +1,6 @@
 import 'server-only';
 import {
-  type DebtAmount,
+  type OpenBalance,
   PAYABLE_ROOT,
   RECEIVABLE_ROOT,
   type PersonDebt,
@@ -72,7 +72,9 @@ export const personRegister = async (
 };
 
 /** A person's balance per commodity as booked — no `-X`, so AUD stays AUD. */
-export const personBalances = async (person: string): Promise<DebtAmount[]> => {
+export const personBalances = async (
+  person: string
+): Promise<OpenBalance[]> => {
   if (!isSafeLedgerArg(person)) return [];
   return parseNetByCommodity(await runLedger(netByCommodityArgs(person)));
 };

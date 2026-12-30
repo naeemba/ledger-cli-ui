@@ -20,7 +20,7 @@ import {
 } from '@/lib/test-utils/db';
 
 const ROWS = '\x1e2026-01-01\x1f-200.00 EUR\x1f-200.00 EUR\x1fLent cash\n';
-const NET = 'EUR\n\x1e-200\x1fEUR\x1f200.00 EUR\n';
+const NET = 'EUR\n\x1e-200\x1fEUR\x1f200.00 EUR\x1f200\n';
 
 describe('DebtShareService', () => {
   let context: TestDbContext;
@@ -124,7 +124,9 @@ describe('DebtShareService', () => {
   it('refresh rebuilds each page with the latest ledger output', async () => {
     const link = await service.create('alice', 'Bashir', 'Naeem');
     runLedger.mockImplementation(async (_userId: string, args: string[]) =>
-      args.includes('--group-by') ? 'EUR\n\x1e-50\x1fEUR\x1f50.00 EUR\n' : ROWS
+      args.includes('--group-by')
+        ? 'EUR\n\x1e-50\x1fEUR\x1f50.00 EUR\x1f50\n'
+        : ROWS
     );
     await service.refresh('alice');
     expect((await openPage(link.shareId, link.key)).net).toEqual([

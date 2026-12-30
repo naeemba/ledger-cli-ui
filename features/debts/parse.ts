@@ -2,7 +2,7 @@ import {
   FIELD_SEPARATOR,
   RECORD_SEPARATOR,
 } from '@/features/transactions/row/registerRows';
-import type { BalanceRow } from '@/lib/balance/parse';
+import { type BalanceRow, displayedQuantity } from '@/lib/balance/parse';
 
 export const RECEIVABLE_ROOT = 'Assets:Receivable';
 export const PAYABLE_ROOT = 'Liabilities:Payable';
@@ -17,6 +17,12 @@ export type DebtAmount = {
   // Ledger-rendered magnitude, e.g. "$ 30.00".
   amount: string;
   direction: 'owes-you' | 'you-owe';
+};
+
+/** One commodity a person's debt is held in, as booked. */
+export type OpenBalance = DebtAmount & {
+  // The number in `amount`, rounded as shown and ungrouped, e.g. "3000".
+  magnitude: string;
 };
 
 export type PersonDebt = {
@@ -110,15 +116,16 @@ export const parseNet = (stdout: string): DebtAmount | null => {
 /**
  * One person's net per commodity, as booked (no `-X`). `quantity()` can't read
  * a multi-commodity total, so ledger groups by commodity: a bare header line
- * per group, then one collapsed row per transaction whose running total is that
- * commodity's net so far. The key is the posting's own commodity: a total
- * that nets to zero renders with none, which would leave a settled commodity's
- * last non-zero row standing as its net. The magnitude is `abs(scrub(...))`,
- * not `scrub(abs(...))`: a cross-currency repayment books a lot on the
- * person's account, and `abs` before `scrub` would take each lot's magnitude
- * before merging them (AUD -350 and a +100 lot read 450, not 250). `side` lets a caller flip the sign (`--amount
- * -amount` reads it from the other person's side). `--` stops option parsing
- * so a person name can't smuggle a flag.
+ * per group, then its last collapsed row (`--tail` counts per group), whose
+ * running total is that commodity's net. The key is the posting's own
+ * commodity: a total that nets to zero renders with none, which would leave a
+ * settled commodity's last non-zero row standing as its net. The magnitude is
+ * `abs(scrub(...))`, not `scrub(abs(...))`: a cross-currency repayment books a
+ * lot on the person's account, and `abs` before `scrub` would take each lot's
+ * magnitude before merging them (AUD -350 and a +100 lot read 450, not 250).
+ * `side` lets a caller flip the sign (`--amount -amount` reads it from the
+ * other person's side). `--` stops option parsing so a person name can't
+ * smuggle a flag.
  */
 export const netByCommodityArgs = (
   person: string,
@@ -129,34 +136,37 @@ export const netByCommodityArgs = (
   '--group-by',
   'commodity',
   '--collapse',
+  '--tail',
+  '1',
   '--format',
-  `${RECORD_SEPARATOR}%(quantity(scrub(display_total)))${FIELD_SEPARATOR}%(commodity)${FIELD_SEPARATOR}%(abs(scrub(display_total)))\n`,
+  `${RECORD_SEPARATOR}%(quantity(scrub(display_total)))${FIELD_SEPARATOR}%(commodity)${FIELD_SEPARATOR}%(abs(scrub(display_total)))${FIELD_SEPARATOR}%${displayedQuantity('abs(scrub(display_total))')}\n`,
   '--',
   ...personPatterns(person),
 ];
 
 /**
- * Keep the last row per commodity (its final net) and read only the sign of
- * ledger's quantity. A zero net is a settled commodity and is dropped, and so
- * is a quantity that is not a number rather than guess its direction.
+ * One balance per row, reading only the sign of ledger's quantity. A zero net
+ * is a settled commodity and is dropped, and so is a quantity that is not a
+ * number rather than guess its direction.
  */
-export const parseNetByCommodity = (stdout: string): DebtAmount[] => {
-  const lastByCommodity = new Map<string, DebtAmount>();
+export const parseNetByCommodity = (stdout: string): OpenBalance[] => {
+  const balances: OpenBalance[] = [];
   for (const record of stdout.split(RECORD_SEPARATOR)) {
     // A group header follows the previous row on its own line; keep line one.
-    const [quantityText, commodity, amount] = (
+    const [quantityText, commodity, amount, magnitude] = (
       record.split('\n')[0] ?? ''
     ).split(FIELD_SEPARATOR);
-    if (amount === undefined) continue;
+    if (magnitude === undefined) continue;
     const quantity = Number(quantityText);
-    lastByCommodity.set(commodity.trim(), {
+    balances.push({
       quantity,
       commodity: commodity.trim(),
       amount: amount.trim(),
+      magnitude: magnitude.trim(),
       direction: quantity > 0 ? 'owes-you' : 'you-owe',
     });
   }
-  return [...lastByCommodity.values()].filter(
+  return balances.filter(
     ({ quantity }) => Number.isFinite(quantity) && quantity !== 0
   );
 };
