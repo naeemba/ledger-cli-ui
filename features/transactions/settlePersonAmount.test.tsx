@@ -205,6 +205,24 @@ describe('settle up suggests the open balance (ledger 3.4.1)', () => {
     }
   );
 
+  it('asks ledger nothing for a name with no debt account', async () => {
+    await pick('Stranger');
+    expect(replies).toHaveLength(0);
+  });
+
+  it('drops a reply for a name since changed', async () => {
+    let open = () => {};
+    ledgerGate.opened = new Promise((resolve) => (open = resolve));
+    await pick('Shayan_Vahdati');
+    await pick('Stranger');
+    open();
+    await answered();
+    expect(amount().value).toBe('');
+    expect(currency().textContent).toBe('USD');
+    expect(pressed()).toEqual(['They paid you back']);
+    expect(hint()).toBeNull();
+  });
+
   it('overrides a direction and currency set by hand when no amount was typed', async () => {
     await act(async () => screen.getByText('You paid them back').click());
     await pickEuro();
