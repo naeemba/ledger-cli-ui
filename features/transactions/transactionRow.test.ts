@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { transactionRowToView } from './row/rowView';
 import { toTransactionRow } from './transactionRow';
 import type { TransactionData } from '@/lib/transactions/model';
 
@@ -39,6 +40,22 @@ const withAssertion: TransactionData = {
 };
 
 describe('toTransactionRow', () => {
+  it('offers no template of an entry with a decimal comma', () => {
+    const view = (amount: string, usesDecimalComma = false) =>
+      transactionRowToView(
+        toTransactionRow(
+          {
+            ...sample,
+            rawBlock: `2026-01-02 Coffee\n  Expenses:Food  ${amount} USD`,
+          },
+          usesDecimalComma
+        )
+      );
+    expect(view('87,75').templateDraft).toBeUndefined();
+    expect(view('7,025', true).templateDraft).toBeUndefined();
+    expect(view('7,025').templateDraft).toBeDefined();
+  });
+
   it('drops rawBlock and endLine', () => {
     const row = toTransactionRow(sample);
     expect('rawBlock' in row).toBe(false);

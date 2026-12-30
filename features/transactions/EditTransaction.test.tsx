@@ -10,6 +10,7 @@ vi.mock('@/lib/auth/require-user', () => ({
 }));
 vi.mock('@/lib/journal', () => ({
   journalService: {
+    usesDecimalComma: vi.fn(async () => false),
     findTransaction: vi.fn(async () =>
       Transaction.of('2026-01-02', 'Lunch', 'none', '', [
         { account: 'Expenses:Food', amount: '5', currency: 'KIRT' },

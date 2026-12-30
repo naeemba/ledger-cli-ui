@@ -27,6 +27,7 @@ const loaded = {
   payees: [],
   defaultCurrency: 'USD',
   currencies: ['USD'],
+  usesDecimalComma: false,
 };
 // A real loaded entry carries its uid, so the duplicate test can prove the
 // copy drops it.

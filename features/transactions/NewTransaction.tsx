@@ -5,6 +5,7 @@ import Help from '@/components/Help';
 import PageContainer from '@/components/PageContainer';
 import TemplatePicker from '@/features/templates/TemplatePicker';
 import { requireUser } from '@/lib/auth/require-user';
+import { journalService } from '@/lib/journal';
 import { getAvailableCurrencies, getEntryTabOrder } from '@/lib/settings';
 import { templateRepository } from '@/lib/templates';
 import { Transaction } from '@/lib/transactions/model';
@@ -25,6 +26,7 @@ const NewTransaction = async ({ templateId }: Props) => {
     { currencies },
     defaultCurrency,
     tabOrder,
+    usesDecimalComma,
   ] = await Promise.all([
     getAccountSuggestions(),
     getPayeeSuggestions(),
@@ -32,6 +34,7 @@ const NewTransaction = async ({ templateId }: Props) => {
     getAvailableCurrencies(),
     getEntryCurrency(),
     getEntryTabOrder(),
+    journalService.usesDecimalComma(user.id),
   ]);
 
   // `date` is deliberately set to '' in the template seed so TransactionEntry's
@@ -77,6 +80,7 @@ const NewTransaction = async ({ templateId }: Props) => {
         defaultCurrency={defaultCurrency}
         currencies={currencies}
         tabOrder={tabOrder}
+        usesDecimalComma={usesDecimalComma}
         submitAction={createTransactionAction}
         initialDraft={initialDraft}
         templateMissing={templateMissing}

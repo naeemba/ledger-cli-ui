@@ -17,13 +17,16 @@ export const pageTransactions = (
   all: readonly TransactionData[],
   filters: TransactionFilters,
   offset: number,
-  limit: number
+  limit: number,
+  usesDecimalComma = false
 ): TransactionPage => {
   const filtered = applyTransactionFilters(all, filters).sort((a, b) =>
     b.date.localeCompare(a.date)
   );
   const total = filtered.length;
-  const rows = filtered.slice(offset, offset + limit).map(toTransactionRow);
+  const rows = filtered
+    .slice(offset, offset + limit)
+    .map((data) => toTransactionRow(data, usesDecimalComma));
   const consumed = offset + rows.length;
   const nextOffset = consumed < total ? consumed : null;
   return { rows, nextOffset, total };

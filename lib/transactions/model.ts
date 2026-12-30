@@ -67,6 +67,8 @@ export type TransactionRow = {
   note: string;
   fingerprint?: string;
   postings: Posting[];
+  /** The entry writes `87,75`, which `postings` hold as 8775. */
+  isDecimalComma?: true;
   /**
    * Positive amounts, one '\n'-separated line per commodity, summed and
    * rendered by ledger (see `features/transactions/ledgerRowAmounts.ts`).

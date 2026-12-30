@@ -77,6 +77,7 @@ export function RawEditBody({
           accounts={loaded.accounts}
           payees={loaded.payees}
           commodities={loaded.currencies}
+          usesDecimalComma={loaded.usesDecimalComma}
         />
       ) : (
         <UnreadableEntryView entry={locked} />

@@ -30,6 +30,7 @@ type Props = {
   'payees': string[];
   'commodities': string[];
   'aria-label'?: string;
+  'usesDecimalComma'?: boolean;
 };
 
 // Enter accepts an open completion (return false → fall through to the
@@ -145,6 +146,7 @@ export function LedgerEditor({
   accounts,
   payees,
   commodities,
+  usesDecimalComma,
   'aria-label': ariaLabel,
 }: Props) {
   const [mounted, setMounted] = useState(false);
@@ -157,8 +159,8 @@ export function LedgerEditor({
   const lists: CompletionLists = { accounts, payees, commodities };
 
   const format = useCallback(
-    () => onChange(formatLedgerText(value)),
-    [onChange, value]
+    () => onChange(formatLedgerText(value, usesDecimalComma)),
+    [onChange, value, usesDecimalComma]
   );
 
   const extensions: Extension[] = [
@@ -170,7 +172,9 @@ export function LedgerEditor({
         {
           key: 'Shift-Alt-f',
           run: (view) => {
-            onChange(formatLedgerText(view.state.doc.toString()));
+            onChange(
+              formatLedgerText(view.state.doc.toString(), usesDecimalComma)
+            );
             return true;
           },
         },
@@ -178,7 +182,7 @@ export function LedgerEditor({
     ),
     EditorView.domEventHandlers({
       blur: (_e, view) => {
-        onChange(formatLedgerText(view.state.doc.toString()));
+        onChange(formatLedgerText(view.state.doc.toString(), usesDecimalComma));
         return false;
       },
     }),

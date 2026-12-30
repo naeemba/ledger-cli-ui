@@ -8,7 +8,9 @@ import {
   type AddTransactionResult,
   type AddTransactionsResult,
 } from './appendTransactions';
+import { setsDecimalComma } from './confinement';
 import { appendToText, insertInDateOrder } from './dateOrder';
+import { decimalCommaRefusal } from './decimalComma';
 import {
   editTransaction,
   type WriteEditInput,
@@ -148,6 +150,11 @@ export class JournalService {
     return this.repo.find(userId, uid);
   }
 
+  /** Whether the journal, as last pulled, sets `--decimal-comma`. */
+  async usesDecimalComma(userId: string): Promise<boolean> {
+    return setsDecimalComma(await this.repo.getLayout(userId));
+  }
+
   // ---- mutations ------------------------------------------------------------
 
   async addTransaction(
@@ -211,6 +218,7 @@ export class JournalService {
       this.repo,
       userId,
       (text) => appendToText(text, formatRecurring(draft)),
+      draft.postings,
       { quota: 'This entry', rejected: 'the recurring entry' }
     );
     if (!result.ok) return result;
@@ -421,6 +429,13 @@ export class JournalService {
           message: 'This recurring entry was modified somewhere else.',
         };
       }
+
+      // Posting and skipping both write the rule back from its parsed amounts.
+      const misread = decimalCommaRefusal(
+        rule.rawBlock,
+        await setsDecimalComma(layout)
+      );
+      if (misread) return { ok: false, reason: 'invalid', message: misread };
 
       const schedule = parseSchedule(rule.period);
       if (!schedule) {

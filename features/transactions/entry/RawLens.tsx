@@ -15,6 +15,7 @@ export function RawLens({
   accounts = [],
   payees = [],
   commodities = [],
+  usesDecimalComma = false,
 }: {
   draft: DraftState;
   dispatch: (action: DraftAction) => void;
@@ -24,6 +25,8 @@ export function RawLens({
   accounts?: string[];
   payees?: string[];
   commodities?: string[];
+  /** The journal sets `--decimal-comma`, so 1,234 typed here is 1.234. */
+  usesDecimalComma?: boolean;
 }) {
   const [openedText] = useState(() =>
     formatTransaction({ ...draft, postings: [...draft.postings] })
@@ -38,8 +41,12 @@ export function RawLens({
 
   const onChange = (value: string) => {
     setText(value);
-    onEditedChange?.(isRawTextEdited(openedText, value));
-    const { error: nextError, action } = applyRawText(value, draft);
+    onEditedChange?.(isRawTextEdited(openedText, value, usesDecimalComma));
+    const { error: nextError, action } = applyRawText(
+      value,
+      draft,
+      usesDecimalComma
+    );
     setError(nextError);
     onError?.(nextError);
     if (action) dispatch(action);
@@ -53,6 +60,7 @@ export function RawLens({
         accounts={accounts}
         payees={payees}
         commodities={commodities}
+        usesDecimalComma={usesDecimalComma}
         aria-label="Transaction ledger text"
       />
       {error && (

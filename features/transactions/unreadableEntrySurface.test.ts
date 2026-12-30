@@ -4,6 +4,7 @@ import { pickEditSurface, unreadableView } from './editSurface';
 import { initDraft } from './entry/draftReducer';
 import { parseJournalFile } from '@/lib/journal/parser';
 import {
+  lockedEntryMessage,
   unreadableCopyMessage,
   unreadableEntryOf,
   unreadableLineMessage,
@@ -11,7 +12,7 @@ import {
 
 // Opens `journal`'s entry the way the edit dialog does: the loader's draft,
 // and its journal text when a line of it does not parse.
-const open = (journal: string) => {
+const open = (journal: string, usesDecimalComma = false) => {
   const [transaction] = parseJournalFile('main.ledger', journal);
   const draft = initDraft(
     transaction.withDefaultCurrency('KIRT').toWire('edit'),
@@ -20,7 +21,7 @@ const open = (journal: string) => {
   return {
     draft,
     lines: transaction.unparsedLines,
-    unreadable: unreadableEntryOf(transaction),
+    unreadable: unreadableEntryOf(transaction, usesDecimalComma),
   };
 };
 
@@ -78,6 +79,7 @@ describe('opening an entry with a line the parser cannot read', () => {
       payees: [],
       defaultCurrency: 'KIRT',
       currencies: [],
+      usesDecimalComma: false,
       unreadable,
     });
     expect(unreadableCopyMessage(copy.unreadable?.lines[0] ?? '')).toContain(
@@ -102,6 +104,27 @@ describe('opening an entry with a line the parser cannot read', () => {
       const { lines } = open(`2026-12-01 Entry\n${line}\n    Equity:X`);
       expect(lines).toEqual([line]);
     }
+  });
+});
+
+describe('opening an entry with a decimal comma', () => {
+  const lunch = (amount: string) =>
+    `2026-12-01 Lunch\n    Expenses:Food  ${amount} USD\n    Assets:Cash`;
+
+  it('locks an edit and a copy, whose draft holds another number', () => {
+    const { draft, unreadable } = open(lunch('87,75'));
+    expect(draft.postings[0].amount).toBe('8775');
+    expect(pickEditSurface(draft, unreadable)).toEqual({ kind: 'raw' });
+    for (const mode of ['edit', 'duplicate'] as const)
+      expect(unreadableView(mode, unreadable)).toEqual({ locked: unreadable });
+    expect(lockedEntryMessage(unreadable!)).toContain(
+      '"Expenses:Food  87,75 USD". Such entries are read-only here'
+    );
+  });
+
+  it('locks 1,234 only where the journal sets --decimal-comma', () => {
+    expect(open(lunch('1,234'), true).unreadable?.isDecimalComma).toBe(true);
+    expect(open(lunch('1,234')).unreadable).toBeUndefined();
   });
 });
 

@@ -17,7 +17,7 @@ const marked = (html: string) =>
 describe('UnreadableEntryView', () => {
   it('shows the entry as written and marks only the lines it cannot read', () => {
     const [lunch] = parseJournalFile('main.ledger', LUNCH);
-    const entry = unreadableEntryOf(lunch)!;
+    const entry = unreadableEntryOf(lunch, false)!;
     const html = renderToStaticMarkup(<UnreadableEntryView entry={entry} />);
 
     expect(marked(html)).toEqual([

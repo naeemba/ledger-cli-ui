@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { initDraft } from './draftReducer';
 import { applyRawText, isRawTextEdited, PARSE_ERROR } from './rawLensLogic';
+import { formatLedgerText } from '@/lib/ledger/format';
 
 const draft = initDraft({ date: '2026-06-30' }, 'USD');
 
@@ -29,6 +30,38 @@ describe('applyRawText', () => {
     const { error, action } = applyRawText(value, draft);
     expect(error).toContain('Could not parse this line');
     expect(action).toBeNull();
+  });
+});
+
+describe('a decimal comma typed in Raw', () => {
+  const typed = [
+    '2026-06-30 Groceries',
+    '    Expenses:Food  87,75 USD',
+    '    Assets:Checking',
+  ].join('\n');
+
+  it('is refused by name, and kept as typed by the re-align on blur', () => {
+    const { error, action } = applyRawText(typed, draft);
+    expect(error).toContain('decimal comma: "Expenses:Food  87,75 USD"');
+    expect(action).toBeNull();
+    expect(formatLedgerText(typed)).toContain('87,75 USD');
+  });
+
+  it('is 1,234 too where the journal sets --decimal-comma', () => {
+    const grouped = typed.replace('87,75', '1,234');
+    expect(applyRawText(grouped, draft, true).error).toContain('1,234 USD');
+    expect(formatLedgerText(grouped, true)).toContain('1,234 USD');
+  });
+
+  it('still takes a comma that groups thousands', () => {
+    const { error, action } = applyRawText(
+      typed.replace('87,75', '87,701.406'),
+      draft
+    );
+    expect(error).toBeNull();
+    expect(action).toMatchObject({
+      state: { postings: [{ amount: '87701.406' }, {}] },
+    });
   });
 });
 

@@ -35,7 +35,8 @@ const JOURNAL = `${SEVERAL_COMMODITIES_JOURNAL}
 const latest = (payee: string) =>
   withLedgerJournal(JOURNAL, async (run) =>
     parseLatestPayeeTransaction(
-      await run(['--sort', '-date', ...latestPayeeTransactionArgs(payee)])
+      await run(['--sort', '-date', ...latestPayeeTransactionArgs(payee)]),
+      false
     )
   );
 
@@ -59,5 +60,15 @@ describe('the newest transaction for a payee', () => {
   it('matches a payee with quotes, backslashes and query operators exactly', async () => {
     const data = await latest('Joe\'s (cafe) & "bar" \\ x');
     expect(data?.postings[0].account).toBe('Expenses:Coffee');
+  });
+
+  it('is none when its amounts have a decimal comma, which a form would misread', () => {
+    const printed = (amount: string) =>
+      `2026/01/03 Cafe\n    Expenses:Food  ${amount} USD\n    Assets:Bank\n`;
+    expect(parseLatestPayeeTransaction(printed('87,75'), false)).toBeNull();
+    expect(parseLatestPayeeTransaction(printed('1,234'), true)).toBeNull();
+    expect(
+      parseLatestPayeeTransaction(printed('1,234'), false)?.postings[0].amount
+    ).toBe('1234');
   });
 });

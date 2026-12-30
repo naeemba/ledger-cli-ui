@@ -22,10 +22,11 @@ export type LoadTransactionForEditResult =
       payees: string[];
       defaultCurrency: string;
       currencies: string[];
+      usesDecimalComma: boolean;
       /**
-       * Set only when a line of the entry does not parse. The parsed draft
-       * leaves that line out, so the dialog keeps it out of the forms and
-       * names the line.
+       * Set only when a line of the entry does not parse, or parses to another
+       * number. The parsed draft leaves that line out or misreads it, so the
+       * dialog keeps it out of the forms and names the line.
        */
       unreadable?: UnreadableEntry;
     }
@@ -43,13 +44,19 @@ export async function loadTransactionForEditAction(
   const transaction = await journalService.findTransaction(user.id, uid);
   if (!transaction) return { ok: false };
 
-  const [{ currencies, base: defaultCurrency }, aliasMap, accounts, payees] =
-    await Promise.all([
-      getAvailableCurrencies(),
-      getCommodityAliasMap(),
-      getAccountSuggestions(),
-      getPayeeSuggestions(),
-    ]);
+  const [
+    { currencies, base: defaultCurrency },
+    aliasMap,
+    accounts,
+    payees,
+    usesDecimalComma,
+  ] = await Promise.all([
+    getAvailableCurrencies(),
+    getCommodityAliasMap(),
+    getAccountSuggestions(),
+    getPayeeSuggestions(),
+    journalService.usesDecimalComma(user.id),
+  ]);
 
   // Carry the parser's canonical fingerprint through unchanged — the concurrency
   // guard in editTransaction recomputes and compares this exact value.
@@ -64,6 +71,7 @@ export async function loadTransactionForEditAction(
     payees,
     defaultCurrency,
     currencies,
-    unreadable: unreadableEntryOf(transaction),
+    usesDecimalComma,
+    unreadable: unreadableEntryOf(transaction, usesDecimalComma),
   };
 }

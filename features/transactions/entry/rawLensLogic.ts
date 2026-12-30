@@ -1,4 +1,5 @@
 import type { DraftState, DraftAction } from './draftReducer';
+import { decimalCommaRefusal } from '@/lib/journal/decimalComma';
 import { parseBlock } from '@/lib/journal/parser';
 import { formatLedgerText } from '@/lib/ledger/format';
 import { Transaction } from '@/lib/transactions/model';
@@ -19,8 +20,12 @@ export type RawTextResult = {
  *  a human error or the `replaceAll` action to dispatch. */
 export const applyRawText = (
   value: string,
-  draft: DraftState
+  draft: DraftState,
+  usesDecimalComma = false
 ): RawTextResult => {
+  // The parsed draft has lost the comma, so the server could not tell.
+  const error = decimalCommaRefusal(value, usesDecimalComma);
+  if (error) return { error, action: null };
   const block = parseBlock(value);
   if (!block || block.postings.length === 0) {
     return { error: PARSE_ERROR, action: null };
@@ -41,5 +46,10 @@ export const applyRawText = (
  *  itself, not the parsed draft, so a half-typed line that does not parse yet
  *  still counts. Both sides go through the formatter, so the re-align the
  *  editor applies on blur does not count as an edit. */
-export const isRawTextEdited = (openedText: string, currentText: string) =>
-  formatLedgerText(currentText) !== formatLedgerText(openedText);
+export const isRawTextEdited = (
+  openedText: string,
+  currentText: string,
+  usesDecimalComma = false
+) =>
+  formatLedgerText(currentText, usesDecimalComma) !==
+  formatLedgerText(openedText, usesDecimalComma);

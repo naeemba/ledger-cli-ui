@@ -20,6 +20,7 @@ const loaded = {
   payees: [],
   defaultCurrency: 'USD',
   currencies: ['USD'],
+  usesDecimalComma: false,
 };
 
 describe('asDuplicate', () => {

@@ -35,6 +35,7 @@ const copy = {
   payees: [],
   defaultCurrency: 'USD',
   currencies: ['USD'],
+  usesDecimalComma: false,
 };
 
 const renderDuplicate = () =>

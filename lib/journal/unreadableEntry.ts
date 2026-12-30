@@ -1,3 +1,4 @@
+import { decimalCommaLines, decimalCommaMessage } from './decimalComma';
 import type { Transaction } from '@/lib/transactions/model';
 
 /**
@@ -5,11 +6,24 @@ import type { Transaction } from '@/lib/transactions/model';
  * such line, as written. Its parsed postings leave those lines out, so a form,
  * or the postings formatted back, would save the entry without them.
  */
-export type UnreadableEntry = { text: string; lines: readonly string[] };
+export type UnreadableEntry = {
+  text: string;
+  lines: readonly string[];
+  /**
+   * The lines did parse, but to another number: `87,75` to 8775. A copy would
+   * save that number, so it is refused like an edit.
+   */
+  isDecimalComma?: true;
+};
 
 export const unreadableEntryOf = (
-  transaction: Transaction
+  transaction: Transaction,
+  usesDecimalComma: boolean
 ): UnreadableEntry | undefined => {
+  const text = transaction.rawBlock ?? '';
+  const commaLines = decimalCommaLines(text, usesDecimalComma);
+  if (commaLines.length > 0)
+    return { text, lines: commaLines, isDecimalComma: true };
   const lines = transaction.unparsedLines ?? [];
   if (lines.length === 0) return undefined;
   return { text: transaction.rawBlock ?? lines.join('\n'), lines };
@@ -18,6 +32,12 @@ export const unreadableEntryOf = (
 export const unreadableLineMessage = (line: string): string =>
   `This entry has a line the editor cannot read: "${line.trim()}". ` +
   'Saving it here would delete that line, so change it in the journal file.';
+
+/** Why the entry is shown read-only. */
+export const lockedEntryMessage = (entry: UnreadableEntry): string =>
+  entry.isDecimalComma
+    ? decimalCommaMessage(entry.lines[0])
+    : unreadableLineMessage(entry.lines[0]);
 
 export const unreadableCopyMessage = (line: string): string =>
   `This copy leaves out a line the editor cannot read: "${line.trim()}". ` +
