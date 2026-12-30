@@ -78,6 +78,8 @@ const MonthlyCheckView = ({
 
   // The day last asked of the router, until its page arrives.
   const askedDate = useRef<string | null>(null);
+  // The last day the owner stopped typing at.
+  const [settledDate, setSettledDate] = useState<string | null>(null);
 
   // Next.js keeps this state when the menu's link or the Back button changes
   // the address, so the field follows it. Not to a day asked for here: the
@@ -100,9 +102,11 @@ const MonthlyCheckView = ({
   // field changes on every digit typed, and each load runs ledger. Runs again
   // when a load ends: a click on the menu's link drops it before its day arrives.
   useEffect(() => {
-    if (date === booksDate || !readable) return;
+    if (date === booksDate) return;
     if (pending && date === askedDate.current) return;
     const timer = setTimeout(() => {
+      setSettledDate(date);
+      if (!readable) return;
       askedDate.current = date;
       startTransition(() => router.replace(`?date=${date}`, { scroll: false }));
     }, 300);
@@ -201,7 +205,7 @@ const MonthlyCheckView = ({
           label="Date"
           htmlFor="monthly-check-date"
           error={
-            readable
+            readable || date !== settledDate
               ? undefined
               : 'Enter a date from the year 1400 on to see what you held then.'
           }

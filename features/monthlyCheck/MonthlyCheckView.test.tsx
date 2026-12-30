@@ -326,6 +326,8 @@ describe('MonthlyCheckView date', () => {
       await renderInDom(viewOn('2026-11-30', '2026-11-30'));
       expect(screen.queryByText(/^Enter a date/)).toBeNull();
       await typeIntoInput(dateField(), date);
+      expect(screen.queryByText(/^Enter a date/)).toBeNull();
+      await pause();
       expect(screen.getByText(/^Enter a date/)).toBeTruthy();
       expect(screen.queryByText('…')).toBeNull();
     }
