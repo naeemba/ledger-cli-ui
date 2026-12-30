@@ -283,13 +283,12 @@ describe('TransactionEntry, the same account on both sides on Types', () => {
       message: 'Source and destination must differ.',
     },
     {
-      type: 'exchange',
+      type: 'exchange in one currency',
       picker: 'Into',
       lines: [
         {
           ...savings,
           amount: '9',
-          currency: 'EUR',
           cost: { amount: '10', currency: 'USD' },
         },
       ],
@@ -308,6 +307,22 @@ describe('TransactionEntry, the same account on both sides on Types', () => {
     expect(intoPicker().textContent).toBe('Assets:Checking');
     expect(saveButton().disabled).toBe(true);
     expect(screen.getByRole('alert').textContent).toBe(message);
+  });
+
+  it('saves an exchange between two currencies of one account', async () => {
+    await renderOnTypes([
+      {
+        account: 'Assets:Broker',
+        amount: '1',
+        currency: 'AAPL',
+        cost: { amount: '200', currency: 'USD' },
+      },
+      { account: 'Assets:Broker', amount: '-200', currency: 'USD' },
+    ]);
+    expect(screen.getByRole('combobox', { name: 'Into' }).textContent).toBe(
+      'Assets:Broker'
+    );
+    expect(saveButton().disabled).toBe(false);
   });
 
   it('saves a transfer whose source is both its first and last line', async () => {

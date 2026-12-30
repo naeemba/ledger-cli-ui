@@ -83,19 +83,28 @@ describe('same-account guards', () => {
     expect(spec.validate(fields)).toBe('Source and destination must differ.');
   });
 
-  it('exchange rejects gaveFrom === gotInto', () => {
+  it.each([
+    {
+      name: 'exchange rejects one account in one currency',
+      gotCurrency: 'USD',
+      expected: 'Paid-from and received-into accounts must differ.',
+    },
+    {
+      name: 'exchange accepts one account in two currencies',
+      gotCurrency: 'AAPL',
+      expected: null,
+    },
+  ])('$name', ({ gotCurrency, expected }) => {
     const spec = specOf('exchange');
     const fields = {
       ...spec.makeEmpty(ctx),
-      gaveAmount: '10',
-      gaveFrom: 'Assets:Checking',
-      gotAmount: '9',
-      gotCurrency: 'EUR',
-      gotInto: 'Assets:Checking',
+      gaveAmount: '200',
+      gaveFrom: 'Assets:Broker',
+      gotAmount: '1',
+      gotCurrency,
+      gotInto: 'Assets:Broker',
     };
-    expect(spec.validate(fields)).toBe(
-      'Paid-from and received-into accounts must differ.'
-    );
+    expect(spec.validate(fields)).toBe(expected);
   });
 
   // ledger books the difference and takes it straight back, so the balance

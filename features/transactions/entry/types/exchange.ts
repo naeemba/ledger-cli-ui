@@ -29,11 +29,19 @@ export type ExchangeFields = HeaderFields & {
   extraItems: ExtraItem[];
 };
 
-/** Why an exchange cannot be saved: it pays into the account it paid from. */
+/**
+ * Why an exchange cannot be saved: it swaps one currency for itself within one
+ * account. Two currencies in one account are a real exchange, such as stock
+ * bought with cash held at the same broker.
+ */
 export const exchangeAccountsRefusal = (
-  f: Pick<ExchangeFields, 'gaveFrom' | 'gotInto'>
+  f: Pick<
+    ExchangeFields,
+    'gaveFrom' | 'gaveCurrency' | 'gotInto' | 'gotCurrency'
+  >
 ): string | null =>
-  isSameAccount(f.gaveFrom, f.gotInto)
+  isSameAccount(f.gaveFrom, f.gotInto) &&
+  f.gaveCurrency.trim() === f.gotCurrency.trim()
     ? 'Paid-from and received-into accounts must differ.'
     : null;
 
@@ -78,13 +86,16 @@ export const exchangeAdapter: TransactionTypeAdapter<ExchangeFields> = {
       ...balancingPostings(f.gaveFrom, items),
     ]);
   },
-  // An exchange still being filled in does not detect, so its accounts are read
-  // where compile puts them: the receiving one first, the paying one last.
+  // An exchange still being filled in does not detect, so its two sides are read
+  // where compile puts them: the receiving line first, with what was given as
+  // its cost, and the paying account last.
   refusal: (draft) =>
     exchangeAccountsRefusal(
       exchangeAdapter.detect(draft) ?? {
         gaveFrom: draft.postings.at(-1)?.account ?? '',
+        gaveCurrency: draft.postings[0]?.cost?.currency ?? '',
         gotInto: draft.postings[0]?.account ?? '',
+        gotCurrency: draft.postings[0]?.currency ?? '',
       }
     ),
   detect: (draft): ExchangeFields | null => {
