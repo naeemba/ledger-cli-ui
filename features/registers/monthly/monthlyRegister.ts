@@ -1,4 +1,9 @@
-import { inBaseField, shownAmount } from '@/lib/balance/parse';
+import {
+  inBaseField,
+  parseQuantity,
+  shownAmount,
+  shownQuantity,
+} from '@/lib/balance/parse';
 import { valuedAtEndOf } from '@/lib/ledger/valuation';
 import { totalLines } from '@/utils/totalLines';
 
@@ -10,16 +15,18 @@ export type MonthlyRegisterRow = {
   month: string;
   lines: string[];
   inBaseCurrency: boolean;
+  /** Ledger's quantity of the amount, 0 for one in several commodities. */
+  quantity: number;
 };
 
 /**
  * The account's month-by-month amounts, converted to `base` by ledger at
- * today's rates. Each chunk is `<date>|<in base>|<amount>`; the amount goes last
- * because one in several commodities spans several lines. `--collapse` folds a
- * parent's sub-accounts into one row per month, and valuing with
- * `valuedAtEndOf` rather than `-X` keeps the `<Adjustment>` rows a price move
- * adds out of it, so no month is listed twice (see the `reg --monthly` gotcha
- * in LEDGER-AUDIT.md).
+ * today's rates. Each chunk is `<date>|<in base>|<quantity>|<amount>`; the
+ * amount goes last because one in several commodities spans several lines.
+ * `--collapse` folds a parent's sub-accounts into one row per month, and
+ * valuing with `valuedAtEndOf` rather than `-X` keeps the `<Adjustment>` rows a
+ * price move adds out of it, so no month is listed twice (see the
+ * `reg --monthly` gotcha in LEDGER-AUDIT.md).
  */
 export const monthlyRegisterArgs = (
   account: string,
@@ -31,19 +38,20 @@ export const monthlyRegisterArgs = (
   '--collapse',
   ...valuedAtEndOf(base),
   '--format',
-  `NNN%D|${inBaseField(base, 'display_amount')}|%${shownAmount('display_amount')}\n`,
+  `NNN%D|${inBaseField(base, 'display_amount')}|%${shownQuantity('display_amount')}|%${shownAmount('display_amount')}\n`,
 ];
 
 /** Parse `monthlyRegisterArgs` output, every line of each amount kept. */
 export const parseMonthlyRegister = (stdout: string): MonthlyRegisterRow[] =>
   stdout.split('NNN').flatMap((chunk) => {
-    const [month, inBase, amount] = chunk.split('|');
+    const [month, inBase, quantity, amount] = chunk.split('|');
     if (amount === undefined) return [];
     return [
       {
         month: month.trim(),
         lines: totalLines(amount),
         inBaseCurrency: inBase === 'true',
+        quantity: parseQuantity(quantity),
       },
     ];
   });

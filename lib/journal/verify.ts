@@ -5,8 +5,7 @@ import { isInsideDirectory } from './layout';
 import { parseJournalFile, parsePostingLine } from './parser';
 import type { JournalLayout } from './repository';
 import type { ParsedTransaction } from '@/lib/transactions/model';
-import { parseAmountParts } from '@/utils/amountParts';
-import { groupThousands } from '@/utils/formatAmount';
+import { groupMagnitude, parseAmountParts } from '@/utils/amountParts';
 import { execHermeticLedger } from '@/utils/hermeticLedger';
 
 export type VerifyResult = { ok: true } | { ok: false; message: string };
@@ -63,9 +62,11 @@ const PARSING_FILE = /^\s*While parsing file "([^"]+)", line (\d+):/;
 
 // `KIRT 25,768.4364`: the commodity first, as the app shows amounts, in
 // ledger's spelling, and the number from `amount` with thousands grouped.
+// A point is assumed for now, so under `--decimal-comma` `1251 KIRT` shows as
+// `KIRT 1,251`. An amount a point cannot read (`87,75`) keeps its comma.
 const displayAmount = (amount: string, commodity: string): string => {
-  const { negative, magnitude } = parseAmountParts(amount);
-  const grouped = groupThousands(magnitude.replaceAll(',', ''));
+  const { negative, magnitude } = parseAmountParts(amount, '.');
+  const grouped = groupMagnitude(magnitude, '.');
   return `${commodity} ${negative ? '-' : ''}${grouped}`.trim();
 };
 
@@ -151,7 +152,7 @@ const describeBrokenBalanceCheck = (
     const { date, payee, account, asserted } = check;
     const named = `the balance check on ${date} ${payee} (${account})`;
     if (!isFirst) return `also breaks ${named}`;
-    const { unit: commodity } = parseAmountParts(offBy);
+    const { unit: commodity } = parseAmountParts(offBy, '.');
     return `would break ${named}: expected ${displayAmount(asserted, commodity)}, would be ${displayAmount(wouldBe, commodity)}`;
   }
   const where = inJournal ? path.relative(journalDir, file) : '<journal>';

@@ -1,7 +1,7 @@
 import RowActions from '../RowActions';
 import EditPayeeTrigger from './EditPayeeTrigger';
 import type { TransactionRowView } from './rowView';
-import formatAmount from '@/utils/formatAmount';
+import LedgerAmount from '@/components/LedgerAmount';
 import { Format, formatDateWithLocale } from '@/utils/formatDateCore';
 import Link from 'next/link';
 
@@ -16,7 +16,7 @@ const money = (value?: string) =>
   value
     ? value.split('\n').map((line, i) => (
         <span key={i} className="block">
-          {formatAmount(line, true)}
+          <LedgerAmount amount={line} withUnit />
         </span>
       ))
     : null;

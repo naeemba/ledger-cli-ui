@@ -1,3 +1,4 @@
+import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
@@ -6,10 +7,10 @@ import {
   rowAmountKey,
   withRowAmounts,
 } from './ledgerRowAmounts';
+import LedgerAmount from '@/components/LedgerAmount';
 import { parseJournal } from '@/lib/journal/loader';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 import type { TransactionRow } from '@/lib/transactions/model';
-import formatAmount from '@/utils/formatAmount';
 
 const JOURNAL = `commodity BTC
 \tformat 1.00000000 BTC
@@ -48,7 +49,9 @@ const amountsByLine = (amounts: Map<string, string>) =>
   );
 
 const rendered = (line: string) =>
-  renderToStaticMarkup(formatAmount(line, true)).replaceAll('\u00a0', ' ');
+  renderToStaticMarkup(
+    createElement(LedgerAmount, { amount: line, withUnit: true })
+  ).replaceAll('\u00a0', ' ');
 
 describe('ROW_AMOUNTS_ARGS against ledger', () => {
   it("renders each transaction's positive amounts at the commodity's declared precision", async () => {

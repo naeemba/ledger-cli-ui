@@ -1,7 +1,7 @@
 import AmountList from './AmountList';
 import type { HighestExpenseData } from './Dashboard.utils';
+import LedgerAmount from '@/components/LedgerAmount';
 import { rowAmounts } from '@/lib/balance/parse';
-import formatAmount from '@/utils/formatAmount';
 
 const UNRANKED_SHOWN = 3;
 
@@ -27,7 +27,9 @@ const HighestExpense = ({ top, unconverted }: HighestExpenseData) => {
           <span className="text-base font-medium text-muted-foreground">
             {top.account}
           </span>
-          <span>{formatAmount(top.amount, true)}</span>
+          <span>
+            <LedgerAmount amount={top.amount} withUnit />
+          </span>
         </>
       )}
       {unconverted.length > 0 && (

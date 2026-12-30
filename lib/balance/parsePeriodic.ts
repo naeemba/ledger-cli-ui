@@ -1,4 +1,10 @@
-import { inBaseField, shownAmount, type BalanceRow } from './parse';
+import {
+  inBaseField,
+  parseQuantity,
+  shownAmount,
+  shownQuantity,
+  type BalanceRow,
+} from './parse';
 import { valuedAtEndOf } from '@/lib/ledger/valuation';
 import { dayAfter } from '@/utils/date';
 import { totalLines } from '@/utils/totalLines';
@@ -11,7 +17,8 @@ import { totalLines } from '@/utils/totalLines';
 export type PeriodicBalanceRow = BalanceRow & { inBaseCurrency: boolean };
 
 export type PeriodicBalance = {
-  rows: PeriodicBalanceRow[];
+  /** `quantity` is ledger's, 0 for a spend in several commodities. */
+  rows: (PeriodicBalanceRow & { quantity: number })[];
   total: PeriodicBalanceRow | null;
 };
 
@@ -33,8 +40,9 @@ export const periodicBalanceScope = (
 
 /**
  * The Periodic Balance page's command.
- * Each chunk is `<account>|<own in base>|<total in base>|<own>|<total>`; the two
- * amounts go last because one in several commodities spans several lines.
+ * Each chunk is
+ * `<account>|<own in base>|<total in base>|<own quantity>|<own>|<total>`; the
+ * two amounts go last because one in several commodities spans several lines.
  */
 export const periodicBalanceArgs = (
   currency: string,
@@ -45,7 +53,7 @@ export const periodicBalanceArgs = (
   'Expenses',
   ...periodicBalanceScope(currency, start, end),
   '--format',
-  `NNN%A|${inBaseField(currency, 'display_amount')}|${inBaseField(currency, 'display_total')}|%${shownAmount('display_amount')}|%${shownAmount('display_total')}\n`,
+  `NNN%A|${inBaseField(currency, 'display_amount')}|${inBaseField(currency, 'display_total')}|%${shownQuantity('display_amount')}|%${shownAmount('display_amount')}|%${shownAmount('display_total')}\n`,
 ];
 
 /** A row from one of ledger's amounts, every line of it kept. */
@@ -71,16 +79,20 @@ const periodicRow = (
  * kept, so a total never loses one ledger could not convert.
  */
 export const parsePeriodicBalance = (stdout: string): PeriodicBalance => {
-  const rows: PeriodicBalanceRow[] = [];
+  const rows: PeriodicBalance['rows'] = [];
   // `[in base, total]` of the footer, else of the first line.
   let total: [string, string] | null = null;
   for (const chunk of stdout.split('NNN')) {
-    const [name, ownInBase, totalInBase, own, running] = chunk.split('|');
+    const [name, ownInBase, totalInBase, quantity, own, running] =
+      chunk.split('|');
     if (running === undefined) continue;
     const account = name.trim();
     if (!account || !total) total = [totalInBase, running];
     if (account && own.trim() !== '0') {
-      rows.push(periodicRow(account, ownInBase, own));
+      rows.push({
+        ...periodicRow(account, ownInBase, own),
+        quantity: parseQuantity(quantity),
+      });
     }
   }
   return { rows, total: total && periodicRow('Total', ...total) };

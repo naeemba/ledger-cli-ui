@@ -354,7 +354,9 @@ query. Verified by attempting (and failing) the candidate replacements.
   (`convertedQuantity` in `lib/balance/parse.ts`); each division keeps six more
   decimals. A `1.000…` factor stops ledger under `--decimal-comma` with
   `Incorrect use of thousand-mark period`, and there a bare quantity prints
-  with a comma (`5,25`), never grouped. Inside, an amount that still has
+  with a comma (`5,25`), never grouped. `%(1/2)` in a `reg` format prints `0,5`
+  there, which is how the app learns the mark (`lib/ledger/decimalMark.ts`);
+  `ledger eval '1/2'` answers `0.5` whatever the journal sets. Inside, an amount that still has
   its commodity is cut to that commodity's display decimals plus six, so
   1 KIRT at `P … BTC 12000000000 KIRT` stays `0` and a price of
   1.2345678901234 loses its last digits, and an empty `get_at(display_total,

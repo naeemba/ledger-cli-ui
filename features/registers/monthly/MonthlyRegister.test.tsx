@@ -20,8 +20,14 @@ const html = (inBaseCurrency: boolean) =>
           month: '2026/01/01',
           lines: ['300 AU$', '11995 USD'],
           inBaseCurrency,
+          quantity: 0,
         },
-        { month: '2026/02/01', lines: ['-10 USD'], inBaseCurrency: true },
+        {
+          month: '2026/02/01',
+          lines: ['-10 USD'],
+          inBaseCurrency: true,
+          quantity: -10,
+        },
       ]}
       currency="USD"
     />

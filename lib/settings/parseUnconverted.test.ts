@@ -55,4 +55,12 @@ describe('parseUnconverted', () => {
     // a rate.
     expect(parseUnconverted(stdout, 'KIRT')).toEqual(['EUR']);
   });
+
+  it('reads amounts written 1.234,56', () => {
+    const stdout = `
+          1.234,50 Kirt  Assets:Local
+             €1.100,25   Assets:Brokerage
+    `;
+    expect(parseUnconverted(stdout, 'USD')).toEqual(['EUR', 'Kirt']);
+  });
 });
