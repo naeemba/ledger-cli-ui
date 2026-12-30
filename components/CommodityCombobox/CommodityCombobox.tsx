@@ -8,6 +8,7 @@ import {
   offersFreeText,
   rowsToShow,
 } from './narrowSuggestions';
+import { useSearchLabel } from '@/components/Combobox/useSearchLabel';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -65,6 +66,7 @@ const CommodityCombobox = ({
 }: Props) => {
   const isMobile = useIsMobile();
   const [open, setOpen] = React.useState(false);
+  const { triggerRef, label } = useSearchLabel();
   const [query, setQuery] = React.useState('');
   // What the last search returned and the text it answered.
   const [found, setFound] = React.useState<Found>(NOTHING_FOUND);
@@ -134,6 +136,7 @@ const CommodityCombobox = ({
 
   const trigger = (
     <Button
+      ref={triggerRef}
       id={id}
       aria-label={ariaLabel}
       type="button"
@@ -214,12 +217,14 @@ const CommodityCombobox = ({
             showCloseButton={false}
           >
             <DialogHeader className="sr-only">
-              <DialogTitle>{placeholder}</DialogTitle>
+              <DialogTitle>{label}</DialogTitle>
               <DialogDescription>
                 Search commodities or type a new value
               </DialogDescription>
             </DialogHeader>
-            <Command shouldFilter={false}>{list}</Command>
+            <Command label={label} shouldFilter={false}>
+              {list}
+            </Command>
           </DialogContent>
         </Dialog>
       </>
@@ -229,8 +234,14 @@ const CommodityCombobox = ({
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger render={trigger} />
-      <PopoverContent className="w-(--anchor-width) min-w-56 p-0" align="start">
-        <Command shouldFilter={false}>{list}</Command>
+      <PopoverContent
+        aria-label={label}
+        className="w-(--anchor-width) min-w-56 p-0"
+        align="start"
+      >
+        <Command label={label} shouldFilter={false}>
+          {list}
+        </Command>
       </PopoverContent>
     </Popover>
   );

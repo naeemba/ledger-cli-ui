@@ -58,7 +58,9 @@ function CommandDialog({
         )}
         showCloseButton={showCloseButton}
       >
-        <Command filter={filter}>{children}</Command>
+        <Command label={title} filter={filter}>
+          {children}
+        </Command>
       </DialogContent>
     </Dialog>
   );

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ALL_ROLES,
   FUNDING_ROLES,
@@ -7,8 +7,18 @@ import {
 } from '../types/accountRole';
 import { AccountField, AmountRow } from './fields';
 import { renderInDom } from '@/lib/test-utils/renderInDom';
-import { typeIntoCombobox } from '@/lib/test-utils/typeIntoCombobox';
+import {
+  openCombobox,
+  typeIntoCombobox,
+} from '@/lib/test-utils/typeIntoCombobox';
 import { screen } from '@testing-library/dom';
+
+// Opening the currency picker searches at once.
+vi.mock('@/features/currencies/actions', () => ({
+  loadCommodityContextAction: vi.fn(),
+  searchCommoditiesAction: vi.fn().mockResolvedValue([]),
+  upsertMappingAction: vi.fn(),
+}));
 
 const accounts = [
   'Assets:Bank',
@@ -89,5 +99,48 @@ describe('AmountRow, read by a screen reader', () => {
       />
     );
     expect(screen.getByRole('textbox', { name: 'Amount spent' })).toBeTruthy();
+  });
+});
+
+describe('an open picker, read by a screen reader', () => {
+  const open = (name: string) =>
+    openCombobox(screen.getByRole('combobox', { name }));
+
+  it('names the account dialog and its search box after the field label', async () => {
+    await renderInDom(
+      <AccountField
+        label="Received into"
+        role="asset"
+        accounts={accounts}
+        value=""
+        onChange={() => {}}
+      />
+    );
+    await open('Received into');
+    expect(
+      screen.getByRole('combobox', { name: 'Search Received into' })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('dialog', { name: 'Search Received into' })
+    ).toBeTruthy();
+  });
+
+  it('names the currency dialog and its search box after the picker', async () => {
+    await renderInDom(
+      <AmountRow
+        label="Amount spent"
+        amount=""
+        currency="USD"
+        onAmount={() => {}}
+        onCurrency={() => {}}
+      />
+    );
+    await open('Currency');
+    expect(
+      screen.getByRole('combobox', { name: 'Search Currency' })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('dialog', { name: 'Search Currency' })
+    ).toBeTruthy();
   });
 });
