@@ -174,7 +174,6 @@ P 2026/12/07 EUR 2 USD
       ['Baker', 'USD 24.00'],
       ['Grocer', 'USD 12.00'],
     ]);
-    // No posting is in USD, so ledger prints it with no space.
     expect(parsePeriodicBalance(periodic).total?.amount).toBe('USD 36.00');
   });
 
