@@ -15,8 +15,8 @@ type Body<T> = (
 /**
  * Runs the real `ledger` binary against a throwaway journal, in the same
  * hermetic shape `runLedger` uses. Tests use it to verify a command against a
- * synthetic journal rather than mock its output (CLAUDE.md); the monthly
- * check uses it to preview a transaction against a journal it `include`s.
+ * synthetic journal rather than mock its output (CLAUDE.md); previews
+ * reach it through {@link withOwnerText}.
  *
  * `run` takes the args that follow the hermetic base ones — it does NOT add
  * `runLedger`'s default `--sort -date`, so a test reproducing a production call

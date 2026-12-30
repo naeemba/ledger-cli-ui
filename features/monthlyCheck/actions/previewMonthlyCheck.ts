@@ -31,6 +31,8 @@ export async function previewMonthlyCheckAction(
     return {
       ok: true,
       ...(await previewMonthlyCheck(
+        journalRepository,
+        user.id,
         layout,
         built.drafts,
         built.targetAccounts

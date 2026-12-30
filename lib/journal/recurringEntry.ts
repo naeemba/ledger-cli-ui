@@ -84,7 +84,7 @@ export const settleSplitBill = async <P extends SplitPosting>(
           `${formatPosting({ ...posting, comment: undefined })} ; line: ${index}`
     ),
   ].join('\n');
-  // Read as the monthly check's preview is: the owner's price-db carries the
+  // Read beside the owner's own files: their price-db carries the
   // aliases, and the journal may declare more of them.
   const stdout = await withOwnerJournal(layout, probe, (run) =>
     run(['register', `%${PROBE_TAG}`, '--format', PROBE_FORMAT])

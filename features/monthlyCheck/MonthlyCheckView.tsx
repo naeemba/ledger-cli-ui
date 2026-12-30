@@ -81,13 +81,14 @@ const MonthlyCheckView = ({
     ])
   );
 
+  const beforeByKey = new Map(
+    (preview?.before ?? []).map((balance) => [keyOf(balance), balance])
+  );
+
   // Any edit makes ledger's last answer stale.
   const edited = () => setOutcome(null);
 
-  // Always today: ledger assigns a balance against every posting before it in
-  // file order, and the preview reads the candidates after the whole journal,
-  // so a past date would be previewed against later-dated entries the save,
-  // placed in date order, comes before.
+  // Always today: the apps show what each place holds now.
   const input = () => ({
     date: toISODate(new Date()),
     feeAccount,
@@ -160,9 +161,10 @@ const MonthlyCheckView = ({
               const books = booksByKey.get(key);
               const difference = differenceByKey.get(key);
               const amount = amounts[key] ?? '';
+              const before = beforeByKey.get(key);
+              const checked = preview !== null && amount.trim() !== '';
               const differenceText =
-                difference?.quantity ??
-                (preview && amount.trim() !== '' ? '0' : '');
+                difference?.quantity ?? (checked ? '0' : '');
               return (
                 <tr key={key} className="border-t align-top">
                   <td>
@@ -180,6 +182,12 @@ const MonthlyCheckView = ({
                     {books ? books.quantity : '0'}
                     {/* A phone folds the commodity column in here. */}
                     <span className="sm:hidden"> {place.commodity}</span>
+                    {checked && (before || books) && (
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        Balance on {preview.date}: {place.commodity}{' '}
+                        {before?.quantity ?? '0'}
+                      </span>
+                    )}
                   </td>
                   <td>
                     <AmountInput
