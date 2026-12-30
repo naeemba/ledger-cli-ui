@@ -287,6 +287,22 @@ describe('MonthlyCheckView date', () => {
     });
   });
 
+  it('asks again for the picked day when its load ends without it', async () => {
+    const load = Promise.withResolvers<void>();
+    router.replace.mockReturnValueOnce(load.promise);
+    await renderInDom(viewOn('2026-12-15'));
+    await typeIntoInput(dateField(), '2026-11-30');
+    await pause();
+    await pause();
+    expect(router.replace).toHaveBeenCalledTimes(1);
+    await act(async () => load.resolve());
+    await pause();
+    expect(router.replace.mock.calls).toEqual([
+      ['?date=2026-11-30', { scroll: false }],
+      ['?date=2026-11-30', { scroll: false }],
+    ]);
+  });
+
   it('loads once for a year typed digit by digit', async () => {
     await renderInDom(viewOn('2026-11-30', '2026-11-30'));
     for (const year of ['0002', '0020', '0202', '2025'])

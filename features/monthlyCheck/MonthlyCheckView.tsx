@@ -97,15 +97,17 @@ const MonthlyCheckView = ({
 
   // Not only on a pick: on a first visit the server's today can be another day
   // than the owner's, who may be in another time zone. Waits for a pause: a date
-  // field changes on every digit typed, and each load runs ledger.
+  // field changes on every digit typed, and each load runs ledger. Runs again
+  // when a load ends: a click on the menu's link drops it before its day arrives.
   useEffect(() => {
     if (date === booksDate || !readable) return;
+    if (pending && date === askedDate.current) return;
     const timer = setTimeout(() => {
       askedDate.current = date;
       startTransition(() => router.replace(`?date=${date}`, { scroll: false }));
     }, 300);
     return () => clearTimeout(timer);
-  }, [date, booksDate, readable, router]);
+  }, [date, booksDate, readable, pending, router]);
 
   const loaded = date === booksDate;
   // Until the day's page arrives, nobody knows whether it can be checked.
