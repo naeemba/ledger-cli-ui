@@ -12,19 +12,10 @@ const CURRENCY_MAX = 10;
 const MIN_POSTINGS = 2;
 const MAX_POSTINGS = 50;
 
-export const dateSchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD')
-  // Date.parse rolls 30 February over into March, and ledger reads no year
-  // before 1400: it fails on either.
-  .refine((s) => {
-    const parsed = new Date(s);
-    return (
-      s >= '1400' &&
-      !Number.isNaN(parsed.getTime()) &&
-      parsed.toISOString().startsWith(s)
-    );
-  }, 'Date is not a real date');
+export const dateSchema = z.iso
+  .date('Date must be a real day, as YYYY-MM-DD')
+  // ledger reads no year before 1400.
+  .refine((date) => date >= '1400', 'Date must be in the year 1400 or later');
 
 const accountSchema = z
   .string()
