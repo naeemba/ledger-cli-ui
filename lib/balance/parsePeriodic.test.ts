@@ -44,6 +44,7 @@ P 2027/01/01 EUR 2 USD
           account: 'Expenses:Coffee',
           amount: 'BTC 0.00005',
           inBaseCurrency: true,
+          quantity: 0.00005,
         },
       ],
       total: { account: 'Total', amount: 'BTC 0.00005', inBaseCurrency: true },
@@ -56,8 +57,18 @@ P 2027/01/01 EUR 2 USD
     );
     expect(parsePeriodicBalance(stdout)).toEqual({
       rows: [
-        { account: 'Expenses:Food', amount: 'USD 5.00', inBaseCurrency: true },
-        { account: 'Expenses:Rent', amount: 'USD 12.00', inBaseCurrency: true },
+        {
+          account: 'Expenses:Food',
+          amount: 'USD 5.00',
+          inBaseCurrency: true,
+          quantity: 5,
+        },
+        {
+          account: 'Expenses:Rent',
+          amount: 'USD 12.00',
+          inBaseCurrency: true,
+          quantity: 12,
+        },
       ],
       total: { account: 'Total', amount: 'USD 17.00', inBaseCurrency: true },
     });
@@ -95,8 +106,14 @@ ${SEVERAL_COMMODITIES_JOURNAL}
           amount: '5 KIRT',
           otherAmounts: ['10.00 USD'],
           inBaseCurrency: false,
+          quantity: 0,
         },
-        { account: 'Expenses:Fun', amount: '20.00 USD', inBaseCurrency: true },
+        {
+          account: 'Expenses:Fun',
+          amount: '20.00 USD',
+          inBaseCurrency: true,
+          quantity: 20,
+        },
       ],
       total: {
         account: 'Total',
@@ -113,15 +130,25 @@ ${SEVERAL_COMMODITIES_JOURNAL}
     );
     expect(parsePeriodicBalance(stdout)).toEqual({
       rows: [
-        { account: 'Expenses:Food', amount: '15.00 AU$', inBaseCurrency: true },
-        { account: 'Expenses:Fun', amount: '30.00 AU$', inBaseCurrency: true },
+        {
+          account: 'Expenses:Food',
+          amount: '15.00 AU$',
+          inBaseCurrency: true,
+          quantity: 15,
+        },
+        {
+          account: 'Expenses:Fun',
+          amount: '30.00 AU$',
+          inBaseCurrency: true,
+          quantity: 30,
+        },
       ],
       total: { account: 'Total', amount: '45.00 AU$', inBaseCurrency: true },
     });
   });
 
-  // 0.000001 USD is 0.0000015 AU$, nothing at AU$'s precision, so ledger prints the
-  // row as `5 EUR` alone, though it still holds both commodities.
+  // 0.000001 USD is 0.0000015 AU$, nothing at AU$'s precision, so ledger's own
+  // rendering is `5 EUR` alone, though the row still holds both commodities.
   it('keeps a base remainder too small to show beside an unpriced commodity', async () => {
     const journal = `${SEVERAL}
 2026-01-04 Dust
@@ -132,9 +159,15 @@ ${SEVERAL_COMMODITIES_JOURNAL}
     const stdout = await withLedgerJournal(journal, (run) =>
       run(periodicBalanceArgs('AUD', '2026-01-04', '2026-01-04'))
     );
-    expect(parsePeriodicBalance(stdout).rows).toEqual([
-      { account: 'Expenses:Fees', amount: '5 EUR', inBaseCurrency: false },
-    ]);
+    const spend = {
+      amount: '0.0000015 AU$',
+      otherAmounts: ['5 EUR'],
+      inBaseCurrency: false,
+    };
+    expect(parsePeriodicBalance(stdout)).toEqual({
+      rows: [{ account: 'Expenses:Fees', ...spend, quantity: 0 }],
+      total: { account: 'Total', ...spend },
+    });
   });
 
   // ZZZ shows no decimals and has no price, so ledger prints 45 AU$ beside
@@ -152,7 +185,12 @@ ${SEVERAL}
       run(periodicBalanceArgs('AUD', '2026-01-04', '2026-01-04'))
     );
     expect(parsePeriodicBalance(stdout).rows).toEqual([
-      { account: 'Expenses:Fees', amount: '45.00 AU$', inBaseCurrency: true },
+      {
+        account: 'Expenses:Fees',
+        amount: '45.00 AU$',
+        inBaseCurrency: true,
+        quantity: 45,
+      },
     ]);
   });
 });

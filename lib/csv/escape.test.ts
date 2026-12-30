@@ -35,6 +35,7 @@ describe('escapeField', () => {
     expect(escapeField('-0.00000001')).toBe('-0.00000001');
     expect(escapeField('+12')).toBe('+12');
     expect(escapeField('-1,234.50')).toBe('"-1,234.50"');
+    expect(escapeField('-1.234,50')).toBe('"-1.234,50"');
   });
 });
 

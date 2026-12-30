@@ -104,6 +104,23 @@ describe('balance CSV export', () => {
     expect(await ledgerTotals(csvAmounts(csv))).toEqual(['3 BTC', '150 EUR']);
     expect(rowAmounts(total!)).toEqual(['3 BTC', '150.00 EUR']);
   });
+
+  it('keeps an account whose whole balance is too small to show', async () => {
+    const journal = `commodity BTC
+    format BTC 1.00
+P 2026/07/01 KIRT BTC 0.000000000083333333333
+
+2026/07/02 Open
+    Assets:Forty       40 KIRT
+    Equity:Opening
+`;
+    const csv = await withLedgerJournal(journal, (run) =>
+      run(balanceExportArgs('BTC'))
+    ).then(balanceCsv);
+    expect(csv).toBe(
+      'account,amount,currency\nAssets:Forty,0.0000000033333333,BTC\n'
+    );
+  });
 });
 
 describe('balanceExportArgs', () => {

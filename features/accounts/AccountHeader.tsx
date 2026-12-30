@@ -1,6 +1,6 @@
 import Help from '@/components/Help';
+import LedgerAmount from '@/components/LedgerAmount';
 import SaveViewButton from '@/features/savedViews/SaveViewButton';
-import formatAmount from '@/utils/formatAmount';
 
 type Props = {
   account: string;
@@ -33,7 +33,7 @@ const AccountHeader = ({ account, balance, existingViewNames }: Props) => {
             Balance
           </div>
           <div className="text-2xl font-semibold tracking-tight">
-            {formatAmount(balance, true)}
+            <LedgerAmount amount={balance} withUnit />
           </div>
         </div>
         <SaveViewButton

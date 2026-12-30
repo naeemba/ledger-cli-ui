@@ -80,9 +80,8 @@ describe('payee CSV export', () => {
     expect(await ledgerTotals(csvRows)).toEqual(pageTotals);
   });
 
-  // Dust's 0.000001 USD shows as nothing in KIRT, so ledger prints `5 EUR`
-  // for a spend in two commodities; Swap only gets back a commodity whose
-  // name starts with a digit.
+  // Dust's 0.000001 USD shows as nothing in KIRT: both print its digits.
+  // Swap only gets back a commodity whose name starts with a digit.
   it('lists the same payees as the export for a remainder too small to show and a "1INCH" refund', async () => {
     const journal = `${JOURNAL}
 2026-01-07 Dust
@@ -98,10 +97,39 @@ describe('payee CSV export', () => {
       payeePageRows(run, 'KIRT', '2026-01-07', '2026-01-08')
     );
     expect(page.map((row) => [row.payee, ...rowAmounts(row)])).toEqual([
-      ['Dust', '5 EUR'],
+      ['Dust', '5 EUR', '0.00120312 KIRT'],
     ]);
     expect(await exportOf(journal, '2026-01-07', '2026-01-08')).toBe(
-      'payee,amount,currency\n' + 'Dust,5,EUR\n'
+      'payee,amount,currency\n' + 'Dust,5,EUR\n' + 'Dust,0.00120312,KIRT\n'
+    );
+  });
+
+  // At a price written this way ledger shows 40 KIRT as nothing at all, and
+  // drops the payee without `--empty`.
+  it('lists a payee whose whole spend is too small to show, as the page does', async () => {
+    const journal = `commodity BTC
+    format BTC 1.00
+P 2026/07/01 KIRT BTC 0.000000000083333333333
+
+2026/07/02 Tiny
+    Expenses:Food       40 KIRT
+    Assets:Bank
+
+2026/07/03 Even
+    Expenses:Food       40 KIRT
+    Expenses:Fun       -40 KIRT
+`;
+    const [page, csv] = await withLedgerJournal(journal, (run) =>
+      Promise.all([
+        payeePageRows(run, 'BTC'),
+        run(payeeByCommodityArgs('BTC')).then(payeesCsv),
+      ])
+    );
+    expect(page.map((row) => [row.payee, ...rowAmounts(row)])).toEqual([
+      ['Tiny', 'BTC 0.0000000033333333'],
+    ]);
+    expect(csv).toBe(
+      'payee,amount,currency\n' + 'Tiny,0.0000000033333333,BTC\n'
     );
   });
 

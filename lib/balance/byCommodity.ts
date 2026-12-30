@@ -2,7 +2,7 @@ import {
   FIELD_SEPARATOR,
   RECORD_SEPARATOR,
 } from '@/features/transactions/row/registerRows';
-import { shownQuantity } from '@/lib/balance/parse';
+import { parseQuantity, shownQuantity } from '@/lib/balance/parse';
 import { unquote } from '@/lib/commodities/blocks';
 import { formatRow } from '@/lib/csv';
 
@@ -37,8 +37,8 @@ export const byCommodityOptions = (name: '%A' | '%P'): string[] => [
  * collapses each account to one posting per commodity group, so the plain
  * number and the commodity both come from ledger, and the records of a
  * commodity add up to the balance report's total in it. `--empty` keeps an
- * amount that displays as zero once converted; one that is really zero is left
- * out by {@link commodityAmountsCsv}. Run it with `sortByDate: false`.
+ * amount too small to show at its commodity's decimals; one that is really zero
+ * is left out by {@link commodityAmountsCsv}. Run it with `sortByDate: false`.
  */
 export const byAccountAndCommodity = (): string[] => [
   '--subtotal',
@@ -80,7 +80,8 @@ export const commodityAmountsCsv = (
     columns.join(','),
     ...amounts
       .filter(
-        (amount) => amount.quantity === '' || Number(amount.quantity) !== 0
+        (amount) =>
+          amount.quantity === '' || parseQuantity(amount.quantity) !== 0
       )
       .map((amount) =>
         formatRow([amount.name, amount.quantity, amount.commodity])
