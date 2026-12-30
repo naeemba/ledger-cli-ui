@@ -441,3 +441,22 @@ describe('TransactionEntry, a transfer with an extra item on its destination', (
     expect(screen.queryByRole('combobox', { name: 'To' })).not.toBeNull();
   });
 });
+
+describe('TransactionEntry, an expense after a look at Fix balance', () => {
+  it('stays on Expense after "Save & add another"', async () => {
+    await renderOnTypes([
+      { account: 'Expenses:Fees:MovingMoney', amount: '10', currency: 'USD' },
+      { account: 'Assets:Checking', amount: '-10', currency: 'USD' },
+    ]);
+    await pickType(/Fix balance/);
+    await pickType(/Expense/);
+    await act(async () =>
+      screen.getByRole('button', { name: 'Save & add another' }).click()
+    );
+    expect(submittedDraft().payee).toBe('');
+    expect(
+      screen.queryByRole('combobox', { name: 'Difference goes to' })
+    ).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Spent on' })).not.toBeNull();
+  });
+});
