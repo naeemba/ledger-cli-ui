@@ -14,7 +14,7 @@ export type { TransactionRow } from '@/lib/transactions/model';
  */
 export const toTransactionRow = (
   data: TransactionData,
-  usesDecimalComma = false
+  usesDecimalComma: boolean
 ): TransactionRow => ({
   ...Transaction.from(data).toRow(),
   ...(misreadAmountLines(data.rawBlock ?? '', usesDecimalComma).length > 0

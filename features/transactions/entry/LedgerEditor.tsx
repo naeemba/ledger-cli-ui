@@ -30,7 +30,7 @@ type Props = {
   'payees': string[];
   'commodities': string[];
   'aria-label'?: string;
-  'usesDecimalComma'?: boolean;
+  'usesDecimalComma': boolean;
 };
 
 // Enter accepts an open completion (return false → fall through to the

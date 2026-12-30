@@ -12,7 +12,7 @@ import { formatPosting } from '@/lib/transactions/schema';
  */
 export const formatLedgerText = (
   raw: string,
-  usesDecimalComma = false
+  usesDecimalComma: boolean
 ): string => {
   const lines = raw.split('\n');
   if (lines.length === 0 || !parseHeader(lines[0])) return raw;

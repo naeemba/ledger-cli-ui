@@ -59,13 +59,13 @@ describe('toTransactionRow', () => {
   });
 
   it('drops rawBlock and endLine', () => {
-    const row = toTransactionRow(sample);
+    const row = toTransactionRow(sample, false);
     expect('rawBlock' in row).toBe(false);
     expect('endLine' in row).toBe(false);
   });
 
   it('carries cost annotations through so they can round-trip', () => {
-    const row = toTransactionRow(sample);
+    const row = toTransactionRow(sample, false);
     expect(row.postings[0]).toEqual({
       account: 'Expenses:Food',
       amount: '5.00',
@@ -75,7 +75,7 @@ describe('toTransactionRow', () => {
   });
 
   it('carries balance-assertion annotations through', () => {
-    const row = toTransactionRow(withAssertion);
+    const row = toTransactionRow(withAssertion, false);
     expect(row.postings[2]).toEqual({
       account: 'Assets:Cash',
       amount: '',
@@ -85,13 +85,13 @@ describe('toTransactionRow', () => {
   });
 
   it('omits cost/assertion keys for plain postings', () => {
-    const row = toTransactionRow(sample);
+    const row = toTransactionRow(sample, false);
     expect('cost' in row.postings[1]).toBe(false);
     expect('assertion' in row.postings[1]).toBe(false);
   });
 
   it('preserves fields the table and row actions consume', () => {
-    const row = toTransactionRow(sample);
+    const row = toTransactionRow(sample, false);
     expect(row).toMatchObject({
       uid: 'U1',
       file: 'main.ledger',

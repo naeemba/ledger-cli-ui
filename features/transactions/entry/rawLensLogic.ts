@@ -21,7 +21,7 @@ export type RawTextResult = {
 export const applyRawText = (
   value: string,
   draft: DraftState,
-  usesDecimalComma = false
+  usesDecimalComma: boolean
 ): RawTextResult => {
   // The parsed draft has lost the comma, so the server could not tell.
   const error = decimalCommaRefusal(value, usesDecimalComma);
@@ -49,7 +49,7 @@ export const applyRawText = (
 export const isRawTextEdited = (
   openedText: string,
   currentText: string,
-  usesDecimalComma = false
+  usesDecimalComma: boolean
 ) =>
   formatLedgerText(currentText, usesDecimalComma) !==
   formatLedgerText(openedText, usesDecimalComma);

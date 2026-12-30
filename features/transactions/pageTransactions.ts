@@ -18,7 +18,7 @@ export const pageTransactions = (
   filters: TransactionFilters,
   offset: number,
   limit: number,
-  usesDecimalComma = false
+  usesDecimalComma: boolean
 ): TransactionPage => {
   const filtered = applyTransactionFilters(all, filters).sort((a, b) =>
     b.date.localeCompare(a.date)

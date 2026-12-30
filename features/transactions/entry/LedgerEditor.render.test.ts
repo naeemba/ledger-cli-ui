@@ -36,6 +36,7 @@ const typeAfter = async (doc: string, text: string, lastPause = 150) => {
     createElement(LedgerEditor, {
       value: doc,
       onChange: () => {},
+      usesDecimalComma: false,
       ...lists,
     })
   );
