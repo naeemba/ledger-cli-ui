@@ -113,6 +113,9 @@ export const parseNet = (stdout: string): DebtAmount | null => {
   };
 };
 
+// `abs(scrub(...))`, not `scrub(abs(...))`: a cross-currency repayment books a
+// lot on the person's account, and `abs` before `scrub` would take each lot's
+// magnitude before merging them (AUD -350 and a +100 lot read 450, not 250).
 const NET_MAGNITUDE = 'abs(scrub(display_total))';
 
 /**
@@ -128,10 +131,7 @@ export const NET_AMOUNT_FIELD = `%(${displayedQuantity(NET_MAGNITUDE)} == 0 ? un
  * per group, then its last collapsed row (`--tail` counts per group), whose
  * running total is that commodity's net. The key is the posting's own
  * commodity: a total that nets to zero renders with none, which would leave a
- * settled commodity's last non-zero row standing as its net. The magnitude is
- * `abs(scrub(...))`, not `scrub(abs(...))`: a cross-currency repayment books a
- * lot on the person's account, and `abs` before `scrub` would take each lot's
- * magnitude before merging them (AUD -350 and a +100 lot read 450, not 250).
+ * settled commodity's last non-zero row standing as its net.
  * `side` lets a caller flip the sign (`--amount -amount` reads it from the
  * other person's side). `--` stops option parsing so a person name can't
  * smuggle a flag.

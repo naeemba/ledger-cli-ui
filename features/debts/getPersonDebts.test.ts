@@ -224,6 +224,7 @@ describe('personBalances (ledger 3.4.1)', () => {
 
   it('a debt settled in another currency holds nothing', async () => {
     expect(await personBalances('Bashir')).toEqual([]);
+    expect(await netForPerson('USD', 'Bashir')).toBeNull();
   });
 
   it('nets a partial repayment lot instead of adding it to the debt', async () => {
@@ -388,8 +389,8 @@ describe('getPersonDebts with `$` under a USD base (ledger 3.4.1)', () => {
   });
 });
 
-// Dana is USD 0.00333333 short of square, which USD shows as 0.00. Exact and
-// Ravi are square, Ravi's repayment made in another currency.
+// Dana is USD 0.00333333 short of square, which USD shows as 0.00. Exact is
+// square.
 const LEFTOVER = [
   'commodity USD',
   '    format USD 1,000.00',
@@ -409,14 +410,6 @@ const LEFTOVER = [
   '2026/01/04 Exact paid it back',
   '    Assets:Receivable:Exact      USD -10.00',
   '    Assets:Cash',
-  '',
-  '2026/01/05 Ravi paid my subscription',
-  '    Expenses:Subscriptions       AUD 367.82',
-  '    Liabilities:Payable:Ravi',
-  '',
-  '2026/01/06 Settle up with Ravi',
-  '    Liabilities:Payable:Ravi     AUD 367.82 @@ USDT 239.31',
-  '    Assets:Crypto                USDT -239.31',
   '',
 ].join('\n');
 
@@ -443,11 +436,8 @@ describe('a leftover too small to show at its precision (ledger 3.4.1)', () => {
     });
   });
 
-  it.each(['Exact', 'Ravi'])(
-    'reads a full repayment by %s as settled',
-    async (person) => {
-      expect(await personBalances(person)).toEqual([]);
-      expect(await netForPerson('USD', person)).toBeNull();
-    }
-  );
+  it('reads a full repayment as settled', async () => {
+    expect(await personBalances('Exact')).toEqual([]);
+    expect(await netForPerson('USD', 'Exact')).toBeNull();
+  });
 });
