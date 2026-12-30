@@ -26,7 +26,6 @@ const amountSpan = (direction: DebtAmount['direction']): string => {
   return match[1];
 };
 
-// The tile as it reads for a journal, in USD.
 const tileFor = (journal: string): Promise<string> =>
   withLedgerJournal(journal, async (run) => {
     // The real `runLedger` sorts by date unless told not to.
