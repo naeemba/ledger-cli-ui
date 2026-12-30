@@ -44,7 +44,8 @@ const exchangeTarget = (args: string[]): string | undefined => {
  * USD 1.49 prints as `USD1`.
  *
  * Read after the journal it is only a floor: a format the journal declares
- * wins, as do more decimals or another symbol placement it books. Ungrouped,
+ * wins, as do more decimals or another symbol placement it books. The one
+ * exception: a code always gets a space, so `USD5` prints `USD 5.00`. Ungrouped,
  * because a grouped sample would add thousands separators to a journal that
  * writes none. A journal that writes `1.234,56 EUR` needs `,` for
  * `decimalMark`: ledger refuses the other mark for a commodity.
