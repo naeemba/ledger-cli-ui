@@ -1,4 +1,4 @@
-import { netArgs } from '@/features/debts/getPersonDebts';
+import { getPersonDebts, netArgs } from '@/features/debts/getPersonDebts';
 import {
   PAYABLE_ROOT,
   RECEIVABLE_ROOT,
@@ -95,21 +95,29 @@ export const peopleTotalArgs = (base: string): string[] =>
 /**
  * Everyone's debts netted in `base`: one amount with its direction, or, when
  * ledger cannot read the net as one amount (a debt commodity with no price to
- * `base`), its `%T` lines with no direction.
+ * `base`), its `%T` lines with no direction. No net is not the same as settled:
+ * one person's debt can cancel out another's, so the Debts page's own list
+ * decides whether anyone is still open (`cancelsOut`).
  */
 export const loadPeople = async (
   base: string,
   run: (args: string[]) => Promise<string>
 ) => {
+  let net;
   try {
-    return { net: parseNet(await run(peopleNetArgs(base))), lines: [] };
+    net = parseNet(await run(peopleNetArgs(base)));
   } catch (error) {
     unstable_rethrow(error);
     return {
       net: null,
       lines: totalLines(await run(peopleTotalArgs(base))),
+      cancelsOut: false,
     };
   }
+  // Outside the try: a failure here must fail the tile, not read as a net
+  // ledger could not convert.
+  const cancelsOut = net === null && (await getPersonDebts(base)).length > 0;
+  return { net, lines: [], cancelsOut };
 };
 
 // Ascending, so within one day the entry written last stays last; callers
