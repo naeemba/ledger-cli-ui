@@ -3,9 +3,7 @@
 // The safety net behind the edit-dialog simple forms is that
 // detect(draft) -> compile(fields) reproduces the original postings, so a
 // saved transaction never silently desyncs from the form used to edit it.
-// This file asserts that inverse directly for every adapter where it holds.
-//
-// fixBalance's own round trip is in fixBalance.test.ts.
+// This file asserts that inverse directly for every adapter.
 import { describe, expect, it } from 'vitest';
 import { initDraft } from '../draftReducer';
 import { headerForOtherType } from './adapter';
@@ -95,6 +93,23 @@ describe('detect -> compile round trip', () => {
     const detected = exchangeAdapter.detect(draft);
     if (!detected) throw new Error('expected exchange to be detected');
     expect(exchangeAdapter.compile(detected, ctx).postings).toEqual(
+      draft.postings
+    );
+  });
+
+  it('fix-balance: rebuilds the original postings', () => {
+    const draft = draftOf([
+      {
+        account: 'Assets:Checking',
+        amount: '',
+        currency: '',
+        assertion: { amount: '95', currency: 'USD' },
+      },
+      { account: 'Expenses:Fees:MovingMoney', amount: '', currency: '' },
+    ]);
+    const detected = fixBalanceAdapter.detect(draft);
+    if (!detected) throw new Error('expected fix-balance to be detected');
+    expect(fixBalanceAdapter.compile(detected, ctx).postings).toEqual(
       draft.postings
     );
   });
@@ -382,18 +397,19 @@ describe('detect -> compile keeps what the form does not show', () => {
   });
 
   it('refuses a save whose added item leaves the checked paying line blank', () => {
-    const compiled = expenseAdapter.compile(
-      {
-        ...paidFromCash(),
-        extraItems: [{ account: 'Expenses:Tip', amount: '2', currency: 'USD' }],
-      },
-      ctx
-    );
+    const fields = {
+      ...paidFromCash(),
+      extraItems: [{ account: 'Expenses:Tip', amount: '2', currency: 'USD' }],
+    };
+    const compiled = expenseAdapter.compile(fields, ctx);
     expect(
       compiled.postings.find((p) => p.account === 'Assets:Cash')
     ).toMatchObject({ amount: '', assertion: bank });
     expect(blankedAssertion(compiled)).toMatch(
       /^This line has a balance check \(= USD 15124\.1064\)/
+    );
+    expect(typedFormRefusal(fields, compiled)).toMatch(
+      /^This line has a balance check/
     );
   });
 
