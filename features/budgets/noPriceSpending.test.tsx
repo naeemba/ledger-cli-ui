@@ -55,6 +55,12 @@ const renderBudgetsPage = (report: BudgetReport) =>
 const rowText = (account: string) =>
   screen.getByText(account).closest('tr, li')?.textContent;
 
+/** Actual, Budgeted, Difference and YTD difference in the page's budget row. */
+const amountCells = (account: string) =>
+  [...screen.getByText(account).closest('tr')!.cells]
+    .slice(2, 6)
+    .map((cell) => cell.textContent);
+
 /** The page's text with every table row and list item taken out. */
 const textOutsideRows = () => {
   const page = document.body.cloneNode(true) as HTMLElement;
@@ -171,10 +177,8 @@ describe('budgets with amounts in a currency ledger has no price for', () => {
 `)
     );
 
-    const cells = screen.getByText('Expenses:Food').closest('tr')!.cells;
-    const [actual, budgeted, difference, yearToDateDifference] = [...cells]
-      .slice(2)
-      .map((cell) => cell.textContent);
+    const [actual, budgeted, difference, yearToDateDifference] =
+      amountCells('Expenses:Food');
     expect([actual, budgeted, difference]).toEqual([
       'USD 5.00',
       'USD 40.00',
@@ -184,6 +188,33 @@ describe('budgets with amounts in a currency ledger has no price for', () => {
     // though the first one with a price is in July.
     expect(yearToDateDifference).toBe('USD -195.00EUR 9.00 no price');
     expect(textOutsideRows()).toMatch(/no price/i);
+  });
+
+  it('shows 0 for an amount that is zero in a budget with no price', async () => {
+    await renderBudgetsPage(
+      await loadReport(`2026/07/02 Trip
+    Expenses:Travel   GBP 10.00
+    Assets:Cash
+
+~ Monthly
+    Expenses:Car      EUR 5.00
+    Expenses:Travel   GBP 10.00
+    Assets:Cash
+`)
+    );
+
+    expect(amountCells('Expenses:Car')).toEqual([
+      '0',
+      'EUR 5.00 no price',
+      'EUR -5.00 no price',
+      'EUR -5.00 no price',
+    ]);
+    expect(amountCells('Expenses:Travel')).toEqual([
+      'GBP 10.00 no price',
+      'GBP 10.00 no price',
+      '0',
+      '0',
+    ]);
   });
 
   it('shows the spending unconverted in the Dashboard widget, marked "no price", with a note', async () => {

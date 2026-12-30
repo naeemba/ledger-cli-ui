@@ -55,6 +55,10 @@ const barColor = (usedRatio: number | null): string => {
   return 'bg-primary';
 };
 
+/** The converted amount, or `0` when there is no amount of either kind. */
+const convertedOrZero = (converted: string, noPrice: string[] = []): string =>
+  converted || (noPrice.length === 0 ? '0' : '');
+
 const BudgetsView = ({
   report,
   lines,
@@ -325,19 +329,23 @@ const BudgetsView = ({
                       </div>
                     </td>
                     <td>
-                      {row.actual}
+                      {convertedOrZero(row.actual, row.noPrice?.actual)}
                       <NoPriceAmounts amounts={row.noPrice?.actual} />
                     </td>
                     <td>
-                      {row.budgeted}
+                      {convertedOrZero(row.budgeted, row.noPrice?.budgeted)}
                       <NoPriceAmounts amounts={row.noPrice?.budgeted} />
                     </td>
                     <td>
-                      {row.difference}
+                      {convertedOrZero(row.difference, row.noPrice?.difference)}
                       <NoPriceAmounts amounts={row.noPrice?.difference} />
                     </td>
                     <td>
-                      {ytd?.difference ?? ''}
+                      {ytd &&
+                        convertedOrZero(
+                          ytd.difference,
+                          ytd.noPrice?.difference
+                        )}
                       <NoPriceAmounts amounts={ytd?.noPrice?.difference} />
                     </td>
                     <td className="text-right">
