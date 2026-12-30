@@ -145,3 +145,23 @@ it('can check a day with only a virtual posting out of order', async () => {
     checkable: true,
   });
 });
+
+it('can check a day with only plain Equity out of order', async () => {
+  const later = `2026/12/05 Close
+    Equity                           USD 5
+    Income:Salary
+`;
+  expect(
+    await booksOn('2026-11-30', [later, OPENING].join('\n'))
+  ).toMatchObject({ checkable: true });
+});
+
+it('cannot check a day with a place that only starts like Equity out of order', async () => {
+  const later = `2026/12/05 Salary
+    EquityBank:Savings               USD 5
+    Income:Salary
+`;
+  expect(
+    await booksOn('2026-11-30', [later, OPENING].join('\n'))
+  ).toMatchObject({ checkable: false });
+});

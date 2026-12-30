@@ -81,7 +81,8 @@ export const BOOK_BALANCES_ARGS = ownBalancesArgs(
  * Every balance a check can settle against: "Add a place" takes receivables,
  * liabilities and accounts under any root of the owner's own (`Aktiva:Bank`)
  * too, so this leaves out what is not a place rather than naming the places.
- * The colons keep in a root that only starts alike (`EquityBank:Savings`).
+ * `(:|$)` keeps in a root that only starts alike (`EquityBank:Savings`). Without
+ * the slashes ledger reads the brackets as its own and matches nothing.
  * An assignment skips virtual postings.
  * `quantity` tests the exact number. A plain `amount` is tested at the decimals
  * ledger has seen its commodity with, which entries after the day can raise.
@@ -90,13 +91,7 @@ export const BOOK_BALANCES_ARGS = ownBalancesArgs(
 export const CHECKABLE_BALANCES_ARGS = ownBalancesArgs(
   'quantity(scrub(amount))',
   'not',
-  '(',
-  '^Income:',
-  'or',
-  '^Expenses:',
-  'or',
-  '^Equity:',
-  ')',
+  '/^(Income|Expenses|Equity)(:|$)/',
   '--real'
 );
 
