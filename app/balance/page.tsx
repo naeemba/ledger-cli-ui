@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card';
 import { TableScroll } from '@/components/ui/table';
 import {
   ACCOUNT_TOTAL_FORMAT,
+  HELD_ACCOUNTS,
   parseBalanceRows,
   rowAmounts,
 } from '@/lib/balance/parse';
@@ -21,6 +22,7 @@ const Balance = async () => {
     'Liabilities',
     '-X',
     defaultCurrency,
+    ...HELD_ACCOUNTS,
     '--format',
     ACCOUNT_TOTAL_FORMAT,
   ]);

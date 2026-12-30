@@ -1,4 +1,5 @@
 import {
+  HELD_ACCOUNTS,
   inBaseField,
   parseQuantity,
   shownAmount,
@@ -52,6 +53,7 @@ export const periodicBalanceArgs = (
   'bal',
   'Expenses',
   ...periodicBalanceScope(currency, start, end),
+  ...HELD_ACCOUNTS,
   '--format',
   `NNN%A|${inBaseField(currency, 'display_amount')}|${inBaseField(currency, 'display_total')}|%${shownQuantity('display_amount', currency)}|%${shownAmount('display_amount', currency)}|%${shownAmount('display_total', currency)}\n`,
 ];

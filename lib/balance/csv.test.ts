@@ -4,6 +4,7 @@ import { parseBalanceRows, rowAmounts } from './parse';
 import { BALANCE_JOURNAL as JOURNAL } from '@/lib/test-utils/balanceJournal';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 import { csvAmounts, ledgerTotals } from '@/lib/test-utils/ledgerTotals';
+import { TINY_HOLDING_JOURNAL } from '@/lib/test-utils/tinyHoldingJournal';
 
 const exportOf = (start?: string, end?: string) =>
   withLedgerJournal(JOURNAL, (run) =>
@@ -31,6 +32,17 @@ describe('balance CSV export', () => {
     );
     expect(await exportOf('2026-01-03', '2026-02-01')).toBe(
       'account,amount,currency\nAssets:Bank,5,1INCH\nAssets:Broker,8,AAPL\nAssets:Broker,5,BTC\nLiabilities:Card,-52000,KIRT\n'
+    );
+  });
+
+  it('keeps an account whose converted total displays as zero, not an emptied one', async () => {
+    const csv = await withLedgerJournal(TINY_HOLDING_JOURNAL, (run) =>
+      run(balanceExportArgs('BTC'))
+    ).then(balanceCsv);
+    expect(csv).toBe(
+      'account,amount,currency\n' +
+        'Assets:Tangem First,0.91,BTC\n' +
+        'Assets:Tangem Second,0.00000003,BTC\n'
     );
   });
 

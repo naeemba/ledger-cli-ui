@@ -1,5 +1,6 @@
 import { ancestorPaths } from './accountTree';
 import {
+  HELD_ACCOUNTS,
   balanceFormat,
   parseBalanceRows,
   type BalanceRow,
@@ -34,7 +35,7 @@ export const loadAccountBalances = async (
       ])
     ).filter((row) => row.account !== 'Total');
 
-  const rows = await balance();
+  const rows = await balance(HELD_ACCOUNTS);
   const printed = new Set(rows.map((row) => row.account));
   const folded = new Set<string>();
   for (const { account } of rows) {

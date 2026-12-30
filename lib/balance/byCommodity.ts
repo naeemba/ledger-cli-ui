@@ -37,8 +37,8 @@ export const byCommodityOptions = (name: '%A' | '%P'): string[] => [
  * collapses each account to one posting per commodity group, so the plain
  * number and the commodity both come from ledger, and the records of a
  * commodity add up to the balance report's total in it. `--empty` keeps an
- * amount too small to show at its commodity's decimals. Run it with
- * `sortByDate: false`.
+ * amount too small to show at its commodity's decimals; one that is really zero
+ * is left out by {@link commodityAmountsCsv}. Run it with `sortByDate: false`.
  */
 export const byAccountAndCommodity = (): string[] => [
   '--subtotal',
