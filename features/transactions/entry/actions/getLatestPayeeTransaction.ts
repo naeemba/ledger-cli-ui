@@ -22,12 +22,11 @@ export async function getLatestPayeeTransaction(
     return null;
   try {
     const user = await requireUser();
-    // First: it pulls the journal the option is then read from.
-    const stdout = await runLedger(latestPayeeTransactionArgs(payee));
-    return parseLatestPayeeTransaction(
-      stdout,
-      await journalService.usesDecimalComma(user.id)
-    );
+    const [stdout, usesDecimalComma] = await Promise.all([
+      runLedger(latestPayeeTransactionArgs(payee)),
+      journalService.usesDecimalComma(user.id),
+    ]);
+    return parseLatestPayeeTransaction(stdout, usesDecimalComma);
   } catch (error) {
     // An expired session redirects to sign-in rather than reading as no match.
     unstable_rethrow(error);
