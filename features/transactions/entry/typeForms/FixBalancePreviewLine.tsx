@@ -10,19 +10,22 @@ type Props = {
   account: string;
   targetAmount: string;
   targetCurrency: string;
+  /** The fix's date, which decides its place in the journal. */
+  date: string;
   /** The saved entry being edited, which the figures leave out. */
   editedUid?: string;
 };
 
 /**
- * The account's balance now and the adjustment a fix would book, both read
- * by ledger in the account's own commodities, so the line shows what the
+ * The account's balance ahead of a fix and the adjustment it would book, both
+ * read by ledger in the account's own commodities, so the line shows what the
  * balance assignment changes. Shared by the full-page and quick forms.
  */
 export function FixBalancePreviewLine({
   account,
   targetAmount,
   targetCurrency,
+  date,
   editedUid,
 }: Props): React.JSX.Element {
   // A reply is kept with the inputs it was read for, so it is never shown
@@ -33,21 +36,26 @@ export function FixBalancePreviewLine({
   } | null>(null);
   const requestId = useRef(0);
   const trimmedAccount = account.trim();
-  const key = [trimmedAccount, targetAmount, targetCurrency, editedUid].join(
-    '|'
-  );
+  const key = [
+    trimmedAccount,
+    targetAmount,
+    targetCurrency,
+    date,
+    editedUid,
+  ].join('|');
 
   useEffect(() => {
-    // Bumped even with no account, so a reply still in flight is dropped.
+    // Bumped even with nothing to read, so a reply still in flight is dropped.
     const id = ++requestId.current;
-    if (!trimmedAccount) return;
+    if (!trimmedAccount || !date) return;
     const timer = setTimeout(() => {
-      void getFixBalancePreview(
-        trimmedAccount,
+      void getFixBalancePreview({
+        account: trimmedAccount,
         targetAmount,
         targetCurrency,
-        editedUid
-      ).then(
+        date,
+        editedUid,
+      }).then(
         (result) => {
           if (id === requestId.current) setStored({ key, result });
         },
@@ -58,25 +66,27 @@ export function FixBalancePreviewLine({
       );
     }, 300);
     return () => clearTimeout(timer);
-  }, [key, trimmedAccount, targetAmount, targetCurrency, editedUid]);
+  }, [key, trimmedAccount, targetAmount, targetCurrency, date, editedUid]);
 
   const preview = stored?.key === key ? stored.result : null;
-  if (!trimmedAccount || preview === null || preview === 'failed') {
+  if (preview === null || preview === 'failed') {
     return (
       <div className="text-xs text-muted-foreground">
         {!trimmedAccount
-          ? 'Enter an account to see its current balance.'
-          : preview === 'failed'
-            ? "Couldn't read the balance."
-            : 'Reading the balance…'}
+          ? 'Enter an account to see its balance.'
+          : !date
+            ? 'Enter a date to see the balance on it.'
+            : preview === 'failed'
+              ? "Couldn't read the balance."
+              : 'Reading the balance…'}
       </div>
     );
   }
   return (
     <div className="flex flex-col gap-1 text-xs text-muted-foreground tabular-nums">
       <div>
-        {editedUid ? 'Now, without this entry' : 'Now'}:{' '}
-        {preview.now.join(', ')}
+        Balance on {date}
+        {editedUid && ', without this entry'}: {preview.before.join(', ')}
         {preview.adjustment !== null && (
           <span className="ml-2">
             · Implied adjustment: {preview.adjustment}

@@ -30,7 +30,7 @@ describe('FixBalanceForm', () => {
     expect(out).toContain('Target');
   });
 
-  it('previews a saved entry by its uid', async () => {
+  it('previews a saved entry by its uid and date', async () => {
     const uid = '01ARZ3NDEKTSV4RRFFQ69G5FAB';
     await renderInDom(
       <FixBalanceForm
@@ -58,12 +58,13 @@ describe('FixBalanceForm', () => {
     );
     await act(() =>
       vi.waitFor(() =>
-        expect(getFixBalancePreview).toHaveBeenCalledWith(
-          'Assets:Checking',
-          '95',
-          'USD',
-          uid
-        )
+        expect(getFixBalancePreview).toHaveBeenCalledWith({
+          account: 'Assets:Checking',
+          targetAmount: '95',
+          targetCurrency: 'USD',
+          date: '2026-12-30',
+          editedUid: uid,
+        })
       )
     );
   });

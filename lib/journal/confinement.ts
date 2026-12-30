@@ -63,7 +63,10 @@ const physicalPath = async (file: string): Promise<string | null> => {
 // The path `include <target>` spells from `hostFile` (a physicalPath), or null
 // for a `~name` target. ledger expands `~` to $HOME and `~name` to that
 // account's home, which this can't follow.
-const includeTarget = (hostFile: string, target: string): string | null => {
+export const includeTarget = (
+  hostFile: string,
+  target: string
+): string | null => {
   if (/^~[^/]/.test(target)) return null;
   const expanded = target.startsWith('~')
     ? os.homedir() + target.slice(1)

@@ -7,39 +7,55 @@ import {
   previewFrom,
   type FixBalancePreview,
 } from '../typeForms/fixBalancePreview';
-import { isUid } from '@/lib/journal/uid';
-import runLedger from '@/utils/runLedger';
+import { requireUser } from '@/lib/auth/require-user';
+import { journalRepository } from '@/lib/journal';
+import { journalBefore } from '@/lib/journal/journalBefore';
+import { withOwnerText } from '@/utils/withLedgerJournal';
 import { unstable_rethrow } from 'next/navigation';
 
-/** The preview, `null` with no account, or `'failed'` when ledger could not read it. */
+/** The preview, `null` with no account or date, or `'failed'` when ledger could not read it. */
 export type FixBalancePreviewResult = FixBalancePreview | null | 'failed';
 
+type FixBalancePreviewInput = {
+  account: string;
+  targetAmount: string;
+  targetCurrency: string;
+  date: string;
+  /** The saved entry being edited; none for a new one. */
+  editedUid?: string;
+};
+
 /**
- * What a balance assignment of `targetAmount currency` on `account` would
- * do. Every figure comes from ledger; with no number to aim at, only the
- * account's own amounts are read. `editedUid` names the saved entry being
- * edited, which every figure leaves out.
+ * What a balance assignment of `targetAmount targetCurrency` on `account`
+ * would do, dated `date`. Every figure comes from ledger, reading only what
+ * precedes the entry's place in the journal (see {@link journalBefore}); with
+ * no number to aim at, only the account's own amounts are read.
  */
 export async function getFixBalancePreview(
-  account: string,
-  targetAmount: string,
-  currency: string,
-  editedUid?: string
+  input: FixBalancePreviewInput
 ): Promise<FixBalancePreviewResult> {
-  const trimmedAccount = account.trim();
-  const target = targetAmount.trim();
-  const unit = currency.trim();
-  if (!trimmedAccount) return null;
-  if (editedUid && !isUid(editedUid)) return 'failed';
+  const account = input.account.trim();
+  const target = input.targetAmount.trim();
+  const unit = input.targetCurrency.trim();
+  if (!account || !input.date) return null;
   const aimed = unit !== '' && isPlainDecimal(target);
   try {
-    const [own, inCommodity] = await Promise.all([
-      runLedger(ownBalanceArgs(trimmedAccount, editedUid)),
-      aimed
-        ? runLedger(inCommodityArgs(trimmedAccount, target, unit, editedUid))
-        : null,
-    ]);
-    return previewFrom(own, inCommodity, trimmedAccount, target, unit);
+    const user = await requireUser();
+    const { layout } = await journalRepository.pullAndResolveLayout(user.id);
+    const before = await journalBefore(
+      journalRepository,
+      layout.mainPath,
+      input.date,
+      input.editedUid
+    );
+    if (before === null) return 'failed';
+    return await withOwnerText(layout, before, async (run) => {
+      const [own, inCommodity] = await Promise.all([
+        run(ownBalanceArgs(account)),
+        aimed ? run(inCommodityArgs(account, target, unit)) : null,
+      ]);
+      return previewFrom(own, inCommodity, account, target, unit);
+    });
   } catch (error) {
     // An expired session redirects to sign-in rather than reading as a failure.
     unstable_rethrow(error);

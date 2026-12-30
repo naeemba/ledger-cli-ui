@@ -86,16 +86,17 @@ describe('QuickTypeForm, editing a fix-balance entry', () => {
     });
   });
 
-  it('previews the saved entry by its uid', async () => {
+  it('previews the saved entry by its uid and date', async () => {
     await renderSavedFix();
     await act(() =>
       vi.waitFor(() =>
-        expect(getFixBalancePreview).toHaveBeenCalledWith(
-          'Assets:Checking',
-          '95',
-          'USD',
-          uid
-        )
+        expect(getFixBalancePreview).toHaveBeenCalledWith({
+          account: 'Assets:Checking',
+          targetAmount: '95',
+          targetCurrency: 'USD',
+          date: '2026-12-30',
+          editedUid: uid,
+        })
       )
     );
   });

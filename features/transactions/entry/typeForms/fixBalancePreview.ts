@@ -4,8 +4,8 @@ import { quotedLedgerString } from '@/lib/ledger/valuation';
 
 /** What a balance assignment on an account would do, as ledger reads it. */
 export type FixBalancePreview = {
-  /** The account's own amounts, one per commodity, unconverted. */
-  now: string[];
+  /** The account's own amounts ahead of the fix, one per commodity, unconverted. */
+  before: string[];
   /** Target minus the account's own amount in the target's commodity. */
   adjustment: string | null;
   /** What sub-accounts hold in the target's commodity, when not zero. */
@@ -23,22 +23,15 @@ export type FixBalancePreview = {
  * its own postings without the children rolled up beneath it. `--empty`
  * keeps a row whose total is zero but whose own amount is not (a parent
  * cancelled by its sub-accounts), which `balance` would otherwise hide.
- *
- * `editedUid` is the saved entry being edited, left out because its own
- * adjustment already brings the account to its target. ledger reads no value
- * for the `:uid:` tag, so it is matched in the note, which on a posting also
- * holds the posting's comment. It must already be a uid (see `isUid`): it is
- * spliced into the expression. ledger joins this `--limit` to any other.
+ * `--real` leaves out virtual postings, as a balance assignment does.
  */
-const ownRowArgs = (account: string, editedUid?: string): string[] => [
+const ownRowArgs = (account: string): string[] => [
   'balance',
   '--no-total',
   '--empty',
+  '--real',
   '--depth',
   String(account.split(':').length),
-  ...(editedUid
-    ? ['--limit', `not (note =~ /:uid:[[:space:]]*${editedUid}/)`]
-    : []),
 ];
 
 /**
@@ -53,11 +46,8 @@ const OWN_AMOUNT = 'scrub(display_amount)';
  * balance assignment changes one commodity and leaves the others alone, so
  * a `-X` total would show a figure the assignment never touches.
  */
-export const ownBalanceArgs = (
-  account: string,
-  editedUid?: string
-): string[] => [
-  ...ownRowArgs(account, editedUid),
+export const ownBalanceArgs = (account: string): string[] => [
+  ...ownRowArgs(account),
   '--format',
   `%A|%(${OWN_AMOUNT})\n`,
 ];
@@ -72,13 +62,12 @@ export const ownBalanceArgs = (
 export const inCommodityArgs = (
   account: string,
   target: string,
-  currency: string,
-  editedUid?: string
+  currency: string
 ): string[] => {
   const unit = quotedLedgerString(currency);
   const children = 'scrub(display_total - display_amount)';
   return [
-    ...ownRowArgs(account, editedUid),
+    ...ownRowArgs(account),
     '--limit',
     `commodity == commodity({1 ${unit}})`,
     '--format',
@@ -135,7 +124,7 @@ export const previewFrom = (
       ? null
       : extractInCommodity(inCommodityStdout, account);
   return {
-    now: extractOwnAmounts(ownStdout, account),
+    before: extractOwnAmounts(ownStdout, account),
     adjustment:
       inCommodityStdout === null
         ? null

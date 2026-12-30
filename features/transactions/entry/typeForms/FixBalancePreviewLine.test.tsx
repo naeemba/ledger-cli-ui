@@ -11,12 +11,13 @@ vi.mock('../actions/getFixBalancePreview', () => ({
   getFixBalancePreview: vi.fn(),
 }));
 
-const html = (account: string) =>
+const html = (account: string, date = '2026-01-03') =>
   renderToStaticMarkup(
     <FixBalancePreviewLine
       account={account}
       targetAmount="100"
       targetCurrency="USD"
+      date={date}
     />
   );
 
@@ -25,22 +26,26 @@ describe('FixBalancePreviewLine', () => {
     expect(html('  ')).toContain('Enter an account');
   });
 
+  it('asks for a date when it is cleared', () => {
+    expect(html('Assets:Cash', '')).toContain('Enter a date');
+  });
+
   it('says it is reading once there is an account', () => {
     expect(html('Assets:Cash')).toContain('Reading the balance');
   });
 
   it.each([
-    ['a new entry', undefined, 'Now: 10.00 USD'],
+    ['a new entry', undefined, 'Balance on 2026-01-03: 10.00 USD'],
     [
       'a saved entry',
       '01ARZ3NDEKTSV4RRFFQ69G5FAB',
-      'Now, without this entry: 10.00 USD',
+      'Balance on 2026-01-03, without this entry: 10.00 USD',
     ],
   ])('says what the balance counts for %s', async (_, editedUid, text) => {
     vi.mocked(getFixBalancePreview)
       .mockReset()
       .mockResolvedValue({
-        now: ['10.00 USD'],
+        before: ['10.00 USD'],
         adjustment: null,
         children: null,
       });
@@ -49,6 +54,7 @@ describe('FixBalancePreviewLine', () => {
         account="Assets:Cash"
         targetAmount=""
         targetCurrency="USD"
+        date="2026-01-03"
         editedUid={editedUid}
       />
     );
