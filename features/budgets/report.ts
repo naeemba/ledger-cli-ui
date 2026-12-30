@@ -153,10 +153,11 @@ const hasPrice = (currency: string): string => {
 
 /**
  * One report as two runs: the postings `currency` has a price for, converted,
- * and the rest as booked. In one run `budget -X` prints an account's actual as
- * nothing when all of it has no price, and `quantity()` stops on a mixed one
- * (LEDGER-AUDIT.md, "Budget report"). `--only`, never `--limit`: allowances
- * count from the first posting `--limit` lets through.
+ * and the rest as booked. Two, because ledger cannot take one commodity out of a
+ * mixed total: one run gives no converted total and used ratio without the part
+ * that has no price, nor says which part that is. `budget -X` alone also loses
+ * such amounts (LEDGER-AUDIT.md, "Budget report"). `--only`, never `--limit`:
+ * allowances count from the first posting `--limit` lets through.
  */
 const runByPrice = (
   args: string[],
