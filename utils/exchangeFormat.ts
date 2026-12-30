@@ -62,5 +62,8 @@ export const exchangeFormat = (
   const decimals = currencyDecimals(commodity);
   if (decimals === undefined) return null;
   const sample = (1000).toFixed(decimals).replace('.', decimalMark);
-  return `commodity ${commodity}\n    format ${commodity} ${sample}\n`;
+  // A space here would override a journal that writes `$5`; one that writes
+  // `$ 5` keeps its own.
+  const space = /\p{Sc}$/u.test(commodity) ? '' : ' ';
+  return `commodity ${commodity}\n    format ${commodity}${space}${sample}\n`;
 };

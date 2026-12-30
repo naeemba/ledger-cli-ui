@@ -88,7 +88,7 @@ describe('portfolio holdings', () => {
     expect(rows).toContainEqual({
       account: 'Assets:Bank',
       native: ['9995 KIRT'],
-      converted: ['100.00 USD'],
+      converted: ['99.95 USD'],
     });
   });
 });

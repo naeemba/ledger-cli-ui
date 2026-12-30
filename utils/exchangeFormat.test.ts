@@ -9,8 +9,8 @@ describe('exchangeFormat', () => {
     [['bal', '--exchange', 'USD'], 'USD 1000.00'],
     [['bal', '--exchange=USD'], 'USD 1000.00'],
     [['bal', ...valuedAtEndOf('USD')], 'USD 1000.00'],
-    [['bal', '-X', '$'], '$ 1000.00'],
-    [['bal', '-X', 'AU$'], 'AU$ 1000.00'],
+    [['bal', '-X', '$'], '$1000.00'],
+    [['bal', '-X', 'AU$'], 'AU$1000.00'],
     [['bal', '-X', 'JPY'], 'JPY 1000'],
     [['bal', '-X', 'KWD'], 'KWD 1000.000'],
     [['bal', '-X', 'BTC'], 'BTC 1000.00000000'],
@@ -71,6 +71,18 @@ describe('a conversion to a currency (ledger 3.4.1)', () => {
     ],
   ])('shows its decimals when %s', async (_case, extra, shown) => {
     expect(await nima(`${extra}\n${KIRT_LOAN}`)).toBe(shown);
+  });
+
+  it.each([
+    ['$5', '$1.49'],
+    ['$ 5', '$ 1.49'],
+    ['5 $', '1.49 $'],
+  ])('keeps the spacing of a journal that writes %s', async (amount, shown) => {
+    const journal = `${KIRT_LOAN.replace('USD', () => '$')}${booked(amount)}`;
+    const net = await withLedgerJournal(journal, (ledger) =>
+      ledger(['balance', '-X', '$', '--format', '%T', 'Nima'])
+    );
+    expect(net).toBe(shown);
   });
 
   it('adds no thousands separators to a journal that writes none', async () => {

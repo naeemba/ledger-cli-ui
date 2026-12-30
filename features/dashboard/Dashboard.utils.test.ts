@@ -122,7 +122,7 @@ P 2026/11/15 KIRT $3
     Liabilities:Card     $-30
     Expenses:Food
 `;
-    expect(await changeFor(journal)).toEqual(['$ 20.00']);
+    expect(await changeFor(journal)).toEqual(['$20.00']);
   });
 
   it('subtracts closes that hold a commodity with no price', async () => {
@@ -143,7 +143,7 @@ P 2026/11/15 KIRT $3
     Assets:Vault         2 XYZ
     Income:Salary
 `;
-    expect(await changeFor(journal)).toEqual(['$ 50.00', '2 XYZ']);
+    expect(await changeFor(journal)).toEqual(['$50.00', '2 XYZ']);
   });
 
   it("is last month's close when the journal starts last month", async () => {
@@ -151,7 +151,7 @@ P 2026/11/15 KIRT $3
     Assets:Bank          $100
     Equity:Opening
 `;
-    expect(await changeFor(journal)).toEqual(['$ 100.00']);
+    expect(await changeFor(journal)).toEqual(['$100.00']);
   });
 
   it('is empty when the journal starts this month', async () => {
