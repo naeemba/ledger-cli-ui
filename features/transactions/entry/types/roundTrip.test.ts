@@ -460,6 +460,49 @@ describe('detect -> compile keeps what the form does not show', () => {
     expect(compiled.note).toBe('');
   });
 
+  it('leaves a second item on the same account without the comment of the first', () => {
+    const tip = { account: 'Expenses:Tip', amount: '2', currency: 'USD' };
+    const secondTip = { ...tip, amount: '1' };
+    const detected = expenseAdapter.detect(
+      draftOf([
+        { account: 'Expenses:Food', amount: '10', currency: 'USD' },
+        { ...tip, comment: 'a' },
+        { account: 'Assets:Cash', amount: '', currency: '' },
+      ])
+    )!;
+    const compiled = expenseAdapter.compile(
+      { ...detected, extraItems: [...detected.extraItems, secondTip] },
+      ctx
+    );
+    expect(compiled.postings.slice(1, 3)).toEqual([
+      { ...tip, comment: 'a' },
+      secondTip,
+    ]);
+    expect(compiled.note).toBe('');
+  });
+
+  it('gives two items on one account their own comments when both are removed and added again', () => {
+    const tip = { account: 'Expenses:Tip', amount: '2', currency: 'USD' };
+    const secondTip = { ...tip, amount: '3' };
+    const detected = expenseAdapter.detect(
+      draftOf([
+        { account: 'Expenses:Food', amount: '10', currency: 'USD' },
+        { ...tip, comment: 'a' },
+        { ...secondTip, comment: 'b' },
+        { account: 'Assets:Cash', amount: '', currency: '' },
+      ])
+    )!;
+    const compiled = expenseAdapter.compile(
+      { ...detected, extraItems: [tip, secondTip] },
+      ctx
+    );
+    expect(compiled.postings.slice(1, 3)).toEqual([
+      { ...tip, comment: 'a' },
+      { ...secondTip, comment: 'b' },
+    ]);
+    expect(compiled.note).toBe('');
+  });
+
   it('moves the comment of a line the transfer form does not read to the note', () => {
     const savings = { account: 'Assets:Savings', currency: 'USD' };
     const detected = transferAdapter.detect(
