@@ -1,15 +1,16 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MonthlyCheckView from './MonthlyCheckView';
 import { renderInDom } from '@/lib/test-utils/renderInDom';
 import { typeIntoInput } from '@/lib/test-utils/typeIntoCombobox';
 import { fireEvent, screen } from '@testing-library/dom';
 
 const previewMonthlyCheckAction = vi.hoisted(() => vi.fn());
+const saveMonthlyCheckAction = vi.hoisted(() => vi.fn());
 vi.mock('./actions', () => ({
   previewMonthlyCheckAction,
-  saveMonthlyCheckAction: vi.fn(),
+  saveMonthlyCheckAction,
 }));
 
 describe('MonthlyCheckView, read by a screen reader', () => {
@@ -78,5 +79,58 @@ describe('MonthlyCheckView preview', () => {
       // Everything it holds comes later, so ledger has no row for it yet.
       'Balance on 2026-12-30: USD 0',
     ]);
+  });
+});
+
+describe('MonthlyCheckView date', () => {
+  const dateField = () => screen.getByLabelText<HTMLInputElement>('Date');
+  const click = (name: string) =>
+    act(async () => fireEvent.click(screen.getByRole('button', { name })));
+
+  beforeEach(async () => {
+    vi.setSystemTime(new Date(2026, 11, 15));
+    previewMonthlyCheckAction.mockResolvedValue({
+      ok: true,
+      date: '2026-11-30',
+      before: [],
+      differences: [],
+      booked: [],
+      gains: [],
+    });
+    saveMonthlyCheckAction.mockResolvedValue({ ok: true });
+    await renderInDom(
+      <MonthlyCheckView
+        balances={[]}
+        accounts={[]}
+        feeAccount=""
+        unexplainedAccount=""
+      />
+    );
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('starts at today', () => {
+    expect(dateField().value).toBe('2026-12-15');
+  });
+
+  it('previews and saves the check on the picked date', async () => {
+    await typeIntoInput(dateField(), '2026-11-30');
+    await click('Preview');
+    expect(previewMonthlyCheckAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ date: '2026-11-30' })
+    );
+    await click('Save');
+    expect(saveMonthlyCheckAction).toHaveBeenLastCalledWith(
+      expect.objectContaining({ date: '2026-11-30' })
+    );
+  });
+
+  it('drops the preview when the date changes', async () => {
+    await click('Preview');
+    expect(screen.getByText(/^Nothing is missing/)).toBeTruthy();
+    await typeIntoInput(dateField(), '2026-10-31');
+    expect(screen.queryByText(/^Nothing is missing/)).toBeNull();
   });
 });

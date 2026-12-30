@@ -11,6 +11,7 @@ import {
 } from './monthlyCheck';
 import Combobox from '@/components/Combobox';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { TableScroll } from '@/components/ui/table';
 import AmountInput from '@/features/transactions/AmountInput';
 import DecimalsHint from '@/features/transactions/DecimalsHint';
@@ -35,7 +36,7 @@ const keyOf = (place: Place) => `${place.account}|${place.commodity}`;
 type Outcome =
   | { kind: 'preview'; preview: MonthlyCheckPreview }
   | { kind: 'error'; message: string }
-  | { kind: 'saved' };
+  | { kind: 'saved'; date: string };
 
 const formatLedgerAmount = (amount: LedgerAmount) =>
   `${amount.commodity} ${amount.quantity}`;
@@ -46,6 +47,7 @@ const MonthlyCheckView = ({
   feeAccount: rememberedFeeAccount,
   unexplainedAccount: rememberedUnexplainedAccount,
 }: Props) => {
+  const [date, setDate] = useState(() => toISODate(new Date()));
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [targets, setTargets] = useState<Record<string, DifferenceTarget>>({});
   const [hidden, setHidden] = useState<string[]>([]);
@@ -88,9 +90,8 @@ const MonthlyCheckView = ({
   // Any edit makes ledger's last answer stale.
   const edited = () => setOutcome(null);
 
-  // Always today: the apps show what each place holds now.
   const input = () => ({
-    date: toISODate(new Date()),
+    date,
     feeAccount,
     unexplainedAccount,
     places: places.map((place): CheckedPlace => ({
@@ -120,7 +121,7 @@ const MonthlyCheckView = ({
       setAmounts({});
       setTargets({});
       setAdded([]);
-      setOutcome({ kind: 'saved' });
+      setOutcome({ kind: 'saved', date });
     });
 
   const addPlace = () => {
@@ -141,6 +142,21 @@ const MonthlyCheckView = ({
 
   return (
     <div className="flex flex-col gap-6">
+      <div className="w-44">
+        <Field label="Date" htmlFor="monthly-check-date">
+          <Input
+            id="monthly-check-date"
+            type="date"
+            value={date}
+            onChange={(event) => {
+              setDate(event.target.value);
+              edited();
+            }}
+            required
+          />
+        </Field>
+      </div>
+
       <TableScroll>
         {/* globals.css pads every cell 1rem outside any layer; a phone needs
             half that for the four columns to fit 390px without scrolling. */}
@@ -359,7 +375,7 @@ const MonthlyCheckView = ({
       )}
       {outcome?.kind === 'saved' && (
         <p className="text-sm text-green-600">
-          Saved. The books now match what you typed.
+          Saved. The books on {outcome.date} now match what you typed.
         </p>
       )}
 

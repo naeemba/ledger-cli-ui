@@ -36,9 +36,10 @@ const MonthlyCheck = async () => {
           </Help>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          Type what each place shows today; leave a row empty to skip it. Books
-          counts everything entered so far, including future-dated entries;
-          Preview leaves those out and shows the balance on the day.
+          Pick a date and type what each place held at the end of that day;
+          leave a row empty to skip it. Books counts everything entered so far,
+          including entries after that date; Preview leaves those out and shows
+          the balance on the day.
         </p>
       </div>
       <MonthlyCheckView
