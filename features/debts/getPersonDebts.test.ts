@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   getPersonDebts,
   netArgs,
+  netForPerson,
   personBalances,
   personRegister,
 } from './getPersonDebts';
@@ -223,6 +224,7 @@ describe('personBalances (ledger 3.4.1)', () => {
 
   it('a debt settled in another currency holds nothing', async () => {
     expect(await personBalances('Bashir')).toEqual([]);
+    expect(await netForPerson('USD', 'Bashir')).toBeNull();
   });
 
   it('nets a partial repayment lot instead of adding it to the debt', async () => {
@@ -384,5 +386,75 @@ describe('getPersonDebts with `$` under a USD base (ledger 3.4.1)', () => {
         direction: 'you-owe',
       }),
     ]);
+  });
+});
+
+// Dana is USD 0.00333333 short of square, which USD shows as 0.00. Exact is
+// square, and so is Casey, whose last posting is itself too small to show.
+const LEFTOVER = [
+  'commodity USD',
+  '    format USD 1,000.00',
+  '',
+  '2026/01/01 Lent Dana',
+  '    Assets:Receivable:Dana       USD 10.00',
+  '    Assets:Cash',
+  '',
+  '2026/01/02 Dana paid a third back',
+  '    Assets:Receivable:Dana       (USD -29.99 / 3)',
+  '    Assets:Cash',
+  '',
+  '2026/01/03 Lent Exact',
+  '    Assets:Receivable:Exact      USD 10.00',
+  '    Assets:Cash',
+  '',
+  '2026/01/04 Exact paid it back',
+  '    Assets:Receivable:Exact      USD -10.00',
+  '    Assets:Cash',
+  '',
+  '2026/01/05 Lent Casey',
+  '    Assets:Receivable:Casey      USD 10.00',
+  '    Assets:Cash',
+  '',
+  '2026/01/06 Casey paid a third back',
+  '    Assets:Receivable:Casey      (USD -29.99 / 3)',
+  '    Assets:Cash',
+  '',
+  '2026/01/07 Casey cleared the leftover',
+  '    Assets:Receivable:Casey      (USD -0.01 / 3)',
+  '    Assets:Cash',
+  '',
+].join('\n');
+
+describe('a leftover too small to show at its precision (ledger 3.4.1)', () => {
+  beforeEach(() => {
+    runLedger.mockReset();
+    runLedger.mockImplementation((args: string[]) =>
+      withLedgerJournal(LEFTOVER, (ledger) => ledger(args))
+    );
+  });
+
+  it('shows its digits, never a debt of 0.00', async () => {
+    const leftover = {
+      quantity: 0.00333333,
+      commodity: 'USD',
+      amount: 'USD 0.00333333',
+      direction: 'owes-you',
+    };
+    expect(await netForPerson('USD', 'Dana')).toEqual({
+      ...leftover,
+      person: 'Dana',
+      // Settle up fills in what USD can hold, which is nothing.
+      balances: [{ ...leftover, magnitude: '0' }],
+    });
+  });
+
+  it('reads a full repayment as settled', async () => {
+    expect(await personBalances('Exact')).toEqual([]);
+    expect(await netForPerson('USD', 'Exact')).toBeNull();
+  });
+
+  it('reads a debt cleared by a posting too small to show as settled', async () => {
+    expect(await personBalances('Casey')).toEqual([]);
+    expect(await netForPerson('USD', 'Casey')).toBeNull();
   });
 });

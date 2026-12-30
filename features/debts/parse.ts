@@ -14,14 +14,16 @@ export type DebtAmount = {
   quantity: number;
   // The commodity ledger reports the total in, e.g. "AUD".
   commodity: string;
-  // Ledger-rendered magnitude, e.g. "$ 30.00".
+  // Ledger-rendered magnitude, e.g. "$ 30.00"; see NET_AMOUNT_FIELD.
   amount: string;
   direction: 'owes-you' | 'you-owe';
 };
 
 /** One commodity a person's debt is held in, as booked. */
 export type OpenBalance = DebtAmount & {
-  // The number in `amount`, rounded as shown and ungrouped, e.g. "3000".
+  // The size of the balance at its commodity's display precision, ungrouped,
+  // e.g. "3000". "0" for a leftover too small to show, whose digits only
+  // `amount` carries.
   magnitude: string;
 };
 
@@ -113,16 +115,27 @@ export const parseNet = (stdout: string): DebtAmount | null => {
   };
 };
 
+// `abs(scrub(...))`, not `scrub(abs(...))`: a cross-currency repayment books a
+// lot on the person's account, and `abs` before `scrub` would take each lot's
+// magnitude before merging them (AUD -350 and a +100 lot read 450, not 250).
+const NET_MAGNITUDE = 'abs(scrub(display_total))';
+
+/**
+ * A format field for the size of a net as the reader sees it. A settled net is
+ * dropped by the parsers, so one that ledger shows as 0.00 is a real leftover:
+ * it prints its hidden digits (`USD 0.00333333`) rather than a debt of nothing.
+ */
+export const NET_AMOUNT_FIELD = `%(${displayedQuantity(NET_MAGNITUDE)} == 0 ? unrounded(${NET_MAGNITUDE}) : ${NET_MAGNITUDE})`;
+
 /**
  * One person's net per commodity, as booked (no `-X`). `quantity()` can't read
  * a multi-commodity total, so ledger groups by commodity: a bare header line
  * per group, then its last collapsed row (`--tail` counts per group), whose
  * running total is that commodity's net. The key is the posting's own
  * commodity: a total that nets to zero renders with none, which would leave a
- * settled commodity's last non-zero row standing as its net. The magnitude is
- * `abs(scrub(...))`, not `scrub(abs(...))`: a cross-currency repayment books a
- * lot on the person's account, and `abs` before `scrub` would take each lot's
- * magnitude before merging them (AUD -350 and a +100 lot read 450, not 250).
+ * settled commodity's last non-zero row standing as its net. `--empty` keeps a
+ * row whose own amount shows as zero: without it, a last posting that small is
+ * skipped and `--tail 1` ends on the total before it.
  * `side` lets a caller flip the sign (`--amount -amount` reads it from the
  * other person's side). `--` stops option parsing so a person name can't
  * smuggle a flag.
@@ -136,10 +149,11 @@ export const netByCommodityArgs = (
   '--group-by',
   'commodity',
   '--collapse',
+  '--empty',
   '--tail',
   '1',
   '--format',
-  `${RECORD_SEPARATOR}%(quantity(scrub(display_total)))${FIELD_SEPARATOR}%(commodity)${FIELD_SEPARATOR}%(abs(scrub(display_total)))${FIELD_SEPARATOR}%${displayedQuantity('abs(scrub(display_total))')}\n`,
+  `${RECORD_SEPARATOR}%(quantity(scrub(display_total)))${FIELD_SEPARATOR}%(commodity)${FIELD_SEPARATOR}${NET_AMOUNT_FIELD}${FIELD_SEPARATOR}%${displayedQuantity(NET_MAGNITUDE)}\n`,
   '--',
   ...personPatterns(person),
 ];

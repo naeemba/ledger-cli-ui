@@ -1,5 +1,6 @@
 import 'server-only';
 import {
+  NET_AMOUNT_FIELD,
   type OpenBalance,
   PAYABLE_ROOT,
   RECEIVABLE_ROOT,
@@ -19,8 +20,7 @@ import runLedger from '@/utils/runLedger';
 
 // quantity keeps the sign (direction); the third column is the absolute
 // magnitude so the view can show "owes you $30" rather than "$-30".
-const NET_FORMAT =
-  '%(quantity(scrub(display_total)))|%(commodity(scrub(display_total)))|%(abs(scrub(display_total)))\n';
+const NET_FORMAT = `%(quantity(scrub(display_total)))|%(commodity(scrub(display_total)))|${NET_AMOUNT_FIELD}\n`;
 
 /**
  * A collapsed register whose final running total nets `patterns` into one
@@ -28,9 +28,10 @@ const NET_FORMAT =
  * (`--sort date --tail 1`): an earlier row values its total at that row's
  * date, when a commodity may have had no price yet, and `quantity()` throws
  * on the multi-commodity total that leaves. The last row is ledger's
- * revaluation at the latest price, the same net `balance -X` reports. Run it
- * without runLedger's `-date` sort. `--` stops option parsing so a pattern
- * can't smuggle a flag.
+ * revaluation at the latest price, the same net `balance -X` reports.
+ * `--empty` keeps that row when its own amount shows as zero. Run it without
+ * runLedger's `-date` sort. `--` stops option parsing so a pattern can't
+ * smuggle a flag.
  */
 export const netArgs = (
   base: string,
@@ -41,6 +42,7 @@ export const netArgs = (
   '-X',
   base,
   '--collapse',
+  '--empty',
   '--sort',
   'date',
   '--tail',
