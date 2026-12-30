@@ -1,32 +1,24 @@
 import { randomUUID } from 'crypto';
 import path from 'path';
 import 'server-only';
-import { includeTarget } from './confinement';
+import { includeTarget, spelledIncludeTarget } from './confinement';
 import { insertInDateOrder, replaceInDateOrder } from './dateOrder';
 import { parseJournal } from './loader';
 import type { JournalRepository } from './repository';
 
 type Files = Pick<JournalRepository, 'readFile'>;
 
-// The guard's own grammar for an include (DIRECTIVE_LINE_REGEX in
-// ./confinement), target of any character included: a target this missed
-// would stay relative, and ledger would resolve it from another folder than
-// the one the guard judged.
-const INCLUDE_REGEX = /^([!@]?include\s+)([\s\S]*)$/;
-
 /** `text` of `file`, its includes made absolute so it reads the same elsewhere. */
 const relocated = (file: string, text: string): string =>
   text
     .split('\n')
-    .map((line) =>
-      line
-        .trimEnd()
-        .replace(
-          INCLUDE_REGEX,
-          (_, directive: string, target: string) =>
-            `${directive}${includeTarget(file, target) ?? target}`
-        )
-    )
+    .map((line) => {
+      const trimmed = line.trimEnd();
+      const target = spelledIncludeTarget(trimmed);
+      if (!target) return trimmed;
+      const directive = trimmed.slice(0, -target.length);
+      return `${directive}${includeTarget(file, target) ?? target}`;
+    })
     .join('\n');
 
 /**
@@ -47,8 +39,8 @@ const readUpTo = async (
   searched.add(path.resolve(file));
   const lines = (await files.readFile(file)).split('\n');
   for (const [index, line] of lines.entries()) {
-    const match = line.trimEnd().match(INCLUDE_REGEX);
-    const included = match && includeTarget(file, match[2]);
+    const spelled = spelledIncludeTarget(line);
+    const included = spelled && includeTarget(file, spelled);
     if (!included) continue;
     const inner = await readUpTo(files, included, target, head, searched);
     if (inner !== null)
