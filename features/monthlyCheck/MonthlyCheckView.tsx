@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { previewMonthlyCheckAction, saveMonthlyCheckAction } from './actions';
 import {
   DEFAULT_TARGET,
@@ -68,6 +68,7 @@ const MonthlyCheckView = ({
     rememberedUnexplainedAccount
   );
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const previewId = useRef(0);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
 
@@ -102,8 +103,11 @@ const MonthlyCheckView = ({
     (preview?.before ?? []).map((balance) => [keyOf(balance), balance])
   );
 
-  // Any edit makes ledger's last answer stale.
-  const edited = () => setOutcome(null);
+  // Any edit makes ledger's last answer stale, and one still on its way.
+  const edited = () => {
+    previewId.current++;
+    setOutcome(null);
+  };
 
   const input = () => ({
     date,
@@ -118,7 +122,9 @@ const MonthlyCheckView = ({
 
   const runPreview = () =>
     startTransition(async () => {
+      const id = ++previewId.current;
       const result = await previewMonthlyCheckAction(input());
+      if (id !== previewId.current) return;
       setOutcome(
         result.ok
           ? { kind: 'preview', preview: result }

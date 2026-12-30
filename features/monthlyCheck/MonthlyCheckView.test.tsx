@@ -240,4 +240,14 @@ describe('MonthlyCheckView date', () => {
     await typeIntoInput(dateField(), '2026-10-31');
     expect(screen.queryByText(/^Nothing is missing/)).toBeNull();
   });
+
+  it('drops a preview that arrives after the date changed', async () => {
+    const answer = await previewMonthlyCheckAction();
+    const reply = Promise.withResolvers();
+    previewMonthlyCheckAction.mockReturnValue(reply.promise);
+    await click('Preview');
+    await typeIntoInput(dateField(), '2026-10-31');
+    await act(async () => reply.resolve(answer));
+    expect(screen.queryByText(/^Nothing is missing/)).toBeNull();
+  });
 });
