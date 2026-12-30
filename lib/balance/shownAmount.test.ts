@@ -172,3 +172,39 @@ P 2026/07/01 BTC 12000000000 KIRT
     'Assets:Both|0\nAssets:Forty|0.0000000033333333\n'
   );
 });
+
+it('reads a converted amount in a --decimal-comma journal (ledger 3.4.1)', async () => {
+  const rows = (expression: string) =>
+    withLedgerJournal(
+      `--decimal-comma
+
+commodity USD
+    format USD 1,00
+P 2026/07/01 USD 100000 KIRT
+
+2026/07/02 Holdings
+    Assets:Big       149000 KIRT
+    Assets:Small     100 KIRT
+    Assets:Tiny      0,00004 KIRT
+    Equity:Opening
+`,
+      (ledger) =>
+        ledger([
+          'balance',
+          'Assets',
+          '-X',
+          'USD',
+          '--flat',
+          '--empty',
+          '--no-total',
+          '--format',
+          `%A|%${expression}\n`,
+        ])
+    );
+  expect(await rows(shownAmount('display_total'))).toBe(
+    'Assets:Big|USD 1,49\nAssets:Small|USD 0,001\nAssets:Tiny|USD 0,0000000004\n'
+  );
+  expect(await rows(shownQuantity('display_total'))).toBe(
+    'Assets:Big|1,49\nAssets:Small|0,001\nAssets:Tiny|0,0000000004\n'
+  );
+});

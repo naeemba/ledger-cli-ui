@@ -105,7 +105,9 @@ const holdsCommodities = (value: string): string =>
  */
 const hiddenDigits = (amount: string): string => {
   const quantity = convertedQuantity(`scrub(${amount})`);
-  return `(abs(${quantity}) < 0.00000000000001 ? ${quantity} : roundto(${quantity}, abs(${quantity}) < 0.00000001 ? 16 : 8))`;
+  // Scaled up to whole-number limits: a `0.00…1` literal would stop ledger under
+  // `--decimal-comma`.
+  return `(abs(${quantity}) * 100000000000000 < 1 ? ${quantity} : roundto(${quantity}, abs(${quantity}) * 100000000 < 1 ? 16 : 8))`;
 };
 
 /**
