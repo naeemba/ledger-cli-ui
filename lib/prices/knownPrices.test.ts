@@ -7,7 +7,6 @@ import {
   priceKey,
   STALE_THRESHOLD_DAYS,
   parseBaseBalance,
-  BALANCE_BASE_FORMAT,
 } from './knownPrices';
 
 describe('parsePriceHistory', () => {
@@ -16,12 +15,6 @@ describe('parsePriceHistory', () => {
     expect(parsePriceHistory(stdout)).toEqual([
       { date: '2026-01-01', price: 40000, quote: '$' },
       { date: '2026-06-15', price: 50000, quote: '$' },
-    ]);
-  });
-
-  it('strips thousands separators from the quantity', () => {
-    expect(parsePriceHistory('2026-01-01|1,234.50|$\n')).toEqual([
-      { date: '2026-01-01', price: 1234.5, quote: '$' },
     ]);
   });
 
@@ -256,22 +249,11 @@ describe('parseBaseBalance', () => {
     expect(map.get(2)).toEqual({ price: 1, commodity: 'XOF' });
   });
 
-  it('strips thousands separators from the quantity', () => {
-    const map = parseBaseBalance('Probe:c0|1,234.50|USD\n');
-    expect(map.get(0)).toEqual({ price: 1234.5, commodity: 'USD' });
-  });
-
   it('ignores offset accounts, blanks, and malformed lines', () => {
     const stdout =
       '\nOffset:c0|-1|USD\nProbe:c0|5|USD\ngarbage\nProbe:cX|9|USD\n';
     const map = parseBaseBalance(stdout);
     expect([...map.keys()]).toEqual([0]);
     expect(map.get(0)).toEqual({ price: 5, commodity: 'USD' });
-  });
-
-  it('exposes the exact ledger balance format string', () => {
-    expect(BALANCE_BASE_FORMAT).toBe(
-      '%(account)|%(quantity(scrub(display_total)))|%(commodity(scrub(display_total)))\n'
-    );
   });
 });

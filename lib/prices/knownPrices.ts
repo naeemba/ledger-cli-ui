@@ -1,5 +1,6 @@
 import type { NomarketDeclaration } from './nomarket';
 import { normalizeCommoditySymbol } from './symbols';
+import { convertedQuantity, parseQuantity } from '@/lib/balance/parse';
 
 /**
  * Machine-parseable prices report format: one `date|quantity|quote` line per
@@ -7,8 +8,7 @@ import { normalizeCommoditySymbol } from './symbols';
  * price is denominated in (e.g. `$`). Must be passed verbatim to
  * `ledger prices <symbol> --prices-format <PRICES_FORMAT>`.
  */
-export const PRICES_FORMAT =
-  "%(format_date(date,'%Y-%m-%d'))|%(quantity(scrub(display_amount)))|%(commodity(scrub(display_amount)))\n";
+export const PRICES_FORMAT = `%(format_date(date,'%Y-%m-%d'))|%${convertedQuantity('scrub(display_amount)')}|%(commodity(scrub(display_amount)))\n`;
 
 /**
  * Machine-parseable balance format for base-currency valuation: one
@@ -21,8 +21,7 @@ export const PRICES_FORMAT =
  * price was set — so recency for a valued holding is dated separately, from the
  * dated price directives `ledger prices` reports (see latestGenuinePrice).
  */
-export const BALANCE_BASE_FORMAT =
-  '%(account)|%(quantity(scrub(display_total)))|%(commodity(scrub(display_total)))\n';
+export const BALANCE_BASE_FORMAT = `%(account)|%${convertedQuantity('scrub(display_total)')}|%(commodity(scrub(display_total)))\n`;
 
 export const STALE_THRESHOLD_DAYS = 7;
 
@@ -60,7 +59,7 @@ export const parsePriceHistory = (stdout: string): PricePoint[] => {
     const [date, quantity, quote] = trimmed.split('|');
     if (!date || !quantity || !quote) continue;
     if (!DATE_PATTERN.test(date)) continue;
-    const price = Number(quantity.replace(/,/g, ''));
+    const price = parseQuantity(quantity);
     if (!Number.isFinite(price)) continue;
     const key = `${date}|${price}`;
     if (seen.has(key)) continue;
@@ -210,7 +209,7 @@ export const parseBaseBalance = (
     if (!account || !quantity || !commodity) continue;
     const match = /^Probe:c(\d+)$/.exec(account);
     if (!match) continue;
-    const price = Number(quantity.replace(/,/g, ''));
+    const price = parseQuantity(quantity);
     if (!Number.isFinite(price)) continue;
     result.set(Number(match[1]), { price, commodity });
   }

@@ -59,7 +59,7 @@ export const inBaseExpression = (
 /**
  * A ledger expression for `amount`'s quantity as ledger displays it: rounded
  * at its commodity's display precision, read back from its own rendering.
- * Plain `quantity()` keeps a conversion's every digit, so a figure shown as
+ * Plain `quantity()` can keep more digits than are shown, so a figure shown as
  * `119,042.9090 KIRT` would read 119042.90904807435. A zero is 0 outright: a
  * zero balance renders empty, which `to_amount` cannot read. An amount in
  * several commodities, which `quantity()` throws on, gives an empty field;
@@ -68,6 +68,26 @@ export const inBaseExpression = (
  */
 export const displayedQuantity = (amount: string): string =>
   `(${spansCommodities(`scrub(${amount})`)} ? "" : ((${amount}) ? quantity(to_amount(to_string(scrub(${amount})))) : 0))`;
+
+/**
+ * A ledger expression for the quantity of `amount`, a value converted by `-X`
+ * or a price ledger worked out from a posting's cost, with the digits plain
+ * `quantity()` rounds off: KIRT 40000 at `USD 100000 KIRT` reads 0.4, not 0.
+ * Each division by 1 keeps six more decimals. A factor of `1.000…` would stop
+ * ledger under `--decimal-comma`, and dividing inside `quantity()` loses digits
+ * (LEDGER-AUDIT.md, "`quantity()` of a conversion").
+ * Read the field with {@link parseQuantity}. Use {@link displayedQuantity} for
+ * the figure as shown.
+ */
+export const convertedQuantity = (amount: string): string =>
+  `(quantity(${amount}) / 1 / 1 / 1 / 1)`;
+
+/**
+ * The number in a bare `quantity()` field. Ledger never groups its digits, so
+ * a comma is the decimal mark of a `--decimal-comma` journal.
+ */
+export const parseQuantity = (quantity: string): number =>
+  Number(quantity.replace(',', '.'));
 
 /** A format field that prints {@link inBaseExpression}: `true` or `false`. */
 export const inBaseField = (

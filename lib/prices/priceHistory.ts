@@ -11,13 +11,13 @@ import {
 import { pricingSymbol } from './pricingSymbol';
 import { probeName } from './probeName';
 import type { CommodityPrice } from '@/db/schema';
+import { convertedQuantity, parseQuantity } from '@/lib/balance/parse';
 import type { JournalRepository } from '@/lib/journal/repository';
 import { runLedgerForUser } from '@/utils/runLedgerForUser';
 
 // `date|account|quantity|commodity` per probe posting — used to reconstruct a
 // pivot-priced fiat's history by valuing `1 <fiat>` at each pivot date.
-const FIAT_HISTORY_FORMAT =
-  "%(format_date(date,'%Y-%m-%d'))|%(account)|%(quantity(scrub(display_amount)))|%(commodity(scrub(display_amount)))\n";
+const FIAT_HISTORY_FORMAT = `%(format_date(date,'%Y-%m-%d'))|%(account)|%${convertedQuantity('scrub(display_amount)')}|%(commodity(scrub(display_amount)))\n`;
 
 /**
  * `ledger prices` reads a bare argument as a regex over the priced commodity,
@@ -109,7 +109,7 @@ const fiatPivotHistory = async (
       const [date, account, quantity, commodity] = line.split('|');
       // Skip ledger's `<Revalued>` / `<Adjustment>` mark-to-market rows.
       if (!account?.startsWith('Probe:c')) continue;
-      const price = Number((quantity ?? '').replace(/,/g, ''));
+      const price = parseQuantity(quantity ?? '');
       if (!date || !Number.isFinite(price)) continue;
       points.push({ date, price, quote: commodity?.trim() || base });
     }
