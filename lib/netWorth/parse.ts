@@ -1,4 +1,9 @@
-import { inBaseField, shownAmount, shownQuantity } from '@/lib/balance/parse';
+import {
+  inBaseField,
+  parseQuantity,
+  shownAmount,
+  shownQuantity,
+} from '@/lib/balance/parse';
 import { toISODate } from '@/utils/date';
 
 /**
@@ -70,7 +75,7 @@ export const parseNetWorthRows = (
     if (date && amount) {
       closingByMonth.set(date, {
         amount,
-        value: inBase === 'true' ? Number(quantity) : null,
+        value: inBase === 'true' ? parseQuantity(quantity) : null,
       });
     }
   }

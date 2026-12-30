@@ -1,4 +1,4 @@
-import formatAmount from '@/utils/formatAmount';
+import LedgerAmount from '@/components/LedgerAmount';
 
 /**
  * A ledger total, one line per commodity it could not convert. It carries no
@@ -18,13 +18,15 @@ const LedgerTotal = ({
   tone?: string;
 }) => (
   <span className={`${className} tabular-nums`}>
-    {lines.length === 0
-      ? formatAmount(null, withUnit)
-      : lines.map((line) => (
-          <span key={line} className="block">
-            {formatAmount(line, withUnit, tone)}
-          </span>
-        ))}
+    {lines.length === 0 ? (
+      <LedgerAmount amount={null} withUnit={withUnit} />
+    ) : (
+      lines.map((line) => (
+        <span key={line} className="block">
+          <LedgerAmount amount={line} withUnit={withUnit} tone={tone} />
+        </span>
+      ))
+    )}
   </span>
 );
 
