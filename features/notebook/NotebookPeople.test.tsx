@@ -29,7 +29,14 @@ const amountSpan = (direction: DebtAmount['direction']): string => {
 // The tile as it reads for a journal, in USD.
 const tileFor = (journal: string): Promise<string> =>
   withLedgerJournal(journal, async (run) => {
-    runLedger.mockImplementation(run);
+    // The real `runLedger` sorts by date unless told not to.
+    runLedger.mockImplementation(
+      (args: string[], options?: { sortByDate?: boolean }) =>
+        run([
+          ...((options?.sortByDate ?? true) ? ['--sort', '-date'] : []),
+          ...args,
+        ])
+    );
     return renderToStaticMarkup(
       <NotebookPeople people={await loadPeople('USD', run)} />
     );
