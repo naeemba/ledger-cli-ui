@@ -198,10 +198,13 @@ const MonthlyCheckView = ({
                     {books ? books.quantity : '0'}
                     {/* A phone folds the commodity column in here. */}
                     <span className="sm:hidden"> {place.commodity}</span>
-                    {checked && (before || books) && (
+                    {checked && (
                       <span className="mt-1 block text-xs text-muted-foreground">
-                        Balance on {preview.date}: {place.commodity}{' '}
-                        {before?.quantity ?? '0'}
+                        Balance on {preview.date}:{' '}
+                        {formatLedgerAmount({
+                          ...place,
+                          quantity: before?.quantity ?? '0',
+                        })}
                       </span>
                     )}
                   </td>
@@ -343,7 +346,10 @@ const MonthlyCheckView = ({
       {preview && (
         <div className="flex flex-col gap-2 rounded-lg border p-4 text-sm">
           {preview.booked.length === 0 ? (
-            <p>Nothing is missing: every place you typed matches the books.</p>
+            <p>
+              Nothing is missing: every place you typed matches its balance on{' '}
+              {preview.date}.
+            </p>
           ) : (
             [...new Set(preview.booked.map((amount) => amount.account))].map(
               (account) => (
@@ -375,7 +381,8 @@ const MonthlyCheckView = ({
       )}
       {outcome?.kind === 'saved' && (
         <p className="text-sm text-green-600">
-          Saved. The books on {outcome.date} now match what you typed.
+          Saved. Each place you typed now holds that amount as of {outcome.date}
+          .
         </p>
       )}
 

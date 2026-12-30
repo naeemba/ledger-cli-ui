@@ -79,6 +79,9 @@ describe('MonthlyCheckView preview', () => {
       // Everything it holds comes later, so ledger has no row for it yet.
       'Balance on 2026-12-30: USD 0',
     ]);
+    expect(screen.getByText(/^Nothing is missing/).textContent).toBe(
+      'Nothing is missing: every place you typed matches its balance on 2026-12-30.'
+    );
   });
 });
 
@@ -125,6 +128,7 @@ describe('MonthlyCheckView date', () => {
     expect(saveMonthlyCheckAction).toHaveBeenLastCalledWith(
       expect.objectContaining({ date: '2026-11-30' })
     );
+    expect(screen.getByText(/^Saved/).textContent).toContain('2026-11-30');
   });
 
   it('drops the preview when the date changes', async () => {

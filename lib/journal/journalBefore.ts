@@ -5,8 +5,8 @@ import { includeTarget, spelledIncludeTarget } from './confinement';
 import { insertInDateOrder, replaceInDateOrder } from './dateOrder';
 import { parseJournal } from './loader';
 import { withUserLock } from './mutex';
-import type { JournalLayout, JournalRepository } from './repository';
-import { withOwnerText } from '@/utils/withLedgerJournal';
+import type { JournalRepository } from './repository';
+import { withOwnerText, type OwnerFiles } from '@/utils/withLedgerJournal';
 
 type Files = Pick<JournalRepository, 'readFile'>;
 
@@ -96,6 +96,10 @@ const journalBefore = async (
  * {@link journalBefore}), then the entry's own `text` when given. Throws when
  * the edited entry is no longer in the journal.
  *
+ * The guard never sees `text`: pass only `formatTransaction` of a draft that
+ * `transactionDraftSchema` accepted. In raw text, ledger would follow an
+ * `include` to any file on the server.
+ *
  * Holds the user's lock until `body` is done, so no write lands between the
  * cut, the guard and ledger. A pull takes that lock itself: resolve `layout`
  * before calling.
@@ -103,7 +107,7 @@ const journalBefore = async (
 export const withJournalBefore = <T>(
   files: Files,
   userId: string,
-  layout: Pick<JournalLayout, 'mainPath' | 'userPriceDbPath'>,
+  layout: OwnerFiles,
   entry: { date: string; editedUid?: string; text?: string },
   body: (run: (args: string[]) => Promise<string>) => Promise<T>
 ): Promise<T> =>

@@ -5,7 +5,7 @@ import 'server-only';
 import type { JournalLayout } from '@/lib/journal/repository';
 import { execHermeticLedger, type LedgerFiles } from '@/utils/hermeticLedger';
 
-type OwnerFiles = Pick<JournalLayout, 'mainPath' | 'userPriceDbPath'>;
+export type OwnerFiles = Pick<JournalLayout, 'mainPath' | 'userPriceDbPath'>;
 
 type Body<T> = (
   run: (args: string[]) => Promise<string>,
@@ -15,8 +15,7 @@ type Body<T> = (
 /**
  * Runs the real `ledger` binary against a throwaway journal, in the same
  * hermetic shape `runLedger` uses. Tests use it to verify a command against a
- * synthetic journal rather than mock its output (CLAUDE.md); previews
- * reach it through {@link withOwnerText}.
+ * synthetic journal rather than mock its output (CLAUDE.md).
  *
  * `run` takes the args that follow the hermetic base ones — it does NOT add
  * `runLedger`'s default `--sort -date`, so a test reproducing a production call
@@ -48,7 +47,8 @@ export const withOwnerJournal = <T>(
 
 /**
  * {@link withOwnerJournal} with `text` in place of the whole journal: lines
- * taken from the owner's journal, such as those ahead of one entry.
+ * taken from the owner's journal, such as those ahead of one entry, and any new
+ * entries to try after them. The guard judges the owner's files, not `text`.
  */
 export const withOwnerText = <T>(
   { mainPath, userPriceDbPath }: OwnerFiles,

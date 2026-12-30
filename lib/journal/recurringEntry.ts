@@ -2,7 +2,7 @@ import path from 'path';
 import 'server-only';
 import { RefusedJournalDirectiveError } from './confinement';
 import { type RecurringCreateDraft, recurringCreateSchema } from './recurring';
-import type { JournalLayout, JournalRepository } from './repository';
+import type { JournalRepository } from './repository';
 import { sanitizeLedgerError } from './verify';
 import {
   classifyAccount,
@@ -14,7 +14,7 @@ import {
   lineErrorKey,
   type PostingDraft,
 } from '@/lib/transactions/schema';
-import { withOwnerJournal } from '@/utils/withLedgerJournal';
+import { withOwnerJournal, type OwnerFiles } from '@/utils/withLedgerJournal';
 
 type SplitPosting = Pick<PostingDraft, 'account' | 'amount' | 'currency'>;
 
@@ -67,7 +67,7 @@ const splitOf = <P extends SplitPosting>(postings: P[]) => {
  * two is meant to take money in, comes back as it was.
  */
 export const settleSplitBill = async <P extends SplitPosting>(
-  layout: Pick<JournalLayout, 'mainPath' | 'userPriceDbPath'>,
+  layout: OwnerFiles,
   postings: P[]
 ): Promise<SettledSplit<P>> => {
   const split = splitOf(postings);
