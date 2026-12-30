@@ -253,6 +253,29 @@ describe('MonthlyCheckView date', () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  it('returns to a picked day with the Back button', async () => {
+    const picked = viewOn('2026-11-30', '2026-11-30');
+    const { rerender } = await mountInDom(viewOn('2026-12-15'));
+    await typeIntoInput(dateField(), '2026-11-30');
+    await pause();
+    await rerender(picked);
+    await rerender(viewOn('2026-12-15'));
+    router.replace.mockClear();
+    await rerender(picked);
+    await pause();
+    expect(dateField().value).toBe('2026-11-30');
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('keeps the day being typed when the one before it arrives', async () => {
+    const { rerender } = await mountInDom(viewOn('2026-12-15'));
+    await typeIntoInput(dateField(), '2026-11-30');
+    await pause();
+    await typeIntoInput(dateField(), '2026-10-31');
+    await rerender(viewOn('2026-11-30', '2026-11-30'));
+    expect(dateField().value).toBe('2026-10-31');
+  });
+
   it('loads the books of the picked date, and shows no others meanwhile', async () => {
     await renderInDom(viewOn('2026-12-15'));
     expect(screen.getByText('140')).toBeTruthy();

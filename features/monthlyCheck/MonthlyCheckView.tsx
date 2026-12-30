@@ -76,15 +76,21 @@ const MonthlyCheckView = ({
   const [pending, startTransition] = useTransition();
   const router = useRouter();
 
-  // With no day in the address the check is for the owner's own today, which
-  // only the browser knows: on a first visit, and when the menu's link leads
-  // back here from a picked day, since Next.js then keeps this state.
+  // The day last asked of the router, until its page arrives.
+  const askedDate = useRef<string | null>(null);
+
+  // Next.js keeps this state when the menu's link or the Back button changes
+  // the address, so the field follows it. Not to a day asked for here: the
+  // owner may be typing the next one already. With no day in the address the
+  // check is for the owner's own today, which only the browser knows.
   useEffect(() => {
-    if (pickedDate) return;
+    const asked = askedDate.current;
+    askedDate.current = null;
+    if (pickedDate && pickedDate === asked) return;
     previewId.current++;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+
     setOutcome(null);
-    setDate(toISODate(new Date()));
+    setDate(pickedDate ?? toISODate(new Date()));
   }, [pickedDate]);
 
   // Not only on a pick: on a first visit the server's today can be another day
@@ -92,13 +98,10 @@ const MonthlyCheckView = ({
   // field changes on every digit typed, and each load runs ledger.
   useEffect(() => {
     if (date === booksDate || !dateSchema.safeParse(date).success) return;
-    const timer = setTimeout(
-      () =>
-        startTransition(() =>
-          router.replace(`?date=${date}`, { scroll: false })
-        ),
-      300
-    );
+    const timer = setTimeout(() => {
+      askedDate.current = date;
+      startTransition(() => router.replace(`?date=${date}`, { scroll: false }));
+    }, 300);
     return () => clearTimeout(timer);
   }, [date, booksDate, router]);
 
