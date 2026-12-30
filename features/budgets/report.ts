@@ -1,6 +1,7 @@
 import {
   ACCOUNT_TOTAL_FORMAT,
   convertedQuantity,
+  parseQuantity,
   shownAmount,
 } from '@/lib/balance/parse';
 import runLedger from '@/utils/runLedger';
@@ -41,7 +42,7 @@ export const parseBudgetRows = (stdout: string): BudgetRow[] =>
         actualQuantity,
         budgetedQuantity,
       ]) => {
-        const budgetedNumber = Number(budgetedQuantity);
+        const budgetedNumber = parseQuantity(budgetedQuantity);
         return {
           account,
           actual,
@@ -50,7 +51,7 @@ export const parseBudgetRows = (stdout: string): BudgetRow[] =>
           usedRatio:
             budgetedNumber === 0
               ? null
-              : Number(actualQuantity) / budgetedNumber,
+              : parseQuantity(actualQuantity) / budgetedNumber,
         };
       }
     );

@@ -1,6 +1,6 @@
 import type { NomarketDeclaration } from './nomarket';
 import { normalizeCommoditySymbol } from './symbols';
-import { convertedQuantity } from '@/lib/balance/parse';
+import { convertedQuantity, parseQuantity } from '@/lib/balance/parse';
 
 /**
  * Machine-parseable prices report format: one `date|quantity|quote` line per
@@ -59,7 +59,7 @@ export const parsePriceHistory = (stdout: string): PricePoint[] => {
     const [date, quantity, quote] = trimmed.split('|');
     if (!date || !quantity || !quote) continue;
     if (!DATE_PATTERN.test(date)) continue;
-    const price = Number(quantity.replace(/,/g, ''));
+    const price = parseQuantity(quantity);
     if (!Number.isFinite(price)) continue;
     const key = `${date}|${price}`;
     if (seen.has(key)) continue;
@@ -209,7 +209,7 @@ export const parseBaseBalance = (
     if (!account || !quantity || !commodity) continue;
     const match = /^Probe:c(\d+)$/.exec(account);
     if (!match) continue;
-    const price = Number(quantity.replace(/,/g, ''));
+    const price = parseQuantity(quantity);
     if (!Number.isFinite(price)) continue;
     result.set(Number(match[1]), { price, commodity });
   }

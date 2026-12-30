@@ -342,15 +342,19 @@ query. Verified by attempting (and failing) the candidate replacements.
   `0`, while KIRT 40000.00 gives `0.4` and hides the problem. `unrounded()`
   adds no digits: KIRT 100 stays `USD 0.00`. Never test it for zero, and try
   a new query on a whole-number amount. Compare the amount
-  itself (`scrub(x) > 0`), and multiply by `1.00000000` before `unrounded()`
-  to see the digits (`USD 0.001`). Verified on 3.4.1 (card 260dce47).
-  For the bare number, multiply after `quantity()`, never inside it
-  (`convertedQuantity` in `lib/balance/parse.ts`): a product that still has
+  itself (`scrub(x) > 0`), and divide by 1 twice (`/ 1 / 1`) before
+  `unrounded()` to see the digits (`USD 0.001`). Verified on 3.4.1 (card
+  260dce47).
+  For the bare number, divide by 1 after `quantity()`, never inside it
+  (`convertedQuantity` in `lib/balance/parse.ts`); each division keeps six more
+  decimals. A `1.000…` factor stops ledger under `--decimal-comma` with
+  `Incorrect use of thousand-mark period`, and there a bare quantity prints
+  with a comma (`5,25`), never grouped. Inside, an amount that still has
   its commodity is cut to that commodity's display decimals plus six, so
   1 KIRT at `P … BTC 12000000000 KIRT` stays `0` and a price of
   1.2345678901234 loses its last digits, and an empty `get_at(display_total,
-  0)` in `budget` stops ledger with `Cannot multiply an uninitialized value
-  with an amount`. Verified on 3.4.1 (card e5b765f0).
+  0)` in `budget` stops ledger with `Cannot divide an uninitialized value by
+  an amount`. Verified on 3.4.1 (card e5b765f0).
   A price `ledger prices` takes from a posting's cost is rounded too, to the
   decimals of the quantity plus those of the cost plus six: `1190000 KIRT @@
   10 USD` reads `0.000008` and `300000000 KIRT @@ 100 USD` reads `0`, where
