@@ -90,19 +90,6 @@ describe('singleAccount', () => {
       ])
     ).toBe('Assets:Checking');
   });
-  it('returns null when one of several postings has a comment to keep', () => {
-    expect(
-      singleAccount([
-        { account: 'Assets:Checking', amount: '-120', currency: 'USD' },
-        {
-          account: 'Assets:Checking',
-          amount: '-2',
-          currency: 'EUR',
-          comment: 'card fee',
-        },
-      ])
-    ).toBeNull();
-  });
   it('returns null for zero or multiple distinct accounts', () => {
     expect(singleAccount([])).toBeNull();
     expect(

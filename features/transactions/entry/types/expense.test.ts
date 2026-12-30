@@ -90,6 +90,20 @@ describe('expenseAdapter.detect', () => {
     });
   });
 
+  it('reads the paying account of two lines, one with a comment, for the payee prefill', () => {
+    const draft = Transaction.of('2026-06-29', 'Diner', 'none', '', [
+      { account: 'Expenses:Food', amount: '122', currency: 'USD' },
+      { account: 'Assets:Checking', amount: '-120', currency: 'USD' },
+      {
+        account: 'Assets:Checking',
+        amount: '-2',
+        currency: 'USD',
+        comment: 'card fee',
+      },
+    ]);
+    expect(expenseAdapter.detect(draft)?.paidFrom).toBe('Assets:Checking');
+  });
+
   it('round-trips compile -> detect with extras', () => {
     const fields: ExpenseFields = {
       ...header,

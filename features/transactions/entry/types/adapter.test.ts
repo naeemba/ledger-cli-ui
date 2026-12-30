@@ -531,19 +531,6 @@ describe('detect -> compile keeps what the form does not show', () => {
       expect(compiled.postings).toEqual(saved);
       expect(compiled.note).toBe('');
     });
-
-    it('leaves two paying lines that cannot be told apart to the raw editor', () => {
-      const half = { ...paid, amount: '-100' };
-      expect(
-        exchangeAdapter.detect(
-          draftOf([
-            { ...half, comment: 'first half' },
-            { ...half, comment: 'second half' },
-            stock,
-          ])
-        )
-      ).toBeNull();
-    });
   });
 
   it('leaves a balance assignment to the raw editor', () => {
