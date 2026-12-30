@@ -113,8 +113,10 @@ export const shownAmount = (amount: string): string => {
   // As `%T` does: `justify` prints a commodity such as `1INCH` without quotes.
   const rendered = `justify(${value}, 0, 0)`;
   const digits = `to_string(${hiddenDigits(amount)})`;
-  const space = `(to_string(${value}) =~ / / ? " " : "")`;
-  const withCommodity = `(to_string(${value}) =~ /^[-0-9]/ ? ${digits} + ${space} + commodity(${value}) : commodity(${value}) + ${space} + ${digits})`;
+  // Unrounded: a balance shown as zero renders as a bare `0`, no commodity.
+  const placement = `to_string(unrounded(${value}))`;
+  const space = `(${placement} =~ / / ? " " : "")`;
+  const withCommodity = `(${placement} =~ /^[-0-9]/ ? ${digits} + ${space} + commodity(${value}) : commodity(${value}) + ${space} + ${digits})`;
   // A digit other than 0 ahead of any quoted commodity name (`"1INCH"`) settles
   // it for nearly every row; the checks after it double a long register's time.
   const showsDigit = `to_string(${value}) =~ /^[^"]*[1-9]/`;

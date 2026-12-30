@@ -75,6 +75,42 @@ describe('a converted amount under its currency’s decimals (ledger 3.4.1)', ()
   });
 });
 
+it.each([
+  ['BTC 1.00', 'BTC 0.005'],
+  ['BTC1.00', 'BTC0.005'],
+  ['1.00 BTC', '0.005 BTC'],
+])(
+  'places the commodity of a small sum of two as the journal does: %s (ledger 3.4.1)',
+  async (format, sum) => {
+    const price = (amount: string) => format.replace('1.00', amount);
+    const stdout = await withLedgerJournal(
+      `commodity BTC
+    format ${format}
+P 2026/07/01 KIRT ${price('0.00004')}
+P 2026/07/01 EUR ${price('0.5')}
+
+2026/07/02 Holdings
+    Assets:Both      100 KIRT
+    Assets:Both    0.002 EUR
+    Equity:Opening
+`,
+      (ledger) =>
+        ledger([
+          'balance',
+          'Assets',
+          '-X',
+          'BTC',
+          '--flat',
+          '--empty',
+          '--no-total',
+          '--format',
+          `%${shownAmount('display_total')}`,
+        ])
+    );
+    expect(stdout).toBe(sum);
+  }
+);
+
 it('sees past a digit in the name of a commodity (ledger 3.4.1)', async () => {
   const stdout = await withLedgerJournal(
     `commodity "1INCH"
