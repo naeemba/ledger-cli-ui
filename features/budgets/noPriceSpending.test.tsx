@@ -2,8 +2,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import BudgetsView from './BudgetsView';
 import BudgetsWidget from './BudgetsWidget';
-import { getBudgetReport, type BudgetReport } from './report';
-import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import type { BudgetReport } from './report';
+import { loadJulyBudgetReport } from '@/lib/test-utils/julyBudgetReport';
 import { renderInDom } from '@/lib/test-utils/renderInDom';
 import { screen } from '@testing-library/dom';
 
@@ -37,14 +37,8 @@ const SPENT_THIS_MONTH = `2026/07/02 Shopping
     Assets:Cash
 `;
 
-/** The July 2026 report in USD, from the real ledger. */
 const loadReport = (journal = SPENT_THIS_MONTH) =>
-  withLedgerJournal(journal, (run) => {
-    runLedger.mockImplementation((args: string[]) =>
-      run([...args, '--now', '2026/07/15'])
-    );
-    return getBudgetReport('USD', '2026-07-15');
-  });
+  loadJulyBudgetReport(runLedger, journal);
 
 const renderBudgetsPage = (report: BudgetReport) =>
   renderInDom(

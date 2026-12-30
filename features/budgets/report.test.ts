@@ -1,18 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
-import { getBudgetReport } from './report';
-import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { loadJulyBudgetReport } from '@/lib/test-utils/julyBudgetReport';
 
 const runLedger = vi.hoisted(() => vi.fn());
 vi.mock('@/utils/runLedger', () => ({ default: runLedger }));
 
-/** The July 2026 report in USD, from the real ledger. */
 const loadReport = (journalLines: string[]) =>
-  withLedgerJournal(journalLines.join('\n'), (run) => {
-    runLedger.mockImplementation((args: string[]) =>
-      run([...args, '--now', '2026/07/15'])
-    );
-    return getBudgetReport('USD', '2026-07-15');
-  });
+  loadJulyBudgetReport(runLedger, journalLines.join('\n'));
 
 /** Each budget's used ratio this month. */
 const usedRatios = async (journalLines: string[]) =>
