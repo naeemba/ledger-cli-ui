@@ -224,7 +224,36 @@ describe('a holding too small to show in the base currency (ledger 3.4.1)', () =
     ]);
   });
 
-  it('is on the page and in the CSV when it is a parent its sub-account cancels', async () => {
+  it('is the total when it is the only holding', async () => {
+    const { total } = await withLedgerJournal(TINY_HOLDING_JOURNAL, (run) =>
+      loadPortfolio(run, ['^Assets:Tangem Second'], 'BTC')
+    );
+    expect(total).toEqual(['BTC 0.00000003']);
+  });
+
+  it('is in the CSV export', async () => {
+    const rows = await withLedgerJournal(TINY_HOLDING_JOURNAL, (run) =>
+      run(holdingsCsvArgs(['^Assets'], 'BTC'))
+    ).then(parseHoldingsCsvRows);
+    expect(rows).toEqual([
+      {
+        account: 'Assets:Tangem First',
+        quantity: '0.91',
+        commodity: 'BTC',
+        value: 'BTC 0.91',
+      },
+      {
+        account: 'Assets:Tangem Second',
+        quantity: '0.00315853',
+        commodity: 'USDT',
+        value: 'BTC 0.00000003',
+      },
+    ]);
+  });
+});
+
+describe('a parent account its sub-account cancels', () => {
+  it('is on the page and in the CSV', async () => {
     const journal = `P 2026/07/01 USDT BTC 0.00001
 
 2026/07/02 Opening balances
@@ -261,26 +290,6 @@ describe('a holding too small to show in the base currency (ledger 3.4.1)', () =
         quantity: '2',
         commodity: 'USDT',
         value: 'BTC 0.00002000',
-      },
-    ]);
-  });
-
-  it('is in the CSV export', async () => {
-    const rows = await withLedgerJournal(TINY_HOLDING_JOURNAL, (run) =>
-      run(holdingsCsvArgs(['^Assets'], 'BTC'))
-    ).then(parseHoldingsCsvRows);
-    expect(rows).toEqual([
-      {
-        account: 'Assets:Tangem First',
-        quantity: '0.91',
-        commodity: 'BTC',
-        value: 'BTC 0.91',
-      },
-      {
-        account: 'Assets:Tangem Second',
-        quantity: '0.00315853',
-        commodity: 'USDT',
-        value: 'BTC 0.00000003',
       },
     ]);
   });
