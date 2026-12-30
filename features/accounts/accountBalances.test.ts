@@ -3,6 +3,7 @@ import { loadAccountBalances } from './accountBalances';
 import { rowAmounts } from '@/lib/balance/parse';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 import { SEVERAL_COMMODITIES_JOURNAL } from '@/lib/test-utils/severalCommoditiesJournal';
+import { TINY_HOLDING_JOURNAL } from '@/lib/test-utils/tinyHoldingJournal';
 
 const JOURNAL = `P 2026/01/01 BTC $46800
 
@@ -23,10 +24,10 @@ const JOURNAL = `P 2026/01/01 BTC $46800
     Income:Salary
 `;
 
-const balances = (journal: string) =>
+const balances = (journal: string, base = '$') =>
   withLedgerJournal(journal, async (run) =>
     Object.fromEntries(
-      (await loadAccountBalances(run, '$')).map((row) => [
+      (await loadAccountBalances(run, base)).map((row) => [
         row.account,
         row.amount,
       ])
@@ -34,6 +35,12 @@ const balances = (journal: string) =>
   );
 
 describe('loadAccountBalances', () => {
+  it('keeps an account whose converted total displays as zero, not an emptied one', async () => {
+    const amounts = await balances(TINY_HOLDING_JOURNAL, 'BTC');
+    expect(amounts['Assets:Tangem Second']).toBe('BTC 0.00000003');
+    expect(amounts).not.toHaveProperty('Assets:Emptied');
+  });
+
   it('gives a parent ledger folded into its only child its own total', async () => {
     const byAccount = await balances(JOURNAL);
     // ledger prints these chains as one line each: Expenses:Fees:MovingMoney,

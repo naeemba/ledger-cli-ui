@@ -13,6 +13,7 @@ import {
 import { previewMonthlyCheck } from './preview';
 import { insertInDateOrder } from '@/lib/journal/dateOrder';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { TINY_HOLDING_JOURNAL } from '@/lib/test-utils/tinyHoldingJournal';
 import { formatTransaction } from '@/lib/transactions/schema';
 
 // The card's rehearsal: 0.1 BTC opened in Wallet1, 0.05 BTC sold on LBank for
@@ -115,6 +116,35 @@ describe('monthly check against the real ledger', () => {
         commodity: 'USDT',
       },
       { account: 'Assets:Crypto:Wallet2', quantity: '-10', commodity: 'USDT' },
+    ]);
+  });
+
+  it('lists a parent account whose sub-account cancels it to zero, not an emptied one', async () => {
+    const journal = `2026/01/01 Opening
+    Assets:Bank                      USD -20
+    Assets:Bank:Savings              USD 20
+    Assets:Emptied                   USD 5
+    Equity:Opening
+
+2026/01/02 Spent
+    Assets:Emptied                   USD -5
+    Expenses:Food
+`;
+    const stdout = await withLedgerJournal(journal, (run) =>
+      run(BOOK_BALANCES_ARGS)
+    );
+    expect(parseLedgerAmounts(stdout)).toEqual([
+      { account: 'Assets:Bank', quantity: '-20', commodity: 'USD' },
+      { account: 'Assets:Bank:Savings', quantity: '20', commodity: 'USD' },
+    ]);
+  });
+
+  it('leaves out an amount too small for an assignment to book', async () => {
+    const stdout = await withLedgerJournal(TINY_HOLDING_JOURNAL, (run) =>
+      run(BOOK_BALANCES_ARGS)
+    );
+    expect(parseLedgerAmounts(stdout)).toEqual([
+      { account: 'Assets:Tangem First', quantity: '0.91', commodity: 'BTC' },
     ]);
   });
 

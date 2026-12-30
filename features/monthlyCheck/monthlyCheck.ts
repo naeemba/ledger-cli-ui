@@ -38,9 +38,10 @@ const amountPartsFormat = (expression: string) =>
  * sub-accounts (`display_total`): a balance assignment sets the own balance,
  * so listing the total would make `Assets:Bank` show its savings sub-account's
  * money too, and typing that number back would book it as a gain.
- * `display` must test the amount, to drop a parent whose own balance is zero:
- * `--flat` keeps it for its sub-accounts' money, and its empty row would have
- * no commodity.
+ * `--empty` keeps a parent whose sub-accounts cancel it (Bank -20 beside
+ * Bank:Savings 20), which ledger drops for its zero total. `display` must test
+ * the amount, to drop one whose own balance is zero: `--flat` keeps it for its
+ * sub-accounts' money, and its empty row would have no commodity.
  */
 const ownBalancesArgs = (display: string, ...selection: string[]): string[] => [
   'balance',
@@ -49,6 +50,7 @@ const ownBalancesArgs = (display: string, ...selection: string[]): string[] => [
   '--no-total',
   '--group-by',
   'commodity',
+  '--empty',
   '--display',
   display,
   '--format',
@@ -56,11 +58,19 @@ const ownBalancesArgs = (display: string, ...selection: string[]): string[] => [
 ];
 
 /**
+ * Holds for an amount that is not zero as displayed: ledger takes an assignment
+ * as met when the gap rounds to zero at the commodity's decimals, so typing 0
+ * for USDT 0.00315853 would book nothing and the row would come back every
+ * month.
+ */
+const SHOWN_AMOUNT = 'scrub(amount)';
+
+/**
  * Every Assets account except receivables: money owed to the owner is not in
  * a place they can look at.
  */
 export const BOOK_BALANCES_ARGS = ownBalancesArgs(
-  'amount',
+  SHOWN_AMOUNT,
   '^Assets',
   'and',
   'not',
@@ -78,8 +88,7 @@ export const CHECKABLE_BALANCES_ARGS = ownBalancesArgs(
   'quantity(scrub(amount))',
   '^Assets',
   '^Liabilities',
-  '--real',
-  '--empty'
+  '--real'
 );
 
 /**
@@ -93,7 +102,7 @@ export const balancesBeforeArgs = (accounts: string[]): string[] => {
     .map((account) => `account == ${quotedLedgerString(account)}`)
     .join(' or ');
   return ownBalancesArgs(
-    'amount',
+    SHOWN_AMOUNT,
     '--real',
     '--empty',
     '--limit',

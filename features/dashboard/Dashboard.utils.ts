@@ -1,19 +1,21 @@
 import {
   inBaseField,
-  parseBalanceRows,
+  parseQuantity,
   shownAmount,
+  shownQuantity,
   TOTAL_FORMAT,
   type BalanceRow,
 } from '@/lib/balance/parse';
 import type { NetWorthRow } from '@/lib/netWorth/parse';
-import { parseAmountParts } from '@/utils/amountParts';
 import runLedger from '@/utils/runLedger';
 import { totalLines } from '@/utils/totalLines';
 
 /**
  * This month's spending per expense account (its own postings, not its
  * children's), converted to `currency`, each row flagged by ledger as wholly
- * in `currency` or not.
+ * in `currency` or not. Each chunk is
+ * `<account>|<in base>|<quantity>|<amount>`; the amount goes last because one
+ * in several commodities spans several lines.
  */
 export const highestExpenseArgs = (currency: string): string[] => [
   'reg',
@@ -24,7 +26,7 @@ export const highestExpenseArgs = (currency: string): string[] => [
   '-X',
   currency,
   '--format',
-  `%A|${inBaseField(currency, 'display_amount')}|%${shownAmount('display_amount')}\n`,
+  `NNN%A|${inBaseField(currency, 'display_amount')}|%${shownQuantity('display_amount')}|%${shownAmount('display_amount')}\n`,
 ];
 
 export type HighestExpenseData = {
@@ -41,19 +43,28 @@ export const getHighestExpense = (stdout: string): HighestExpenseData => {
   let top: BalanceRow | null = null;
   let topAmount = 0;
   const unconverted: BalanceRow[] = [];
-  for (const row of parseBalanceRows(stdout)) {
+  for (const chunk of stdout.split('NNN')) {
+    const [account, inBase, quantity, printed] = chunk.split('|');
+    if (printed === undefined) continue;
     // `-X` conversion injects synthetic `<Adjustment>` / `<Revalued>` rows into
     // the register; they are mark-to-market noise, not a spending category, and
     // must never win "Highest Expense" (JOURNAL-AUDIT A5).
-    if (row.account.startsWith('<')) continue;
+    if (account.startsWith('<')) continue;
+    const [amount = '', ...otherAmounts] = totalLines(printed);
+    const row: BalanceRow = {
+      account,
+      amount,
+      ...(otherAmounts.length > 0 && { otherAmounts }),
+      inBaseCurrency: inBase === 'true',
+    };
     if (!row.inBaseCurrency) {
       unconverted.push(row);
       continue;
     }
-    const amount = parseAmountParts(row.amount).signed;
-    if (amount > topAmount) {
+    const spent = parseQuantity(quantity);
+    if (spent > topAmount) {
       top = row;
-      topAmount = amount;
+      topAmount = spent;
     }
   }
   return { top, unconverted };

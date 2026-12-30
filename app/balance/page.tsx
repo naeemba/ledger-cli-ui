@@ -1,15 +1,16 @@
 import ExportButton from '@/components/ExportButton';
 import Help from '@/components/Help';
+import LedgerAmount from '@/components/LedgerAmount';
 import PageContainer from '@/components/PageContainer';
 import { Card } from '@/components/ui/card';
 import { TableScroll } from '@/components/ui/table';
 import {
   ACCOUNT_TOTAL_FORMAT,
+  HELD_ACCOUNTS,
   parseBalanceRows,
   rowAmounts,
 } from '@/lib/balance/parse';
 import { getBaseCurrency } from '@/lib/settings';
-import formatAmount from '@/utils/formatAmount';
 import runLedger from '@/utils/runLedger';
 import Link from 'next/link';
 
@@ -21,6 +22,7 @@ const Balance = async () => {
     'Liabilities',
     '-X',
     defaultCurrency,
+    ...HELD_ACCOUNTS,
     '--format',
     ACCOUNT_TOTAL_FORMAT,
   ]);
@@ -30,11 +32,15 @@ const Balance = async () => {
   // Every commodity of a balance, each with its unit: one ledger found no
   // price for is shown as it is, never dropped or read as the base currency.
   const amounts = (row: (typeof rows)[number] | undefined) =>
-    row
-      ? rowAmounts(row).map((amount) => (
-          <div key={amount}>{formatAmount(amount, true)}</div>
-        ))
-      : formatAmount('', true);
+    row ? (
+      rowAmounts(row).map((amount) => (
+        <div key={amount}>
+          <LedgerAmount amount={amount} withUnit />
+        </div>
+      ))
+    ) : (
+      <LedgerAmount amount="" withUnit />
+    );
   return (
     <PageContainer>
       <div className="flex flex-wrap items-end justify-between gap-3">

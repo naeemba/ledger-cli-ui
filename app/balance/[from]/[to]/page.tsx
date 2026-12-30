@@ -13,7 +13,6 @@ import {
 } from '@/lib/balance/parsePeriodic';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency } from '@/lib/settings';
-import { parseAmountParts } from '@/utils/amountParts';
 import { parseISODate, toISODate } from '@/utils/date';
 import formatDate, { Format } from '@/utils/formatDate';
 import runLedger from '@/utils/runLedger';
@@ -85,7 +84,7 @@ const PeriodBalance = async ({
       <InBaseBarChart
         bars={results.map((row) => ({
           label: row.account,
-          values: { amount: parseAmountParts(row.amount).signed },
+          values: { amount: row.quantity },
           inBaseCurrency: row.inBaseCurrency,
         }))}
         series={[

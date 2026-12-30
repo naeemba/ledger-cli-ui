@@ -26,9 +26,9 @@ vi.mock('@/utils/runLedger', () => ({
 describe('getHighestExpense', () => {
   it('ranks only the accounts ledger converted whole', () => {
     const stdout = [
-      'Expenses:Food|true|USD 42.00',
-      'Expenses:Rent|true|USD 1,500',
-      'Expenses:Travel|false|9,000 AU$',
+      'NNNExpenses:Food|true|42|USD 42.00',
+      'NNNExpenses:Rent|true|1500|USD 1,500',
+      'NNNExpenses:Travel|false|9000|9,000 AU$',
       '',
     ].join('\n');
     const { top, unconverted } = getHighestExpense(stdout);
@@ -41,14 +41,17 @@ describe('getHighestExpense', () => {
 
   it('is empty when there are no rows', () => {
     expect(getHighestExpense('')).toEqual({ top: null, unconverted: [] });
-    expect(getHighestExpense('\n\n')).toEqual({ top: null, unconverted: [] });
+    expect(getHighestExpense('\n\n')).toEqual({
+      top: null,
+      unconverted: [],
+    });
   });
 
   it('skips synthetic <Adjustment>/<Revalued> rows even when they are largest', () => {
     const stdout = [
-      '<Adjustment>|true|USD 9,999',
-      '<Revalued>|false|8,888 AU$',
-      'Expenses:Rent|true|USD 1500',
+      'NNN<Adjustment>|true|9999|USD 9,999',
+      'NNN<Revalued>|false|8888|8,888 AU$',
+      'NNNExpenses:Rent|true|1500|USD 1500',
       '',
     ].join('\n');
     expect(getHighestExpense(stdout)).toEqual({

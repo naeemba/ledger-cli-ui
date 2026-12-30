@@ -5,9 +5,11 @@ import ChromeRefresh from '@/components/AppShell/ChromeRefresh';
 import { isPublicRequest } from '@/components/AppShell/isPublicRequest';
 import BaseCurrencyBanner from '@/components/BaseCurrencyBanner';
 import { BaseCurrencyPickerSlot } from '@/components/BaseCurrencyPicker';
+import DecimalMarkProvider from '@/components/DecimalMark';
 import { enforceCryptoGate } from '@/components/crypto/enforceCryptoGate';
 import QuickEntrySlot from '@/features/transactions/QuickEntrySlot';
 import { APP_NAME } from '@/lib/app';
+import { getDecimalMark } from '@/lib/ledger/getDecimalMark';
 import { cn } from '@/lib/utils';
 import { Geist } from 'next/font/google';
 
@@ -72,7 +74,9 @@ export default async function RootLayout({
           }
           bannerSlot={isPublic ? null : <BaseCurrencyBanner />}
         >
-          {children}
+          <DecimalMarkProvider mark={isPublic ? '.' : getDecimalMark()}>
+            {children}
+          </DecimalMarkProvider>
         </AppShell>
       </body>
     </html>

@@ -1,3 +1,5 @@
+import NoPriceAmounts from './NoPriceAmounts';
+import NoPriceNote from './NoPriceNote';
 import type { BudgetRow } from './report';
 import { buttonVariants } from '@/components/ui/button';
 import { Card as ShadcnCard } from '@/components/ui/card';
@@ -10,6 +12,12 @@ const barColor = (usedRatio: number | null): string => {
   if (usedRatio > 0.85) return 'bg-amber-500';
   return 'bg-primary';
 };
+
+/** The spending with no price, beside its allowance when that has none either. */
+const noPriceLines = ({ noPrice }: BudgetRow): string[] | undefined =>
+  noPrice?.budgeted.length
+    ? [`${noPrice.actual.join(' + ') || '0'} / ${noPrice.budgeted.join(' + ')}`]
+    : noPrice?.actual;
 
 type Props = { month: BudgetRow[] };
 
@@ -33,6 +41,7 @@ const BudgetsWidget = ({ month }: Props) => {
           All budgets →
         </Link>
       </div>
+      {topRows.some((row) => row.noPrice) && <NoPriceNote />}
       <ul className="flex flex-col gap-2">
         {topRows.map((row) => {
           const widthPercent =
@@ -41,8 +50,9 @@ const BudgetsWidget = ({ month }: Props) => {
             <li key={row.account} className="flex flex-col gap-1">
               <div className="flex items-center justify-between gap-2 text-sm">
                 <span className="truncate">{row.account}</span>
-                <span className="whitespace-nowrap text-muted-foreground">
-                  {row.actual} / {row.budgeted}
+                <span className="whitespace-nowrap text-right text-muted-foreground">
+                  {row.budgeted && `${row.actual} / ${row.budgeted}`}
+                  <NoPriceAmounts amounts={noPriceLines(row)} />
                 </span>
               </div>
               <div className="bg-muted h-2 w-full overflow-hidden rounded-full">

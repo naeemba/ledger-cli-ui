@@ -1,8 +1,11 @@
 const NEEDS_QUOTING = /[",\r\n]/;
 /** A spreadsheet reads a cell starting with one of these as a formula. */
 const FORMULA_START = /^[=+\-@\t\r]/;
-/** A plain number such as `-5`, `-1,234.50` or `+0.01`: data, not a formula. */
-const PLAIN_NUMBER = /^[+-]?[\d,]*\.?\d+$/;
+/**
+ * A plain number such as `-5`, `-1,234.50`, `-1.234,50` or `+0.01`: data, not a
+ * formula.
+ */
+const PLAIN_NUMBER = /^[+-]?[\d.,]*\d$/;
 
 /**
  * RFC 4180 quoting. Wraps the field in double quotes when it contains a

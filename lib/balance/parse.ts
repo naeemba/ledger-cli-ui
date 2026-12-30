@@ -98,17 +98,58 @@ const holdsCommodities = (value: string): string =>
   `(to_string(${value}) =~ /./ and ${spansCommodities(`unrounded(${value})`)})`;
 
 /**
- * The digits of an `amount` ledger shows as zero, with no commodity: ledger
- * cuts a product that still has one to its display decimals plus six
- * (LEDGER-AUDIT.md). 8 decimals; 16 for a value those would lose; every digit
- * for one 16 would lose.
+ * `digits`, an `amount` with every digit ledger worked out, cut for reading: 8
+ * decimals; 16 for a value those would lose; every digit for one 16 would lose.
  */
-const hiddenDigits = (amount: string): string => {
+const readableDigits = (amount: string, digits: string): string => {
   const quantity = convertedQuantity(`scrub(${amount})`);
   // Scaled up to whole-number limits: a `0.00…1` literal would stop ledger under
   // `--decimal-comma`.
-  return `(abs(${quantity}) * 100000000000000 < 1 ? ${quantity} : roundto(${quantity}, abs(${quantity}) * 100000000 < 1 ? 16 : 8))`;
+  return `(abs(${quantity}) * 100000000000000 < 1 ? ${digits} : roundto(${digits}, abs(${quantity}) * 100000000 < 1 ? 16 : 8))`;
 };
+
+/**
+ * An `amount` ledger shows as zero, as an amount that prints its digits.
+ * `unrounded()` goes inside the divisions: ledger cuts a quotient that still has
+ * its commodity to that commodity's decimals plus six, unless the amount is
+ * unrounded already (LEDGER-AUDIT.md).
+ */
+const hiddenAmount = (amount: string): string =>
+  readableDigits(amount, `(unrounded(scrub(${amount})) / 1 / 1 / 1 / 1)`);
+
+/** {@link hiddenAmount}'s plain number. */
+const hiddenQuantity = (amount: string): string =>
+  readableDigits(amount, convertedQuantity(`scrub(${amount})`));
+
+/**
+ * The part of a balance in several commodities that is in `base`, or in the
+ * report's `-X` currency without one; 0 when it has none. `quantity()` and
+ * `commodity()` cannot read such a balance, so this takes one part off at a time
+ * with `top_amount()`. A ledger function cannot call itself by name, so `find`
+ * is handed itself.
+ */
+const convertedPart = (value: string, base?: string): string => {
+  // Quoted with the number last, `"BTC"1` leaves the commodity's print style
+  // alone and resolves an alias, as an amount literal does.
+  const target =
+    base === undefined
+      ? `to_amount(quoted(exchange) + "1")`
+      : `{1 ${quotedLedgerString(base)}}`;
+  const find = `(commodity(top_amount(rest)) == commodity(${target}) ? top_amount(rest) : (${spansCommodities('unrounded(rest)')} ? find(find, rest - top_amount(rest)) : 0))`;
+  const part = `((find, rest) -> find(find, rest))(((find, rest) -> ${find}), ${value})`;
+  return base === undefined ? `(exchange == "" ? 0 : ${part})` : part;
+};
+
+/** True when `part`, from {@link convertedPart}, holds money ledger shows as zero. */
+const PART_IS_HIDDEN = `(${displayedQuantity('part')} == 0 and ${convertedQuantity('part')} != 0)`;
+
+/**
+ * `expression`, which reads `amount` as `converted`. Ledger works out
+ * `display_total` again at every mention, which doubles a long register's time.
+ * The outer parentheses keep a format field from ending at the first group.
+ */
+const withConverted = (amount: string, expression: string): string =>
+  `(((converted) -> ${expression})(scrub(${amount})))`;
 
 /**
  * A ledger expression for `amount` as every page and export shows a converted
@@ -116,29 +157,41 @@ const hiddenDigits = (amount: string): string => {
  * commodity's decimals prints its digits (`BTC 0.0000000033333333`), never
  * 0.00. Use it in place of `%t` / `%T`. The commodity's decimals themselves
  * come from the journal, or from `exchangeFormat` when it has none. An amount
- * in several commodities prints as ledger renders it, one per line, and a part of
- * one that is too small to show stays hidden.
+ * in several commodities prints one per line, and there only the part in the
+ * currency converted to gets its digits: a leftover too small to show in any
+ * other stays hidden, so a row {@link inBaseExpression} calls all in `base`
+ * never prints a second currency. Pass `base` in a report that converts with
+ * `market()`, which ledger cannot name; `-X` it can.
  */
-export const shownAmount = (amount: string): string => {
-  const value = `scrub(${amount})`;
+export const shownAmount = (amount: string, base?: string): string => {
+  const value = 'converted';
   // As `%T` does: `justify` prints a commodity such as `1INCH` without quotes.
-  const rendered = `justify(${value}, 0, 0)`;
-  const digits = `to_string(${hiddenDigits(amount)})`;
-  // Unrounded: a balance shown as zero renders as a bare `0`, no commodity.
-  const placement = `to_string(unrounded(${value}))`;
-  const space = `(${placement} =~ / / ? " " : "")`;
-  const withCommodity = `(${placement} =~ /^[-0-9]/ ? ${digits} + ${space} + commodity(${value}) : commodity(${value}) + ${space} + ${digits})`;
+  const rendered = (shown: string) => `justify(${shown}, 0, 0)`;
+  // Put back in place of itself, so ledger still orders the lines.
+  const several = `((part) -> (${PART_IS_HIDDEN} ? ${rendered(`${value} - part + ${hiddenAmount('part')}`)} : ${rendered(value)}))(${convertedPart(value, base)})`;
   // A digit other than 0 ahead of any quoted commodity name (`"1INCH"`) settles
-  // it for nearly every row; the checks after it double a long register's time.
+  // it for nearly every other row; the checks after it slow a long register.
   const showsDigit = `to_string(${value}) =~ /^[^"]*[1-9]/`;
   // Compared, never tested bare: whether an amount shown as zero is true
   // depends on the price's own decimals (LEDGER-AUDIT.md).
-  return `(${showsDigit} or ${holdsCommodities(value)} ? ${rendered} : (${displayedQuantity(amount)} != 0 ? ${rendered} : (${convertedQuantity(value)} == 0 ? 0 : ${withCommodity})))`;
+  return withConverted(
+    amount,
+    `(${holdsCommodities(value)} ? ${several} : (${showsDigit} or ${displayedQuantity(value)} != 0 ? ${rendered(value)} : (${convertedQuantity(value)} == 0 ? 0 : to_string(${hiddenAmount(value)}))))`
+  );
 };
 
-/** {@link shownAmount}'s plain number; empty for one in several commodities. */
-export const shownQuantity = (amount: string): string =>
-  `(${spansCommodities(`scrub(${amount})`)} ? "" : (${displayedQuantity(amount)} != 0 or ${holdsCommodities(`scrub(${amount})`)} ? ${displayedQuantity(amount)} : ${hiddenDigits(amount)}))`;
+/**
+ * {@link shownAmount}'s plain number; empty for one it prints in several
+ * commodities.
+ */
+export const shownQuantity = (amount: string, base?: string): string => {
+  const value = 'converted';
+  const measured = `(${holdsCommodities(value)} ? ${convertedPart(value, base)} : ${value})`;
+  return withConverted(
+    amount,
+    `(${spansCommodities(value)} ? "" : ((shown, part) -> (shown == 0 ? ${hiddenQuantity('part')} : (${PART_IS_HIDDEN} ? "" : shown)))(${displayedQuantity(value)}, ${measured}))`
+  );
+};
 
 /** A format field that prints {@link inBaseExpression}: `true` or `false`. */
 export const inBaseField = (
@@ -151,6 +204,20 @@ export const TOTAL_FORMAT = `%${shownAmount('display_total')}\n`;
 
 /** `%A|<total>`, the total as {@link shownAmount} prints it. */
 export const ACCOUNT_TOTAL_FORMAT = `%A|${TOTAL_FORMAT}`;
+
+/**
+ * `balance` options that list every account holding something. Left alone,
+ * ledger drops a row whose total, once converted, displays as zero: USDT
+ * 0.00315853 under `-X BTC` is gone from the report. `--empty` keeps it, and
+ * the filter, on the unconverted amounts at their full digits, leaves out an
+ * account that is really empty. `amount`, the account's own, keeps a parent
+ * whose sub-accounts cancel it: `total` is then zero.
+ */
+export const HELD_ACCOUNTS = [
+  '--empty',
+  '--display',
+  'unrounded(scrub(total)) or unrounded(scrub(amount))',
+];
 
 /** `%A|<in base>|<total>`, the in-base flag decided by ledger. */
 export const balanceFormat = (base: string): string =>
