@@ -96,4 +96,12 @@ describe('NotebookPeople', () => {
   it('says all settled once every debt is repaid', async () => {
     expect(await tileFor(REPAID)).toContain('All settled');
   });
+
+  it('fails the tile when the open debts cannot be listed', () =>
+    withLedgerJournal(TWO_PEOPLE, async (run) => {
+      runLedger.mockRejectedValue(new Error('debts lookup failed'));
+      await expect(loadPeople('USD', run)).rejects.toThrow(
+        'debts lookup failed'
+      );
+    }));
 });
