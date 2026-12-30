@@ -23,6 +23,13 @@ import { withLedgerJournal } from '@/lib/test-utils/ledger';
 const runLedger = vi.hoisted(() => vi.fn());
 vi.mock('@/utils/runLedger', () => ({ default: runLedger }));
 
+const useJournal = (journal: string) => {
+  runLedger.mockReset();
+  runLedger.mockImplementation((args: string[]) =>
+    withLedgerJournal(journal, (ledger) => ledger(args))
+  );
+};
+
 const row = (fields: string[]) =>
   `${RECORD_SEPARATOR}${[...fields, ''].join(FIELD_SEPARATOR)}\n`;
 
@@ -319,7 +326,7 @@ describe('getPersonDebts with a commodity priced late or never (ledger 3.4.1)', 
       expect.objectContaining({ person: 'Fred', amount: 'USD 1874.93' }),
       {
         person: 'Gita',
-        unconverted: true,
+        noNet: 'unconverted',
         balances: [
           {
             quantity: -20,
@@ -339,7 +346,7 @@ describe('getPersonDebts with a commodity priced late or never (ledger 3.4.1)', 
       },
       {
         person: 'Hana',
-        unconverted: true,
+        noNet: 'unconverted',
         balances: [
           {
             quantity: -15,
@@ -352,14 +359,6 @@ describe('getPersonDebts with a commodity priced late or never (ledger 3.4.1)', 
       },
     ]);
   });
-
-  it('reads the balances of an unconverted person even when told not to', async () => {
-    const debts = await getPersonDebts('USD', { withBalances: false });
-    expect(debts.find((debt) => debt.person === 'Alice')?.balances).toEqual([]);
-    expect(debts.find((debt) => debt.person === 'Gita')?.balances).toHaveLength(
-      2
-    );
-  });
 });
 
 // ledger's own idiom: amounts booked in `$` under the default base `USD`.
@@ -371,12 +370,7 @@ const DOLLAR_SIGN = [
 ].join('\n');
 
 describe('getPersonDebts with `$` under a USD base (ledger 3.4.1)', () => {
-  beforeEach(() => {
-    runLedger.mockReset();
-    runLedger.mockImplementation((args: string[]) =>
-      withLedgerJournal(DOLLAR_SIGN, (ledger) => ledger(args))
-    );
-  });
+  beforeEach(() => useJournal(DOLLAR_SIGN));
 
   it('reads a `$` net as already in USD', async () => {
     expect(await getPersonDebts('USD')).toEqual([
@@ -426,16 +420,10 @@ const LEFTOVER = [
 ].join('\n');
 
 describe('a leftover too small to show at its precision (ledger 3.4.1)', () => {
-  beforeEach(() => {
-    runLedger.mockReset();
-    runLedger.mockImplementation((args: string[]) =>
-      withLedgerJournal(LEFTOVER, (ledger) => ledger(args))
-    );
-  });
+  beforeEach(() => useJournal(LEFTOVER));
 
   it('shows its digits, never a debt of 0.00', async () => {
     const leftover = {
-      quantity: 0.00333333,
       commodity: 'USD',
       amount: 'USD 0.00333333',
       direction: 'owes-you',
@@ -444,7 +432,7 @@ describe('a leftover too small to show at its precision (ledger 3.4.1)', () => {
       ...leftover,
       person: 'Dana',
       // Settle up fills in what USD can hold, which is nothing.
-      balances: [{ ...leftover, magnitude: '0' }],
+      balances: [{ ...leftover, quantity: 0.00333333, magnitude: '0' }],
     });
   });
 
@@ -456,5 +444,116 @@ describe('a leftover too small to show at its precision (ledger 3.4.1)', () => {
   it('reads a debt cleared by a posting too small to show as settled', async () => {
     expect(await personBalances('Casey')).toEqual([]);
     expect(await netForPerson('USD', 'Casey')).toBeNull();
+  });
+});
+
+// At a whole-number price ledger converts with no decimals, so `quantity()` of
+// Nima's USD 0.40 is 0. Omid's two currencies convert to exactly zero.
+const ONLY_KIRT = [
+  'P 2026/01/01 USD 100000 KIRT',
+  '',
+  '2026/01/10 Lent Nima',
+  '    Assets:Receivable:Nima       KIRT 40,000',
+  '    Assets:Cash',
+  '',
+].join('\n');
+const WHOLE_NUMBER_PRICE = [
+  ONLY_KIRT,
+  '2026/01/11 Reza covered a cab',
+  '    Expenses:Travel              KIRT 40,000',
+  '    Liabilities:Payable:Reza',
+  '',
+  '2026/01/12 Lent Tara',
+  '    Assets:Receivable:Tara       KIRT 100',
+  '    Assets:Cash',
+  '',
+  '2026/01/13 Lent Omid Kirt',
+  '    Assets:Receivable:Omid       KIRT 100,000',
+  '    Assets:Cash',
+  '',
+  '2026/01/14 Omid lent me',
+  '    Assets:Receivable:Omid       USD -1.00',
+  '    Assets:Cash',
+  '',
+  '2026/01/15 Lent Sima',
+  '    Assets:Receivable:Sima       KIRT 40,000',
+  '    Assets:Cash',
+  '',
+  '2026/01/16 Sima paid it back',
+  '    Assets:Receivable:Sima       KIRT -40,000',
+  '    Assets:Cash',
+  '',
+].join('\n');
+
+describe('a debt that is next to nothing in the base currency (ledger 3.4.1)', () => {
+  const nima = {
+    person: 'Nima',
+    commodity: 'USD',
+    amount: 'USD 0.40',
+    direction: 'owes-you',
+    balances: [
+      expect.objectContaining({ amount: 'KIRT 40,000', direction: 'owes-you' }),
+    ],
+  };
+  const omid = {
+    person: 'Omid',
+    noNet: 'cancels-out',
+    balances: [
+      expect.objectContaining({
+        amount: 'KIRT 100,000',
+        direction: 'owes-you',
+      }),
+      expect.objectContaining({ amount: 'USD 1.00', direction: 'you-owe' }),
+    ],
+  };
+
+  beforeEach(() => useJournal(WHOLE_NUMBER_PRICE));
+
+  it('keeps everyone with an open currency on the list, and only them', async () => {
+    expect(await getPersonDebts('USD')).toEqual([
+      nima,
+      omid,
+      expect.objectContaining({
+        person: 'Reza',
+        amount: 'USD 0.40',
+        direction: 'you-owe',
+      }),
+      expect.objectContaining({ person: 'Tara', amount: 'USD 0.001' }),
+    ]);
+  });
+
+  it("stays open on the person's page", async () => {
+    expect(await netForPerson('USD', 'Nima')).toEqual(nima);
+    expect(await netForPerson('USD', 'Omid')).toEqual(omid);
+    expect(await netForPerson('USD', 'Sima')).toBeNull();
+  });
+
+  it('shows the digits when the journal books nothing in the base', async () => {
+    useJournal(ONLY_KIRT);
+    expect(await getPersonDebts('USD')).toEqual([
+      expect.objectContaining({ person: 'Nima', amount: 'USD0.4' }),
+    ]);
+  });
+
+  it('lists a holding its own format shows as zero but the base does not', async () => {
+    useJournal(
+      [
+        'commodity BTC',
+        '    format BTC 1.00',
+        '',
+        'P 2026/01/01 BTC 100000 USD',
+        '',
+        '2026/01/10 Lent Kian',
+        '    Assets:Receivable:Kian       BTC 0.001',
+        '    Assets:Cash',
+        '',
+      ].join('\n')
+    );
+    expect(await getPersonDebts('USD')).toEqual([
+      expect.objectContaining({
+        person: 'Kian',
+        balances: [expect.objectContaining({ amount: 'BTC 0.001' })],
+      }),
+    ]);
   });
 });

@@ -4,7 +4,6 @@ import NotebookPeople from './NotebookPeople';
 import type { DebtAmount } from '@/features/debts/parse';
 
 const net = (direction: DebtAmount['direction']): DebtAmount => ({
-  quantity: direction === 'owes-you' ? 1874.87 : -1874.87,
   commodity: 'USD',
   amount: 'USD 1,874.87',
   direction,

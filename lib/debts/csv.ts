@@ -9,7 +9,7 @@ export const debtsRowsToCsv = (debts: PersonDebt[]): string => {
   const lines = [COLUMNS.join(',')];
   for (const debt of debts) {
     // No net in the base: one row per commodity as booked, in its own.
-    const rows = 'unconverted' in debt ? debt.balances : [debt];
+    const rows = 'noNet' in debt ? debt.balances : [debt];
     for (const row of rows) {
       lines.push(
         formatRow([

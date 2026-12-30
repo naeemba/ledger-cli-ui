@@ -9,9 +9,6 @@ export const PAYABLE_ROOT = 'Liabilities:Payable';
 
 /** One ledger-computed amount a person owes or is owed, in one commodity. */
 export type DebtAmount = {
-  // Signed total from ledger. Only its SIGN is read (for direction) — never
-  // summed or otherwise recomputed in JS.
-  quantity: number;
   // The commodity ledger reports the total in, e.g. "AUD".
   commodity: string;
   // Ledger-rendered magnitude, e.g. "$ 30.00"; see NET_AMOUNT_FIELD.
@@ -21,6 +18,9 @@ export type DebtAmount = {
 
 /** One commodity a person's debt is held in, as booked. */
 export type OpenBalance = DebtAmount & {
+  // Signed total from ledger. Only its SIGN is read (for direction) — never
+  // summed or otherwise recomputed in JS.
+  quantity: number;
   // The size of the balance at its commodity's display precision, ungrouped,
   // e.g. "3000". "0" for a leftover too small to show, whose digits only
   // `amount` carries.
@@ -35,9 +35,10 @@ export type PersonDebt = {
   balances: DebtAmount[];
 } & (
   | DebtAmount
-  // Ledger could not net the balance into the base currency (a commodity with
-  // no price to it), so there is no net to show — only `balances`.
-  | { unconverted: true }
+  // There is no net to show, only `balances`: ledger could not convert one of
+  // them to the base currency (no price to it), or they convert to exactly
+  // zero together (KIRT 100,000 owed to you beside USD 1 you owe).
+  | { noNet: 'unconverted' | 'cancels-out' }
 );
 
 // Capture only the first account segment after the root, so nested sub-accounts
@@ -97,21 +98,20 @@ export const peopleFromBalance = (rows: BalanceRow[]): string[] => {
 
 /**
  * Read the final running-total line of a person's collapsed register net,
- * formatted `<quantity>|<commodity>|<absolute-rendered>`. Returns null for a
- * settled (zero) or empty balance. The quantity's sign — not any JS arithmetic —
- * decides direction; the net figure itself comes straight from ledger.
+ * formatted `<sign>|<commodity>|<absolute-rendered>`. Returns null for a zero
+ * or empty net, which after a conversion does not mean settled: balances in
+ * two currencies can cancel out. Sign and figure both come from ledger.
  */
 export const parseNet = (stdout: string): DebtAmount | null => {
   const last = stdout.trim().split('\n').filter(Boolean).pop();
   if (!last) return null;
-  const [quantityRaw, commodity, rendered] = last.split('|');
-  const quantity = Number(quantityRaw);
-  if (!Number.isFinite(quantity) || quantity === 0) return null;
+  const [signText, commodity, rendered] = last.split('|');
+  const sign = Number(signText);
+  if (!sign) return null;
   return {
-    quantity,
     commodity: (commodity ?? '').trim(),
     amount: (rendered ?? '').trim(),
-    direction: quantity > 0 ? 'owes-you' : 'you-owe',
+    direction: sign > 0 ? 'owes-you' : 'you-owe',
   };
 };
 
@@ -124,8 +124,10 @@ const NET_MAGNITUDE = 'abs(scrub(display_total))';
  * A format field for the size of a net as the reader sees it. A settled net is
  * dropped by the parsers, so one that ledger shows as 0.00 is a real leftover:
  * it prints its hidden digits (`USD 0.00333333`) rather than a debt of nothing.
+ * The factor adds decimals: a conversion at a whole-number price has none for
+ * `unrounded` to show, and KIRT 100 at `USD 100000 KIRT` would read USD 0.00.
  */
-export const NET_AMOUNT_FIELD = `%(${displayedQuantity(NET_MAGNITUDE)} == 0 ? unrounded(${NET_MAGNITUDE}) : ${NET_MAGNITUDE})`;
+export const NET_AMOUNT_FIELD = `%(${displayedQuantity(NET_MAGNITUDE)} == 0 ? unrounded(${NET_MAGNITUDE} * 1.00000000) : ${NET_MAGNITUDE})`;
 
 /**
  * One person's net per commodity, as booked (no `-X`). `quantity()` can't read

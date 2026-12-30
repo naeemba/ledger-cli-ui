@@ -4,7 +4,6 @@ import type { PersonDebt } from '@/features/debts';
 
 const debt = (over: Partial<PersonDebt>): PersonDebt => ({
   person: 'Alex',
-  quantity: 30,
   commodity: 'USD',
   amount: 'USD 30.00',
   direction: 'owes-you',
@@ -23,7 +22,6 @@ describe('debtsRowsToCsv', () => {
         debt({ person: 'Alex', amount: '30.00', direction: 'owes-you' }),
         debt({
           person: 'Carol',
-          quantity: -100,
           amount: '100.00',
           direction: 'you-owe',
         }),
@@ -38,16 +36,14 @@ describe('debtsRowsToCsv', () => {
       debtsRowsToCsv([
         {
           person: 'Gita',
-          unconverted: true,
+          noNet: 'unconverted',
           balances: [
             {
-              quantity: -20,
               commodity: 'GBP',
               amount: 'GBP 20.00',
               direction: 'you-owe',
             },
             {
-              quantity: 6758,
               commodity: 'Kirt',
               amount: 'Kirt 6758',
               direction: 'owes-you',
