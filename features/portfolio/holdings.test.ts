@@ -224,18 +224,44 @@ describe('a holding too small to show in the base currency (ledger 3.4.1)', () =
     ]);
   });
 
-  it('is listed when it is a parent its sub-account cancels', async () => {
-    const journal = `2026/07/02 Opening balances
-    Assets:Wallet             BTC -2
-    Assets:Wallet:Savings     BTC 2
+  it('is on the page and in the CSV when it is a parent its sub-account cancels', async () => {
+    const journal = `P 2026/07/01 USDT BTC 0.00001
+
+2026/07/02 Opening balances
+    Assets:Wallet             USDT -2
+    Assets:Wallet:Savings     USDT 2
+    Assets:Emptied            USDT 5
+    Equity:Opening
+
+2026/07/03 Spent
+    Assets:Emptied            USDT -5
     Equity:Opening
 `;
-    const { rows } = await withLedgerJournal(journal, (run) =>
-      loadPortfolio(run, ['^Assets'], 'BTC')
-    );
-    expect(rows.map((row) => row.account)).toEqual([
-      'Assets:Wallet',
-      'Assets:Wallet:Savings',
+    const { page, csv } = await withLedgerJournal(journal, async (run) => ({
+      page: await loadPortfolio(run, ['^Assets'], 'BTC'),
+      csv: parseHoldingsCsvRows(await run(holdingsCsvArgs(['^Assets'], 'BTC'))),
+    }));
+    expect(page.rows).toEqual([
+      { account: 'Assets:Wallet', native: ['0'], converted: ['0'] },
+      {
+        account: 'Assets:Wallet:Savings',
+        native: ['USDT 2'],
+        converted: ['BTC 0.00002000'],
+      },
+    ]);
+    expect(csv).toEqual([
+      {
+        account: 'Assets:Wallet',
+        quantity: '0',
+        commodity: 'USDT',
+        value: '0',
+      },
+      {
+        account: 'Assets:Wallet:Savings',
+        quantity: '2',
+        commodity: 'USDT',
+        value: 'BTC 0.00002000',
+      },
     ]);
   });
 

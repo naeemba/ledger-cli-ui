@@ -54,6 +54,13 @@ export const portfolioArgs = (holdings: string[], base: string) => ({
 });
 
 /**
+ * The commodity of a row's `total`. A parent its sub-accounts cancel has a zero
+ * total, which carries none, so it is read from the account's own `amount`.
+ */
+const HOLDING_COMMODITY =
+  'commodity(unrounded(scrub(total)) ? scrub(total) : scrub(amount))';
+
+/**
  * The CSV export's run: one row per account and commodity, its quantity and
  * commodity split by ledger and its value in `base`. `--group-by commodity`
  * makes ledger report each commodity on its own, so an account holding
@@ -71,7 +78,7 @@ export const holdingsCsvArgs = (holdings: string[], base: string): string[] => [
   'commodity',
   ...HELD_ACCOUNTS,
   '--format',
-  `%A|%(quantity(scrub(total)))|%(commodity(scrub(total)))|%${shownAmount('display_total')}\n`,
+  `%A|%(quantity(scrub(total)))|%(${HOLDING_COMMODITY})|%${shownAmount('display_total')}\n`,
 ];
 
 /** Parse {@link holdingsCsvArgs}' output; its group headings carry no `|`. */
