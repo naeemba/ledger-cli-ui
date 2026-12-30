@@ -37,7 +37,11 @@ const readUpTo = async (
   if (path.resolve(file) === path.resolve(target)) return relocated(file, head);
   if (searched.has(path.resolve(file))) return null;
   searched.add(path.resolve(file));
-  const lines = (await files.readFile(file)).split('\n');
+  // An include can name no single file (a pattern, a folder). `target` was
+  // reached by its literal name, so the way there never leads through one.
+  const text = await files.readFile(file).catch(() => null);
+  if (text === null) return null;
+  const lines = text.split('\n');
   for (const [index, line] of lines.entries()) {
     const spelled = spelledIncludeTarget(line);
     const included = spelled && includeTarget(file, spelled);

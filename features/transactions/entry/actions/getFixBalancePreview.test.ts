@@ -217,6 +217,19 @@ describe('getFixBalancePreview', () => {
     });
   });
 
+  it('finds the entry past an include that is a pattern', async () => {
+    await write({
+      'main.ledger': '!include opening.*.ledger\ninclude year.ledger\n',
+      'opening.1.ledger': OPENING,
+      'year.ledger': fixed('2026-01-03', '100'),
+    });
+    expect(figures(await preview('2026-01-03', '100', FIX))).toEqual({
+      before: ['97.00 USDT'],
+      adjustment: '3.00 USDT',
+    });
+    expect(await booked()).toBe('3.00 USDT');
+  });
+
   it('holds back a write that would hide a refused journal from the guard', async () => {
     const outside = `${directory}-outside.ledger`;
     onTestFinished(() => fs.rm(outside, { force: true }));
