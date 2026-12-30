@@ -1,6 +1,7 @@
 import 'server-only';
 import { DECIMAL_MARK_ARGS, parseDecimalMark } from './decimalMark';
 import { getOptionalUser } from '@/lib/auth/require-user';
+import { journalService } from '@/lib/journal';
 import type { DecimalMark } from '@/utils/amountParts';
 import runLedger from '@/utils/runLedger';
 import { unstable_rethrow } from 'next/navigation';
@@ -12,10 +13,15 @@ import { unstable_rethrow } from 'next/navigation';
  */
 export const getDecimalMark = async (): Promise<DecimalMark> => {
   try {
-    if (!(await getOptionalUser())) return '.';
-    return parseDecimalMark(
+    const user = await getOptionalUser();
+    if (!user) return '.';
+    const mark = parseDecimalMark(
       await runLedger(DECIMAL_MARK_ARGS, { sortByDate: false })
     );
+    if (mark === ',') return mark;
+    // With no posting yet ledger prints no row, though the first amount typed
+    // already needs the mark.
+    return (await journalService.usesDecimalComma(user.id)) ? ',' : '.';
   } catch (error) {
     unstable_rethrow(error);
     return '.';

@@ -47,7 +47,6 @@ export type TransactionEntryProps = {
   submitAction: SubmitAction;
   templateMissing?: boolean;
   tabOrder?: TabId[];
-  usesDecimalComma?: boolean;
 };
 
 const todayISO = (): string => {
@@ -76,7 +75,6 @@ const TransactionEntry = ({
   submitAction,
   templateMissing,
   tabOrder,
-  usesDecimalComma,
 }: TransactionEntryProps) => {
   const router = useRouter();
   const [state, formAction, isPending] = useActionState(
@@ -273,7 +271,6 @@ const TransactionEntry = ({
               accounts={accounts}
               payees={payees}
               commodities={currencies}
-              usesDecimalComma={usesDecimalComma}
             />
           )}
 

@@ -79,7 +79,6 @@ describe('opening an entry with a line the parser cannot read', () => {
       payees: [],
       defaultCurrency: 'KIRT',
       currencies: [],
-      usesDecimalComma: false,
       unreadable,
     });
     expect(unreadableCopyMessage(copy.unreadable?.lines[0] ?? '')).toContain(

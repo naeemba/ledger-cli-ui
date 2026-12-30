@@ -22,7 +22,6 @@ export type LoadTransactionForEditResult =
       payees: string[];
       defaultCurrency: string;
       currencies: string[];
-      usesDecimalComma: boolean;
       /**
        * Set only when a line of the entry does not parse, or parses to another
        * number. The parsed draft leaves that line out or misreads it, so the
@@ -71,7 +70,6 @@ export async function loadTransactionForEditAction(
     payees,
     defaultCurrency,
     currencies,
-    usesDecimalComma,
     unreadable: unreadableEntryOf(transaction, usesDecimalComma),
   };
 }

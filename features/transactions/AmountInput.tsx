@@ -9,7 +9,12 @@ import {
   isUnreadableAmount,
   keepsTypedText,
 } from './AmountInput.util';
+import { useDecimalMark } from '@/components/DecimalMark';
 import { Input } from '@/components/ui/input';
+
+const DECIMALS_REFUSED =
+  'This journal writes decimals with a comma, which cannot be saved here yet. ' +
+  'Type a whole number, or add the entry in the journal file.';
 
 type AmountInputProps = Omit<
   React.ComponentProps<typeof Input>,
@@ -25,7 +30,13 @@ type AmountInputProps = Omit<
 // row. The parent must therefore tolerate a `value` that is not a number.
 // Restores the caret after each reformat so inserting a
 // digit that shifts a comma doesn't jump the cursor to the end.
+//
+// In a journal that writes decimals with a comma nothing is grouped or cleaned:
+// `1,234` is 1.234 there and cleaning would book 1234. The text goes out as
+// typed, and both a comma and a point are refused on save.
 const AmountInput = ({ value, onChange, ...props }: AmountInputProps) => {
+  const usesDecimalComma = useDecimalMark() === ',';
+  const isRefused = usesDecimalComma && /[.,]/.test(value);
   const ref = React.useRef<HTMLInputElement>(null);
   const caretRef = React.useRef<number | null>(null);
 
@@ -38,6 +49,10 @@ const AmountInput = ({ value, onChange, ...props }: AmountInputProps) => {
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const typed = event.target.value;
+    if (usesDecimalComma) {
+      onChange(typed);
+      return;
+    }
     const nativeEvent = event.nativeEvent as InputEvent;
     const pasted = nativeEvent.inputType?.startsWith('insertFrom') ?? false;
     if (keepsTypedText(value, typed, nativeEvent.data ?? null, pasted)) {
@@ -59,7 +74,13 @@ const AmountInput = ({ value, onChange, ...props }: AmountInputProps) => {
       ref={ref}
       type="text"
       inputMode="decimal"
-      value={isUnreadableAmount(value) ? value : groupAmountInput(value)}
+      value={
+        usesDecimalComma || isUnreadableAmount(value)
+          ? value
+          : groupAmountInput(value)
+      }
+      aria-invalid={isRefused || undefined}
+      title={isRefused ? DECIMALS_REFUSED : undefined}
       onChange={handleChange}
       {...props}
     />

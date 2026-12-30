@@ -1,10 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDecimalMark } from './getDecimalMark';
 import { getOptionalUser } from '@/lib/auth/require-user';
+import { journalService } from '@/lib/journal';
 import runLedger from '@/utils/runLedger';
 
 vi.mock('@/lib/auth/require-user', () => ({ getOptionalUser: vi.fn() }));
 vi.mock('@/utils/runLedger', () => ({ default: vi.fn() }));
+
+vi.mock('@/lib/journal', () => ({
+  journalService: { usesDecimalComma: vi.fn(async () => false) },
+}));
 
 describe('getDecimalMark', () => {
   beforeEach(() => {
@@ -13,6 +18,13 @@ describe('getDecimalMark', () => {
   });
 
   it("answers the journal's mark", async () => {
+    expect(await getDecimalMark()).toBe(',');
+  });
+
+  it('reads the option of a journal with no posting to print', async () => {
+    vi.mocked(runLedger).mockResolvedValue('');
+    expect(await getDecimalMark()).toBe('.');
+    vi.mocked(journalService.usesDecimalComma).mockResolvedValueOnce(true);
     expect(await getDecimalMark()).toBe(',');
   });
 

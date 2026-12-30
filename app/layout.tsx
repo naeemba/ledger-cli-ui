@@ -63,21 +63,22 @@ export default async function RootLayout({
     <html lang="en" className={cn('font-sans', geist.variable)}>
       <body>
         <ChromeRefresh renderedPublic={isPublic} />
-        <AppShell
-          headerSlot={
-            isPublic ? null : (
-              <>
-                <QuickEntrySlot />
-                <BaseCurrencyPickerSlot />
-              </>
-            )
-          }
-          bannerSlot={isPublic ? null : <BaseCurrencyBanner />}
-        >
-          <DecimalMarkProvider mark={isPublic ? '.' : getDecimalMark()}>
+        {/* Around the shell: the quick entry forms sit in its header slot. */}
+        <DecimalMarkProvider mark={isPublic ? '.' : getDecimalMark()}>
+          <AppShell
+            headerSlot={
+              isPublic ? null : (
+                <>
+                  <QuickEntrySlot />
+                  <BaseCurrencyPickerSlot />
+                </>
+              )
+            }
+            bannerSlot={isPublic ? null : <BaseCurrencyBanner />}
+          >
             {children}
-          </DecimalMarkProvider>
-        </AppShell>
+          </AppShell>
+        </DecimalMarkProvider>
       </body>
     </html>
   );

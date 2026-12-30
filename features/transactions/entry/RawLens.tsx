@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { LedgerEditor } from './LedgerEditor';
 import type { DraftState, DraftAction } from './draftReducer';
 import { applyRawText, isRawTextEdited } from './rawLensLogic';
+import { useDecimalMark } from '@/components/DecimalMark';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { formatTransaction } from '@/lib/transactions/schema';
 
@@ -15,7 +16,6 @@ export function RawLens({
   accounts = [],
   payees = [],
   commodities = [],
-  usesDecimalComma = false,
 }: {
   draft: DraftState;
   dispatch: (action: DraftAction) => void;
@@ -25,9 +25,9 @@ export function RawLens({
   accounts?: string[];
   payees?: string[];
   commodities?: string[];
-  /** The journal sets `--decimal-comma`, so 1,234 typed here is 1.234. */
-  usesDecimalComma?: boolean;
 }) {
+  // 1,234 typed here is then 1.234.
+  const usesDecimalComma = useDecimalMark() === ',';
   const [openedText] = useState(() =>
     formatTransaction({ ...draft, postings: [...draft.postings] })
   );

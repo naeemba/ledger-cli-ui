@@ -72,7 +72,6 @@ const EditTransaction = async ({ uid }: { uid: string }) => {
         defaultCurrency={entryCurrency}
         currencies={currencies}
         tabOrder={tabOrder}
-        usesDecimalComma={usesDecimalComma}
       />
     </PageContainer>
   );
