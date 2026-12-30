@@ -6,6 +6,9 @@ const FALLBACK_INDENT = '    ';
 
 export const generateUid = (): string => ulid();
 
+export const isUid = (value: string): boolean =>
+  /^[0-9A-HJKMNP-TV-Z]{26}$/.test(value);
+
 export const findUidInBlock = (block: string): string | null => {
   for (const line of block.split('\n')) {
     const match = line.match(UID_LINE_REGEX);

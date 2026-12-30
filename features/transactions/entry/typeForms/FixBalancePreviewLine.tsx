@@ -10,6 +10,8 @@ type Props = {
   account: string;
   targetAmount: string;
   targetCurrency: string;
+  /** The saved entry being edited, which the figures leave out. */
+  editedUid?: string;
 };
 
 /**
@@ -21,6 +23,7 @@ export function FixBalancePreviewLine({
   account,
   targetAmount,
   targetCurrency,
+  editedUid,
 }: Props): React.JSX.Element {
   // A reply is kept with the inputs it was read for, so it is never shown
   // under an account or target it does not belong to.
@@ -30,7 +33,9 @@ export function FixBalancePreviewLine({
   } | null>(null);
   const requestId = useRef(0);
   const trimmedAccount = account.trim();
-  const key = [trimmedAccount, targetAmount, targetCurrency].join('|');
+  const key = [trimmedAccount, targetAmount, targetCurrency, editedUid].join(
+    '|'
+  );
 
   useEffect(() => {
     // Bumped even with no account, so a reply still in flight is dropped.
@@ -40,7 +45,8 @@ export function FixBalancePreviewLine({
       void getFixBalancePreview(
         trimmedAccount,
         targetAmount,
-        targetCurrency
+        targetCurrency,
+        editedUid
       ).then(
         (result) => {
           if (id === requestId.current) setStored({ key, result });
@@ -52,7 +58,7 @@ export function FixBalancePreviewLine({
       );
     }, 300);
     return () => clearTimeout(timer);
-  }, [key, trimmedAccount, targetAmount, targetCurrency]);
+  }, [key, trimmedAccount, targetAmount, targetCurrency, editedUid]);
 
   const preview = stored?.key === key ? stored.result : null;
   if (!trimmedAccount || preview === null || preview === 'failed') {
@@ -69,7 +75,8 @@ export function FixBalancePreviewLine({
   return (
     <div className="flex flex-col gap-1 text-xs text-muted-foreground tabular-nums">
       <div>
-        Now: {preview.now.join(', ')}
+        {editedUid ? 'Now, without this entry' : 'Now'}:{' '}
+        {preview.now.join(', ')}
         {preview.adjustment !== null && (
           <span className="ml-2">
             · Implied adjustment: {preview.adjustment}

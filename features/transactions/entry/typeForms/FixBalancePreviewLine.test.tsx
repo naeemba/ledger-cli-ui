@@ -1,6 +1,11 @@
+// @vitest-environment happy-dom
+import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi } from 'vitest';
+import { getFixBalancePreview } from '../actions/getFixBalancePreview';
 import { FixBalancePreviewLine } from './FixBalancePreviewLine';
+import { renderInDom } from '@/lib/test-utils/renderInDom';
+import { screen } from '@testing-library/dom';
 
 vi.mock('../actions/getFixBalancePreview', () => ({
   getFixBalancePreview: vi.fn(),
@@ -22,5 +27,34 @@ describe('FixBalancePreviewLine', () => {
 
   it('says it is reading once there is an account', () => {
     expect(html('Assets:Cash')).toContain('Reading the balance');
+  });
+
+  it.each([
+    ['a new entry', undefined, 'Now: 10.00 USD'],
+    [
+      'a saved entry',
+      '01ARZ3NDEKTSV4RRFFQ69G5FAB',
+      'Now, without this entry: 10.00 USD',
+    ],
+  ])('says what the balance counts for %s', async (_, editedUid, text) => {
+    vi.mocked(getFixBalancePreview)
+      .mockReset()
+      .mockResolvedValue({
+        now: ['10.00 USD'],
+        adjustment: null,
+        children: null,
+      });
+    await renderInDom(
+      <FixBalancePreviewLine
+        account="Assets:Cash"
+        targetAmount=""
+        targetCurrency="USD"
+        editedUid={editedUid}
+      />
+    );
+    await act(() =>
+      vi.waitFor(() => expect(getFixBalancePreview).toHaveBeenCalled())
+    );
+    expect(screen.getByText(text)).toBeTruthy();
   });
 });

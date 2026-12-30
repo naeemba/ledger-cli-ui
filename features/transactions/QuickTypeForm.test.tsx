@@ -3,6 +3,7 @@ import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { QuickTypeForm } from './QuickTypeForm';
 import { pickEditSurface } from './editSurface';
+import { getFixBalancePreview } from './entry/actions/getFixBalancePreview';
 import type { DraftState } from './entry/draftReducer';
 import { QUICK_ENTRY_SPECS } from './quickEntrySpecs';
 import { Dialog } from '@/components/ui/dialog';
@@ -33,17 +34,25 @@ describe('QuickTypeForm, read by a screen reader', () => {
 });
 
 describe('QuickTypeForm, editing a fix-balance entry', () => {
-  it('shows the account the difference went to and saves the one picked instead', async () => {
+  const uid = '01ARZ3NDEKTSV4RRFFQ69G5FAB';
+  const renderSavedFix = async () => {
     const surface = pickEditSurface(
-      Transaction.of('2026-12-30', 'Balance adjustment', 'none', '', [
-        {
-          account: 'Assets:Checking',
-          amount: '',
-          currency: '',
-          assertion: { amount: '95', currency: 'USD' },
-        },
-        { account: 'Expenses:Fees:MovingMoney', amount: '', currency: '' },
-      ])
+      Transaction.of(
+        '2026-12-30',
+        'Balance adjustment',
+        'none',
+        '',
+        [
+          {
+            account: 'Assets:Checking',
+            amount: '',
+            currency: '',
+            assertion: { amount: '95', currency: 'USD' },
+          },
+          { account: 'Expenses:Fees:MovingMoney', amount: '', currency: '' },
+        ],
+        uid
+      )
     );
     if (surface.kind !== 'type') throw new Error('expected a type form');
     const onSave = vi.fn(async (_draft: DraftState) => ({ ok: true }));
@@ -59,6 +68,11 @@ describe('QuickTypeForm, editing a fix-balance entry', () => {
         />
       </Dialog>
     );
+    return onSave;
+  };
+
+  it('shows the account the difference went to and saves the one picked instead', async () => {
+    const onSave = await renderSavedFix();
     const picker = screen.getByRole('combobox', { name: 'Difference goes to' });
     expect(picker.textContent).toBe('Expenses:Fees:MovingMoney');
 
@@ -70,5 +84,19 @@ describe('QuickTypeForm, editing a fix-balance entry', () => {
       amount: '',
       currency: '',
     });
+  });
+
+  it('previews the saved entry by its uid', async () => {
+    await renderSavedFix();
+    await act(() =>
+      vi.waitFor(() =>
+        expect(getFixBalancePreview).toHaveBeenCalledWith(
+          'Assets:Checking',
+          '95',
+          'USD',
+          uid
+        )
+      )
+    );
   });
 });

@@ -23,13 +23,22 @@ export type FixBalancePreview = {
  * its own postings without the children rolled up beneath it. `--empty`
  * keeps a row whose total is zero but whose own amount is not (a parent
  * cancelled by its sub-accounts), which `balance` would otherwise hide.
+ *
+ * `editedUid` is the saved entry being edited, left out because its own
+ * adjustment already brings the account to its target. ledger reads no value
+ * for the `:uid:` tag, so it is matched in the note, which on a posting also
+ * holds the posting's comment. It must already be a uid (see `isUid`): it is
+ * spliced into the expression. ledger joins this `--limit` to any other.
  */
-const ownRowArgs = (account: string): string[] => [
+const ownRowArgs = (account: string, editedUid?: string): string[] => [
   'balance',
   '--no-total',
   '--empty',
   '--depth',
   String(account.split(':').length),
+  ...(editedUid
+    ? ['--limit', `not (note =~ /:uid:[[:space:]]*${editedUid}/)`]
+    : []),
 ];
 
 /**
@@ -44,8 +53,11 @@ const OWN_AMOUNT = 'scrub(display_amount)';
  * balance assignment changes one commodity and leaves the others alone, so
  * a `-X` total would show a figure the assignment never touches.
  */
-export const ownBalanceArgs = (account: string): string[] => [
-  ...ownRowArgs(account),
+export const ownBalanceArgs = (
+  account: string,
+  editedUid?: string
+): string[] => [
+  ...ownRowArgs(account, editedUid),
   '--format',
   `%A|%(${OWN_AMOUNT})\n`,
 ];
@@ -60,12 +72,13 @@ export const ownBalanceArgs = (account: string): string[] => [
 export const inCommodityArgs = (
   account: string,
   target: string,
-  currency: string
+  currency: string,
+  editedUid?: string
 ): string[] => {
   const unit = quotedLedgerString(currency);
   const children = 'scrub(display_total - display_amount)';
   return [
-    ...ownRowArgs(account),
+    ...ownRowArgs(account, editedUid),
     '--limit',
     `commodity == commodity({1 ${unit}})`,
     '--format',

@@ -161,6 +161,47 @@ include price-db.ledger
   });
 });
 
+describe('a preview while editing a saved fix', () => {
+  const editedUid = '01ARZ3NDEKTSV4RRFFQ69G5FAB';
+  // The entries around the fix carry another uid, or none; the fixed line has
+  // a comment, which ledger puts in front of the uid in its note.
+  const journal = `
+2026/01/02 Open
+    ; :uid: 01ARZ3NDEKTSV4RRFFQ69G5FAA
+    Assets:Wallet          27.4390205 USDT
+    Assets:Wallet:Saver          5.00 USDT
+    Equity:Opening
+
+2026/01/03 Lunch
+    Expenses:Food                   1 USDT
+    Assets:Wallet
+
+2026/01/04 Balance adjustment
+    ; :uid: ${editedUid}
+    Assets:Wallet                = 26.436 USDT  ; counted
+    Equity:Adjustments
+`;
+  const read = (args: string[]) =>
+    withLedgerJournal(journal, (run) => run(['--sort', '-date', ...args]));
+
+  it('leaves the edited entry out of the balance now', async () => {
+    const stdout = await read(ownBalanceArgs('Assets:Wallet', editedUid));
+    expect(extractOwnAmounts(stdout, 'Assets:Wallet')).toEqual([
+      '26.4390205 USDT',
+    ]);
+  });
+
+  it('shows the difference the edited entry books, not 0', async () => {
+    const stdout = await read(
+      inCommodityArgs('Assets:Wallet', '26.436', 'USDT', editedUid)
+    );
+    expect(extractInCommodity(stdout, 'Assets:Wallet')).toEqual({
+      adjustment: '-0.0030205 USDT',
+      children: '5.0000000 USDT',
+    });
+  });
+});
+
 describe('isPlainDecimal', () => {
   it('accepts what ledger reads as an amount literal', () => {
     expect(isPlainDecimal('27436')).toBe(true);

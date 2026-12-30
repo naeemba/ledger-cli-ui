@@ -341,6 +341,7 @@ const fixBalanceSpec: QuickEntrySpec<FixBalanceFields> = {
         account={fields.account}
         targetAmount={fields.targetAmount}
         targetCurrency={fields.targetCurrency}
+        editedUid={fields.uid}
       />
       <DifferenceAccountField
         accounts={accounts}

@@ -39,4 +39,21 @@ describe('getFixBalancePreview', () => {
     await getFixBalancePreview('Assets:Cash', '100', 'USD');
     expect(runLedger).toHaveBeenCalledTimes(2);
   });
+
+  it('names the entry being edited in both reads', async () => {
+    const uid = '01ARZ3NDEKTSV4RRFFQ69G5FAB';
+    await getFixBalancePreview('Assets:Cash', '100', 'USD', uid);
+    const reads = runLedger.mock.calls.map(([args]) => args.join(' '));
+    expect(reads).toEqual([
+      expect.stringContaining(uid),
+      expect.stringContaining(uid),
+    ]);
+  });
+
+  it('refuses a malformed uid without running ledger', async () => {
+    expect(
+      await getFixBalancePreview('Assets:Cash', '100', 'USD', 'x/) or (1')
+    ).toBe('failed');
+    expect(runLedger).not.toHaveBeenCalled();
+  });
 });
