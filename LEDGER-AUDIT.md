@@ -255,6 +255,11 @@ query. Verified by attempting (and failing) the candidate replacements.
   10.00`, `USD -9.999` and `USD -0.001`, `register --collapse --tail 1` ends on
   a total of 0.001; `--collapse --empty --tail 1` ends on 0, as `balance
   --empty` does. Verified on 3.4.1.
+- `balance` leaves out an account whose total displays as zero. With `format USD
+  1,000.00` and postings of `USD 10.00` and `(USD -29.99 / 3)`, `balance
+  --flat` prints nothing for the account; `balance --unround --flat` prints
+  `USD 0.00333333`, and still leaves out one that is exactly zero. Verified on
+  3.4.1.
 - A name ledger has already auto-created cannot become an `alias`: `P … USD`
   read before `commodity $` / `alias USD` aborts with the pool.cc:110
   assertion. `--price-db` is read before every `--file`, wherever it sits on
