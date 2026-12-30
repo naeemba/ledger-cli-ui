@@ -258,3 +258,68 @@ describe('TransactionEntry, blanking a checked amount on Types', () => {
     expect(saveButton().disabled).toBe(true);
   });
 });
+
+describe('TransactionEntry, the same account on both sides on Types', () => {
+  const savings = { account: 'Assets:Savings', amount: '10', currency: 'USD' };
+  const fee = {
+    account: 'Expenses:Fees:MovingMoney',
+    amount: '1',
+    currency: 'USD',
+  };
+
+  it.each([
+    {
+      type: 'transfer',
+      picker: 'To',
+      lines: [savings],
+      paid: '-10',
+      message: 'Source and destination must differ.',
+    },
+    {
+      type: 'transfer with a fee',
+      picker: 'To',
+      lines: [savings, fee],
+      paid: '-11',
+      message: 'Source and destination must differ.',
+    },
+    {
+      type: 'exchange',
+      picker: 'Into',
+      lines: [
+        {
+          ...savings,
+          amount: '9',
+          currency: 'EUR',
+          cost: { amount: '10', currency: 'USD' },
+        },
+      ],
+      paid: '-10',
+      message: 'Paid-from and received-into accounts must differ.',
+    },
+  ])('refuses to save the $type', async ({ picker, lines, paid, message }) => {
+    await renderOnTypes([
+      ...lines,
+      { account: 'Assets:Checking', amount: paid, currency: 'USD' },
+    ]);
+    expect(saveButton().disabled).toBe(false);
+    const intoPicker = () => screen.getByRole('combobox', { name: picker });
+    const [row] = await typeIntoCombobox(intoPicker(), 'Assets:Checking');
+    await act(async () => row.click());
+    expect(intoPicker().textContent).toBe('Assets:Checking');
+    expect(saveButton().disabled).toBe(true);
+    expect(screen.getByRole('alert').textContent).toBe(message);
+  });
+
+  it('saves a transfer whose source is both its first and last line', async () => {
+    const paidPart = {
+      account: 'Assets:Checking',
+      amount: '-5',
+      currency: 'USD',
+    };
+    await renderOnTypes([paidPart, savings, paidPart]);
+    expect(screen.getByRole('combobox', { name: 'To' }).textContent).toBe(
+      'Assets:Savings'
+    );
+    expect(saveButton().disabled).toBe(false);
+  });
+});

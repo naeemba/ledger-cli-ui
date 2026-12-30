@@ -1,6 +1,6 @@
 // features/transactions/entry/types/exchange.ts
 import type { DraftState } from '../draftReducer';
-import { classifyAccount, isFundingRole } from './accountRole';
+import { classifyAccount, isFundingRole, isSameAccount } from './accountRole';
 import {
   type HeaderFields,
   type TransactionTypeAdapter,
@@ -28,6 +28,14 @@ export type ExchangeFields = HeaderFields & {
   gotInto: string;
   extraItems: ExtraItem[];
 };
+
+/** Why an exchange cannot be saved: it pays into the account it paid from. */
+export const exchangeAccountsRefusal = (
+  f: Pick<ExchangeFields, 'gaveFrom' | 'gotInto'>
+): string | null =>
+  isSameAccount(f.gaveFrom, f.gotInto)
+    ? 'Paid-from and received-into accounts must differ.'
+    : null;
 
 export const exchangeAdapter: TransactionTypeAdapter<ExchangeFields> = {
   id: 'exchange',
@@ -70,6 +78,15 @@ export const exchangeAdapter: TransactionTypeAdapter<ExchangeFields> = {
       ...balancingPostings(f.gaveFrom, items),
     ]);
   },
+  // An exchange still being filled in does not detect, so its accounts are read
+  // where compile puts them: the receiving one first, the paying one last.
+  refusal: (draft) =>
+    exchangeAccountsRefusal(
+      exchangeAdapter.detect(draft) ?? {
+        gaveFrom: draft.postings.at(-1)?.account ?? '',
+        gotInto: draft.postings[0]?.account ?? '',
+      }
+    ),
   detect: (draft): ExchangeFields | null => {
     const postings = draft.postings;
     if (postings.length < 2) return null;

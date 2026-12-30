@@ -7,7 +7,11 @@ import { FixBalancePreviewLine } from './entry/typeForms/FixBalancePreviewLine';
 import { AccountField, AmountRow } from './entry/typeForms/fields';
 import { FUNDING_ROLES, MONEY_ROLES } from './entry/types/accountRole';
 import type { HeaderFields } from './entry/types/adapter';
-import { exchangeAdapter, type ExchangeFields } from './entry/types/exchange';
+import {
+  exchangeAccountsRefusal,
+  exchangeAdapter,
+  type ExchangeFields,
+} from './entry/types/exchange';
 import { expenseAdapter, type ExpenseFields } from './entry/types/expense';
 import {
   differenceAccountRefusal,
@@ -15,7 +19,11 @@ import {
   type FixBalanceFields,
 } from './entry/types/fixBalance';
 import { incomeAdapter, type IncomeFields } from './entry/types/income';
-import { transferAdapter, type TransferFields } from './entry/types/transfer';
+import {
+  transferAccountsRefusal,
+  transferAdapter,
+  type TransferFields,
+} from './entry/types/transfer';
 import {
   firstMoneyAccount,
   isNumber,
@@ -208,9 +216,7 @@ const transferSpec: QuickEntrySpec<TransferFields> = {
         ? 'Pick the source account.'
         : !f.to.trim()
           ? 'Pick the destination account.'
-          : f.from === f.to
-            ? 'Source and destination must differ.'
-            : null,
+          : transferAccountsRefusal(f),
   resolvePayee: () => 'Transfer',
   Fields: ({ fields, update, accounts }) => (
     <>
@@ -261,9 +267,7 @@ const exchangeSpec: QuickEntrySpec<ExchangeFields> = {
             ? 'Pick the currency you received.'
             : !f.gotInto.trim()
               ? 'Pick the account you received into.'
-              : f.gaveFrom === f.gotInto
-                ? 'Paid-from and received-into accounts must differ.'
-                : null,
+              : exchangeAccountsRefusal(f),
   resolvePayee: () => 'Currency exchange',
   Fields: ({ fields, update, accounts }) => (
     <>
