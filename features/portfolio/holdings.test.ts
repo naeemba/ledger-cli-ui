@@ -8,6 +8,7 @@ import {
 import { holdingsArgs, type CashContext } from '@/lib/commodities/cash';
 import { parseAliasMap } from '@/lib/prices/definitions';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { TINY_HOLDING_JOURNAL } from '@/lib/test-utils/tinyHoldingJournal';
 
 const JOURNAL = `commodity USD
 commodity BTC
@@ -201,5 +202,60 @@ describe('the portfolio total', () => {
       loadPortfolio(run, ['^Assets'], 'USD')
     );
     expect(total).toEqual(['5 AAA', 'USD 100.00']);
+  });
+});
+
+describe('a holding too small to show in the base currency (ledger 3.4.1)', () => {
+  it('is listed with its amount, and an emptied account is not', async () => {
+    const { rows } = await withLedgerJournal(TINY_HOLDING_JOURNAL, (run) =>
+      loadPortfolio(run, ['^Assets'], 'BTC')
+    );
+    expect(rows).toEqual([
+      {
+        account: 'Assets:Tangem First',
+        native: ['BTC 0.91'],
+        converted: ['BTC 0.91'],
+      },
+      {
+        account: 'Assets:Tangem Second',
+        native: ['USDT 0.00315853'],
+        converted: ['BTC 0.00000003'],
+      },
+    ]);
+  });
+
+  it('is listed when it is a parent its sub-account cancels', async () => {
+    const journal = `2026/07/02 Opening balances
+    Assets:Wallet             BTC -2
+    Assets:Wallet:Savings     BTC 2
+    Equity:Opening
+`;
+    const { rows } = await withLedgerJournal(journal, (run) =>
+      loadPortfolio(run, ['^Assets'], 'BTC')
+    );
+    expect(rows.map((row) => row.account)).toEqual([
+      'Assets:Wallet',
+      'Assets:Wallet:Savings',
+    ]);
+  });
+
+  it('is in the CSV export', async () => {
+    const rows = await withLedgerJournal(TINY_HOLDING_JOURNAL, (run) =>
+      run(holdingsCsvArgs(['^Assets'], 'BTC'))
+    ).then(parseHoldingsCsvRows);
+    expect(rows).toEqual([
+      {
+        account: 'Assets:Tangem First',
+        quantity: '0.91',
+        commodity: 'BTC',
+        value: 'BTC 0.91',
+      },
+      {
+        account: 'Assets:Tangem Second',
+        quantity: '0.00315853',
+        commodity: 'USDT',
+        value: 'BTC 0.00000003',
+      },
+    ]);
   });
 });

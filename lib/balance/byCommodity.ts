@@ -36,11 +36,13 @@ export const byCommodityOptions = (name: '%A' | '%P'): string[] => [
  * Register options for one record per account and commodity: `--subtotal`
  * collapses each account to one posting per commodity group, so the plain
  * number and the commodity both come from ledger, and the records of a
- * commodity add up to the balance report's total in it. Run it with
- * `sortByDate: false`.
+ * commodity add up to the balance report's total in it. `--empty` keeps an
+ * amount that displays as zero once converted; one that is really zero is left
+ * out by {@link commodityAmountsCsv}. Run it with `sortByDate: false`.
  */
 export const byAccountAndCommodity = (): string[] => [
   '--subtotal',
+  '--empty',
   ...byCommodityOptions('%A'),
 ];
 

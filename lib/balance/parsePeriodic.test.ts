@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { parsePeriodicBalance, periodicBalanceArgs } from './parsePeriodic';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 import { SEVERAL_COMMODITIES_JOURNAL } from '@/lib/test-utils/severalCommoditiesJournal';
+import { TINY_HOLDING_JOURNAL } from '@/lib/test-utils/tinyHoldingJournal';
 
 describe('parsePeriodicBalance', () => {
   it('has no rows and no total for empty input', () => {
@@ -32,6 +33,22 @@ P 2027/01/01 EUR 2 USD
     Expenses:Food   USD 99
     Assets:Cash
 `;
+
+  it('keeps a spend that displays as zero once converted', async () => {
+    const stdout = await withLedgerJournal(TINY_HOLDING_JOURNAL, (run) =>
+      run(periodicBalanceArgs('BTC', '2026-07-01', '2026-07-31'))
+    );
+    expect(parsePeriodicBalance(stdout)).toEqual({
+      rows: [
+        {
+          account: 'Expenses:Coffee',
+          amount: 'BTC 0.00005',
+          inBaseCurrency: true,
+        },
+      ],
+      total: { account: 'Total', amount: 'BTC 0.00005', inBaseCurrency: true },
+    });
+  });
 
   it('counts the first and the last day of the range', async () => {
     const stdout = await withLedgerJournal(JOURNAL, (run) =>

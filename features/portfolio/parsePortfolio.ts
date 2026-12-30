@@ -1,5 +1,6 @@
 import {
   ACCOUNT_TOTAL_FORMAT,
+  HELD_ACCOUNTS,
   parseBalanceRows,
   rowAmounts,
   shownAmount,
@@ -22,7 +23,7 @@ export type PortfolioRow = {
   converted: string[];
 };
 
-const BALANCE_FORMAT = ['--format', ACCOUNT_TOTAL_FORMAT];
+const BALANCE_OPTIONS = [...HELD_ACCOUNTS, '--format', ACCOUNT_TOTAL_FORMAT];
 
 /**
  * The page's three runs. `--flat` keeps the rollup hierarchy from
@@ -31,7 +32,7 @@ const BALANCE_FORMAT = ['--format', ACCOUNT_TOTAL_FORMAT];
  * holdings to one row, so the grand total comes from ledger's own rollup.
  */
 export const portfolioArgs = (holdings: string[], base: string) => ({
-  native: ['balance', ...holdings, '--flat', '--no-total', ...BALANCE_FORMAT],
+  native: ['balance', ...holdings, '--flat', '--no-total', ...BALANCE_OPTIONS],
   converted: [
     'balance',
     ...holdings,
@@ -39,7 +40,7 @@ export const portfolioArgs = (holdings: string[], base: string) => ({
     base,
     '--flat',
     '--no-total',
-    ...BALANCE_FORMAT,
+    ...BALANCE_OPTIONS,
   ],
   total: [
     'balance',
@@ -48,7 +49,7 @@ export const portfolioArgs = (holdings: string[], base: string) => ({
     base,
     '--depth',
     '1',
-    ...BALANCE_FORMAT,
+    ...BALANCE_OPTIONS,
   ],
 });
 
@@ -68,6 +69,7 @@ export const holdingsCsvArgs = (holdings: string[], base: string): string[] => [
   '--no-total',
   '--group-by',
   'commodity',
+  ...HELD_ACCOUNTS,
   '--format',
   `%A|%(quantity(scrub(total)))|%(commodity(scrub(total)))|%${shownAmount('display_total')}\n`,
 ];

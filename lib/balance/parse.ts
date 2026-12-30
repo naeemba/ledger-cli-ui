@@ -152,6 +152,20 @@ export const TOTAL_FORMAT = `%${shownAmount('display_total')}\n`;
 /** `%A|<total>`, the total as {@link shownAmount} prints it. */
 export const ACCOUNT_TOTAL_FORMAT = `%A|${TOTAL_FORMAT}`;
 
+/**
+ * `balance` options that list every account holding something. Left alone,
+ * ledger drops a row whose total, once converted, displays as zero: USDT
+ * 0.00315853 under `-X BTC` is gone from the report. `--empty` keeps it, and
+ * the filter, on the unconverted amounts at their full digits, leaves out an
+ * account that is really empty. `amount`, the account's own, keeps a parent
+ * whose sub-accounts cancel it: `total` is then zero.
+ */
+export const HELD_ACCOUNTS = [
+  '--empty',
+  '--display',
+  'unrounded(scrub(total)) or unrounded(scrub(amount))',
+];
+
 /** `%A|<in base>|<total>`, the in-base flag decided by ledger. */
 export const balanceFormat = (base: string): string =>
   `%A|${inBaseField(base, 'display_total')}|${TOTAL_FORMAT}`;

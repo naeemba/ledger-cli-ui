@@ -386,8 +386,13 @@ query. Verified by attempting (and failing) the candidate replacements.
   beside another commodity still prints as zero or not at all, since
   `quantity()` cannot read a balance in several; `to_string(unrounded(x)) =~
   /\n/` finds one. `balance` and `register` leave the whole row out when it
-  shows as zero; `--empty` keeps it. Verified on 3.4.1-20251025 (card
-  d019c18f).
+  shows as zero; `--empty` keeps it, and every empty account with it.
+  Add `--display 'unrounded(scrub(total)) or unrounded(scrub(amount))'`
+  (`HELD_ACCOUNTS`) to leave the empty ones out: both are the balance before
+  conversion, and `amount` keeps a parent its sub-accounts cancel under
+  `--flat` (Bank -20, Bank:Savings 20). `--unround` is no substitute: it drops
+  the tiny row when the price is `P … USDT BTC 0.00001`. Verified on
+  3.4.1-20251025 (cards d019c18f, 0d5ba561).
 - `to_string(x)` of a balance drops a part too small to show at its
   commodity's display precision, but `commodity()` and `quantity()` still see
   it and stop with `Cannot convert a balance with multiple commodities to an
