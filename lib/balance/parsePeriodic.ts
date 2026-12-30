@@ -33,7 +33,7 @@ export const periodicBalanceScope = (
 
 /**
  * The Periodic Balance page's command.
- * Each chunk is `<account>|<own in base>|<total in base>|%t|%T`; the two
+ * Each chunk is `<account>|<own in base>|<total in base>|<own>|<total>`; the two
  * amounts go last because one in several commodities spans several lines.
  */
 export const periodicBalanceArgs = (
@@ -64,15 +64,15 @@ const periodicRow = (
 };
 
 /**
- * Parse `periodicBalanceArgs` output. A row is an account's own spend (`%t`);
+ * Parse `periodicBalanceArgs` output. A row is an account's own spend (`<own>`);
  * a parent with none of its own prints "0" there and is left out. The total
- * is ledger's footer (`%T` of the chunk with no account), or, when a single
- * line needed no footer, that line's `%T`. Every commodity of an amount is
+ * is ledger's footer (`<total>` of the chunk with no account), or, when a single
+ * line needed no footer, that line's `<total>`. Every commodity of an amount is
  * kept, so a total never loses one ledger could not convert.
  */
 export const parsePeriodicBalance = (stdout: string): PeriodicBalance => {
   const rows: PeriodicBalanceRow[] = [];
-  // `[in base, %T]` of the footer, else of the first line.
+  // `[in base, total]` of the footer, else of the first line.
   let total: [string, string] | null = null;
   for (const chunk of stdout.split('NNN')) {
     const [name, ownInBase, totalInBase, own, running] = chunk.split('|');

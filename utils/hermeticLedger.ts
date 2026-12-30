@@ -112,11 +112,16 @@ export const execHermeticLedger = async (
   );
   const run = (format: string | null) =>
     runLedgerProcess(baseArgs, args, format, { ...options, env });
+  const format = exchangeFormat(args);
   try {
-    return await run(exchangeFormat(args));
+    return await run(format);
   } catch (error) {
+    if (format === null || !String(error).includes('thousand-mark')) {
+      throw error;
+    }
     // The journal writes the currency `1.234,56`, so the sample must too.
-    if (!String(error).includes('thousand-mark')) throw error;
+    // ponytail: such a journal pays for two runs per conversion; remember the
+    // mark by journal fingerprint if that shows.
     return run(exchangeFormat(args, ','));
   }
 };

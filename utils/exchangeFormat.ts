@@ -1,6 +1,9 @@
+import { marketCurrency } from '@/lib/ledger/valuation';
 import { commodityCode } from '@/lib/settings/isBaseCommodity';
 
-// Not ISO currencies, so Intl does not know them.
+// Not ISO currencies, so Intl does not know them. The decimals to read a
+// converted total at, so a dollar coin gets cents; the 8 a new commodity's form
+// opens with (defaultDecimals.ts) are for booking its network fees.
 const CRYPTO_DECIMALS = new Map([
   ['BTC', 8],
   ['ETH', 8],
@@ -24,20 +27,14 @@ const currencyDecimals = (commodity: string): number | undefined => {
   }).resolvedOptions().maximumFractionDigits;
 };
 
-// `valuedAtEndOf` and Cash Flow convert with `market(…, "USD")`, not `-X`.
-const MARKET_VALUE = /^market\(.*, "([^"\\]+)"\)$/;
-
 const exchangeTarget = (args: string[]): string | undefined => {
   const option = args.findIndex((arg) => arg === '-X' || arg === '--exchange');
   if (option !== -1) return args[option + 1];
   const prefix = '--exchange=';
   const long = args.find((arg) => arg.startsWith(prefix));
   if (long) return long.slice(prefix.length);
-  for (const arg of args) {
-    const market = MARKET_VALUE.exec(arg);
-    if (market) return market[1];
-  }
-  return undefined;
+  // Reports that convert with `market()` instead of `-X`.
+  return args.map(marketCurrency).find(Boolean);
 };
 
 /**

@@ -18,7 +18,7 @@ export const FIELD_SEPARATOR = '\x1f';
 export const registerFormat = (leadingFields: string[]): string =>
   `${RECORD_SEPARATOR}${[...leadingFields, '%(note)'].join(FIELD_SEPARATOR)}\n`;
 
-// Row separator `RECORD_SEPARATOR`; fields joined by `FIELD_SEPARATOR`. `%T` (total) may
+// Row separator `RECORD_SEPARATOR`; fields joined by `FIELD_SEPARATOR`. The total may
 // span multiple commodities (embedded newlines, no field sep); `%(note)` is
 // taken as the rejoined remainder after its four leading fields.
 export const REGISTER_FORMAT = registerFormat([

@@ -16,7 +16,7 @@ import {
   splitRegisterRows,
 } from '@/features/transactions/row/registerRows';
 import type { TransactionRowView } from '@/features/transactions/row/rowView';
-import { shownAmount } from '@/lib/balance/parse';
+import { TOTAL_FORMAT, shownAmount } from '@/lib/balance/parse';
 import { unquote } from '@/lib/commodities/blocks';
 import { totalLines } from '@/utils/totalLines';
 import { unstable_rethrow } from 'next/navigation';
@@ -36,7 +36,7 @@ const THIS_MONTH = ['--period', 'this month'];
 export const SPENT_QUERY = ['^Expenses', 'and', 'not', '^Expenses:Fees'];
 export const FEES_QUERY = ['^Expenses:Fees'];
 
-/** This month's total for `query`, converted to `base`, as `%T` lines. */
+/** This month's total for `query`, converted to `base`, as total lines. */
 export const monthTotalArgs = (query: string[], base: string): string[] => [
   'balance',
   ...THIS_MONTH,
@@ -44,12 +44,12 @@ export const monthTotalArgs = (query: string[], base: string): string[] => [
   base,
   '--collapse',
   '--format',
-  `%${shownAmount('display_total')}\n`,
+  TOTAL_FORMAT,
   ...query,
 ];
 
 /**
- * This month's spending per category, one record each: `%t` is the category's
+ * This month's spending per category, one record each: the amount is the category's
  * own amount, so a parent and its child are not counted twice. An amount ledger
  * cannot convert spans one line per commodity, hence the record separator.
  */
@@ -86,21 +86,17 @@ export const peopleNetArgs = (base: string): string[] =>
   netArgs(base, [`^${RECEIVABLE_ROOT}:`, `^${PAYABLE_ROOT}:`]);
 
 /**
- * The same net as `peopleNetArgs` as `%T` lines, for when ledger cannot read
+ * The same net as `peopleNetArgs` as total lines, for when ledger cannot read
  * it as one amount (debts in a commodity with no price to `base`). `--tail 1`
  * leaves only the final total.
  */
 export const peopleTotalArgs = (base: string): string[] =>
-  netArgs(
-    base,
-    [`^${RECEIVABLE_ROOT}:`, `^${PAYABLE_ROOT}:`],
-    `%${shownAmount('display_total')}\n`
-  );
+  netArgs(base, [`^${RECEIVABLE_ROOT}:`, `^${PAYABLE_ROOT}:`], TOTAL_FORMAT);
 
 /**
  * Everyone's debts netted in `base`: one amount with its direction, or, when
  * ledger cannot read the net as one amount (a debt commodity with no price to
- * `base`), its `%T` lines with no direction.
+ * `base`), its total lines with no direction.
  */
 export const loadPeople = async (
   base: string,

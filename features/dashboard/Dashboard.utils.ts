@@ -2,6 +2,7 @@ import {
   inBaseField,
   parseBalanceRows,
   shownAmount,
+  TOTAL_FORMAT,
   type BalanceRow,
 } from '@/lib/balance/parse';
 import type { NetWorthRow } from '@/lib/netWorth/parse';
@@ -128,7 +129,7 @@ export const getSafeToSpend = async (
     currency,
     '--collapse',
     '--format',
-    `%${shownAmount('display_total')}\n`,
+    TOTAL_FORMAT,
   ]);
   return {
     amounts: totalLines(stdout),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { quantityFormatter } from './quantityFormatter';
+import { plainQuantity, quantityFormatter } from './quantityFormatter';
 
 describe('quantityFormatter', () => {
   it.each([
@@ -9,5 +9,16 @@ describe('quantityFormatter', () => {
     [0, '0'],
   ])('prints %d as %s', (quantity, shown) => {
     expect(quantityFormatter.format(quantity)).toBe(shown);
+  });
+});
+
+describe('plainQuantity', () => {
+  it.each([
+    [0.0000000033333333, '0.0000000033333333'],
+    [14314919.8072, '14314919.8072'],
+    [-20, '-20'],
+    [0, '0'],
+  ])('writes %d as %s', (quantity, cell) => {
+    expect(plainQuantity(quantity)).toBe(cell);
   });
 });

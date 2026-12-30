@@ -74,3 +74,65 @@ describe('a converted amount under its currency’s decimals (ledger 3.4.1)', ()
     });
   });
 });
+
+it('sees past a digit in the name of a commodity (ledger 3.4.1)', async () => {
+  const stdout = await withLedgerJournal(
+    `commodity "1INCH"
+    format 1.00 "1INCH"
+
+2026/07/02 Holdings
+    Assets:Some      5 "1INCH"
+    Assets:Dust      0.004 "1INCH"
+    Equity:Opening
+`,
+    (ledger) =>
+      ledger([
+        'balance',
+        'Assets',
+        '--flat',
+        '--empty',
+        '--no-total',
+        '--format',
+        `%${shownAmount('display_total')}\n`,
+      ])
+  );
+  expect(stdout.trim().split('\n')).toEqual(['0.004 "1INCH"', '5.00 1INCH']);
+});
+
+// A whole-number price converts to an amount ledger tests as non-zero, unlike
+// the journal above, and one that holds only hidden parts has no `quantity()`.
+it('reads a value converted at a whole-number price (ledger 3.4.1)', async () => {
+  const rows = (expression: string) =>
+    withLedgerJournal(
+      `commodity BTC
+    format BTC 1.00
+commodity ZZZ
+    format 1.00 ZZZ
+P 2026/07/01 BTC 12000000000 KIRT
+
+2026/07/02 Holdings
+    Assets:Both      40 KIRT
+    Assets:Both      0.001 ZZZ
+    Assets:Forty     40 KIRT
+    Equity:Opening
+`,
+      (ledger) =>
+        ledger([
+          'balance',
+          'Assets',
+          '-X',
+          'BTC',
+          '--flat',
+          '--empty',
+          '--no-total',
+          '--format',
+          `%A|%${expression}\n`,
+        ])
+    );
+  expect(await rows(shownAmount('display_total'))).toBe(
+    'Assets:Both|BTC 0.00\nAssets:Forty|BTC 0.0000000033333333\n'
+  );
+  expect(await rows(shownQuantity('display_total'))).toBe(
+    'Assets:Both|0\nAssets:Forty|0.0000000033333333\n'
+  );
+});

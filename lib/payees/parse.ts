@@ -101,7 +101,7 @@ export const payeesWithSpend = (rows: CommodityAmount[]): Set<string> =>
  * the balance reports are: `-X` in a register would price each one on its own
  * date and leave later rates out.
  *
- * Each record is `<payee>|<in base>|<quantity>|%t|%T`; the amounts go last
+ * Each record is `<payee>|<in base>|<quantity>|<own>|<running>`; the amounts go last
  * because one in several commodities spans several lines. The quantity is
  * asked of ledger only for an in-base row: `quantity` errors on an amount in
  * several commodities. Round-tripping it through `to_string` rounds it at the

@@ -6,7 +6,7 @@ import {
   parseMonthlyRegister,
 } from '@/features/registers/monthly/monthlyRegister';
 import { requireUser } from '@/lib/auth/require-user';
-import { shownAmount } from '@/lib/balance/parse';
+import { TOTAL_FORMAT } from '@/lib/balance/parse';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency } from '@/lib/settings';
 import runLedger from '@/utils/runLedger';
@@ -34,7 +34,7 @@ const Monthly = async ({
       defaultCurrency,
       '--collapse',
       '--format',
-      `%${shownAmount('display_total')}\n`,
+      TOTAL_FORMAT,
     ]),
   ]);
   return (

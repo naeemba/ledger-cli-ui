@@ -9,3 +9,12 @@ export const quantityFormatter = new Intl.NumberFormat('en-US', {
   maximumSignificantDigits: 8,
   roundingPriority: 'morePrecision',
 });
+
+const plainFormatter = new Intl.NumberFormat('en-US', {
+  useGrouping: false,
+  maximumFractionDigits: 20,
+});
+
+/** A quantity for a CSV cell, every digit kept: never `3.3e-9`, never grouped. */
+export const plainQuantity = (quantity: number): string =>
+  plainFormatter.format(quantity);

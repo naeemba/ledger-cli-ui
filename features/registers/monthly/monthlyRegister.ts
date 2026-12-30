@@ -14,7 +14,7 @@ export type MonthlyRegisterRow = {
 
 /**
  * The account's month-by-month amounts, converted to `base` by ledger at
- * today's rates. Each chunk is `<date>|<in base>|%t`; the amount goes last
+ * today's rates. Each chunk is `<date>|<in base>|<amount>`; the amount goes last
  * because one in several commodities spans several lines. `--collapse` folds a
  * parent's sub-accounts into one row per month, and valuing with
  * `valuedAtEndOf` rather than `-X` keeps the `<Adjustment>` rows a price move
