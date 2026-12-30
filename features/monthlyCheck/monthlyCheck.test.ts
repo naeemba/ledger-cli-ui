@@ -115,6 +115,26 @@ describe('monthly check against the real ledger', () => {
     ]);
   });
 
+  it('lists a parent account whose sub-account cancels it to zero, not an emptied one', async () => {
+    const journal = `2026/01/01 Opening
+    Assets:Bank                      USD -20
+    Assets:Bank:Savings              USD 20
+    Assets:Emptied                   USD 5
+    Equity:Opening
+
+2026/01/02 Spent
+    Assets:Emptied                   USD -5
+    Expenses:Food
+`;
+    const stdout = await withLedgerJournal(journal, (run) =>
+      run(BOOK_BALANCES_ARGS)
+    );
+    expect(parseLedgerAmounts(stdout)).toEqual([
+      { account: 'Assets:Bank', quantity: '-20', commodity: 'USD' },
+      { account: 'Assets:Bank:Savings', quantity: '20', commodity: 'USD' },
+    ]);
+  });
+
   it('writes one transaction of balance assignments, skipping empty rows', () => {
     const { drafts } = build(REHEARSAL_PLACES);
     expect(drafts).toHaveLength(1);
