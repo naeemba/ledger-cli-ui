@@ -34,7 +34,14 @@ describe('FixBalancePreviewLine', () => {
     expect(html('Assets:Cash')).toContain('Reading the balance');
   });
 
-  it('says the balance is the one before the entry', async () => {
+  it.each([
+    ['a new entry', undefined, 'Balance on 2026-01-03: 10.00 USD'],
+    [
+      'a saved entry',
+      '01ARZ3NDEKTSV4RRFFQ69G5FAB',
+      'Balance on 2026-01-03, without this entry: 10.00 USD',
+    ],
+  ])('says what the balance counts for %s', async (_, editedUid, text) => {
     vi.mocked(getFixBalancePreview)
       .mockReset()
       .mockResolvedValue({
@@ -48,13 +55,12 @@ describe('FixBalancePreviewLine', () => {
         targetAmount=""
         targetCurrency="USD"
         date="2026-01-03"
+        editedUid={editedUid}
       />
     );
     await act(() =>
       vi.waitFor(() => expect(getFixBalancePreview).toHaveBeenCalled())
     );
-    expect(
-      screen.getByText('Balance before this entry: 10.00 USD')
-    ).toBeTruthy();
+    expect(screen.getByText(text)).toBeTruthy();
   });
 });

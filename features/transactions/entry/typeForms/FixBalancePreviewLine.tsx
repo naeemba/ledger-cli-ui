@@ -75,7 +75,7 @@ export function FixBalancePreviewLine({
         {!trimmedAccount
           ? 'Enter an account to see its balance.'
           : !date
-            ? 'Enter a date to see the balance before this entry.'
+            ? 'Enter a date to see the balance on it.'
             : preview === 'failed'
               ? "Couldn't read the balance."
               : 'Reading the balance…'}
@@ -85,7 +85,8 @@ export function FixBalancePreviewLine({
   return (
     <div className="flex flex-col gap-1 text-xs text-muted-foreground tabular-nums">
       <div>
-        Balance before this entry: {preview.before.join(', ')}
+        Balance on {date}
+        {editedUid && ', without this entry'}: {preview.before.join(', ')}
         {preview.adjustment !== null && (
           <span className="ml-2">
             · Implied adjustment: {preview.adjustment}
