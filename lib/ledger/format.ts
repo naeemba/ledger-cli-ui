@@ -1,3 +1,4 @@
+import { hasDecimalComma } from '@/lib/journal/decimalComma';
 import { parseHeader, parsePostingLine } from '@/lib/journal/parser';
 import { formatPosting } from '@/lib/transactions/schema';
 
@@ -9,7 +10,10 @@ import { formatPosting } from '@/lib/transactions/schema';
  * Defensive: if the first line is not a valid transaction header, the input is
  * returned unchanged so a half-typed entry is never mangled.
  */
-export const formatLedgerText = (raw: string): string => {
+export const formatLedgerText = (
+  raw: string,
+  usesDecimalComma: boolean
+): string => {
   const lines = raw.split('\n');
   if (lines.length === 0 || !parseHeader(lines[0])) return raw;
 
@@ -17,6 +21,8 @@ export const formatLedgerText = (raw: string): string => {
     if (i === 0) return line; // header preserved verbatim
     if (line.trim() === '') return line; // blank
     if (line.trim().startsWith(';')) return line; // comment / uid line
+    // Formatting it would write 87,75 as 8775.
+    if (hasDecimalComma(line, usesDecimalComma)) return line;
     const posting = parsePostingLine(line);
     if (!posting) return line; // unparsable — keep as-is
     return formatPosting(posting);

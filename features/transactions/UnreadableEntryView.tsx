@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
-  unreadableLineMessage,
+  lockedEntryMessage,
   type UnreadableEntry,
 } from '@/lib/journal/unreadableEntry';
 
@@ -27,9 +27,7 @@ export function UnreadableEntryView({ entry }: { entry: UnreadableEntry }) {
         ))}
       </pre>
       <Alert variant="destructive">
-        <AlertDescription>
-          {unreadableLineMessage(entry.lines[0])}
-        </AlertDescription>
+        <AlertDescription>{lockedEntryMessage(entry)}</AlertDescription>
       </Alert>
     </>
   );

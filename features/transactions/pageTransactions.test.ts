@@ -33,48 +33,48 @@ describe('PAGE_SIZE', () => {
 
 describe('pageTransactions', () => {
   it('sorts by date descending and slices the first page', () => {
-    const page = pageTransactions(all, {}, 0, 2);
+    const page = pageTransactions(all, {}, 0, 2, false);
     expect(page.rows.map((r) => r.date)).toEqual(['2026-01-05', '2026-01-04']);
   });
 
   it('reports total as the filtered count, not the page size', () => {
-    const page = pageTransactions(all, {}, 0, 2);
+    const page = pageTransactions(all, {}, 0, 2, false);
     expect(page.total).toBe(5);
   });
 
   it('returns a numeric nextOffset while rows remain', () => {
-    const page = pageTransactions(all, {}, 0, 2);
+    const page = pageTransactions(all, {}, 0, 2, false);
     expect(page.nextOffset).toBe(2);
   });
 
   it('returns nextOffset null on the last page', () => {
-    const page = pageTransactions(all, {}, 4, 2);
+    const page = pageTransactions(all, {}, 4, 2, false);
     expect(page.rows.map((r) => r.date)).toEqual(['2026-01-01']);
     expect(page.nextOffset).toBeNull();
   });
 
   it('returns empty rows and null nextOffset past the end', () => {
-    const page = pageTransactions(all, {}, 99, 2);
+    const page = pageTransactions(all, {}, 99, 2, false);
     expect(page.rows).toEqual([]);
     expect(page.nextOffset).toBeNull();
   });
 
   it('applies filters before paging', () => {
-    const page = pageTransactions(all, { payee: 'B' }, 0, 50);
+    const page = pageTransactions(all, { payee: 'B' }, 0, 50, false);
     expect(page.total).toBe(2);
     expect(page.rows.map((r) => r.date)).toEqual(['2026-01-05', '2026-01-04']);
   });
 
   it('returns slimmed rows (no rawBlock)', () => {
-    const page = pageTransactions(all, {}, 0, 1);
+    const page = pageTransactions(all, {}, 0, 1, false);
     expect('rawBlock' in page.rows[0]).toBe(false);
   });
 });
 
 describe('appendPage', () => {
   it('concatenates rows and adopts the new nextOffset', () => {
-    const first = pageTransactions(all, {}, 0, 2);
-    const second = pageTransactions(all, {}, 2, 2);
+    const first = pageTransactions(all, {}, 0, 2, false);
+    const second = pageTransactions(all, {}, 2, 2, false);
     const merged = appendPage(
       { rows: first.rows, nextOffset: first.nextOffset },
       second

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useId, useState, useTransition } from 'react';
 import { previewMonthlyCheckAction, saveMonthlyCheckAction } from './actions';
 import {
   DEFAULT_TARGET,
@@ -10,9 +10,11 @@ import {
   type MonthlyCheckPreview,
 } from './monthlyCheck';
 import Combobox from '@/components/Combobox';
+import { useDecimalMark } from '@/components/DecimalMark';
 import { Button } from '@/components/ui/button';
 import { TableScroll } from '@/components/ui/table';
 import AmountInput from '@/features/transactions/AmountInput';
+import { decimalsRefusal } from '@/features/transactions/AmountInput.util';
 import DecimalsHint from '@/features/transactions/DecimalsHint';
 import {
   AccountField,
@@ -74,6 +76,13 @@ const MonthlyCheckView = ({
     ...balances,
     ...added.filter((place) => !booksByKey.has(keyOf(place))),
   ].filter((place) => !hidden.includes(keyOf(place)));
+  const refusalId = useId();
+  const usesDecimalComma = useDecimalMark() === ',';
+  const refusal = places
+    .map((place) =>
+      decimalsRefusal(amounts[keyOf(place)] ?? '', usesDecimalComma)
+    )
+    .find(Boolean);
   const differenceByKey = new Map(
     (preview?.differences ?? []).map((difference) => [
       keyOf(difference),
@@ -199,18 +208,20 @@ const MonthlyCheckView = ({
                     )}
                   </td>
                   <td>
-                    <AmountInput
-                      aria-label={`What the app shows for ${place.account} in ${place.commodity}`}
-                      className="w-24 sm:w-36"
-                      value={amount}
-                      onChange={(raw) => {
-                        setAmounts((current) => ({
-                          ...current,
-                          [key]: raw,
-                        }));
-                        edited();
-                      }}
-                    />
+                    <div className="w-24 sm:w-36">
+                      <AmountInput
+                        aria-label={`What the app shows for ${place.account} in ${place.commodity}`}
+                        refusalId={refusalId}
+                        value={amount}
+                        onChange={(raw) => {
+                          setAmounts((current) => ({
+                            ...current,
+                            [key]: raw,
+                          }));
+                          edited();
+                        }}
+                      />
+                    </div>
                     <DecimalsHint
                       amount={amount}
                       currency={place.commodity}
@@ -261,6 +272,12 @@ const MonthlyCheckView = ({
           </tbody>
         </table>
       </TableScroll>
+
+      {refusal && (
+        <p id={refusalId} role="status" className="text-destructive text-xs">
+          {refusal}
+        </p>
+      )}
 
       {hidden.length > 0 && (
         <Button

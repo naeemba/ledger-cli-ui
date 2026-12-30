@@ -100,12 +100,15 @@ const Dashboard = async () => {
     runLedger(monthTotalArgs(FEES_QUERY, currency), { sortByDate: false }),
     getSafeToSpend(currency, tomorrow, upcomingEnd, getCashArgs()),
     runLedger(highestExpenseArgs(currency)),
-    Promise.all([loadJournalTransactions(user.id), loadRowAmounts()]).then(
-      ([all, amounts]) =>
-        withRowAmounts(
-          pageTransactions(all, {}, 0, RECENT_LIMIT).rows,
-          amounts
-        ).map(transactionRowToView)
+    Promise.all([
+      loadJournalTransactions(user.id),
+      loadRowAmounts(),
+      journalService.usesDecimalComma(user.id),
+    ]).then(([all, amounts, usesDecimalComma]) =>
+      withRowAmounts(
+        pageTransactions(all, {}, 0, RECENT_LIMIT, usesDecimalComma).rows,
+        amounts
+      ).map(transactionRowToView)
     ),
     getJournalStats(),
     savedViewService.list(user.id),

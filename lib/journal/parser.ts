@@ -36,7 +36,7 @@ const POSTING_BARE_REGEX = /^\s+([^;\s][^\t]*)$/;
 const stripCommas = (s: string): string => s.replace(/,/g, '');
 const isAmount = (s: string): boolean => /^-?\d[\d,]*(?:\.\d+)?$/.test(s);
 
-const splitAccountRest = (
+export const splitAccountRest = (
   line: string
 ): { account: string; rest: string } | null => {
   const postingMatch = line.match(
@@ -66,7 +66,7 @@ const parseAmtCur = (
  * posting, cut from the text after the account. Only there does a `;` start
  * one: ledger reads `Assets:Cash ; :fee:` (no separator) as an account name.
  */
-const splitInlineComment = (
+export const splitInlineComment = (
   rest: string
 ): { body: string; comment?: string } => {
   const start = rest.indexOf(';');

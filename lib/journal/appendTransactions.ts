@@ -1,11 +1,14 @@
 import 'server-only';
+import { setsDecimalComma } from './confinement';
 import { insertInDateOrder } from './dateOrder';
+import { pointAmountRefusal } from './decimalComma';
 import { withUserLock } from './mutex';
 import { journalQuotaMb, rewriteExceedsQuota } from './quota';
 import type { JournalRepository } from './repository';
 import { generateUid } from './uid';
 import { verifyUserJournal } from './verify';
 import { pull, push, storageFailureMessage } from '@/lib/storage';
+import type { Posting } from '@/lib/transactions/posting';
 import {
   formatTransaction,
   transactionDraftSchema,
@@ -32,7 +35,8 @@ type BlockWording = {
 
 /**
  * Adds journal text to the main file under the user's lock: `place` turns
- * the file's current text into the text with the addition. Quota check,
+ * the file's current text into the text with the addition, whose amounts are
+ * `postings`. Decimal mark check, quota check,
  * write, ledger verify, push, and a rollback to the snapshot when any step
  * after the write fails, so the journal is never left half-written. Every
  * add path (transactions, periodic directives) goes through here.
@@ -41,12 +45,22 @@ export const addBlock = (
   repository: JournalRepository,
   userId: string,
   place: (text: string) => string,
+  postings: readonly Posting[],
   wording: BlockWording
 ): Promise<{ ok: true } | AddFailure> =>
   withUserLock(userId, async () => {
     await pull(userId);
     const layout = await repository.ensureLayout(userId);
     const { mainPath } = layout;
+    const misread = pointAmountRefusal(postings);
+    if (misread && (await setsDecimalComma(layout))) {
+      return {
+        ok: false,
+        reason: 'invalid',
+        fieldErrors: {},
+        formError: misread,
+      };
+    }
     // Snapshot the file so we can roll back if ledger rejects the result.
     const snapshot = await repository.readFile(mainPath);
     const next = place(snapshot);
@@ -129,8 +143,9 @@ export const appendTransactions = async (
         ),
       text
     );
+  const postings = drafts.flatMap((draft) => draft.postings);
   const single = drafts.length === 1;
-  const result = await addBlock(repository, userId, place, {
+  const result = await addBlock(repository, userId, place, postings, {
     quota: single ? 'This transaction' : 'These transactions',
     rejected: single ? 'the new transaction' : 'the new transactions',
   });

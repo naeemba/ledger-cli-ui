@@ -25,7 +25,8 @@ const EditTransaction = async ({ uid }: { uid: string }) => {
 
   // The server refuses any edit of an entry with a line the parser cannot
   // read, so show it as the dialog does rather than a form that cannot save.
-  const unreadable = unreadableEntryOf(tx);
+  const usesDecimalComma = await journalService.usesDecimalComma(user.id);
+  const unreadable = unreadableEntryOf(tx, usesDecimalComma);
   if (unreadable)
     return (
       <PageContainer>

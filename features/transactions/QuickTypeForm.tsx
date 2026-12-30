@@ -6,9 +6,10 @@ import type { DraftState } from './entry/draftReducer';
 import { Field } from './entry/typeForms/fields';
 import type { HeaderFields } from './entry/types/adapter';
 import { typedFormRefusal } from './entry/types/registry';
-import { resolvedPayee } from './quickEntryKit';
+import { quickEntryRefusal, resolvedPayee } from './quickEntryKit';
 import type { QuickEntrySpec } from './quickEntrySpecs';
 import { saveErrorMessage } from './saveErrorMessage';
+import { useDecimalMark } from '@/components/DecimalMark';
 import { Button } from '@/components/ui/button';
 import {
   DialogContent,
@@ -55,6 +56,7 @@ export function QuickTypeForm({
   onDone,
   onDirtyChange,
 }: QuickTypeFormProps) {
+  const usesDecimalComma = useDecimalMark() === ',';
   const [initial] = useState<HeaderFields>(
     () => initialFields ?? spec.makeEmpty({ accounts, defaultCurrency })
   );
@@ -73,7 +75,7 @@ export function QuickTypeForm({
   };
 
   const save = () => {
-    const invalid = spec.validate(fields);
+    const invalid = quickEntryRefusal(spec, fields, usesDecimalComma);
     if (invalid) return setError(invalid);
     const draft = compile();
     const blocked = typedFormRefusal(fields, draft);

@@ -9,6 +9,7 @@ import { PAGE_SIZE, pageTransactions } from './pageTransactions';
 import Help from '@/components/Help';
 import PageContainer from '@/components/PageContainer';
 import { requireUser } from '@/lib/auth/require-user';
+import { journalService } from '@/lib/journal';
 import { savedViewService } from '@/lib/savedViews';
 
 const Transactions = async ({
@@ -18,12 +19,21 @@ const Transactions = async ({
 }) => {
   const user = await requireUser();
   const params = await searchParams;
-  const [all, existingViewNames, amounts] = await Promise.all([
-    loadJournalTransactions(user.id),
-    savedViewService.listNames(user.id),
-    loadRowAmounts(),
-  ]);
-  const firstPage = pageTransactions(all, params, 0, PAGE_SIZE);
+  const [all, existingViewNames, amounts, usesDecimalComma] = await Promise.all(
+    [
+      loadJournalTransactions(user.id),
+      savedViewService.listNames(user.id),
+      loadRowAmounts(),
+      journalService.usesDecimalComma(user.id),
+    ]
+  );
+  const firstPage = pageTransactions(
+    all,
+    params,
+    0,
+    PAGE_SIZE,
+    usesDecimalComma
+  );
   const payees = [...new Set(all.map((t) => t.payee))].sort();
   const accounts = [
     ...new Set(all.flatMap((t) => t.postings.map((p) => p.account))),

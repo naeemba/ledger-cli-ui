@@ -3,6 +3,7 @@ import os from 'os';
 import path from 'path';
 import { isInsideDirectory, journalDirectoryOf } from './layout';
 import { ledgerNameMatcher } from './ledgerNameMatcher';
+import type { JournalLayout } from './repository';
 
 // A directive as ledger 3.4.1 reads it: at column 0, optionally led by `!` or
 // `@`, the word ending at whitespace or the line's end. `include` reads a
@@ -31,10 +32,11 @@ const PARSING_OPTIONS = new Set([
 
 // The name ledger looks the option up by: cut at whitespace or `=`, `-` read as
 // `_`, a trailing `_` ignored.
+const optionName = (line: string): string =>
+  line.slice(2).split(/[\s=]/)[0].replace(/-/g, '_').replace(/_+$/, '');
+
 const isParsingOption = (line: string): boolean =>
-  PARSING_OPTIONS.has(
-    line.slice(2).split(/[\s=]/)[0].replace(/-/g, '_').replace(/_+$/, '')
-  );
+  PARSING_OPTIONS.has(optionName(line));
 
 /** A journal line refused before ledger may run it. */
 export class RefusedJournalDirectiveError extends Error {
@@ -235,4 +237,43 @@ export const assertJournalConfined = async (
     }
   }
   return reachedFiles;
+};
+
+/**
+ * Whether any file ledger reads for this journal sets `--decimal-comma`. Read
+ * from the text, so a journal ledger rejects (one an edit is about to fix)
+ * still answers. False for a refused journal, which no save gets past.
+ * ponytail: an option inside a `comment` block counts too; have ledger print
+ * `%(1/2)` if a journal ever hides one there.
+ */
+export const setsDecimalComma = async ({
+  mainPath,
+  priceDbPath,
+  userPriceDbPath,
+}: Pick<
+  JournalLayout,
+  'mainPath' | 'priceDbPath' | 'userPriceDbPath'
+>): Promise<boolean> => {
+  let included: Set<string>;
+  try {
+    included = await assertJournalConfined(
+      mainPath,
+      priceDbPath,
+      userPriceDbPath
+    );
+  } catch (error) {
+    if (error instanceof RefusedJournalDirectiveError) return false;
+    throw error;
+  }
+  for (const file of [mainPath, priceDbPath, userPriceDbPath, ...included]) {
+    if (!file) continue;
+    const text = await fs.readFile(file, 'utf-8').catch(() => '');
+    const isSet = text
+      .split('\n')
+      .some(
+        (line) => line.startsWith('-') && optionName(line) === 'decimal_comma'
+      );
+    if (isSet) return true;
+  }
+  return false;
 };

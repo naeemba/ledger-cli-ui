@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { LedgerEditor } from './LedgerEditor';
 import type { DraftState, DraftAction } from './draftReducer';
 import { applyRawText, isRawTextEdited } from './rawLensLogic';
+import { useDecimalMark } from '@/components/DecimalMark';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { formatTransaction } from '@/lib/transactions/schema';
 
@@ -25,6 +26,8 @@ export function RawLens({
   payees?: string[];
   commodities?: string[];
 }) {
+  // 1,234 typed here is then 1.234.
+  const usesDecimalComma = useDecimalMark() === ',';
   const [openedText] = useState(() =>
     formatTransaction({ ...draft, postings: [...draft.postings] })
   );
@@ -38,8 +41,12 @@ export function RawLens({
 
   const onChange = (value: string) => {
     setText(value);
-    onEditedChange?.(isRawTextEdited(openedText, value));
-    const { error: nextError, action } = applyRawText(value, draft);
+    onEditedChange?.(isRawTextEdited(openedText, value, usesDecimalComma));
+    const { error: nextError, action } = applyRawText(
+      value,
+      draft,
+      usesDecimalComma
+    );
     setError(nextError);
     onError?.(nextError);
     if (action) dispatch(action);
@@ -53,6 +60,7 @@ export function RawLens({
         accounts={accounts}
         payees={payees}
         commodities={commodities}
+        usesDecimalComma={usesDecimalComma}
         aria-label="Transaction ledger text"
       />
       {error && (

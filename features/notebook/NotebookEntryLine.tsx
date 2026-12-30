@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import type { PaidFrom } from './notebookLedger';
+import { useDecimalMark } from '@/components/DecimalMark';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import AmountInput from '@/features/transactions/AmountInput';
@@ -13,7 +14,11 @@ import {
 } from '@/features/transactions/entry/typeForms/fields';
 import { FUNDING_ROLES } from '@/features/transactions/entry/types/accountRole';
 import type { ExpenseFields } from '@/features/transactions/entry/types/expense';
-import { leafOf, resolvedPayee } from '@/features/transactions/quickEntryKit';
+import {
+  leafOf,
+  quickEntryRefusal,
+  resolvedPayee,
+} from '@/features/transactions/quickEntryKit';
 import { expenseSpec } from '@/features/transactions/quickEntrySpecs';
 import { saveErrorMessage } from '@/features/transactions/saveErrorMessage';
 import { saveNewTransaction } from '@/features/transactions/saveNewTransaction';
@@ -41,6 +46,7 @@ export default function NotebookEntryLine({
   paidFrom,
 }: Props) {
   const router = useRouter();
+  const usesDecimalComma = useDecimalMark() === ',';
   const [fields, setFields] = useState<ExpenseFields>(() => ({
     // Open on what the last expense was paid in: an account that only holds
     // KIRT should not start the line in the base currency.
@@ -57,7 +63,7 @@ export default function NotebookEntryLine({
 
   const save = (event: React.FormEvent) => {
     event.preventDefault();
-    const invalid = expenseSpec.validate(fields);
+    const invalid = quickEntryRefusal(expenseSpec, fields, usesDecimalComma);
     if (invalid) return setError(invalid);
     setError(undefined);
     const payee = resolvedPayee(expenseSpec, fields);
@@ -80,7 +86,7 @@ export default function NotebookEntryLine({
       aria-label="Write an expense"
       className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm"
     >
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <AmountInput
           id={AMOUNT_ID}
           autoFocus
