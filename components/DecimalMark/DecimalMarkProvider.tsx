@@ -7,7 +7,7 @@ const DecimalMarkContext = createContext<DecimalMark | Promise<DecimalMark>>(
   '.'
 );
 
-/** The journal's decimal mark, for reading an amount ledger rendered. */
+/** The journal's decimal mark, for reading an amount rendered or typed. */
 export const useDecimalMark = (): DecimalMark => {
   const mark = use(DecimalMarkContext);
   return typeof mark === 'string' ? mark : use(mark);
@@ -15,7 +15,7 @@ export const useDecimalMark = (): DecimalMark => {
 
 /**
  * Takes the mark as a promise, so the root layout does not hold the page back
- * for the ledger run that finds it.
+ * for the journal read that finds it.
  */
 const DecimalMarkProvider = ({
   mark,
