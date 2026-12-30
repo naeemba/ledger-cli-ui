@@ -180,13 +180,16 @@ export const shownAmount = (amount: string, base?: string): string => {
   );
 };
 
-/** {@link shownAmount}'s plain number; empty for one in several commodities. */
+/**
+ * {@link shownAmount}'s plain number; empty for one it prints in several
+ * commodities.
+ */
 export const shownQuantity = (amount: string, base?: string): string => {
   const value = 'converted';
   const measured = `(${holdsCommodities(value)} ? ${convertedPart(value, base)} : ${value})`;
   return withConverted(
     amount,
-    `(${spansCommodities(value)} ? "" : ((shown) -> (shown != 0 ? shown : ((part) -> ${hiddenQuantity('part')})(${measured})))(${displayedQuantity(value)}))`
+    `(${spansCommodities(value)} ? "" : ((shown, part) -> (shown == 0 ? ${hiddenQuantity('part')} : (${PART_IS_HIDDEN} ? "" : shown)))(${displayedQuantity(value)}, ${measured}))`
   );
 };
 

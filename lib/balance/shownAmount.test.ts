@@ -216,7 +216,7 @@ P 2026/07/01 ${price}
 
   // Ledger shows the first price's BTC part as 0.00 and drops the second's.
   it.each(['BTC 12000000000 KIRT', 'KIRT BTC 0.000000000083333333333'])(
-    'prints its digits, at P %s',
+    'prints its digits, and gives no single number, at P %s',
     async (price) => {
       const expected = `Assets:Forty|BTC 0.0000000033333333
 5 EUR
@@ -237,6 +237,19 @@ Assets:Whole|BTC 2.00
           shownAmount('display_total', 'BTC')
         )
       ).toBe(expected);
+      // Never the 5 of `5 EUR`, whether or not ledger shows the BTC part.
+      const quantities =
+        'Assets:Forty|\nAssets:Owed|\nAssets:Three|\nAssets:Whole|2\n';
+      expect(await rows(price, exchange, shownQuantity('display_total'))).toBe(
+        quantities
+      );
+      expect(
+        await rows(
+          price,
+          valuedAtEndOf('BTC'),
+          shownQuantity('display_total', 'BTC')
+        )
+      ).toBe(quantities);
     }
   );
 
