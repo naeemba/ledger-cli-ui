@@ -88,7 +88,7 @@ describe('an open picker, read by a screen reader', () => {
   const open = (name: string) =>
     openCombobox(screen.getByRole('combobox', { name }));
 
-  it('names the account search box after the field label', async () => {
+  it('names the account dialog and its search box after the field label', async () => {
     await renderInDom(
       <AccountField
         label="Received into"
@@ -102,9 +102,12 @@ describe('an open picker, read by a screen reader', () => {
     expect(
       screen.getByRole('combobox', { name: 'Search Received into' })
     ).toBeTruthy();
+    expect(
+      screen.getByRole('dialog', { name: 'Search Received into' })
+    ).toBeTruthy();
   });
 
-  it('names the currency search box after the picker', async () => {
+  it('names the currency dialog and its search box after the picker', async () => {
     await renderInDom(
       <AmountRow
         label="Amount spent"
@@ -117,6 +120,9 @@ describe('an open picker, read by a screen reader', () => {
     await open('Currency');
     expect(
       screen.getByRole('combobox', { name: 'Search Currency' })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('dialog', { name: 'Search Currency' })
     ).toBeTruthy();
   });
 });

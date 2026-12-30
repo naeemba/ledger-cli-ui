@@ -234,7 +234,11 @@ const CommodityCombobox = ({
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger render={trigger} />
-      <PopoverContent className="w-(--anchor-width) min-w-56 p-0" align="start">
+      <PopoverContent
+        aria-label={label}
+        className="w-(--anchor-width) min-w-56 p-0"
+        align="start"
+      >
         <Command label={label} shouldFilter={false}>
           {list}
         </Command>
