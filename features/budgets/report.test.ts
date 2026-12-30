@@ -7,6 +7,7 @@ import {
   parseUnbudgetedRows,
   BUDGET_ROW_FORMAT,
 } from './report';
+import { withLedgerJournal } from '@/lib/test-utils/ledger';
 import { execHermeticLedger } from '@/utils/hermeticLedger';
 
 // The invocation production uses, so a stray LEDGER_* in a developer's shell
@@ -108,6 +109,49 @@ describe('ledger 3.4.1 budget report contract', () => {
     expect(digits(rows[0].actual)).toBe('185000');
     expect(digits(rows[0].budgeted)).toBe('200000');
     expect(digits(rows[0].difference)).toBe('-15000');
+  });
+
+  // At a whole-number price ledger converts with no decimals, so `quantity()`
+  // of the KIRT 40000 budgets (USD 0.40) is 0. Nothing is spent on Travel, which
+  // leaves ledger no actual to do arithmetic on.
+  it('reads the used ratio of a budget converted at a whole-number price', async () => {
+    const stdout = await withLedgerJournal(
+      [
+        'P 2026/01/01 USD 100000 KIRT',
+        '',
+        '2026/07/01 Groceries',
+        '    Expenses:Food  KIRT 60000',
+        '    Expenses:Taxi  KIRT 290000',
+        '    Assets:Cash',
+        '',
+        '~ Monthly',
+        '    Expenses:Food  KIRT 40000',
+        '    Expenses:Taxi  KIRT 250000',
+        '    Expenses:Travel  KIRT 40000',
+        '    Assets:Cash',
+        '',
+      ].join('\n'),
+      (run) =>
+        run([
+          'budget',
+          '^Expenses',
+          '-p',
+          'jul 2026',
+          '-X',
+          'USD',
+          '--flat',
+          '--format',
+          BUDGET_ROW_FORMAT,
+        ])
+    );
+
+    expect(
+      parseBudgetRows(stdout).map((row) => [row.account, row.usedRatio])
+    ).toEqual([
+      ['Expenses:Food', expect.closeTo(0.6 / 0.4, 6)],
+      ['Expenses:Taxi', expect.closeTo(2.9 / 2.5, 6)],
+      ['Expenses:Travel', 0],
+    ]);
   });
 
   it('parseUnbudgetedRows filters grand-total from real ledger output', async () => {

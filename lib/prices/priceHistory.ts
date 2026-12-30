@@ -11,13 +11,13 @@ import {
 import { pricingSymbol } from './pricingSymbol';
 import { probeName } from './probeName';
 import type { CommodityPrice } from '@/db/schema';
+import { convertedQuantity } from '@/lib/balance/parse';
 import type { JournalRepository } from '@/lib/journal/repository';
 import { runLedgerForUser } from '@/utils/runLedgerForUser';
 
 // `date|account|quantity|commodity` per probe posting — used to reconstruct a
 // pivot-priced fiat's history by valuing `1 <fiat>` at each pivot date.
-const FIAT_HISTORY_FORMAT =
-  "%(format_date(date,'%Y-%m-%d'))|%(account)|%(quantity(scrub(display_amount)))|%(commodity(scrub(display_amount)))\n";
+const FIAT_HISTORY_FORMAT = `%(format_date(date,'%Y-%m-%d'))|%(account)|%${convertedQuantity('scrub(display_amount)')}|%(commodity(scrub(display_amount)))\n`;
 
 /**
  * `ledger prices` reads a bare argument as a regex over the priced commodity,

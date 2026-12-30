@@ -1,5 +1,6 @@
 import type { NomarketDeclaration } from './nomarket';
 import { normalizeCommoditySymbol } from './symbols';
+import { convertedQuantity } from '@/lib/balance/parse';
 
 /**
  * Machine-parseable prices report format: one `date|quantity|quote` line per
@@ -21,8 +22,7 @@ export const PRICES_FORMAT =
  * price was set — so recency for a valued holding is dated separately, from the
  * dated price directives `ledger prices` reports (see latestGenuinePrice).
  */
-export const BALANCE_BASE_FORMAT =
-  '%(account)|%(quantity(scrub(display_total)))|%(commodity(scrub(display_total)))\n';
+export const BALANCE_BASE_FORMAT = `%(account)|%${convertedQuantity('scrub(display_total)')}|%(commodity(scrub(display_total)))\n`;
 
 export const STALE_THRESHOLD_DAYS = 7;
 

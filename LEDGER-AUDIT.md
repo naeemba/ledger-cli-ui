@@ -344,6 +344,13 @@ query. Verified by attempting (and failing) the candidate replacements.
   a new query on a whole-number amount. Compare the amount
   itself (`scrub(x) > 0`), and multiply by `1.00000000` before `unrounded()`
   to see the digits (`USD 0.001`). Verified on 3.4.1 (card 260dce47).
+  For the bare number, multiply after `quantity()`, never inside it
+  (`convertedQuantity` in `lib/balance/parse.ts`): a product that still has
+  its commodity is cut to that commodity's display decimals plus six, so
+  1 KIRT at `P … BTC 12000000000 KIRT` stays `0` and a price of
+  1.2345678901234 loses its last digits, and an empty `get_at(display_total,
+  0)` in `budget` stops ledger with `Cannot multiply an uninitialized value
+  with an amount`. Verified on 3.4.1 (card e5b765f0).
 - `to_string(x)` of a balance drops a part too small to show at its
   commodity's display precision, but `commodity()` and `quantity()` still see
   it and stop with `Cannot convert a balance with multiple commodities to an

@@ -1,7 +1,10 @@
+import { convertedQuantity } from '@/lib/balance/parse';
 import runLedger from '@/utils/runLedger';
 
-export const BUDGET_ROW_FORMAT =
-  '%A|%(get_at(display_total, 0))|%(0 - get_at(display_total, 1))|%(get_at(display_total, 0) + get_at(display_total, 1))|%(quantity(get_at(display_total, 0)))|%(quantity(0 - get_at(display_total, 1)))\n';
+const ACTUAL = 'get_at(display_total, 0)';
+const BUDGETED = '0 - get_at(display_total, 1)';
+
+export const BUDGET_ROW_FORMAT = `%A|%(${ACTUAL})|%(${BUDGETED})|%(${ACTUAL} + get_at(display_total, 1))|%${convertedQuantity(ACTUAL)}|%${convertedQuantity(BUDGETED)}\n`;
 
 export type BudgetRow = {
   account: string;

@@ -7,7 +7,6 @@ import {
   priceKey,
   STALE_THRESHOLD_DAYS,
   parseBaseBalance,
-  BALANCE_BASE_FORMAT,
 } from './knownPrices';
 
 describe('parsePriceHistory', () => {
@@ -267,11 +266,5 @@ describe('parseBaseBalance', () => {
     const map = parseBaseBalance(stdout);
     expect([...map.keys()]).toEqual([0]);
     expect(map.get(0)).toEqual({ price: 5, commodity: 'USD' });
-  });
-
-  it('exposes the exact ledger balance format string', () => {
-    expect(BALANCE_BASE_FORMAT).toBe(
-      '%(account)|%(quantity(scrub(display_total)))|%(commodity(scrub(display_total)))\n'
-    );
   });
 });
