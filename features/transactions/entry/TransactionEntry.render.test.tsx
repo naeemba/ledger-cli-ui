@@ -104,6 +104,7 @@ describe('TransactionEntry, fixing a balance on Types', () => {
     expect(saveButton().disabled).toBe(false);
 
     await pickType(/Expense/);
+    expect(saveButton().disabled).toBe(false);
     await openTab('Form');
     await openTab('Types');
     expect(differencePicker().textContent).toBe('Equity:Adjustments');

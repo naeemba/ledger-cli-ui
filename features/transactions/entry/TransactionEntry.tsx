@@ -16,7 +16,7 @@ import { RawLens } from './RawLens';
 import { TabBar } from './TabBar';
 import { TypeLens } from './TypeLens';
 import { draftReducer, initDraft, serializeDraftJson } from './draftReducer';
-import type { ShownType } from './typeLensState';
+import type { ShownLines } from './typeLensState';
 import { detectType, typeLensRefusal } from './types/registry';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -104,7 +104,7 @@ const TransactionEntry = ({
   // The type the Types tab opens an empty draft in after "Save & add another":
   // the one just saved, so a batch of transfers stays on Transfer.
   const [keptType, setKeptType] = useState<string | null>(null);
-  const [lastShown, setLastShown] = useState<ShownType | null>(null);
+  const [lastShown, setLastShown] = useState<ShownLines | null>(null);
 
   const formRef = useRef<HTMLFormElement>(null);
   // Set by the "Save & add another" button to the date and type the next
@@ -168,7 +168,7 @@ const TransactionEntry = ({
         })
       : null) ??
     (active === 'types'
-      ? typeLensRefusal(lastShown?.type ?? null, draft, startingPostings)
+      ? typeLensRefusal(lastShown?.writtenBy ?? null, draft, startingPostings)
       : null);
   const canSubmit =
     !isPending &&
@@ -240,7 +240,7 @@ const TransactionEntry = ({
               emptyType={keptType}
               startingPostings={startingPostings}
               lastShown={lastShown}
-              onTypeShown={setLastShown}
+              onLinesShown={setLastShown}
             />
           )}
 

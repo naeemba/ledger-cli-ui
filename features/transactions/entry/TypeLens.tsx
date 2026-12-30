@@ -12,7 +12,7 @@ import {
   initialPickForDraft,
   reopensBlankedEntry,
   resolveTypeLensState,
-  type ShownType,
+  type ShownLines,
   typeChangeRefusal,
   writerOfLines,
 } from './typeLensState';
@@ -28,10 +28,9 @@ type Props = TypeFormProps & {
    *  change may not drop. */
   startingPostings?: readonly CheckedLine[];
   /** What this tab showed when it was last open. */
-  lastShown?: ShownType | null;
-  /** Told which type's form is open and which wrote the lines; the draft alone
-   *  says neither. */
-  onTypeShown?: (shown: ShownType) => void;
+  lastShown?: ShownLines | null;
+  /** Told which type the lines were written as; the draft alone cannot say. */
+  onLinesShown?: (shown: ShownLines) => void;
 };
 
 export function TypeLens(props: Props): React.JSX.Element {
@@ -40,7 +39,7 @@ export function TypeLens(props: Props): React.JSX.Element {
     emptyType,
     startingPostings,
     lastShown = null,
-    onTypeShown,
+    onLinesShown,
     ...formProps
   } = props;
   const [writtenBy, setWrittenBy] = useState(() =>
@@ -57,9 +56,8 @@ export function TypeLens(props: Props): React.JSX.Element {
     ? { selectedId: null, chipsDisabled: true }
     : resolveTypeLensState(draft, picked);
   useEffect(
-    () =>
-      onTypeShown?.({ type: selectedId, postings: draft.postings, writtenBy }),
-    [selectedId, draft.postings, writtenBy, onTypeShown]
+    () => onLinesShown?.({ postings: draft.postings, writtenBy }),
+    [draft.postings, writtenBy, onLinesShown]
   );
   const [switchRefusal, setSwitchRefusal] = useState<string | null>(null);
 

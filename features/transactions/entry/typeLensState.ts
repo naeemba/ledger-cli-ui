@@ -10,23 +10,26 @@ import {
 } from '@/lib/transactions/balanceChecks';
 import { type Posting, postingsMatch } from '@/lib/transactions/posting';
 
-/** What the Types tab last showed: the open form's type, and the lines. */
-export type ShownType = {
-  type: string | null;
+/** The lines the Types tab last showed, and who wrote them. */
+export type ShownLines = {
   postings: readonly Posting[];
-  /** The type whose form wrote `postings`; null when none on this tab did.
-   *  Looking at another type changes `type` but not this. */
+  /** The type `postings` were written as; null when they fit none. Looking at
+   *  another type does not change it. */
   writtenBy: string | null;
 };
 
-/** The type whose form wrote the draft's lines when the Types tab last closed. */
+/**
+ * The type the draft's lines were written as: by its form when they are still
+ * the ones the Types tab last showed, else the type they read as, so a fix
+ * written in Form or Raw counts as one.
+ */
 export const writerOfLines = (
   draft: DraftState,
-  lastShown: ShownType | null
+  lastShown: ShownLines | null
 ): string | null =>
   lastShown && postingsMatch(lastShown.postings, draft.postings)
     ? lastShown.writtenBy
-    : null;
+    : (detectType(draft)?.id ?? null);
 
 /**
  * Whether the Types tab is reopening on an entry whose checked amount another
