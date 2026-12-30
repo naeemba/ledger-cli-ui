@@ -27,16 +27,16 @@ describe('monthly register', () => {
     expect(await monthsOf('Assets:Bank')).toEqual([
       {
         month: '2026/01/01',
-        lines: ['300 AU$', '11995 USD'],
+        lines: ['300 AU$', '11995.00 USD'],
         inBaseCurrency: false,
       },
-      { month: '2026/02/01', lines: ['-10 USD'], inBaseCurrency: true },
+      { month: '2026/02/01', lines: ['-10.00 USD'], inBaseCurrency: true },
     ]);
   });
 
   it('converts a month held only in priced commodities', async () => {
     expect(await monthsOf('Assets:Wallet')).toEqual([
-      { month: '2026/01/01', lines: ['60000 USD'], inBaseCurrency: true },
+      { month: '2026/01/01', lines: ['60000.00 USD'], inBaseCurrency: true },
     ]);
   });
 
@@ -74,11 +74,11 @@ commodity AU$
     expect(months).toEqual([
       {
         month: '2026/01/01',
-        lines: ['300 AU$', '1750 USD'],
+        lines: ['300 AU$', '1750.00 USD'],
         inBaseCurrency: false,
       },
-      { month: '2026/02/01', lines: ['-10 USD'], inBaseCurrency: true },
-      { month: '2026/03/01', lines: ['-15 USD'], inBaseCurrency: true },
+      { month: '2026/02/01', lines: ['-10.00 USD'], inBaseCurrency: true },
+      { month: '2026/03/01', lines: ['-15.00 USD'], inBaseCurrency: true },
     ]);
   });
 });

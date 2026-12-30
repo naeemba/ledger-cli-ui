@@ -56,12 +56,6 @@ const RECENT_LIMIT = 10;
 const UPCOMING_DAYS = 30;
 const SPARKLINE_MONTHS = 12;
 
-const formatNumber = (n: number) =>
-  n.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-
 const Stat = ({ label, value }: { label: string; value: React.ReactNode }) => (
   <div className="flex flex-col gap-1">
     <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -202,16 +196,10 @@ const Dashboard = async () => {
               Full history →
             </Link>
           </div>
-          {latestNetWorth?.value == null ? (
-            <NetWorthClose
-              row={latestNetWorth}
-              className="text-2xl font-semibold"
-            />
-          ) : (
-            <span className="text-2xl font-semibold tabular-nums">
-              {formatNumber(latestNetWorth.value)} {currency.toUpperCase()}
-            </span>
-          )}
+          <NetWorthClose
+            row={latestNetWorth}
+            className="text-2xl font-semibold"
+          />
           <UnchartedMonthsNote rows={netWorthSeries} currency={currency} />
           {netWorthSeries.length > 1 ? (
             <Chart

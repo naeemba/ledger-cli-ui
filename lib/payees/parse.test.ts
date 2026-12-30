@@ -129,8 +129,8 @@ describe('payeePageRows', () => {
       payeePageRows(run, 'USD', '2026-01-01', '2026-12-06')
     );
     expect(amountsOf(rows)).toEqual([
-      ['Grocer', 'USD 11'],
-      ['Baker', 'USD 5'],
+      ['Grocer', 'USD 11.00'],
+      ['Baker', 'USD 5.00'],
     ]);
   });
 
@@ -171,11 +171,10 @@ P 2026/12/07 EUR 2 USD
       ])
     );
     expect(amountsOf(rows)).toEqual([
-      ['Baker', 'USD24'],
-      ['Grocer', 'USD12'],
+      ['Baker', 'USD 24.00'],
+      ['Grocer', 'USD 12.00'],
     ]);
-    // No posting is in USD, so ledger prints it with no space.
-    expect(parsePeriodicBalance(periodic).total?.amount).toBe('USD36');
+    expect(parsePeriodicBalance(periodic).total?.amount).toBe('USD 36.00');
   });
 
   it('counts a rate fetched later today when To is today', async () => {
@@ -194,8 +193,8 @@ ${ledgerDay} Grocer
         payeePageRows(run, 'USD'),
       ])
     );
-    expect(amountsOf(ranged)).toEqual([['Grocer', 'USD12']]);
-    expect(amountsOf(open)).toEqual([['Grocer', 'USD12']]);
+    expect(amountsOf(ranged)).toEqual([['Grocer', 'USD 12.00']]);
+    expect(amountsOf(open)).toEqual([['Grocer', 'USD 12.00']]);
   });
 });
 

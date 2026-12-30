@@ -88,7 +88,9 @@ describe('balance CSV export', () => {
       ])
     ).then(parseBalanceRows);
     const total = page.find((row) => row.account === 'Total');
-    expect(await ledgerTotals(csvAmounts(csv))).toEqual(rowAmounts(total!));
+    // The CSV's plain numbers carry no trailing zeros; the page shows cents.
+    expect(await ledgerTotals(csvAmounts(csv))).toEqual(['3 BTC', '150 EUR']);
+    expect(rowAmounts(total!)).toEqual(['3 BTC', '150.00 EUR']);
   });
 });
 

@@ -1,5 +1,6 @@
 import type { NetWorthRow } from './parse';
 import { formatRow } from '@/lib/csv';
+import { plainQuantity } from '@/utils/quantityFormatter';
 import { totalLines } from '@/utils/totalLines';
 
 const COLUMNS = ['month', 'net_worth', 'currency'] as const;
@@ -19,7 +20,9 @@ export const netWorthRowsToCsv = (
   const lines = [COLUMNS.join(',')];
   for (const r of rows) {
     if (r.value !== null) {
-      lines.push(formatRow([monthKey(r.date), String(r.value), currency]));
+      lines.push(
+        formatRow([monthKey(r.date), plainQuantity(r.value), currency])
+      );
       continue;
     }
     for (const amount of totalLines(r.amount)) {

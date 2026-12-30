@@ -2,7 +2,7 @@ import {
   FIELD_SEPARATOR,
   RECORD_SEPARATOR,
 } from '@/features/transactions/row/registerRows';
-import { displayedQuantity } from '@/lib/balance/parse';
+import { shownQuantity } from '@/lib/balance/parse';
 import { unquote } from '@/lib/commodities/blocks';
 import { formatRow } from '@/lib/csv';
 
@@ -27,7 +27,7 @@ export const byCommodityOptions = (name: '%A' | '%P'): string[] => [
   '--format',
   `${RECORD_SEPARATOR}${[
     name,
-    `%${displayedQuantity('display_amount')}`,
+    `%${shownQuantity('display_amount')}`,
     `%(${DISPLAYED_COMMODITY})`,
   ].join(FIELD_SEPARATOR)}\n`,
 ];

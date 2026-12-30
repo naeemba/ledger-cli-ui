@@ -15,7 +15,7 @@ export type BalanceRow = {
    * is all in `base` (or zero). A part too small to display does not count
    * (see `spansCommodities`), so this is not an exact converted total. False
    * for a commodity it had no price for, alone or beside others. Unset under
-   * a plain `%A|%T` format.
+   * {@link ACCOUNT_TOTAL_FORMAT}.
    */
   inBaseCurrency?: boolean;
 };
@@ -89,18 +89,75 @@ export const convertedQuantity = (amount: string): string =>
 export const parseQuantity = (quantity: string): number =>
   Number(quantity.replace(',', '.'));
 
+/**
+ * A ledger expression, true when `value` holds several commodities, a part too
+ * small to show included ({@link spansCommodities} misses it). `quantity()`
+ * stops ledger on any of them, and `unrounded()` on an empty amount.
+ */
+const holdsCommodities = (value: string): string =>
+  `(to_string(${value}) =~ /./ and ${spansCommodities(`unrounded(${value})`)})`;
+
+/**
+ * The digits of an `amount` ledger shows as zero, with no commodity: ledger
+ * cuts a product that still has one to its display decimals plus six
+ * (LEDGER-AUDIT.md). 8 decimals; 16 for a value those would lose; every digit
+ * for one 16 would lose.
+ */
+const hiddenDigits = (amount: string): string => {
+  const quantity = convertedQuantity(`scrub(${amount})`);
+  // Scaled up to whole-number limits: a `0.00…1` literal would stop ledger under
+  // `--decimal-comma`.
+  return `(abs(${quantity}) * 100000000000000 < 1 ? ${quantity} : roundto(${quantity}, abs(${quantity}) * 100000000 < 1 ? 16 : 8))`;
+};
+
+/**
+ * A ledger expression for `amount` as every page and export shows a converted
+ * amount: ledger's own rendering, except that a value too small for its
+ * commodity's decimals prints its digits (`BTC 0.0000000033333333`), never
+ * 0.00. Use it in place of `%t` / `%T`. The commodity's decimals themselves
+ * come from the journal, or from `exchangeFormat` when it has none. An amount
+ * in several commodities prints as ledger renders it, one per line, and a part of
+ * one that is too small to show stays hidden.
+ */
+export const shownAmount = (amount: string): string => {
+  const value = `scrub(${amount})`;
+  // As `%T` does: `justify` prints a commodity such as `1INCH` without quotes.
+  const rendered = `justify(${value}, 0, 0)`;
+  const digits = `to_string(${hiddenDigits(amount)})`;
+  // Unrounded: a balance shown as zero renders as a bare `0`, no commodity.
+  const placement = `to_string(unrounded(${value}))`;
+  const space = `(${placement} =~ / / ? " " : "")`;
+  const withCommodity = `(${placement} =~ /^[-0-9]/ ? ${digits} + ${space} + commodity(${value}) : commodity(${value}) + ${space} + ${digits})`;
+  // A digit other than 0 ahead of any quoted commodity name (`"1INCH"`) settles
+  // it for nearly every row; the checks after it double a long register's time.
+  const showsDigit = `to_string(${value}) =~ /^[^"]*[1-9]/`;
+  // Compared, never tested bare: whether an amount shown as zero is true
+  // depends on the price's own decimals (LEDGER-AUDIT.md).
+  return `(${showsDigit} or ${holdsCommodities(value)} ? ${rendered} : (${displayedQuantity(amount)} != 0 ? ${rendered} : (${convertedQuantity(value)} == 0 ? 0 : ${withCommodity})))`;
+};
+
+/** {@link shownAmount}'s plain number; empty for one in several commodities. */
+export const shownQuantity = (amount: string): string =>
+  `(${spansCommodities(`scrub(${amount})`)} ? "" : (${displayedQuantity(amount)} != 0 or ${holdsCommodities(`scrub(${amount})`)} ? ${displayedQuantity(amount)} : ${hiddenDigits(amount)}))`;
+
 /** A format field that prints {@link inBaseExpression}: `true` or `false`. */
 export const inBaseField = (
   base: string,
   value: 'display_total' | 'display_amount'
 ): string => `%${inBaseExpression(base, value)}`;
 
-/** `%A|<in base>|%T`, the in-base flag decided by ledger. */
+/** A report's bare total, as {@link shownAmount} prints it. */
+export const TOTAL_FORMAT = `%${shownAmount('display_total')}\n`;
+
+/** `%A|<total>`, the total as {@link shownAmount} prints it. */
+export const ACCOUNT_TOTAL_FORMAT = `%A|${TOTAL_FORMAT}`;
+
+/** `%A|<in base>|<total>`, the in-base flag decided by ledger. */
 export const balanceFormat = (base: string): string =>
-  `%A|${inBaseField(base, 'display_total')}|%T\n`;
+  `%A|${inBaseField(base, 'display_total')}|${TOTAL_FORMAT}`;
 
 /**
- * Parse `ledger balance --format '%A|%T\n'` output, or `balanceFormat`'s.
+ * Parse a `balance` run's {@link ACCOUNT_TOTAL_FORMAT} output, or `balanceFormat`'s.
  * Each row is `<account>|<amount>`, or `<account>|<in base>|<amount>`.
  * Ledger's footer total comes through as an empty account; we re-label it
  * "Total" so the CSV export carries it explicitly.

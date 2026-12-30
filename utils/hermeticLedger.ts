@@ -1,6 +1,7 @@
-import { execFile } from 'child_process';
+import { execFile, type ExecFileOptions } from 'child_process';
 import { promisify } from 'util';
 import 'server-only';
+import { exchangeFormat } from './exchangeFormat';
 import { assertJournalConfined } from '@/lib/journal/confinement';
 import type { JournalLayout } from '@/lib/journal/repository';
 
@@ -64,6 +65,28 @@ type ExecOptions = {
   maxBuffer?: number;
 };
 
+/** Spawns ledger with `format` on stdin as the last journal file, if any. */
+const runLedgerProcess = (
+  baseArgs: string[],
+  args: string[],
+  format: string | null,
+  options: ExecFileOptions
+): Promise<{ stdout: string; stderr: string }> => {
+  // Read last, so the journal's own formats and aliases win.
+  const formatArgs = format === null ? [] : ['--file', '-'];
+  const run = execFilePromise('ledger', [...baseArgs, ...formatArgs, ...args], {
+    ...options,
+    encoding: 'utf8',
+  });
+  if (format !== null) {
+    // A ledger that stops on an earlier file closes the pipe unread (EPIPE);
+    // `run` rejects with its reason, so the pipe's own error says nothing new.
+    run.child.stdin?.on('error', () => {});
+    run.child.stdin?.end(format);
+  }
+  return run;
+};
+
 /**
  * The one way to run `ledger`. Refuses a journal that reaches outside its
  * folder or runs code ({@link assertJournalConfined}, which throws
@@ -87,5 +110,18 @@ export const execHermeticLedger = async (
     files.priceDbPath,
     files.userPriceDbPath
   );
-  return execFilePromise('ledger', [...baseArgs, ...args], { ...options, env });
+  const run = (format: string | null) =>
+    runLedgerProcess(baseArgs, args, format, { ...options, env });
+  const format = exchangeFormat(args);
+  try {
+    return await run(format);
+  } catch (error) {
+    if (format === null || !String(error).includes('thousand-mark')) {
+      throw error;
+    }
+    // The journal writes the currency `1.234,56`, so the sample must too.
+    // ponytail: such a journal pays for two runs per conversion; remember the
+    // mark by journal fingerprint if that shows.
+    return run(exchangeFormat(args, ','));
+  }
 };

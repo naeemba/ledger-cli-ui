@@ -9,9 +9,10 @@ import {
   type CommodityAmount,
 } from '@/lib/balance/byCommodity';
 import {
-  displayedQuantity,
   inBaseExpression,
   inBaseField,
+  shownAmount,
+  shownQuantity,
   type BalanceRow,
 } from '@/lib/balance/parse';
 import { valuedAtEndOf } from '@/lib/ledger/valuation';
@@ -100,7 +101,7 @@ export const payeesWithSpend = (rows: CommodityAmount[]): Set<string> =>
  * the balance reports are: `-X` in a register would price each one on its own
  * date and leave later rates out.
  *
- * Each record is `<payee>|<in base>|<quantity>|%t|%T`; the amounts go last
+ * Each record is `<payee>|<in base>|<quantity>|<own>|<running>`; the amounts go last
  * because one in several commodities spans several lines. The quantity is
  * asked of ledger only for an in-base row: `quantity` errors on an amount in
  * several commodities. Round-tripping it through `to_string` rounds it at the
@@ -118,9 +119,9 @@ const payeeRegisterArgs = (
   [
     `${RECORD_SEPARATOR}%P`,
     inBaseField(currency, 'display_amount'),
-    `%(${inBaseExpression(currency, 'display_amount')} ? ${displayedQuantity('display_amount')} : 0)`,
-    '%t',
-    '%T\n',
+    `%(${inBaseExpression(currency, 'display_amount')} ? ${shownQuantity('display_amount')} : 0)`,
+    `%${shownAmount('display_amount')}`,
+    `%${shownAmount('display_total')}\n`,
   ].join(FIELD_SEPARATOR),
 ];
 

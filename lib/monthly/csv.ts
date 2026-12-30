@@ -1,5 +1,6 @@
 import { formatRow } from '@/lib/csv';
 import type { CashFlowRow } from '@/lib/monthly/parse';
+import { plainQuantity } from '@/utils/quantityFormatter';
 
 const COLUMNS = ['month', 'income', 'expenses', 'net', 'currency'] as const;
 
@@ -22,7 +23,7 @@ export const cashFlowRowsToCsv = (
         formatRow([
           month.slice(0, 7),
           ...figures.map((figure) =>
-            figure.lines.length ? String(figure.value) : ''
+            figure.lines.length ? plainQuantity(figure.value ?? 0) : ''
           ),
           currency,
         ])

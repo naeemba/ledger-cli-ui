@@ -1,7 +1,12 @@
-import { parseBalanceRows, rowAmounts } from '@/lib/balance/parse';
+import {
+  ACCOUNT_TOTAL_FORMAT,
+  parseBalanceRows,
+  rowAmounts,
+  shownAmount,
+} from '@/lib/balance/parse';
 import type { PortfolioCsvRow } from '@/lib/portfolio/csv';
 
-// `ledger bal <holdings> [-X CCY] --flat --no-total --format '%A|%T\n'` emits
+// `ledger bal <holdings> [-X CCY] --flat --no-total --format ACCOUNT_TOTAL_FORMAT` emits
 // one `account|amount` row per leaf account; an account holding several
 // commodities prints each after the first on a line of its own. This helper
 // parses that into typed rows and merges native + converted views by account.
@@ -17,7 +22,7 @@ export type PortfolioRow = {
   converted: string[];
 };
 
-const BALANCE_FORMAT = ['--format', '%A|%T\n'];
+const BALANCE_FORMAT = ['--format', ACCOUNT_TOTAL_FORMAT];
 
 /**
  * The page's three runs. `--flat` keeps the rollup hierarchy from
@@ -52,7 +57,7 @@ export const portfolioArgs = (holdings: string[], base: string) => ({
  * commodity split by ledger and its value in `base`. `--group-by commodity`
  * makes ledger report each commodity on its own, so an account holding
  * several never hands `quantity()` a multi-commodity balance (which it throws
- * on). `total` is the holding, `%T` its value.
+ * on). `total` is the holding, the last field its value.
  */
 export const holdingsCsvArgs = (holdings: string[], base: string): string[] => [
   'balance',
@@ -64,7 +69,7 @@ export const holdingsCsvArgs = (holdings: string[], base: string): string[] => [
   '--group-by',
   'commodity',
   '--format',
-  '%A|%(quantity(scrub(total)))|%(commodity(scrub(total)))|%T\n',
+  `%A|%(quantity(scrub(total)))|%(commodity(scrub(total)))|%${shownAmount('display_total')}\n`,
 ];
 
 /** Parse {@link holdingsCsvArgs}' output; its group headings carry no `|`. */
@@ -107,10 +112,10 @@ export const mergePortfolio = (
 
 /**
  * Extract the grand total from a dedicated
- * `balance <prefix> -X CCY --depth 1 --format '%A|%T\n'` run.
+ * `balance <prefix> -X CCY --depth 1 --format ACCOUNT_TOTAL_FORMAT` run.
  *
  * `--depth 1` collapses the whole prefix subtree into a single account row
- * whose `%T` is the rollup total. A holding ledger has no price for stays in
+ * whose amount is the rollup total. A holding ledger has no price for stays in
  * its own commodity, and ledger orders the lines by commodity name, not with
  * the base first: `Assets|5 AAA` then `USD100`. So every line is kept, the
  * converted sum wherever it falls. Empty when ledger printed no row.

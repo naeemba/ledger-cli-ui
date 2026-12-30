@@ -21,6 +21,7 @@ import {
   type ChartConfig,
 } from '@/components/ui/chart';
 import { cn } from '@/lib/utils';
+import { formatAxisTick } from '@/utils/quantityFormatter';
 
 export type ChartSeries = {
   key: string;
@@ -126,9 +127,10 @@ const Chart = ({
   // Horizontal bars swap the axes: the categories run down the Y axis, every
   // label drawn, and the values along the X axis. Bar charts only.
   const horizontal = horizontalBars && type === 'bar';
+  const formatTick = valueFormatter ?? formatAxisTick;
   const axisStyle = { tickLine: false, axisLine: false, tickMargin: 8 };
   const xAxis = hideXAxis ? null : horizontal ? (
-    <XAxis {...axisStyle} type="number" tickFormatter={valueFormatter} />
+    <XAxis {...axisStyle} type="number" tickFormatter={formatTick} />
   ) : (
     <XAxis {...axisStyle} dataKey={xKey} minTickGap={16} />
   );
@@ -144,7 +146,7 @@ const Chart = ({
       tickFormatter={(value: string) => truncateRowLabel(value, keepLabelEnd)}
     />
   ) : (
-    <YAxis {...axisStyle} width={64} tickFormatter={valueFormatter} />
+    <YAxis {...axisStyle} width="auto" tickFormatter={formatTick} />
   );
 
   const grid = (

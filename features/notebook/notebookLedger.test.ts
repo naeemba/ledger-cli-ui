@@ -136,7 +136,7 @@ describe('notebook ledger queries', () => {
         await run([...NOW, ...spentByCategoryArgs('USD')])
       );
       expect(rows).toEqual([
-        { account: 'Expenses:Food:Coffee', lines: ['GBP 2', 'USD 4'] },
+        { account: 'Expenses:Food:Coffee', lines: ['GBP 2', 'USD 3.85'] },
       ]);
     }));
 
@@ -157,7 +157,7 @@ describe('notebook ledger queries', () => {
       const people = await loadPeople('USD', (args) => run([...NOW, ...args]));
       expect(people).toEqual({
         net: null,
-        lines: ['GBP -20', 'USD 50'],
+        lines: ['GBP -20', 'USD 50.00'],
         cancelsOut: false,
       });
     }));

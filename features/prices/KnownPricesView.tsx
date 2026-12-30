@@ -1,9 +1,9 @@
 'use client';
 
 import { NomarketNote } from './NomarketNote';
-import { priceFormatter } from './format.util';
 import { TableScroll } from '@/components/ui/table';
 import type { KnownPrice } from '@/lib/prices';
+import { quantityFormatter } from '@/utils/quantityFormatter';
 import Link from 'next/link';
 
 type Props = { rows: KnownPrice[] };
@@ -66,7 +66,7 @@ export const KnownPricesView = ({ rows }: Props) => (
                     {row.price === null ? (
                       <span className="text-muted-foreground">no price</span>
                     ) : (
-                      `${priceFormatter.format(row.price)} ${row.quote ?? ''}`.trim()
+                      `${quantityFormatter.format(row.price)} ${row.quote ?? ''}`.trim()
                     )}
                   </td>
                   <td className="whitespace-nowrap text-muted-foreground">

@@ -150,6 +150,6 @@ describe('loadAccountBalances', () => {
       (run) => loadAccountBalances(run, 'AUD')
     );
     const cash = rows.find((row) => row.account === 'Assets:Cash');
-    expect(cash).toMatchObject({ amount: '50 AU$', inBaseCurrency: true });
+    expect(cash).toMatchObject({ amount: '50.00 AU$', inBaseCurrency: true });
   });
 });

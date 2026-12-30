@@ -62,20 +62,20 @@ describe('portfolio holdings', () => {
       {
         account: 'Assets:Crypto:Binance',
         native: ['50 USDT'],
-        converted: ['50 USD'],
+        converted: ['50.00 USD'],
       },
       {
         account: 'Assets:Crypto:Wallet',
         native: ['2 BTC'],
-        converted: ['100000 USD'],
+        converted: ['100000.00 USD'],
       },
       {
         account: 'Assets:Gold',
         native: ['3 "Sekke 2"'],
-        converted: ['900 USD'],
+        converted: ['900.00 USD'],
       },
     ]);
-    expect(total).toEqual(['100950 USD']);
+    expect(total).toEqual(['100950.00 USD']);
   });
 
   it('counts a case-variant of the journal default as cash', async () => {
@@ -88,7 +88,7 @@ describe('portfolio holdings', () => {
     expect(rows).toContainEqual({
       account: 'Assets:Bank',
       native: ['9995 KIRT'],
-      converted: ['100 USD'],
+      converted: ['99.95 USD'],
     });
   });
 });
@@ -200,6 +200,6 @@ describe('the portfolio total', () => {
     const { total } = await withLedgerJournal(journal, (run) =>
       loadPortfolio(run, ['^Assets'], 'USD')
     );
-    expect(total).toEqual(['5 AAA', 'USD100']);
+    expect(total).toEqual(['5 AAA', 'USD 100.00']);
   });
 });

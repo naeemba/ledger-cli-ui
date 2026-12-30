@@ -81,10 +81,13 @@ ${month}-01 Month
         await run([...highestExpenseArgs('USD'), '--sort', '-date'])
       )
     );
-    expect(top).toMatchObject({ account: 'Expenses:Rent', amount: '80 USD' });
+    expect(top).toMatchObject({
+      account: 'Expenses:Rent',
+      amount: '80.00 USD',
+    });
     expect(unconverted.map((row) => [row.account, ...rowAmounts(row)])).toEqual(
       [
-        ['Expenses:Snacks', '5 KIRT', '3 USD'],
+        ['Expenses:Snacks', '5 KIRT', '3.00 USD'],
         ['Expenses:Travel', '900 AU$'],
       ]
     );
@@ -119,7 +122,7 @@ P 2026/11/15 KIRT $3
     Liabilities:Card     $-30
     Expenses:Food
 `;
-    expect(await changeFor(journal)).toEqual(['$20']);
+    expect(await changeFor(journal)).toEqual(['$20.00']);
   });
 
   it('subtracts closes that hold a commodity with no price', async () => {
@@ -140,7 +143,7 @@ P 2026/11/15 KIRT $3
     Assets:Vault         2 XYZ
     Income:Salary
 `;
-    expect(await changeFor(journal)).toEqual(['$50', '2 XYZ']);
+    expect(await changeFor(journal)).toEqual(['$50.00', '2 XYZ']);
   });
 
   it("is last month's close when the journal starts last month", async () => {
@@ -148,7 +151,7 @@ P 2026/11/15 KIRT $3
     Assets:Bank          $100
     Equity:Opening
 `;
-    expect(await changeFor(journal)).toEqual(['$100']);
+    expect(await changeFor(journal)).toEqual(['$100.00']);
   });
 
   it('is empty when the journal starts this month', async () => {
@@ -208,6 +211,6 @@ ${SEVERAL_COMMODITIES_JOURNAL}
         Promise.resolve(cash)
       );
     });
-    expect(safeToSpend.amounts).toEqual(['300 AU$', '13795 USD']);
+    expect(safeToSpend.amounts).toEqual(['300 AU$', '13795.00 USD']);
   });
 });

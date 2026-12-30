@@ -1,4 +1,4 @@
-import { displayedQuantity, inBaseField } from '@/lib/balance/parse';
+import { inBaseField, shownAmount, shownQuantity } from '@/lib/balance/parse';
 import { toISODate } from '@/utils/date';
 
 /**
@@ -21,12 +21,12 @@ const monthOf = (day: Date): string =>
  * The register every net-worth view runs. Not `--monthly`: it stops at the
  * last month with a posting, so a later price move never shows. The plain
  * register prints a `<Revalued>` row on the date of every price move, and
- * `%T` is the running total valued at that row's date, so the last row of a
+ * the total is the running one valued at that row's date, so the last row of a
  * month is its closing net worth and the last row of all is today's.
  * `-e tomorrow` leaves out future-dated entries and prices; `--sort date`
  * keeps the running total in date order whatever order the journal is in.
- * No `-b`: `%T` must accumulate from journal start (LEDGER-AUDIT #13).
- * Each chunk is `<month>|<in base>|<quantity>|%T`. The quantity comes from
+ * No `-b`: the total must accumulate from journal start (LEDGER-AUDIT #13).
+ * Each chunk is `<month>|<in base>|<quantity>|<total>`. The quantity comes from
  * ledger, not a regex over the rendered total, so a base written `1.234,56`
  * reads right, and is rounded as the total is shown; it is empty for a
  * multi-line close, where `quantity()` has no single answer. The total goes
@@ -49,7 +49,7 @@ export const netWorthRegisterArguments = (
   '--sort',
   'date',
   '--format',
-  `NNN%(format_date(date, "%Y/%m/01"))|${inBaseField(currency, 'display_total')}|%${displayedQuantity('display_total')}|%T\n`,
+  `NNN%(format_date(date, "%Y/%m/01"))|${inBaseField(currency, 'display_total')}|%${shownQuantity('display_total')}|%${shownAmount('display_total')}\n`,
 ];
 
 /**
