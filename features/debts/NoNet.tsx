@@ -10,6 +10,6 @@ export const NoNet = ({ base, reason }: { base: string; reason: Reason }) => (
   <span className="text-muted-foreground">
     {reason === 'unconverted'
       ? `Can't convert to ${base.toUpperCase()}: a currency below has no price`
-      : `The currencies below cancel out in ${base.toUpperCase()}, but each is still open`}
+      : `These balances net to zero in ${base.toUpperCase()}, but each currency is still open.`}
   </span>
 );
