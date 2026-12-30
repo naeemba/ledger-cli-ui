@@ -2,7 +2,7 @@ import {
   FIELD_SEPARATOR,
   RECORD_SEPARATOR,
 } from '@/features/transactions/row/registerRows';
-import { shownQuantity } from '@/lib/balance/parse';
+import { parseQuantity, shownQuantity } from '@/lib/balance/parse';
 import { unquote } from '@/lib/commodities/blocks';
 import { formatRow } from '@/lib/csv';
 
@@ -80,7 +80,8 @@ export const commodityAmountsCsv = (
     columns.join(','),
     ...amounts
       .filter(
-        (amount) => amount.quantity === '' || Number(amount.quantity) !== 0
+        (amount) =>
+          amount.quantity === '' || parseQuantity(amount.quantity) !== 0
       )
       .map((amount) =>
         formatRow([amount.name, amount.quantity, amount.commodity])

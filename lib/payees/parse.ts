@@ -11,6 +11,7 @@ import {
 import {
   inBaseExpression,
   inBaseField,
+  parseQuantity,
   shownAmount,
   shownQuantity,
   type BalanceRow,
@@ -87,7 +88,9 @@ export const payeeByCommodityArgs = (
 export const payeesWithSpend = (rows: CommodityAmount[]): Set<string> =>
   new Set(
     rows
-      .filter((row) => !isPseudoPayee(row.name) && Number(row.quantity) > 0)
+      .filter(
+        (row) => !isPseudoPayee(row.name) && parseQuantity(row.quantity) > 0
+      )
       .map((row) => row.name)
   );
 
@@ -149,7 +152,7 @@ export const parsePayeeRows = (
         amount,
         ...(otherAmounts.length > 0 && { otherAmounts }),
         inBaseCurrency: inBase === 'true',
-        quantity: Number(quantity),
+        quantity: parseQuantity(quantity),
         runningTotal: totalLines(running),
       },
     ];

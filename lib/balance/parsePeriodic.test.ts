@@ -39,8 +39,18 @@ P 2027/01/01 EUR 2 USD
     );
     expect(parsePeriodicBalance(stdout)).toEqual({
       rows: [
-        { account: 'Expenses:Food', amount: 'USD 5.00', inBaseCurrency: true },
-        { account: 'Expenses:Rent', amount: 'USD 12.00', inBaseCurrency: true },
+        {
+          account: 'Expenses:Food',
+          amount: 'USD 5.00',
+          inBaseCurrency: true,
+          quantity: 5,
+        },
+        {
+          account: 'Expenses:Rent',
+          amount: 'USD 12.00',
+          inBaseCurrency: true,
+          quantity: 12,
+        },
       ],
       total: { account: 'Total', amount: 'USD 17.00', inBaseCurrency: true },
     });
@@ -78,8 +88,14 @@ ${SEVERAL_COMMODITIES_JOURNAL}
           amount: '5 KIRT',
           otherAmounts: ['10.00 USD'],
           inBaseCurrency: false,
+          quantity: 0,
         },
-        { account: 'Expenses:Fun', amount: '20.00 USD', inBaseCurrency: true },
+        {
+          account: 'Expenses:Fun',
+          amount: '20.00 USD',
+          inBaseCurrency: true,
+          quantity: 20,
+        },
       ],
       total: {
         account: 'Total',
@@ -96,8 +112,18 @@ ${SEVERAL_COMMODITIES_JOURNAL}
     );
     expect(parsePeriodicBalance(stdout)).toEqual({
       rows: [
-        { account: 'Expenses:Food', amount: '15.00 AU$', inBaseCurrency: true },
-        { account: 'Expenses:Fun', amount: '30.00 AU$', inBaseCurrency: true },
+        {
+          account: 'Expenses:Food',
+          amount: '15.00 AU$',
+          inBaseCurrency: true,
+          quantity: 15,
+        },
+        {
+          account: 'Expenses:Fun',
+          amount: '30.00 AU$',
+          inBaseCurrency: true,
+          quantity: 30,
+        },
       ],
       total: { account: 'Total', amount: '45.00 AU$', inBaseCurrency: true },
     });
@@ -121,7 +147,7 @@ ${SEVERAL_COMMODITIES_JOURNAL}
       inBaseCurrency: false,
     };
     expect(parsePeriodicBalance(stdout)).toEqual({
-      rows: [{ account: 'Expenses:Fees', ...spend }],
+      rows: [{ account: 'Expenses:Fees', ...spend, quantity: 0 }],
       total: { account: 'Total', ...spend },
     });
   });
@@ -141,7 +167,12 @@ ${SEVERAL}
       run(periodicBalanceArgs('AUD', '2026-01-04', '2026-01-04'))
     );
     expect(parsePeriodicBalance(stdout).rows).toEqual([
-      { account: 'Expenses:Fees', amount: '45.00 AU$', inBaseCurrency: true },
+      {
+        account: 'Expenses:Fees',
+        amount: '45.00 AU$',
+        inBaseCurrency: true,
+        quantity: 45,
+      },
     ]);
   });
 });

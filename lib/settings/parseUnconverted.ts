@@ -4,8 +4,6 @@ import {
   isBaseCommodity,
 } from './isBaseCommodity';
 
-const NUMBER_RE = /^-?[\d,]+(?:\.\d+)?$/;
-
 /**
  * Extracts the set of commodity codes appearing in the stdout of
  * `ledger balance --flat --no-total -X <base>` that are NOT the base.
@@ -42,18 +40,14 @@ export const parseUnconverted = (stdout: string, base: string): string[] => {
  */
 const extractCommodity = (line: string): string | null => {
   // Shape 3: leading quoted commodity name -- `"My Coin" 5 ...`
-  const quoted = /^"([^"]+)"\s+-?[\d,]+(?:\.\d+)?/.exec(line);
+  const quoted = /^"([^"]+)"\s+-?\d/.exec(line);
   if (quoted) return quoted[1];
 
   // Shape 1: leading currency symbol -- `$1,234.50 ...`
-  const symbol = /^(\p{Sc})(-?[\d,]+(?:\.\d+)?)/u.exec(line);
+  const symbol = /^(\p{Sc})-?\d/u.exec(line);
   if (symbol) return commodityCode(symbol[1]);
 
   // Shape 2: leading number then commodity code -- `10 Kirt ...`
-  const numberFirst = /^(-?[\d,]+(?:\.\d+)?)\s+([A-Za-z][\w-]*)/.exec(line);
-  if (numberFirst && NUMBER_RE.test(numberFirst[1])) {
-    return numberFirst[2];
-  }
-
-  return null;
+  const numberFirst = /^-?\d[\d.,]*\s+([A-Za-z][\w-]*)/.exec(line);
+  return numberFirst?.[1] ?? null;
 };

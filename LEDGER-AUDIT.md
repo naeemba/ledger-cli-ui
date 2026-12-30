@@ -354,7 +354,9 @@ query. Verified by attempting (and failing) the candidate replacements.
   (`convertedQuantity` in `lib/balance/parse.ts`); each division keeps six more
   decimals. A `1.000…` factor stops ledger under `--decimal-comma` with
   `Incorrect use of thousand-mark period`, and there a bare quantity prints
-  with a comma (`5,25`), never grouped. Inside, an amount that still has
+  with a comma (`5,25`), never grouped. `%(1/2)` in a `reg` format prints `0,5`
+  there, which is how the app learns the mark (`lib/ledger/decimalMark.ts`);
+  `ledger eval '1/2'` answers `0.5` whatever the journal sets. Inside, an amount that still has
   its commodity is cut to that commodity's display decimals plus six, so
   1 KIRT at `P … BTC 12000000000 KIRT` stays `0` and a price of
   1.2345678901234 loses its last digits, and an empty `get_at(display_total,
@@ -508,3 +510,23 @@ journal with a `:budget:`-tagged periodic transaction (`~ every 1 months from
    rule tagged `:budget:` — whether an explicit budget line or a recurring
    bill — is an allowance ledger's `budget` command will honor, with no
    special-casing needed in `report.ts` to distinguish the two.
+5. **`budget -X` hides an amount that has no price, or stops on it.** Base
+   USD, no EUR price, USD 40 allowances: an account that spent only EUR 5
+   prints an empty actual, one budgeted and spent in EUR alone has no row at
+   all, and one that spent EUR 7 and USD 5 prints both, on which `quantity()`
+   stops ledger with "Cannot convert a balance with multiple commodities to an
+   amount". `report.ts` splits the postings by whether `market(…, now, "USD")`
+   gives USD, and runs the ones that do not without `-X`. A budget posting's
+   `amount` is the pair `(0, amount)`, so the split reads
+   `is_seq(amount) ? get_at(amount, 1) : amount`. Verified on 3.4.1 (card
+   26aa59ab).
+6. **An empty side of a `budget` total stops arithmetic.** An account spent in
+   USD with no USD allowance left in the run (a EUR one, taken out by `--only`)
+   has an empty `get_at(display_total, 1)`, and `0 - …` stops ledger with
+   "Cannot subtract an uninitialized value from an amount". Test it first:
+   `to_string(x) =~ /./ ? x : 0`. Verified on 3.4.1 (card 26aa59ab).
+7. **Split a `budget` run with `--only`, never `--limit`.** Allowances count
+   from the first posting `--limit` lets through. EUR 9 spent in March and USD
+   5 in July against USD 40 a month: over the year, `--limit` to the USD
+   postings prints an allowance of `USD 40.00`, `--only` prints `USD 200.00`,
+   as the whole report does. Verified on 3.4.1 (card 26aa59ab).

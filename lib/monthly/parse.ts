@@ -1,4 +1,9 @@
-import { inBaseField, shownAmount, shownQuantity } from '@/lib/balance/parse';
+import {
+  inBaseField,
+  parseQuantity,
+  shownAmount,
+  shownQuantity,
+} from '@/lib/balance/parse';
 import { marketValue } from '@/lib/ledger/valuation';
 import { monthsBackStart, toISODate } from '@/utils/date';
 import { totalLines } from '@/utils/totalLines';
@@ -101,7 +106,7 @@ const parseCashFlowFigures = (stdout: string): Map<string, CashFlowFigure> => {
     const inBaseCurrency = inBase === 'true';
     figures.set(month.trim(), {
       lines: totalLines(amount),
-      value: inBaseCurrency ? Number(quantity) : null,
+      value: inBaseCurrency ? parseQuantity(quantity) : null,
       inBaseCurrency,
     });
   }

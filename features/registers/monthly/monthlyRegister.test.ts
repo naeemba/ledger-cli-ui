@@ -29,14 +29,25 @@ describe('monthly register', () => {
         month: '2026/01/01',
         lines: ['300 AU$', '11995.00 USD'],
         inBaseCurrency: false,
+        quantity: 0,
       },
-      { month: '2026/02/01', lines: ['-10.00 USD'], inBaseCurrency: true },
+      {
+        month: '2026/02/01',
+        lines: ['-10.00 USD'],
+        inBaseCurrency: true,
+        quantity: -10,
+      },
     ]);
   });
 
   it('converts a month held only in priced commodities', async () => {
     expect(await monthsOf('Assets:Wallet')).toEqual([
-      { month: '2026/01/01', lines: ['60000.00 USD'], inBaseCurrency: true },
+      {
+        month: '2026/01/01',
+        lines: ['60000.00 USD'],
+        inBaseCurrency: true,
+        quantity: 60000,
+      },
     ]);
   });
 
@@ -76,9 +87,20 @@ commodity AU$
         month: '2026/01/01',
         lines: ['300 AU$', '1750.00 USD'],
         inBaseCurrency: false,
+        quantity: 0,
       },
-      { month: '2026/02/01', lines: ['-10.00 USD'], inBaseCurrency: true },
-      { month: '2026/03/01', lines: ['-15.00 USD'], inBaseCurrency: true },
+      {
+        month: '2026/02/01',
+        lines: ['-10.00 USD'],
+        inBaseCurrency: true,
+        quantity: -10,
+      },
+      {
+        month: '2026/03/01',
+        lines: ['-15.00 USD'],
+        inBaseCurrency: true,
+        quantity: -15,
+      },
     ]);
   });
 
@@ -100,6 +122,7 @@ P 2026/01/01 BTC 12000000000 KIRT
         month: '2026/01/01',
         lines: ['BTC 0.0000000033333333', '5 EUR'],
         inBaseCurrency: false,
+        quantity: 0,
       },
     ]);
   });

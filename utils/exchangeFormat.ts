@@ -1,3 +1,4 @@
+import type { DecimalMark } from './amountParts';
 import { marketCurrency } from '@/lib/ledger/valuation';
 import { commodityCode } from '@/lib/settings/isBaseCommodity';
 
@@ -56,7 +57,7 @@ const exchangeTarget = (args: string[]): string | undefined => {
  */
 export const exchangeFormat = (
   args: string[],
-  decimalMark: '.' | ',' = '.'
+  decimalMark: DecimalMark = '.'
 ): string | null => {
   const commodity = exchangeTarget(args);
   if (commodity === undefined) return null;

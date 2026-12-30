@@ -5,6 +5,7 @@ import {
 import {
   type BalanceRow,
   displayedQuantity,
+  parseQuantity,
   shownAmount,
 } from '@/lib/balance/parse';
 
@@ -175,7 +176,7 @@ export const parseNetByCommodity = (stdout: string): OpenBalance[] => {
       record.split('\n')[0] ?? ''
     ).split(FIELD_SEPARATOR);
     if (magnitude === undefined) continue;
-    const quantity = Number(quantityText);
+    const quantity = parseQuantity(quantityText);
     balances.push({
       quantity,
       commodity: commodity.trim(),
