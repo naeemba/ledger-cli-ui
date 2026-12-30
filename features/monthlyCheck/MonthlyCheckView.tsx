@@ -329,24 +329,28 @@ const MonthlyCheckView = ({
 
       {preview && (
         <div className="flex flex-col gap-2 rounded-lg border p-4 text-sm">
-          {preview.booked.length === 0 ? (
+          {preview.differences.length === 0 && (
             <p>
               Nothing is missing: every place you typed matches its balance on{' '}
               {preview.date}.
             </p>
-          ) : (
-            [...new Set(preview.booked.map((amount) => amount.account))].map(
-              (account) => (
-                <p key={account}>
-                  Goes to {account}:{' '}
-                  <span className="font-medium tabular-nums">
-                    {preview.booked
-                      .filter((amount) => amount.account === account)
-                      .map(formatLedgerAmount)
-                      .join(' + ')}
-                  </span>
-                </p>
-              )
+          )}
+          {preview.differences.length > 0 && preview.booked.length === 0 && (
+            <p>
+              The differences cancel out, so nothing goes to an expense account.
+            </p>
+          )}
+          {[...new Set(preview.booked.map((amount) => amount.account))].map(
+            (account) => (
+              <p key={account}>
+                Goes to {account}:{' '}
+                <span className="font-medium tabular-nums">
+                  {preview.booked
+                    .filter((amount) => amount.account === account)
+                    .map(formatLedgerAmount)
+                    .join(' + ')}
+                </span>
+              </p>
             )
           )}
           {preview.gains.map((gain) => (
