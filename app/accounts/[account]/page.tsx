@@ -7,6 +7,7 @@ import { HELD_ACCOUNTS, TOTAL_FORMAT } from '@/lib/balance/parse';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency } from '@/lib/settings';
 import runLedger from '@/utils/runLedger';
+import { totalLines } from '@/utils/totalLines';
 import isValidAccount from '@/utils/validateAccount';
 import { notFound } from 'next/navigation';
 
@@ -29,6 +30,7 @@ const Account = async ({
       account,
       '-X',
       defaultCurrency,
+      '--collapse',
       ...HELD_ACCOUNTS,
       '--format',
       TOTAL_FORMAT,
@@ -40,7 +42,7 @@ const Account = async ({
     <PageContainer>
       <AccountHeader
         account={account}
-        balance={balance}
+        balance={totalLines(balance)}
         existingViewNames={existingViewNames}
       />
 
