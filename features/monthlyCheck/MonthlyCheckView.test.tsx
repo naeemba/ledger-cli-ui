@@ -120,6 +120,15 @@ describe('MonthlyCheckView preview', () => {
   const cash = { account: 'Assets:Cash', commodity: 'USD' };
   const bank = { account: 'Assets:Bank', commodity: 'USD' };
 
+  // The view starts at the browser's today, and offers no check until the
+  // books of that day load.
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 30), toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   // Books counts virtual postings and an assignment does not, so 67 beside a
   // difference of 3 would not add up to the 100 typed.
   it('shows the balance on the day beside each place typed', async () => {
