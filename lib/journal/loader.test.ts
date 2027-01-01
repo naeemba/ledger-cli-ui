@@ -38,6 +38,20 @@ describe('resolveIncludes', () => {
       await fs.rm(directory, { recursive: true, force: true });
     }
   });
+
+  it("does not read an indented include outside the user's folder", async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'loader-'));
+    try {
+      const main = path.join(directory, 'user', 'main.ledger');
+      await fs.mkdir(path.join(directory, 'user'));
+      await fs.mkdir(path.join(directory, 'other'));
+      await fs.writeFile(path.join(directory, 'other', 'main.ledger'), '');
+      await fs.writeFile(main, '  include ../other/main.ledger\n');
+      expect(await resolveIncludes(main)).toEqual([main]);
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('parseJournal', () => {
