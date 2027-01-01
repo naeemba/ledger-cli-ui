@@ -1,4 +1,5 @@
 import {
+  HELD_AMOUNTS,
   inBaseField,
   parseQuantity,
   shownAmount,
@@ -36,6 +37,7 @@ export const monthlyRegisterArgs = (
   account,
   '-M',
   '--collapse',
+  ...HELD_AMOUNTS,
   ...valuedAtEndOf(base),
   '--format',
   `NNN%D|${inBaseField(base, 'display_amount')}|%${shownQuantity('display_amount', base)}|%${shownAmount('display_amount', base)}\n`,

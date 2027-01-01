@@ -5,6 +5,7 @@ import {
 } from '@/features/transactions/row/registerRows';
 import {
   ACCOUNT_TOTAL_FORMAT,
+  HELD_ACCOUNTS,
   convertedQuantity,
   parseBalanceRows,
   parseQuantity,
@@ -186,7 +187,8 @@ const loadBudgetRows = async (
   currency: string
 ): Promise<BudgetRow[]> => {
   const [priced, noPrice] = await runByPrice(
-    ['budget', '^Expenses', ...range],
+    // Not HELD_ACCOUNTS: every row is a budget line, so none is left out as empty.
+    ['budget', '^Expenses', '--empty', ...range],
     currency,
     BUDGET_ROW_FORMAT,
     NO_PRICE_ROW_FORMAT
@@ -203,7 +205,7 @@ const loadUnbudgetedRows = async (
   currency: string
 ): Promise<UnbudgetedRow[]> => {
   const [priced, noPrice] = await runByPrice(
-    ['bal', '^Expenses', '--unbudgeted', '-p', 'this month'],
+    ['bal', '^Expenses', '--unbudgeted', ...HELD_ACCOUNTS, '-p', 'this month'],
     currency,
     ACCOUNT_TOTAL_FORMAT,
     ACCOUNT_TOTAL_FORMAT

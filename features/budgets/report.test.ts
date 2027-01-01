@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { loadJulyBudgetReport } from '@/lib/test-utils/julyBudgetReport';
+import { TINY_HOLDING_JOURNAL } from '@/lib/test-utils/tinyHoldingJournal';
 
 const runLedger = vi.hoisted(() => vi.fn());
 vi.mock('@/utils/runLedger', () => ({ default: runLedger }));
@@ -115,5 +116,41 @@ describe('getBudgetReport', () => {
         '',
       ])
     ).toEqual([['Expenses:Food', expect.closeTo(12.5 / 40, 6)]]);
+  });
+
+  it('lists rows whose converted amounts round to zero, one with nothing spent included', async () => {
+    // The journal's own USDT 5 of Coffee has no budget.
+    const journal = `${TINY_HOLDING_JOURNAL}
+2026/07/04 Tea
+    Expenses:Tea       USDT 0.01
+    Assets:Cash
+
+~ Monthly
+    Expenses:Tea       USDT 0.02
+    Expenses:Travel    USDT 0.02
+    Assets:Cash
+`;
+    const report = await loadJulyBudgetReport(runLedger, journal, 'BTC');
+    const budgets = [
+      {
+        account: 'Expenses:Tea',
+        actual: 'BTC 0.0000001',
+        budgeted: 'BTC 0.0000002',
+        difference: 'BTC -0.0000001',
+        usedRatio: expect.closeTo(0.5, 6),
+      },
+      {
+        account: 'Expenses:Travel',
+        actual: '0',
+        budgeted: 'BTC 0.0000002',
+        difference: 'BTC -0.0000002',
+        usedRatio: 0,
+      },
+    ];
+    expect(report).toEqual({
+      month: budgets,
+      yearToDate: budgets,
+      unbudgeted: [{ account: 'Expenses:Coffee', amount: 'BTC 0.00005' }],
+    });
   });
 });

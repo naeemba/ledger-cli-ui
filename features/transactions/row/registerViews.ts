@@ -1,6 +1,7 @@
 import 'server-only';
 import { REGISTER_FORMAT, parseAccountRegister } from './registerRows';
 import type { TransactionRowView } from './rowView';
+import { HELD_AMOUNTS } from '@/lib/balance/parse';
 import runLedger from '@/utils/runLedger';
 
 /**
@@ -13,7 +14,15 @@ export const registerViews = async (
   args: string[]
 ): Promise<TransactionRowView[]> => {
   const stdout = await runLedger(
-    ['register', '--format', REGISTER_FORMAT, '--sort', 'date', ...args],
+    [
+      'register',
+      ...HELD_AMOUNTS,
+      '--format',
+      REGISTER_FORMAT,
+      '--sort',
+      'date',
+      ...args,
+    ],
     { sortByDate: false }
   );
   return parseAccountRegister(stdout).reverse(); // newest first

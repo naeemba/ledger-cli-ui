@@ -1,4 +1,5 @@
 import {
+  HELD_AMOUNTS,
   inBaseField,
   parseQuantity,
   shownAmount,
@@ -47,6 +48,7 @@ export const netWorthRegisterArguments = (
   '^Liabilities',
   '-X',
   currency,
+  ...HELD_AMOUNTS,
   '-e',
   toISODate(
     new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
