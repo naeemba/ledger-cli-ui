@@ -486,6 +486,10 @@ describe('monthly check against the real ledger', () => {
         place('Assets:Wallet', 'BTC', '0.91'),
         place('Assets:Envelope', 'BTC', '1'),
       ]);
+      expect(preview.before).toEqual([
+        { account: 'Assets:Envelope', quantity: '1', commodity: 'BTC' },
+        { account: 'Assets:Wallet', quantity: '0.91', commodity: 'BTC' },
+      ]);
       expect(preview.unbookable).toEqual([]);
     }
   );
