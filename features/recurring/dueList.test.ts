@@ -27,9 +27,7 @@ describe('buildDueList', () => {
     expect(list.due[0].overdue).toBe(true);
     expect(list.due[0].label).toBe('Netflix');
     expect(list.upcoming.map((o) => o.date)).toEqual(['2026-08-05']);
-    expect(list.unsupported).toEqual([
-      { ruleUid: '01HZX5G5KJDS9HQRYK8E5T0DKZ', period: 'Monthly' },
-    ]);
+    expect(list.unsupported).toEqual([{ period: 'Monthly' }]);
   });
 
   it('rule without :handled: contributes no backlog', () => {

@@ -2,14 +2,12 @@ import Help from '@/components/Help';
 import PageContainer from '@/components/PageContainer';
 import { loadLastPaidFrom } from '@/features/notebook/loadNotebook';
 import RecurringView from '@/features/recurring/RecurringView';
-import { buildDueList } from '@/features/recurring/dueList';
+import { nextDueDate } from '@/features/recurring/dueList';
 import { requireUser } from '@/lib/auth/require-user';
 import { journalService } from '@/lib/journal';
 import { getBaseCurrency } from '@/lib/settings';
 import { getAccountSuggestions } from '@/lib/transactions/suggestions';
 import { toISODate } from '@/utils/date';
-
-const HORIZON_DAYS = 30;
 
 const RecurringPage = async () => {
   const user = await requireUser();
@@ -20,21 +18,7 @@ const RecurringPage = async () => {
     loadLastPaidFrom(),
   ]);
 
-  const now = new Date();
-  const todayIso = toISODate(now);
-  const horizonIso = toISODate(
-    new Date(now.getTime() + HORIZON_DAYS * 24 * 60 * 60 * 1000)
-  );
-  const dueList = buildDueList(recurring, todayIso, horizonIso);
-  const unsupportedUids = new Set(
-    dueList.unsupported.map((rule) => rule.ruleUid)
-  );
-  const nextDueByUid = new Map<string, string>();
-  for (const occurrence of [...dueList.due, ...dueList.upcoming]) {
-    if (!nextDueByUid.has(occurrence.ruleUid)) {
-      nextDueByUid.set(occurrence.ruleUid, occurrence.date);
-    }
-  }
+  const todayIso = toISODate(new Date());
 
   return (
     <PageContainer>
@@ -61,18 +45,17 @@ const RecurringPage = async () => {
         paidFrom={paidFrom}
         rows={recurring
           .filter((rule) => !rule.budget)
-          .map(({ uid, period, note, fingerprint, postings }) => ({
-            uid,
-            period,
-            note,
-            fingerprint,
-            postings: postings.map(({ account, amount, currency }) => ({
+          .map((rule) => ({
+            uid: rule.uid,
+            period: rule.period,
+            note: rule.note,
+            fingerprint: rule.fingerprint,
+            postings: rule.postings.map(({ account, amount, currency }) => ({
               account,
               amount,
               currency,
             })),
-            nextDue: uid ? nextDueByUid.get(uid) : undefined,
-            unsupported: !uid || unsupportedUids.has(uid),
+            nextDue: nextDueDate(rule, todayIso),
           }))}
       />
     </PageContainer>

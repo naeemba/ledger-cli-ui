@@ -87,6 +87,12 @@ const firstIndexAfter = (
   return k;
 };
 
+/** First occurrence strictly after `afterExclusive`, however far off it is. */
+export const nextOccurrence = (
+  schedule: Schedule,
+  afterExclusive: string
+): string => occurrenceAt(schedule, firstIndexAfter(schedule, afterExclusive));
+
 export const expandSchedule = (
   schedule: Schedule,
   afterExclusive: string,
@@ -103,11 +109,20 @@ export const expandSchedule = (
 };
 
 /** ISO date minus one calendar day, computed in UTC. */
-export const dayBefore = (iso: string): string => {
+const dayBefore = (iso: string): string => {
   const date = toUtc(iso);
   date.setUTCDate(date.getUTCDate() - 1);
   return toIso(date);
 };
+
+/**
+ * The date a rule's unhandled occurrences start after. A rule never posted or
+ * skipped owes nothing from before today.
+ */
+export const handledThrough = (
+  handled: string | undefined,
+  today: string
+): string => handled ?? dayBefore(today);
 
 export const lastOccurrenceBefore = (
   schedule: Schedule,

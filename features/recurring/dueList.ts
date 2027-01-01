@@ -4,7 +4,8 @@ import type { ParsedRecurring } from '@/lib/journal/recurring';
 import {
   parseSchedule,
   expandSchedule,
-  dayBefore,
+  nextOccurrence,
+  handledThrough,
 } from '@/lib/journal/schedule';
 
 export type RecurringOccurrenceView = {
@@ -19,7 +20,21 @@ export type RecurringOccurrenceView = {
 export type RecurringDueList = {
   due: RecurringOccurrenceView[]; // date <= today, oldest first
   upcoming: RecurringOccurrenceView[]; // today < date <= horizon
-  unsupported: { ruleUid: string | undefined; period: string }[];
+  unsupported: { period: string }[];
+};
+
+/**
+ * The rule's oldest date not yet posted or skipped, past or future, or null
+ * when its schedule can't be followed.
+ */
+export const nextDueDate = (
+  rule: ParsedRecurring,
+  today: string
+): string | null => {
+  const schedule = parseSchedule(rule.period);
+  return (
+    schedule && nextOccurrence(schedule, handledThrough(rule.handled, today))
+  );
 };
 
 export const buildDueList = (
@@ -29,18 +44,18 @@ export const buildDueList = (
 ): RecurringDueList => {
   const due: RecurringOccurrenceView[] = [];
   const upcoming: RecurringOccurrenceView[] = [];
-  const unsupported: { ruleUid: string | undefined; period: string }[] = [];
+  const unsupported: { period: string }[] = [];
 
   for (const rule of rules) {
     if (rule.budget) continue;
 
     const schedule = rule.uid ? parseSchedule(rule.period) : null;
     if (!rule.uid || !schedule) {
-      unsupported.push({ ruleUid: rule.uid, period: rule.period });
+      unsupported.push({ period: rule.period });
       continue;
     }
 
-    const floor = rule.handled ?? dayBefore(today);
+    const floor = handledThrough(rule.handled, today);
     const label =
       (rule.note ?? '').split('\n')[0] || rule.postings[0]?.account || '';
     const postings = rule.postings.map((posting) => ({
