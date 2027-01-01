@@ -276,15 +276,28 @@ describe('monthly check against the real ledger', () => {
       const places = [
         place('Assets:Wallet', 'BTC', typed),
         place('Assets:Wallet', 'USDT', '5'),
+        place('Assets:Wallet', 'EUR', ''),
       ];
-      const { drafts } = build(places);
-      const saved = `${journal}\n${drafts.map(formatTransaction).join('\n\n')}\n`;
+      const entries = build(places).drafts.map(formatTransaction);
+      const saved = `${journal}\n${entries.join('\n\n')}\n`;
       const fees = await withLedgerJournal(saved, (run) =>
         run(['balance', DEFAULT_FEE_ACCOUNT, '--flat', '--no-total'])
       ).catch((error: { stderr: string }) => error.stderr);
       const preview = await previewOf(matchingPath, places).catch(
         (error: { stderr: string }) => error.stderr
       );
+      // A met balance keeps its entry, as the record that it was checked that day.
+      expect
+        .soft(entries)
+        .toEqual(
+          [`BTC ${typed}`, 'USDT 5'].map((balance) =>
+            [
+              '2026-12-31 Monthly check',
+              `    Assets:Wallet                               = ${balance}`,
+              `    ${DEFAULT_FEE_ACCOUNT}`,
+            ].join('\n')
+          )
+        );
       expect.soft(fees).toBe('');
       expect.soft(preview).toMatchObject({
         differences: [],
