@@ -130,9 +130,15 @@ export const loadPeople = async (
 
 // Ascending, so within one day the entry written last stays last; callers
 // read it backwards for newest first.
-const MONTH_FORMAT = registerFormat(['%D', '%P', '%A', '%t']);
+const MONTH_FORMAT = registerFormat([
+  '%D',
+  '%P',
+  '%A',
+  `%${shownAmount('display_amount')}`,
+]);
 export const monthEntriesArgs = (): string[] => [
   'register',
+  ...HELD_AMOUNTS,
   '--format',
   MONTH_FORMAT,
   '--sort',

@@ -7,7 +7,6 @@ import { expect, it } from 'vitest';
 const ALLOWED = new Map([
   // Amounts as booked.
   ['features/reconcile/Reconcile.utils.ts', "'%t'"],
-  ['features/notebook/notebookLedger.ts', "'%t'"],
   // Read for the account names alone.
   ['features/debts/getPersonDebts.ts', "'%A|%T\\n'"],
 ]);

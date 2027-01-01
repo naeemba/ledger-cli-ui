@@ -207,6 +207,18 @@ describe('notebook ledger queries', () => {
       ]);
     }));
 
+  it("lists this month's expense too small to show at its currency's decimals", () =>
+    withLedgerJournal(TINY_SPENDING_JOURNAL, async (run) => {
+      const rows = monthViews(await run([...NOW, ...monthEntriesArgs()])).map(
+        ({ payee, amount }) => `${payee} ${amount}`
+      );
+      expect(rows).toEqual([
+        'Shoes returned USDT -5.00',
+        'Shoes USDT 5.00',
+        'Sticker USDT 0.00315853',
+      ]);
+    }));
+
   it('reads the recent categories and the last account paid from', () =>
     withLedgerJournal(JOURNAL, async (run) => {
       const categories = await run(expenseHistoryArgs());
