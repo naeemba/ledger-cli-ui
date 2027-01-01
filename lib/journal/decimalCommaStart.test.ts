@@ -1,7 +1,7 @@
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findDecimalCommaStart } from './decimalCommaStart';
 
 let directory: string;
@@ -79,5 +79,31 @@ describe('findDecimalCommaStart', () => {
       decimalCommaStart(path.join(directory, file)),
     ]);
     expect(Object.fromEntries(found)).toEqual(starts);
+  });
+
+  it('reads only the files the guard approved', async () => {
+    const journal = path.join(directory, 'journal');
+    const other = path.join(directory, 'other');
+    await fs.mkdir(journal);
+    await fs.mkdir(other);
+    await fs.writeFile(path.join(other, 'main.ledger'), '--decimal-comma\n');
+    const mainPath = path.join(journal, 'main.ledger');
+    await fs.writeFile(
+      mainPath,
+      'include missing/../../other/main.ledger\ninclude /dev/null\n--decimal-comma\n'
+    );
+    const readFile = vi.spyOn(fs, 'readFile');
+    try {
+      const decimalCommaStart = await findDecimalCommaStart({
+        mainPath,
+        priceDbPath: null,
+        userPriceDbPath: null,
+      });
+      expect(decimalCommaStart(mainPath)).toBe(3);
+      const filesRead = new Set(readFile.mock.calls.map(([file]) => file));
+      expect([...filesRead]).toEqual([await fs.realpath(mainPath)]);
+    } finally {
+      readFile.mockRestore();
+    }
   });
 });

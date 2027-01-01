@@ -47,7 +47,7 @@ export class RefusedJournalDirectiveError extends Error {
   name = 'RefusedJournalDirectiveError';
 }
 
-const realpathOrNull = (file: string): Promise<string | null> =>
+export const realpathOrNull = (file: string): Promise<string | null> =>
   fs.realpath(file).catch(() => null);
 
 const isRegularFile = (file: string): Promise<boolean> =>
@@ -61,7 +61,7 @@ const isRegularFile = (file: string): Promise<boolean> =>
 // `..` after a symlinked folder climbs from where the link points, not from
 // where it sits. path.resolve would normalize it away and judge a different
 // file than the one ledger opens.
-const physicalPath = async (file: string): Promise<string | null> => {
+export const physicalPath = async (file: string): Promise<string | null> => {
   const folder = await realpathOrNull(path.dirname(file));
   return folder && `${folder}/${path.basename(file)}`;
 };
