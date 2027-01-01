@@ -1,3 +1,7 @@
+import {
+  NOT_TYPED,
+  type LedgerAmount,
+} from '@/features/monthlyCheck/monthlyCheck';
 import { groupAmountInput } from '@/features/transactions/AmountInput.util';
 import { parseBalanceRows, rowAmounts } from '@/lib/balance/parse';
 import { quotedLedgerString } from '@/lib/ledger/valuation';
@@ -10,6 +14,8 @@ export type FixBalancePreview = {
   adjustment: string | null;
   /** What sub-accounts hold in the target's commodity, when not zero. */
   children: string | null;
+  /** The adjustment when it is too small for ledger to book, else null. */
+  unbookable: LedgerAmount | null;
 };
 
 /**
@@ -31,6 +37,8 @@ const ownRowArgs = (account: string): string[] => [
   '--real',
   '--depth',
   String(account.split(':').length),
+  '--limit',
+  NOT_TYPED,
 ];
 
 /**
@@ -117,7 +125,7 @@ export const previewFrom = (
   account: string,
   target: string,
   unit: string
-): FixBalancePreview => {
+): Omit<FixBalancePreview, 'unbookable'> => {
   const read =
     inCommodityStdout === null
       ? null

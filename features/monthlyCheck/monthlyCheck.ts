@@ -126,7 +126,7 @@ export const balancesBeforeArgs = (drafts: TransactionDraft[]): string[] => {
     '--real',
     '--empty',
     '--limit',
-    `not has_tag("${PREVIEW_TAG}") and not has_tag("${TYPED_TAG}") and (${checked})`
+    `not has_tag("${PREVIEW_TAG}") and ${NOT_TYPED} and (${checked})`
   );
 };
 
@@ -136,6 +136,9 @@ export const balancesBeforeArgs = (drafts: TransactionDraft[]): string[] => {
  * the assignments.
  */
 const TYPED_TAG = 'LedgeriaMonthlyCheckTyped';
+
+/** Leaves out {@link typedBalances}, and what automated transactions add to it. */
+export const NOT_TYPED = `not has_tag("${TYPED_TAG}")`;
 
 /**
  * The typed balances as virtual postings, for {@link unbookableArgs} to
