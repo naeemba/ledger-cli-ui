@@ -6,11 +6,11 @@ import {
   DEFAULT_TARGET,
   type CheckedPlace,
   type DifferenceTarget,
-  type LedgerAmount,
   type MonthlyCheckPreview,
 } from './monthlyCheck';
 import Combobox from '@/components/Combobox';
 import { useDecimalMark } from '@/components/DecimalMark';
+import UnbookableGapWarning from '@/components/UnbookableGapWarning';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,6 +22,10 @@ import {
   AccountField,
   Field,
 } from '@/features/transactions/entry/typeForms/fields';
+import {
+  formatLedgerAmount,
+  type LedgerAmount,
+} from '@/lib/balance/ledgerAmounts';
 import { dateSchema } from '@/lib/transactions/schema';
 import { toISODate } from '@/utils/date';
 import { useRouter } from 'next/navigation';
@@ -48,9 +52,6 @@ type Outcome =
   | { kind: 'preview'; preview: MonthlyCheckPreview }
   | { kind: 'error'; message: string }
   | { kind: 'saved'; date: string };
-
-const formatLedgerAmount = (amount: LedgerAmount) =>
-  `${amount.commodity} ${amount.quantity}`;
 
 const MonthlyCheckView = ({
   balances,
@@ -459,12 +460,7 @@ const MonthlyCheckView = ({
             )
           )}
           {preview.unbookable.map((gap) => (
-            <Alert key={keyOf(gap)} variant="warning">
-              {gap.account} is off by {formatLedgerAmount(gap)}. {gap.commodity}{' '}
-              shows too few decimals for the check to book that, so a save
-              leaves it out. Raise the decimals of {gap.commodity} on the
-              Currencies page first to book it.
-            </Alert>
+            <UnbookableGapWarning key={keyOf(gap)} gap={gap} />
           ))}
           {preview.gains.map((gain) => (
             <Alert key={gain} variant="warning">

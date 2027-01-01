@@ -5,6 +5,7 @@ import {
   getFixBalancePreview,
   type FixBalancePreviewResult,
 } from '../actions/getFixBalancePreview';
+import UnbookableGapWarning from '@/components/UnbookableGapWarning';
 
 type Props = {
   account: string;
@@ -87,7 +88,7 @@ export function FixBalancePreviewLine({
       <div>
         Balance on {date}
         {editedUid && ', without this entry'}: {preview.before.join(', ')}
-        {preview.adjustment !== null && (
+        {preview.adjustment !== null && !preview.unbookable && (
           <span className="ml-2">
             · Implied adjustment: {preview.adjustment}
           </span>
@@ -99,6 +100,7 @@ export function FixBalancePreviewLine({
           &apos;s own postings only.
         </div>
       )}
+      {preview.unbookable && <UnbookableGapWarning gap={preview.unbookable} />}
     </div>
   );
 }

@@ -3,9 +3,10 @@ import { act } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MonthlyCheckView from './MonthlyCheckView';
-import type { LedgerAmount, MonthlyCheckPreview } from './monthlyCheck';
+import type { MonthlyCheckPreview } from './monthlyCheck';
 import DecimalMarkProvider from '@/components/DecimalMark';
 import { DECIMALS_REFUSED } from '@/features/transactions/AmountInput.util';
+import type { LedgerAmount } from '@/lib/balance/ledgerAmounts';
 import { mountInDom, renderInDom } from '@/lib/test-utils/renderInDom';
 import {
   pickFromCombobox,

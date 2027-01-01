@@ -268,6 +268,113 @@ describe('getFixBalancePreview', () => {
     expect(await preview('2026-01-03', '100', FIX)).toBe('failed');
   });
 
+  const TWO_DECIMALS = 'commodity BTC\n    format BTC 1.00\n\n';
+  const COINS = `2026/01/01 Open
+    Assets:Wallet          BTC 0.91
+    Equity:Opening
+`;
+  // Posts to the wallet whenever a posting names it, the typed balance too.
+  const RULE = `
+= /^Assets:Wallet$/
+    Assets:Wallet          BTC 0.20
+    Equity:Rule            BTC -0.20
+`;
+  it.each([
+    ['a gap too small to book', TWO_DECIMALS + COINS, '0.906', '-0.004'],
+    ['a gap too small above it', TWO_DECIMALS + COINS, '0.914', '0.004'],
+    ['a match', TWO_DECIMALS + COINS, '0.91', undefined],
+    ['a gap ledger books', TWO_DECIMALS + COINS, '0.9', undefined],
+    ['a typed amount that raises the decimals', COINS, '0.906', undefined],
+    [
+      'a small target on an account holding none',
+      TWO_DECIMALS + OPENING,
+      '0.004',
+      '0.004',
+    ],
+  ])(
+    'reports only a gap ledger would not book: %s',
+    async (_, journal, targetAmount, gap) => {
+      await write({ 'main.ledger': journal });
+      expect(
+        await getFixBalancePreview({
+          account: 'Assets:Wallet',
+          targetAmount,
+          targetCurrency: 'BTC',
+          date: '2026-01-03',
+        })
+      ).toMatchObject({
+        unbookable: gap
+          ? { account: 'Assets:Wallet', quantity: gap, commodity: 'BTC' }
+          : null,
+      });
+    }
+  );
+
+  it('keeps what an automated transaction adds to the typed balance out of the figures', async () => {
+    await write({ 'main.ledger': TWO_DECIMALS + RULE + COINS });
+    expect(
+      await getFixBalancePreview({
+        account: 'Assets:Wallet',
+        targetAmount: '1.106',
+        targetCurrency: 'BTC',
+        date: '2026-01-03',
+      })
+    ).toMatchObject({
+      before: ['BTC 1.11'],
+      adjustment: 'BTC -0.004',
+      unbookable: { quantity: '-0.004' },
+    });
+  });
+
+  it.each(['BTC2', '"BTC2"'])(
+    'reads a commodity whose name ledger needs quoted, typed as %s',
+    async (targetCurrency) => {
+      await write({
+        'main.ledger': (TWO_DECIMALS + COINS).replaceAll('BTC', '"BTC2"'),
+      });
+      expect(
+        await getFixBalancePreview({
+          account: 'Assets:Wallet',
+          targetAmount: '0.906',
+          targetCurrency,
+          date: '2026-01-03',
+        })
+      ).toMatchObject({
+        before: ['"BTC2" 0.91'],
+        unbookable: { quantity: '-0.004' },
+      });
+    }
+  );
+
+  it('still reads the balance for an account a save would refuse', async () => {
+    await write({ 'main.ledger': OPENING });
+    expect(
+      await getFixBalancePreview({
+        account: 'Assets:Wallet  x',
+        targetAmount: '100',
+        targetCurrency: 'USDT',
+        date: '2026-01-03',
+      })
+    ).toMatchObject({ before: ['0'], unbookable: null });
+  });
+
+  it('never follows an include put in the account', async () => {
+    await write({ 'main.ledger': OPENING });
+    const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'fix-outside-'));
+    onTestFinished(() => fs.rm(outside, { recursive: true, force: true }));
+    const secret = path.join(outside, 'secret.ledger');
+    // ledger cannot parse it, so following the include fails the preview.
+    await fs.writeFile(secret, '2026/01/01 Broken\n    A  1 USDT\n');
+    expect(
+      await getFixBalancePreview({
+        account: `Assets:Wallet)  USDT 1\ninclude ${secret}\n2026-01-03 More\n    (Assets:Wallet`,
+        targetAmount: '100',
+        targetCurrency: 'USDT',
+        date: '2026-01-03',
+      })
+    ).toMatchObject({ before: ['0'], unbookable: null });
+  });
+
   it('reads only the balance without a number to aim at', async () => {
     await write({ 'main.ledger': OPENING });
     expect(figures(await preview('2026-01-03', 'abc'))).toEqual({

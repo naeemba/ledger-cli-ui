@@ -7,9 +7,15 @@ import {
   previewFrom,
   type FixBalancePreview,
 } from '../typeForms/fixBalancePreview';
+import { ADJUSTMENTS_ACCOUNT } from '../types/fixBalance';
 import { requireUser } from '@/lib/auth/require-user';
+import { readUnbookable, typedBalances } from '@/lib/balance/unbookable';
 import { journalRepository } from '@/lib/journal';
 import { withJournalBefore } from '@/lib/journal/journalBefore';
+import {
+  formatTransaction,
+  transactionDraftSchema,
+} from '@/lib/transactions/schema';
 import { unstable_rethrow } from 'next/navigation';
 
 /** The preview, `null` with no account or date, or `'failed'` when ledger could not read it. */
@@ -22,6 +28,27 @@ type FixBalancePreviewInput = {
   date: string;
   /** The saved entry being edited; none for a new one. */
   editedUid?: string;
+};
+
+/**
+ * The typed balance, for ledger to read after the journal and tell whether its
+ * gap is too small to book. Undefined when a save would refuse the fix.
+ */
+const typedBalanceText = (
+  date: string,
+  account: string,
+  amount: string,
+  currency: string
+): string | undefined => {
+  const fix = transactionDraftSchema.safeParse({
+    date,
+    payee: 'Balance adjustment',
+    postings: [
+      { account, amount: '', currency: '', assertion: { amount, currency } },
+      { account: ADJUSTMENTS_ACCOUNT, amount: '', currency: '' },
+    ],
+  });
+  return fix.success ? formatTransaction(typedBalances([fix.data])) : undefined;
 };
 
 /**
@@ -38,6 +65,9 @@ export async function getFixBalancePreview(
   const unit = input.targetCurrency.trim();
   if (!account || !input.date) return null;
   const aimed = unit !== '' && isPlainDecimal(target);
+  const text = aimed
+    ? typedBalanceText(input.date, account, target, unit)
+    : undefined;
   try {
     const user = await requireUser();
     const { layout } = await journalRepository.pullAndResolveLayout(user.id);
@@ -45,13 +75,17 @@ export async function getFixBalancePreview(
       journalRepository,
       user.id,
       layout,
-      { date: input.date, editedUid: input.editedUid },
+      { date: input.date, editedUid: input.editedUid, text },
       async (run) => {
-        const [own, inCommodity] = await Promise.all([
+        const [own, inCommodity, unbookable] = await Promise.all([
           run(ownBalanceArgs(account)),
           aimed ? run(inCommodityArgs(account, target, unit)) : null,
+          text ? readUnbookable(run) : [],
         ]);
-        return previewFrom(own, inCommodity, account, target, unit);
+        return {
+          ...previewFrom(own, inCommodity, account, target, unit),
+          unbookable: unbookable[0] ?? null,
+        };
       }
     );
   } catch (error) {

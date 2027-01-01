@@ -48,6 +48,7 @@ describe('FixBalancePreviewLine', () => {
         before: ['10.00 USD'],
         adjustment: null,
         children: null,
+        unbookable: null,
       });
     await renderInDom(
       <FixBalancePreviewLine
@@ -62,5 +63,35 @@ describe('FixBalancePreviewLine', () => {
       vi.waitFor(() => expect(getFixBalancePreview).toHaveBeenCalled())
     );
     expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  it('warns of the gap when 0.906 BTC is typed for a booked 0.91 BTC', async () => {
+    vi.mocked(getFixBalancePreview)
+      .mockReset()
+      .mockResolvedValue({
+        before: ['BTC 0.91'],
+        adjustment: 'BTC -0.004',
+        children: null,
+        unbookable: {
+          account: 'Assets:Wallet',
+          quantity: '-0.004',
+          commodity: 'BTC',
+        },
+      });
+    await renderInDom(
+      <FixBalancePreviewLine
+        account="Assets:Wallet"
+        targetAmount="0.906"
+        targetCurrency="BTC"
+        date="2026-01-03"
+      />
+    );
+    await act(() =>
+      vi.waitFor(() => expect(getFixBalancePreview).toHaveBeenCalled())
+    );
+    const warning = screen.getByRole('alert').textContent;
+    expect(warning).toContain('BTC -0.004');
+    expect(warning).toMatch(/raise the decimals of BTC/i);
+    expect(screen.queryByText(/Implied adjustment/)).toBeNull();
   });
 });
