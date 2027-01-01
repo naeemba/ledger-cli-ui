@@ -44,14 +44,13 @@ export const findDecimalCommaStart = async (
   const currentStart = () => (isSet ? 0 : Infinity);
 
   const visit = async (file: string): Promise<void> => {
-    // ledger finds nothing through a missing folder, but path.resolve would
-    // turn `missing/../../other/main.ledger` into another user's file.
+    // An include outside the user's folder is refused.
     if (!(await physicalPath(file))) return;
     const resolved = path.resolve(file);
     if (starts.has(resolved)) return;
     // Before the read: main may include a definitions file not written yet.
     starts.set(resolved, currentStart());
-    // Only what the guard approved: it lets `include /dev/zero` pass unread.
+    // Only what the guard approved is read.
     const real = await realpathOrNull(file);
     if (!real || !readable.has(real)) return;
     const text = await fs.readFile(real, 'utf-8').catch(() => '');

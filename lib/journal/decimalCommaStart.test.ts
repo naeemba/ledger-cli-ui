@@ -81,7 +81,7 @@ describe('findDecimalCommaStart', () => {
     expect(Object.fromEntries(found)).toEqual(starts);
   });
 
-  it('reads only the files the guard approved', async () => {
+  it("refuses an include outside the user's folder", async () => {
     const journal = path.join(directory, 'journal');
     const other = path.join(directory, 'other');
     await fs.mkdir(journal);
