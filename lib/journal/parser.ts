@@ -227,64 +227,70 @@ export const HEADER_START_REGEX = /^\d{4}[-/]\d{2}[-/]\d{2}/;
  * Whether `line` belongs to the transaction or rule above it. As in ledger,
  * any line that is not indented ends the block, not only a blank one.
  */
-export const continuesBlock = (line: string): boolean => /^\s+\S/.test(line);
+const continuesBlock = (line: string): boolean => /^\s+\S/.test(line);
+
+export type JournalBlock = {
+  /** 0-based index of the header line. */
+  start: number;
+  lines: string[];
+};
+
+/** The blocks in `lines` whose first line matches `header`, in file order. */
+export const splitBlocks = (
+  lines: string[],
+  header: RegExp
+): JournalBlock[] => {
+  const blocks: JournalBlock[] = [];
+  let open: JournalBlock | null = null;
+  for (const [index, line] of lines.entries()) {
+    if (open && continuesBlock(line)) {
+      open.lines.push(line);
+      continue;
+    }
+    open = header.test(line) ? { start: index, lines: [line] } : null;
+    if (open) blocks.push(open);
+  }
+  return blocks;
+};
 
 export const parseJournalFile = (
   filePath: string,
   text: string
 ): ParsedTransaction[] => {
-  const lines = text.split('\n');
   const transactions: ParsedTransaction[] = [];
-  let blockStart: number | null = null;
-  let blockLines: string[] = [];
-
-  const flush = (endLine: number) => {
-    if (blockStart === null) return;
-    const block = parseBlock(blockLines.join('\n'));
-    if (block) {
-      const fingerprint = fingerprintDraft({
+  for (const { start, lines } of splitBlocks(
+    text.split('\n'),
+    HEADER_START_REGEX
+  )) {
+    const rawBlock = lines.join('\n');
+    const block = parseBlock(rawBlock);
+    if (!block) continue;
+    const fingerprint = fingerprintDraft({
+      date: block.date,
+      payee: block.payee,
+      status: block.status,
+      note: block.note ?? undefined,
+      uid: block.uid ?? undefined,
+      postings: block.postings,
+    });
+    // The one place that vouches for the identity fields being present, so
+    // ParsedTransaction consumers downstream never need `!`.
+    transactions.push(
+      new Transaction({
+        uid: block.uid ?? undefined,
+        file: filePath,
+        startLine: start + 1,
+        endLine: start + lines.length,
         date: block.date,
         payee: block.payee,
         status: block.status,
-        note: block.note ?? undefined,
-        uid: block.uid ?? undefined,
+        note: block.note ?? '',
         postings: block.postings,
-      });
-      // The one place that vouches for the identity fields being present, so
-      // ParsedTransaction consumers downstream never need `!`.
-      transactions.push(
-        new Transaction({
-          uid: block.uid ?? undefined,
-          file: filePath,
-          startLine: blockStart + 1,
-          endLine: endLine + 1,
-          date: block.date,
-          payee: block.payee,
-          status: block.status,
-          note: block.note ?? '',
-          postings: block.postings,
-          rawBlock: blockLines.join('\n'),
-          unparsedLines: block.unparsedLines,
-          fingerprint,
-        }) as ParsedTransaction
-      );
-    }
-    blockStart = null;
-    blockLines = [];
-  };
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (blockStart !== null && continuesBlock(line)) {
-      blockLines.push(line);
-      continue;
-    }
-    flush(i - 1);
-    if (HEADER_START_REGEX.test(line)) {
-      blockStart = i;
-      blockLines = [line];
-    }
+        rawBlock,
+        unparsedLines: block.unparsedLines,
+        fingerprint,
+      }) as ParsedTransaction
+    );
   }
-  flush(lines.length - 1);
   return transactions;
 };

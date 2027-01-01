@@ -26,10 +26,10 @@ import {
 import { resolveIncludes, resolveIncludesUnlessRefused } from './loader';
 import { withUserLock } from './mutex';
 import {
-  continuesBlock,
   HEADER_START_REGEX,
   parseJournalFile,
   type ParsedJournal,
+  splitBlocks,
 } from './parser';
 import { journalQuotaBytes } from './quota';
 import {
@@ -611,36 +611,17 @@ export class JournalService {
   private async backfillFile(filePath: string): Promise<BackfillFileResult> {
     const original = await this.repo.readFile(filePath);
     const lines = original.split('\n');
-    const output: string[] = [];
-    let blockBuf: string[] = [];
     let uidsAdded = 0;
-
-    const flushBlock = () => {
-      if (blockBuf.length === 0) return;
-      const blockText = blockBuf.join('\n');
-      if (findUidInBlock(blockText) === null) {
-        const indent = detectFirstPostingIndent(blockBuf);
-        const uidLine = `${indent}; :uid: ${generateUid()}`;
-        output.push(blockBuf[0], uidLine, ...blockBuf.slice(1));
-        uidsAdded++;
-      } else {
-        output.push(...blockBuf);
-      }
-      blockBuf = [];
-    };
-
-    for (const line of lines) {
-      if (blockBuf.length > 0 && continuesBlock(line)) {
-        blockBuf.push(line);
-        continue;
-      }
-      flushBlock();
-      if (HEADER_START_REGEX.test(line)) blockBuf = [line];
-      else output.push(line);
+    for (const block of splitBlocks(lines, HEADER_START_REGEX)) {
+      if (findUidInBlock(block.lines.join('\n')) !== null) continue;
+      const indent = detectFirstPostingIndent(block.lines);
+      // Each uid line already added moved this block down by one.
+      const at = block.start + 1 + uidsAdded;
+      lines.splice(at, 0, `${indent}; :uid: ${generateUid()}`);
+      uidsAdded++;
     }
-    flushBlock();
 
-    const next = output.join('\n');
+    const next = lines.join('\n');
     if (next === original) {
       return { uidsAdded: 0, fileTouched: false };
     }

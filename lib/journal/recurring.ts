@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 import { z } from 'zod';
-import { attachCommentLine, continuesBlock, parsePostingLine } from './parser';
+import { attachCommentLine, parsePostingLine, splitBlocks } from './parser';
 import type { ParsedPosting } from './parser';
 import { UID_LINE_REGEX } from './uid';
 import {
@@ -211,41 +211,22 @@ export const parseRecurringFile = (
   filePath: string,
   text: string
 ): ParsedRecurring[] => {
-  const lines = text.split('\n');
   const result: ParsedRecurring[] = [];
-  let blockStart: number | null = null;
-  let blockLines: string[] = [];
-
-  const flush = (endLine: number) => {
-    if (blockStart === null) return;
-    const rawBlock = blockLines.join('\n');
+  for (const { start, lines } of splitBlocks(
+    text.split('\n'),
+    RECURRING_HEADER_REGEX
+  )) {
+    const rawBlock = lines.join('\n');
     const parsed = parseRecurringBlock(rawBlock);
-    if (parsed) {
-      result.push({
-        ...parsed,
-        file: filePath,
-        startLine: blockStart + 1,
-        endLine: endLine + 1,
-        rawBlock,
-        fingerprint: fingerprintRecurring(parsed),
-      });
-    }
-    blockStart = null;
-    blockLines = [];
-  };
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (blockStart !== null && continuesBlock(line)) {
-      blockLines.push(line);
-      continue;
-    }
-    flush(i - 1);
-    if (RECURRING_HEADER_REGEX.test(line)) {
-      blockStart = i;
-      blockLines = [line];
-    }
+    if (!parsed) continue;
+    result.push({
+      ...parsed,
+      file: filePath,
+      startLine: start + 1,
+      endLine: start + lines.length,
+      rawBlock,
+      fingerprint: fingerprintRecurring(parsed),
+    });
   }
-  flush(lines.length - 1);
   return result;
 };
