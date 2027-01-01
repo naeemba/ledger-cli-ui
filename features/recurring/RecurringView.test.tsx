@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi } from 'vitest';
 import RecurringPostingLine from './RecurringPostingLine';
@@ -179,5 +180,26 @@ describe('RecurringView, read by a screen reader', () => {
     expect(screen.getByRole('spinbutton', { name: 'Repeats' })).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Repeat unit' })).toBeTruthy();
     expect(screen.getByLabelText('Start date')).toBeTruthy();
+  });
+});
+
+describe('RecurringView, typed into', () => {
+  it('selects the repeat count on focus, so typing replaces the 1 it starts with', async () => {
+    await renderInDom(
+      <RecurringView
+        rows={[]}
+        baseCurrency="USD"
+        accounts={[]}
+        paidFrom={NO_EXPENSE_YET}
+      />
+    );
+    const count = screen.getByLabelText<HTMLInputElement>('Repeats');
+    expect(count.value).toBe('1');
+    // A number input reports no selection to read back, so watch the call.
+    const select = vi.spyOn(count, 'select');
+
+    act(() => count.focus());
+
+    expect(select).toHaveBeenCalled();
   });
 });

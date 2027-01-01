@@ -137,6 +137,7 @@ const BudgetsView = ({
               max={366}
               value={count}
               onChange={(e) => setCount(e.target.value)}
+              onFocus={(e) => e.target.select()}
               className="w-20"
               required
             />
