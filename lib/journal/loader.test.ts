@@ -1,5 +1,8 @@
+import { promises as fs } from 'fs';
+import os from 'os';
 import path from 'path';
 import { describe, it, expect } from 'vitest';
+import { RefusedJournalDirectiveError } from './confinement';
 import { resolveIncludes, parseJournal } from './loader';
 
 const fixturePath = (...parts: string[]) =>
@@ -20,6 +23,20 @@ describe('resolveIncludes', () => {
   it('throws on include cycles', async () => {
     const main = fixturePath('includes-cycle', 'main.ledger');
     await expect(resolveIncludes(main)).rejects.toThrow(/cycle/i);
+  });
+
+  it('refuses an include the guard did not approve', async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'loader-'));
+    try {
+      const main = path.join(directory, 'main.ledger');
+      await fs.writeFile(path.join(directory, 'sub.ledger'), '');
+      await fs.writeFile(main, 'include folder/../sub.ledger\n');
+      await expect(resolveIncludes(main)).rejects.toBeInstanceOf(
+        RefusedJournalDirectiveError
+      );
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true });
+    }
   });
 });
 

@@ -315,7 +315,7 @@ describe('a line with a long run of spaces', () => {
   });
 
   it('is read as an include in linear time', async () => {
-    await write('journal/main.ledger', `  include a${longRunOfSpaces}x\n`);
+    await write('journal/main.ledger', `include a${longRunOfSpaces}x\n`);
     await expectLinearTime(() =>
       expect(resolveIncludes(main)).rejects.toThrow()
     );
