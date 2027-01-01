@@ -6,15 +6,21 @@ import { isInsideDirectory, journalDirectoryOf } from './layout';
 import { ledgerNameMatcher } from './ledgerNameMatcher';
 import type { JournalLayout } from './repository';
 
-// A directive as ledger 3.4.1 reads it: at column 0, optionally led by `!` or
-// `@`, the word ending at whitespace or the line's end. `include` reads a
-// file; `python` runs the block below it and `import` loads a Python module,
-// both on the server, whenever ledger is built with Python.
+// A directive as ledger 3.4.1 reads it: at column 0, led by up to two marks,
+// each `!` or `@`, the word ending at a space, a tab, a NUL or the line's end.
+// Not `\s`: ledger takes any other whitespace as part of the target.
+// `include` reads a file; `python` runs the block below it and `import` loads a
+// Python module, both on the server, whenever ledger is built with Python.
 // Matched against the line's trimEnd(): a lazy capture before `\s*$` retries
 // the trailing run at every step, quadratic on a crafted line of spaces. The
 // target takes any character, so a mid-line `\r` cannot fail it and send
-// `\s+` back over the run one space at a time.
-const DIRECTIVE_LINE_REGEX = /^[!@]?(include|python|import)(?:\s+([\s\S]*))?$/;
+// the separator back over the run one space at a time.
+const DIRECTIVE_LINE_REGEX =
+  /^[!@]{0,2}(include|python|import)(?:[ \t\0]+([\s\S]*))?$/;
+
+// A target this can't read as ledger does: ledger ends the line at a NUL, and
+// U+FFFD stands for bytes that are not UTF-8, whose original is lost here.
+const UNREADABLE_TARGET_REGEX = /[\0\ufffd]/;
 
 // ledger 3.4.1 applies any line starting with `-` as an option while parsing,
 // naming it from the third character on (`-xoutput` is `--output`). Some act on
@@ -189,6 +195,9 @@ export const assertJournalConfined = async (
       if (actingOption) throw refuse('would act on the server');
       if (!match || match[1] !== 'include') {
         throw refuse('would run code on the server');
+      }
+      if (UNREADABLE_TARGET_REGEX.test(line)) {
+        throw refuse('names a file with characters that cannot be read');
       }
       const joined = includeTarget(file, match[2] ?? '');
       if (!joined) throw refuse("reads another account's home folder");

@@ -103,13 +103,17 @@ describe('assertJournalConfined, before ledger runs', () => {
     });
   });
 
-  it.each(['!include', '@include'])(
-    'refuses `%s`, which ledger reads as include',
-    async (directive) => {
-      await write('journal/main.ledger', `${directive} ../other/main.ledger\n`);
-      await expectRefused(`${directive} ../other/main.ledger`);
-    }
-  );
+  it.each([
+    '!include',
+    '@include',
+    '!!include',
+    '@@include',
+    '!@include',
+    '@!include',
+  ])('refuses `%s`, which ledger reads as include', async (directive) => {
+    await write('journal/main.ledger', `${directive} ../other/main.ledger\n`);
+    await expectRefused(`${directive} ../other/main.ledger`);
+  });
 
   it('judges `~` by the home folder it expands to', async () => {
     vi.stubEnv('HOME', path.join(temporaryDirectory, 'other'));
@@ -142,23 +146,29 @@ describe('assertJournalConfined, before ledger runs', () => {
     });
   });
 
-  it.each(['python', '!python', '@python', 'python print(1)'])(
-    'refuses a `%s` block before it can run',
-    async (directive) => {
-      const marker = path.join(temporaryDirectory, 'ran');
-      await write(
-        'journal/main.ledger',
-        `${directive}\n    open(${JSON.stringify(marker)}, "w").write("x")\n${transaction('Mine')}`
-      );
-      await expectRefused(directive);
-      await expect(fs.access(marker)).rejects.toThrow();
-    }
-  );
+  it.each([
+    'python',
+    '!python',
+    '@python',
+    '!!python',
+    '@!python',
+    'python print(1)',
+  ])('refuses a `%s` block before it can run', async (directive) => {
+    const marker = path.join(temporaryDirectory, 'ran');
+    await write(
+      'journal/main.ledger',
+      `${directive}\n    open(${JSON.stringify(marker)}, "w").write("x")\n${transaction('Mine')}`
+    );
+    await expectRefused(directive);
+    await expect(fs.access(marker)).rejects.toThrow();
+  });
 
   it.each([
     'import os',
     '!import os',
     '@import os',
+    '!!import os',
+    '@!import os',
     '--import evil.py',
     '--import_ evil.py',
     '--output /tmp/x',
@@ -167,6 +177,53 @@ describe('assertJournalConfined, before ledger runs', () => {
   ])('refuses `%s`', async (directive) => {
     await write('journal/main.ledger', `${directive}\n`);
     await expectRefused(directive);
+  });
+
+  // ledger stops reading a line at a NUL byte.
+  it.each(['include ../other/main.ledger\0/x', 'python\0\n    print(1)'])(
+    'refuses %j, read up to its NUL byte',
+    async (text) => {
+      await write('journal/main.ledger', `${text}\n`);
+      await expect(assertJournalConfined(main)).rejects.toBeInstanceOf(
+        RefusedJournalDirectiveError
+      );
+    }
+  );
+
+  // Only a space or tab separates the directive word from its target, so any
+  // other blank character is part of the folder's name.
+  it.each(['\v', '\r', '\f', '\u00a0', '\ufeff'])(
+    'judges an include through a folder named %j by where it lands',
+    async (name) => {
+      await fs.mkdir(path.join(journal, name), { recursive: true });
+      await write(
+        'journal/main.ledger',
+        `include ${name}/../../other/main.ledger\n`
+      );
+      await expect(assertJournalConfined(main)).rejects.toBeInstanceOf(
+        RefusedJournalDirectiveError
+      );
+    }
+  );
+
+  it('judges an include through a folder whose name is not UTF-8 by where it lands', async () => {
+    await fs.mkdir(
+      Buffer.concat([Buffer.from(`${journal}/`), Buffer.of(0xff)]),
+      { recursive: true }
+    );
+    await fs.writeFile(
+      main,
+      Buffer.from('include \xff/../../other/main.ledger\n', 'latin1')
+    );
+    await expect(assertJournalConfined(main)).rejects.toBeInstanceOf(
+      RefusedJournalDirectiveError
+    );
+  });
+
+  it('accepts an include with two marks inside the journal folder', async () => {
+    const included = await write('journal/a.ledger', transaction('Mine'));
+    await write('journal/main.ledger', '!!include a.ledger\n');
+    expect(await assertJournalConfined(main)).toContain(included);
   });
 
   it('accepts an option that only changes how the journal is read', async () => {
