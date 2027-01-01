@@ -13,11 +13,11 @@ const splitLines = (stdout: string): string[] =>
     .map((line) => line.trim())
     .filter(Boolean);
 
-// A column-0 `account Expenses:Fun` line, `@account` and `!account` too. ledger
-// declares the whole rest of the line, trailing comment included; this ends
-// the name at two spaces or a tab, where a posting's name ends, so
+// A column-0 `account Expenses:Fun` line, led by up to two `!` or `@` marks.
+// ledger declares the whole rest of the line, trailing comment included; this
+// ends the name at two spaces or a tab, where a posting's name ends, so
 // `account Expenses:Fun  ; movies` offers `Expenses:Fun`.
-const ACCOUNT_DIRECTIVE = /^[!@]?account\s+(\S+(?: \S+)*)/;
+const ACCOUNT_DIRECTIVE = /^[!@]{0,2}account\s+(\S+(?: \S+)*)/;
 
 /**
  * The accounts a journal file declares with `account` directives.
