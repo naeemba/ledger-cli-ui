@@ -42,6 +42,28 @@ const isParsingOption = (line: string): boolean =>
 export const isDecimalCommaLine = (line: string): boolean =>
   line.startsWith('-') && optionName(line) === 'decimal_comma';
 
+// As ledger 3.4.1 reads them: either word ends a block the other one opened,
+// and an `end  comment` with two spaces, or an indented one, ends nothing.
+const COMMENT_BLOCK_START_REGEX = /^[!@]?(?:comment|test)(?:[ \t]|\r?$)/;
+const COMMENT_BLOCK_END_REGEX = /^end (?:comment|test)/;
+
+/**
+ * The lines of a journal file, with those ledger skips as a `comment` or
+ * `test` block left empty so the others keep their index. Not for the guard,
+ * which judges every line.
+ */
+export const linesOutsideCommentBlocks = (text: string): string[] => {
+  let inBlock = false;
+  return text.split('\n').map((line) => {
+    if (inBlock) {
+      inBlock = !COMMENT_BLOCK_END_REGEX.test(line);
+      return '';
+    }
+    inBlock = COMMENT_BLOCK_START_REGEX.test(line);
+    return line;
+  });
+};
+
 /** A journal line refused before ledger may run it. */
 export class RefusedJournalDirectiveError extends Error {
   name = 'RefusedJournalDirectiveError';
@@ -247,8 +269,8 @@ export const assertJournalConfined = async (
  * Whether any file ledger reads for this journal sets `--decimal-comma`. Read
  * from the text, so a journal ledger rejects (one an edit is about to fix)
  * still answers. False for a refused journal, which no save gets past.
- * ponytail: an option inside a `comment` block counts too; have ledger print
- * `%(1/2)` if a journal ever hides one there.
+ * ponytail: a file only a commented-out include names is read too; have
+ * ledger print `%(1/2)` if a journal ever hides the option there.
  */
 export const setsDecimalComma = async ({
   mainPath,
@@ -272,7 +294,7 @@ export const setsDecimalComma = async ({
   for (const file of [mainPath, priceDbPath, userPriceDbPath, ...included]) {
     if (!file) continue;
     const text = await fs.readFile(file, 'utf-8').catch(() => '');
-    if (text.split('\n').some(isDecimalCommaLine)) return true;
+    if (linesOutsideCommentBlocks(text).some(isDecimalCommaLine)) return true;
   }
   return false;
 };

@@ -4,6 +4,7 @@ import {
   assertJournalConfined,
   includeTarget,
   isDecimalCommaLine,
+  linesOutsideCommentBlocks,
   physicalPath,
   realpathOrNull,
   setsDecimalComma,
@@ -54,7 +55,7 @@ export const findDecimalCommaStart = async (
     const real = await realpathOrNull(file);
     if (!real || !readable.has(real)) return;
     const text = await fs.readFile(real, 'utf-8').catch(() => '');
-    for (const [index, line] of text.split('\n').entries()) {
+    for (const [index, line] of linesOutsideCommentBlocks(text).entries()) {
       const target = spelledIncludeTarget(line);
       const included = target && includeTarget(file, target);
       if (included) await visit(included);

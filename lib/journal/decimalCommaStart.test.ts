@@ -64,6 +64,21 @@ describe('findDecimalCommaStart', () => {
       },
       starts: { 'main.ledger': Infinity, 'included.ledger': Infinity },
     },
+    {
+      name: 'skips an option and an include inside a comment block, not an option after it',
+      files: {
+        'main.ledger':
+          'comment\n--decimal-comma\ninclude option.ledger\nend comment\ninclude definitions.ledger\n--decimal-comma\n',
+        'option.ledger': '--decimal-comma\n',
+        'definitions.ledger': '; definitions\n',
+      },
+      starts: { 'main.ledger': 6, 'definitions.ledger': Infinity },
+    },
+    {
+      name: 'never starts when the option is only inside a comment block',
+      files: { 'main.ledger': 'comment\n--decimal-comma\nend comment\n' },
+      starts: { 'main.ledger': Infinity },
+    },
   ])('$name', async ({ files, starts }) => {
     for (const [file, text] of Object.entries(files)) {
       await fs.writeFile(path.join(directory, file), text);
