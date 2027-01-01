@@ -500,6 +500,15 @@ describe('CommodityDefinitionService', () => {
       ).toEqual({ ok: true });
       expect(await definitions()).toContain('\tformat BTC 1.000,00000000\n');
     });
+
+    it('keeps the decimal comma when an update changes the decimals', async () => {
+      await store(`--decimal-comma\ninclude ./definitions.ledger\n\n${fee}`);
+      await service.create(USER, { ...btc, decimalPlaces: 2 });
+      expect(
+        await service.update(USER, 'BTC', { ...btc, decimalPlaces: 4 })
+      ).toEqual({ ok: true });
+      expect(await definitions()).toContain('\tformat BTC 1.000,0000\n');
+    });
   });
 
   it.each(['price-db.ledger', 'main.ledger'])(

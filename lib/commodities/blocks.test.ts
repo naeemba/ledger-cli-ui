@@ -85,6 +85,23 @@ describe('parseCommodityBlocks', () => {
     );
     expect(block.opaque).toBe(true);
   });
+
+  it('reads each block with the decimal mark in effect at its line', () => {
+    const text =
+      'commodity BTC\n\tformat BTC 1,000.00\ncommodity ETH\n\tformat ETH 1.000,000';
+    expect(parseCommodityBlocks(text, 2)).toMatchObject([
+      { symbol: 'BTC', decimalMark: '.', decimalPlaces: 2, opaque: false },
+      { symbol: 'ETH', decimalMark: ',', decimalPlaces: 3, opaque: false },
+    ]);
+  });
+
+  it('marks a sample without thousands grouping opaque under a decimal comma', () => {
+    const [block] = parseCommodityBlocks(
+      'commodity BTC\n\tformat BTC 1,000',
+      0
+    );
+    expect(block.opaque).toBe(true);
+  });
 });
 
 describe('serializeCommodityBlock', () => {
