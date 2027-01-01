@@ -87,6 +87,12 @@ const firstIndexAfter = (
   return k;
 };
 
+/** First occurrence strictly after `afterExclusive`, however far off it is. */
+export const nextOccurrence = (
+  schedule: Schedule,
+  afterExclusive: string
+): string => occurrenceAt(schedule, firstIndexAfter(schedule, afterExclusive));
+
 export const expandSchedule = (
   schedule: Schedule,
   afterExclusive: string,
