@@ -198,6 +198,57 @@ describe('monthly check against the real ledger', () => {
     expect(preview).toMatchObject({ differences: [], booked: [], gains: [] });
   });
 
+  // ledger takes an assignment as met when the gap rounds to zero at the
+  // commodity's decimals, so it books nothing for 0.004 BTC.
+  it.each([
+    { held: '0.91', typed: '0.906', gap: '-0.004' },
+    { held: '0.906', typed: '0.91', gap: '0.004' },
+  ])(
+    'reports the gap ledger cannot book when $typed BTC is typed for $held',
+    async ({ held, typed, gap }) => {
+      const twoDecimalsPath = path.join(directory, `btc-${held}.ledger`);
+      await fs.writeFile(
+        twoDecimalsPath,
+        [
+          'commodity BTC',
+          '    format BTC 1.00',
+          '',
+          '2026/01/01 Opening',
+          `    Assets:Wallet                    BTC ${held}`,
+          '    Equity:Opening',
+          '',
+        ].join('\n')
+      );
+      const preview = await previewOf(twoDecimalsPath, [
+        place('Assets:Wallet', 'BTC', typed),
+      ]);
+      expect(preview).toMatchObject({
+        before: [
+          { account: 'Assets:Wallet', quantity: held, commodity: 'BTC' },
+        ],
+        differences: [],
+        booked: [],
+        unbookable: [
+          { account: 'Assets:Wallet', quantity: gap, commodity: 'BTC' },
+        ],
+      });
+    }
+  );
+
+  // The two rows get a transaction each: ledger refuses one transaction whose
+  // assignments are all met in more than one commodity.
+  it('reports a whole holding too small to book, and not a place that matches', async () => {
+    const tinyPath = path.join(directory, 'tiny.ledger');
+    await fs.writeFile(tinyPath, TINY_HOLDING_JOURNAL);
+    const preview = await previewOf(tinyPath, [
+      place('Assets:Tangem First', 'BTC', '0.91'),
+      { ...place('Assets:Tangem Second', 'USDT', '0'), target: 'unexplained' },
+    ]);
+    const tiny = { account: 'Assets:Tangem Second', commodity: 'USDT' };
+    expect(preview.before).toContainEqual({ ...tiny, quantity: '0.00315853' });
+    expect(preview.unbookable).toEqual([{ ...tiny, quantity: '-0.00315853' }]);
+  });
+
   // ledger takes one blank posting per transaction, so the fee and the
   // unexplained gap each get a transaction of their own.
   const SPLIT_PLACES: CheckedPlace[] = [
@@ -283,6 +334,7 @@ describe('monthly check against the real ledger', () => {
     expect(preview.differences).toEqual([
       { account: 'Assets:Bank', quantity: '25', commodity: 'USD' },
     ]);
+    expect(preview.unbookable).toEqual([]);
   });
 
   // Bank and Cash differ by +5 and -5 USD: as fees they cancel out, and ledger
@@ -326,9 +378,13 @@ describe('monthly check against the real ledger', () => {
     const aliasedPath = path.join(directory, 'aliased.ledger');
     await fs.writeFile(
       priceDbPath,
-      ['commodity AU$', '    alias AUD', 'P 2026-01-01 AU$ 0.5 USD', ''].join(
-        '\n'
-      )
+      [
+        'commodity AU$',
+        '    alias AUD',
+        '    format 1.00 AU$',
+        'P 2026-01-01 AU$ 0.5 USD',
+        '',
+      ].join('\n')
     );
     await fs.writeFile(
       aliasedPath,
@@ -349,7 +405,101 @@ describe('monthly check against the real ledger', () => {
       { account: DEFAULT_FEE_ACCOUNT, quantity: '10', commodity: 'AU$' },
     ]);
     expect(preview.gains).toEqual([]);
+
+    const typedAsAlias = await previewOf(
+      aliasedPath,
+      [place('Assets:Bank', 'AUD', '300.004')],
+      priceDbPath
+    );
+    expect(typedAsAlias.unbookable).toEqual([
+      { account: 'Assets:Bank', quantity: '0.004', commodity: 'AU$' },
+    ]);
+
+    // Each assignment sets the one balance, so only the last typed one holds.
+    const typedTwice = await previewOf(
+      aliasedPath,
+      [
+        place('Assets:Bank', 'AU$', '290'),
+        place('Assets:Bank', 'AUD', '290.004'),
+      ],
+      priceDbPath
+    );
+    expect(typedTwice.unbookable).toEqual(typedAsAlias.unbookable);
   });
+
+  it.each([
+    { typed: '0.906', gaps: ['-0.004'] },
+    { typed: '0.91', gaps: [] },
+  ])(
+    'finds the gaps $gaps for $typed of a quoted commodity under an account alias',
+    async ({ typed, gaps }) => {
+      const quotedPath = path.join(directory, 'quoted.ledger');
+      await fs.writeFile(
+        quotedPath,
+        [
+          'commodity "1INCH"',
+          '    format 1.00 "1INCH"',
+          'account Assets:Wallet',
+          '    alias Wal',
+          '',
+          '2026/01/01 Opening',
+          '    Assets:Wallet                    0.91 "1INCH"',
+          '    Equity:Opening',
+          '',
+        ].join('\n')
+      );
+      const preview = await previewOf(quotedPath, [
+        place('Wal', '"1INCH"', typed),
+      ]);
+      expect(preview.unbookable).toEqual(
+        gaps.map((quantity) => ({
+          account: 'Assets:Wallet',
+          quantity,
+          commodity: '"1INCH"',
+        }))
+      );
+    }
+  );
+
+  // At 0.50 the rule moves the envelope by -0.041 after its assignment was met:
+  // two decimals can book that, so it is not a gap too small to book.
+  it.each(
+    [
+      '(Assets:Envelope)  0.1',
+      'Assets:Envelope  0.1\n    Equity:Rule  -0.1',
+    ].flatMap((rule) => [
+      { rule, wallet: '0.91' },
+      { rule, wallet: '0.50' },
+    ])
+  )(
+    'leaves out what an automated transaction adds to the typed balances: $wallet, $rule',
+    async ({ rule, wallet }) => {
+      const opening = [
+        'commodity BTC',
+        '    format BTC 1.00',
+        '',
+        '2026/01/01 Opening',
+        '    Assets:Wallet                    BTC 0.91',
+        '    Assets:Envelope                  BTC 1',
+        '    Equity:Opening',
+        '',
+      ].join('\n');
+      const rulePath = path.join(directory, 'rule.ledger');
+      await fs.writeFile(
+        rulePath,
+        `${opening}\n= /^Assets:Wallet$/\n    ${rule}\n`
+      );
+      const preview = await previewOf(rulePath, [
+        place('Assets:Wallet', 'BTC', wallet),
+        place('Assets:Envelope', 'BTC', '1'),
+      ]);
+      expect(preview.before).toEqual([
+        { account: 'Assets:Envelope', quantity: '1', commodity: 'BTC' },
+        { account: 'Assets:Wallet', quantity: '0.91', commodity: 'BTC' },
+      ]);
+      expect(preview.unbookable).toEqual([]);
+    }
+  );
 });
 
 describe('buildMonthlyCheckDrafts', () => {

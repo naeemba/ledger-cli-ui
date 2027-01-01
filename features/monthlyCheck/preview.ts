@@ -2,9 +2,13 @@ import 'server-only';
 import {
   balancesBeforeArgs,
   parseLedgerAmounts,
+  parseTypedPlaces,
   PREVIEW_ARGS,
   PREVIEW_TAG,
   summarizePreview,
+  TYPED_PLACES_ARGS,
+  typedBalances,
+  unbookableArgs,
   type MonthlyCheckPreview,
 } from './monthlyCheck';
 import {
@@ -37,14 +41,12 @@ export const previewMonthlyCheck = async (
   targetAccounts: string[]
 ): Promise<MonthlyCheckPreview> => {
   const [{ date }] = drafts;
-  const checkedAccounts = drafts
-    .flatMap((draft) => draft.postings)
-    .filter((posting) => posting.assertion)
-    .map((posting) => posting.account);
-  const text = drafts
-    .map((draft, index) =>
-      formatTransaction({ ...draft, note: `${PREVIEW_TAG}: ${index}` })
-    )
+  const candidates = drafts.map((draft, index) => ({
+    ...draft,
+    note: `${PREVIEW_TAG}: ${index}`,
+  }));
+  const text = [...candidates, typedBalances(drafts)]
+    .map(formatTransaction)
     .join('\n\n');
   return withJournalBefore(
     files,
@@ -52,14 +54,19 @@ export const previewMonthlyCheck = async (
     layout,
     { date, text },
     async (run) => {
-      const [candidates, before] = await Promise.all([
+      const [postings, before, typedPlaces] = await Promise.all([
         run(PREVIEW_ARGS),
-        run(balancesBeforeArgs(checkedAccounts)),
+        run(balancesBeforeArgs(drafts)),
+        run(TYPED_PLACES_ARGS),
       ]);
+      const unbookable = await run(
+        unbookableArgs(parseTypedPlaces(typedPlaces))
+      );
       return {
-        ...summarizePreview(candidates, targetAccounts),
+        ...summarizePreview(postings, targetAccounts),
         date,
         before: parseLedgerAmounts(before),
+        unbookable: parseLedgerAmounts(unbookable),
       };
     }
   );

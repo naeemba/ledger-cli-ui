@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { classifyAccount } from '@/features/transactions/entry/types/accountRole';
+import { unquote } from '@/lib/commodities/blocks';
 import { quotedLedgerString } from '@/lib/ledger/valuation';
 import {
   transactionDraftSchema,
@@ -66,6 +67,13 @@ const ownBalancesArgs = (display: string, ...selection: string[]): string[] => [
 const SHOWN_AMOUNT = 'scrub(amount)';
 
 /**
+ * Holds for an amount that is not zero, however small: a plain `amount` is
+ * tested at its commodity's decimals. `scrub` joins lots of one commodity,
+ * which `quantity` refuses apart.
+ */
+const EXACT_AMOUNT = 'quantity(scrub(amount))';
+
+/**
  * Every Assets account except receivables: money owed to the owner is not in
  * a place they can look at.
  */
@@ -84,16 +92,23 @@ export const BOOK_BALANCES_ARGS = ownBalancesArgs(
  * `(:|$)` keeps in a root that only starts alike (`EquityBank:Savings`). Without
  * the slashes ledger reads the brackets as its own and matches nothing.
  * An assignment skips virtual postings.
- * `quantity` tests the exact number. A plain `amount` is tested at the decimals
- * ledger has seen its commodity with, which entries after the day can raise.
- * `scrub` joins lots of one commodity, which `quantity` refuses apart.
+ * Tested exactly: the decimals ledger has seen a commodity with can be raised
+ * by entries after the day.
  */
 export const CHECKABLE_BALANCES_ARGS = ownBalancesArgs(
-  'quantity(scrub(amount))',
+  EXACT_AMOUNT,
   'not',
   '/^(Income|Expenses|Equity)(:|$)/',
   '--real'
 );
+
+/** Each place the drafts check, with the balance typed for it. */
+const assignmentsOf = (drafts: TransactionDraft[]) =>
+  drafts
+    .flatMap((draft) => draft.postings)
+    .flatMap(({ account, assertion }) =>
+      assertion ? [{ account, ...assertion }] : []
+    );
 
 /**
  * What the candidates' balance assignments settle against: each checked
@@ -101,27 +116,120 @@ export const CHECKABLE_BALANCES_ARGS = ownBalancesArgs(
  * postings. `--empty` keeps a parent its sub-accounts cancel to zero, whose
  * own balance is not.
  */
-export const balancesBeforeArgs = (accounts: string[]): string[] => {
+export const balancesBeforeArgs = (drafts: TransactionDraft[]): string[] => {
+  const accounts = assignmentsOf(drafts).map(({ account }) => account);
   const checked = [...new Set(accounts)]
     .map((account) => `account == ${quotedLedgerString(account)}`)
     .join(' or ');
   return ownBalancesArgs(
-    SHOWN_AMOUNT,
+    EXACT_AMOUNT,
     '--real',
     '--empty',
     '--limit',
-    `not has_tag("${PREVIEW_TAG}") and (${checked})`
+    `not has_tag("${PREVIEW_TAG}") and not has_tag("${TYPED_TAG}") and (${checked})`
   );
 };
 
-/** Every posting ledger computed for the candidates, led by its draft's index. */
-export const PREVIEW_ARGS = [
+/**
+ * Marks the transaction {@link typedBalances} adds to a preview run. On each of
+ * its postings the value is the posting's index, in the order ledger settles
+ * the assignments.
+ */
+const TYPED_TAG = 'LedgeriaMonthlyCheckTyped';
+
+/**
+ * The typed balances as virtual postings, for {@link unbookableArgs} to
+ * subtract from. Goes after the candidates: virtual postings move no balance
+ * an assignment settles against. The transaction is tagged too, which marks
+ * what the owner's automated transactions add to it.
+ */
+export const typedBalances = (
+  drafts: TransactionDraft[]
+): TransactionDraft => ({
+  date: drafts[0].date,
+  payee: MONTHLY_CHECK_PAYEE,
+  status: 'none',
+  note: `:${TYPED_TAG}:`,
+  postings: assignmentsOf(drafts).map(
+    ({ account, amount, currency }, index) => ({
+      account: `(${account})`,
+      amount,
+      currency,
+      comment: `${TYPED_TAG}: ${index}`,
+    })
+  ),
+});
+
+/** Every posting `limit` picks, led by its value for `tag`. */
+const taggedPostingsArgs = (tag: string, limit: string): string[] => [
   'register',
   '--limit',
-  `has_tag("${PREVIEW_TAG}")`,
+  limit,
   '--format',
-  `%(tag("${PREVIEW_TAG}"))|${amountPartsFormat('display_amount')}`,
+  `%(tag("${tag}"))|${amountPartsFormat('display_amount')}`,
 ];
+
+/** Every posting ledger computed for the candidates, led by its draft's index. */
+export const PREVIEW_ARGS = taggedPostingsArgs(
+  PREVIEW_TAG,
+  `has_tag("${PREVIEW_TAG}")`
+);
+
+/** The typed balances under the names ledger knows their places by, a 0 too. */
+export const TYPED_PLACES_ARGS = [
+  ...taggedPostingsArgs(TYPED_TAG, `has_tag("${TYPED_TAG}") and actual`),
+  '--empty',
+];
+
+/** A checked place under ledger's own names, and its typed posting's index. */
+type TypedPlace = { account: string; commodity: string; index: string };
+
+/**
+ * The places {@link TYPED_PLACES_ARGS} printed. Two rows can name one place, by
+ * an alias; the last one counts, since its assignment replaces the others'.
+ */
+export const parseTypedPlaces = (stdout: string): TypedPlace[] => [
+  ...new Map(
+    parseTaggedAmounts(stdout).map(
+      ({ tag, amount: { account, commodity } }): [string, TypedPlace] => [
+        `${account}|${commodity}`,
+        { account, commodity, index: tag },
+      ]
+    )
+  ).values(),
+];
+
+/**
+ * What is left between each typed balance and the one its assignment gives the
+ * place: a gap that rounds to zero at the commodity's decimals, for which the
+ * assignment books nothing. Picking typed postings by index leaves out what an
+ * automated transaction adds to them. A gap that does not round to zero is one
+ * an automated transaction opened after the assignment was met.
+ * ponytail: this rounds at the decimals ledger knows after the last row, so a
+ * later row typed with more decimals hides an earlier row's gap in a commodity
+ * with no declared format; that save raises the decimals, so the next check
+ * books it.
+ */
+export const unbookableArgs = (places: TypedPlace[]): string[] => {
+  const typed = `has_tag("${TYPED_TAG}")`;
+  const checked = places
+    .map(({ account, commodity, index }) =>
+      [
+        `(account == ${quotedLedgerString(account)}`,
+        // ledger prints the quotes a name needs, but names it without them.
+        `commodity == commodity({1 ${quotedLedgerString(unquote(commodity))}})`,
+        `(${typed} ? tag("${TYPED_TAG}") == "${index}" : real))`,
+      ].join(' and ')
+    )
+    .join(' or ');
+  return ownBalancesArgs(
+    `${EXACT_AMOUNT} and not (${SHOWN_AMOUNT})`,
+    '--amount',
+    `${typed} ? amount : -amount`,
+    '--limit',
+    checked
+  );
+};
 
 /** One amount as ledger printed it: its account, quantity and commodity. */
 export type LedgerAmount = {
@@ -146,6 +254,16 @@ export const parseLedgerAmounts = (stdout: string): LedgerAmount[] =>
         commodity: line.slice(commodityAt + 1),
       },
     ];
+  });
+
+/** Lines of {@link taggedPostingsArgs}, each split into its tag and amount. */
+const parseTaggedAmounts = (stdout: string) =>
+  stdout.split('\n').flatMap((line) => {
+    const tagEnd = line.indexOf('|');
+    return parseLedgerAmounts(line.slice(tagEnd + 1)).map((amount) => ({
+      tag: line.slice(0, tagEnd),
+      amount,
+    }));
   });
 
 /**
@@ -275,6 +393,8 @@ export type MonthlyCheckPreview = CheckSummary & {
   date: string;
   /** Each checked account's own balance ahead of the check, by commodity. */
   before: LedgerAmount[];
+  /** Each typed balance's exact gap that is too small for its assignment to book. */
+  unbookable: LedgerAmount[];
 };
 
 const leafName = (account: string) => account.split(':').at(-1) ?? account;
@@ -324,18 +444,12 @@ export const summarizePreview = (
   targetAccounts: string[]
 ): CheckSummary => {
   const postingsByDraft = Map.groupBy(
-    stdout.split('\n').flatMap((line) => {
-      const indexEnd = line.indexOf('|');
-      return parseLedgerAmounts(line.slice(indexEnd + 1)).map((posting) => ({
-        draft: line.slice(0, indexEnd),
-        posting,
-      }));
-    }),
-    (line) => line.draft
+    parseTaggedAmounts(stdout),
+    (line) => line.tag
   );
   const summaries = [...postingsByDraft.values()].map((lines) =>
     summarizeTransaction(
-      lines.map((line) => line.posting),
+      lines.map((line) => line.amount),
       targetAccounts
     )
   );
