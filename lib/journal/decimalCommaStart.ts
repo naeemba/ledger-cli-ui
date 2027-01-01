@@ -1,10 +1,10 @@
 import { promises as fs } from 'fs';
 import path from 'path';
+import { linesOutsideCommentBlocks } from './commentBlocks';
 import {
   assertJournalConfined,
   includeTarget,
   isDecimalCommaLine,
-  linesOutsideCommentBlocks,
   physicalPath,
   realpathOrNull,
   setsDecimalComma,
