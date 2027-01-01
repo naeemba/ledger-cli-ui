@@ -74,6 +74,7 @@ const renderView = (balances: LedgerAmount[]) =>
       balances={balances}
       checkable
       booksDate="2026-12-30"
+      pickedDate="2026-12-30"
       accounts={['Assets:Bank']}
       feeAccount=""
       unexplainedAccount=""
