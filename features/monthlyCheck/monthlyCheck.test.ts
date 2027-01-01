@@ -148,19 +148,26 @@ describe('monthly check against the real ledger', () => {
     ]);
   });
 
-  it('writes one transaction of balance assignments, skipping empty rows', () => {
+  it('writes one transaction of balance assignments per commodity, skipping empty rows', () => {
     const { drafts } = build(REHEARSAL_PLACES);
-    expect(drafts).toHaveLength(1);
-    expect(formatTransaction(drafts[0])).toBe(
+    expect(drafts.map(formatTransaction)).toEqual([
       [
         '2026-12-31 Monthly check',
         '    Assets:Crypto:Wallet1                       = BTC 0.0499',
-        '    Assets:Crypto:LBank                         = USDT 4290',
         '    Assets:Crypto:LBank                         = BTC 0',
+        '    Expenses:Fees:MovingMoney',
+      ].join('\n'),
+      [
+        '2026-12-31 Monthly check',
+        '    Assets:Crypto:LBank                         = USDT 4290',
+        '    Expenses:Fees:MovingMoney',
+      ].join('\n'),
+      [
+        '2026-12-31 Monthly check',
         '    Assets:Crypto:Tabdeal                       = Kirt 0',
         '    Expenses:Fees:MovingMoney',
-      ].join('\n')
-    );
+      ].join('\n'),
+    ]);
   });
 
   it('has ledger work out the fee in every commodity at once', async () => {
@@ -235,19 +242,75 @@ describe('monthly check against the real ledger', () => {
     }
   );
 
-  // The two rows get a transaction each: ledger refuses one transaction whose
-  // assignments are all met in more than one commodity.
   it('reports a whole holding too small to book, and not a place that matches', async () => {
     const tinyPath = path.join(directory, 'tiny.ledger');
     await fs.writeFile(tinyPath, TINY_HOLDING_JOURNAL);
     const preview = await previewOf(tinyPath, [
       place('Assets:Tangem First', 'BTC', '0.91'),
-      { ...place('Assets:Tangem Second', 'USDT', '0'), target: 'unexplained' },
+      place('Assets:Tangem Second', 'USDT', '0'),
     ]);
     const tiny = { account: 'Assets:Tangem Second', commodity: 'USDT' };
     expect(preview.before).toContainEqual({ ...tiny, quantity: '0.00315853' });
     expect(preview.unbookable).toEqual([{ ...tiny, quantity: '-0.00315853' }]);
   });
+
+  // Every assignment is met here, in two commodities: 0.906 rounds to 0.91.
+  it.each([
+    { typed: '0.91', gaps: [] },
+    { typed: '0.906', gaps: ['-0.004'] },
+  ])(
+    'books nothing when $typed BTC and another commodity match the books',
+    async ({ typed, gaps }) => {
+      const journal = [
+        'commodity BTC',
+        '    format BTC 1.00',
+        '',
+        '2026/01/01 Opening',
+        '    Assets:Wallet                    BTC 0.91',
+        '    Assets:Wallet                    USDT 5',
+        '    Equity:Opening',
+        '',
+      ].join('\n');
+      const matchingPath = path.join(directory, `matching-${typed}.ledger`);
+      await fs.writeFile(matchingPath, journal);
+      const places = [
+        place('Assets:Wallet', 'BTC', typed),
+        place('Assets:Wallet', 'USDT', '5'),
+        place('Assets:Wallet', 'EUR', ''),
+      ];
+      const entries = build(places).drafts.map(formatTransaction);
+      const saved = `${journal}\n${entries.join('\n\n')}\n`;
+      const fees = await withLedgerJournal(saved, (run) =>
+        run(['balance', DEFAULT_FEE_ACCOUNT, '--flat', '--no-total'])
+      ).catch((error: { stderr: string }) => error.stderr);
+      const preview = await previewOf(matchingPath, places).catch(
+        (error: { stderr: string }) => error.stderr
+      );
+      // A met balance keeps its entry, as the record that it was checked that day.
+      expect
+        .soft(entries)
+        .toEqual(
+          [`BTC ${typed}`, 'USDT 5'].map((balance) =>
+            [
+              '2026-12-31 Monthly check',
+              `    Assets:Wallet                               = ${balance}`,
+              `    ${DEFAULT_FEE_ACCOUNT}`,
+            ].join('\n')
+          )
+        );
+      expect.soft(fees).toBe('');
+      expect.soft(preview).toMatchObject({
+        differences: [],
+        booked: [],
+        gains: [],
+        unbookable: gaps.map((quantity) => ({
+          account: 'Assets:Wallet',
+          quantity,
+          commodity: 'BTC',
+        })),
+      });
+    }
+  );
 
   // ledger takes one blank posting per transaction, so the fee and the
   // unexplained gap each get a transaction of their own.
