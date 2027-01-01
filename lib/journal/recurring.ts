@@ -81,6 +81,8 @@ export type ParsedRecurring = RecurringDraft & {
   endLine: number;
   fingerprint: string;
   rawBlock: string;
+  /** Lines the postings leave out, as in ParsedBlock. */
+  unparsedLines: string[];
 };
 
 /** The transaction that posts `rule`'s occurrence due on `dueDate`. */
@@ -125,6 +127,29 @@ const HANDLED_LINE_REGEX = /^\s*;\s*:handled:\s*(\d{4}-\d{2}-\d{2})\s*$/;
 const BUDGET_LINE_REGEX = /^\s*;\s*:budget:\s*$/;
 const COMMENT_LINE_REGEX = /^\s*;\s?(.*)$/;
 
+/** `rawBlock` with `date` as its handled date, every other line untouched. */
+export const markHandled = (rawBlock: string, date: string): string => {
+  const lines = rawBlock.split('\n');
+  // The last one of each, as the parser reads them.
+  const handledIndex = lines.findLastIndex((line) =>
+    HANDLED_LINE_REGEX.test(line)
+  );
+  if (handledIndex !== -1) {
+    return lines
+      .with(
+        handledIndex,
+        lines[handledIndex].replace(/\d{4}-\d{2}-\d{2}/, date)
+      )
+      .join('\n');
+  }
+  const uidIndex = lines.findLastIndex((line) => UID_LINE_REGEX.test(line));
+  const handledLine = lines[uidIndex].replace(
+    /:uid:\s*\w+/,
+    `:handled: ${date}`
+  );
+  return lines.toSpliced(uidIndex + 1, 0, handledLine).join('\n');
+};
+
 const parseRecurringBlock = (
   block: string
 ): Omit<
@@ -140,6 +165,7 @@ const parseRecurringBlock = (
   let budget: boolean | undefined;
   const noteLines: string[] = [];
   const postings: ParsedPosting[] = [];
+  const unparsedLines: string[] = [];
 
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i];
@@ -165,7 +191,7 @@ const parseRecurringBlock = (
     }
     const posting = parsePostingLine(line);
     if (posting) postings.push(posting);
-    // Unparsed lines are tolerated (skipped), mirroring parseJournalFile.
+    else unparsedLines.push(line);
   }
 
   return {
@@ -175,6 +201,7 @@ const parseRecurringBlock = (
     budget,
     note: noteLines.length > 0 ? noteLines.join('\n') : undefined,
     postings,
+    unparsedLines,
   };
 };
 

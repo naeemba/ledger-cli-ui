@@ -377,4 +377,111 @@ describe('JournalService.postRecurringOccurrence / skipRecurringOccurrence', () 
       expect(recurringText).not.toContain('; :handled: 2026-06-05');
     });
   });
+
+  it.each([
+    ['posting', 'postRecurringOccurrence'],
+    ['skipping', 'skipRecurringOccurrence'],
+  ] as const)(
+    'refuses %s a rule with a line the parser cannot read, and keeps that line',
+    async (_action, method) => {
+      const unreadableLine = '    Assets:Crypto  1 BTC @ 50000 USD';
+      const journal = [
+        '~ every 1 months from 2026/01/05',
+        '    ; :uid: 01HZX5G5KJDS9HQRYK8E5T0DJC',
+        '    ; :handled: 2026-06-05',
+        '    ; Buy bitcoin',
+        unreadableLine,
+        '    Assets:Checking',
+        '',
+      ].join('\n');
+      const file = path.join(getJournalDir('test-user'), 'main.ledger');
+      await fs.writeFile(file, journal);
+      await push('test-user');
+      const [rule] = await service.listRecurring('test-user');
+
+      const result = await service[method]('test-user', {
+        uid: rule.uid!,
+        expectedFingerprint: rule.fingerprint,
+        dueDate: '2026-07-05',
+        today: '2026-07-16',
+      });
+
+      expect(await fs.readFile(file, 'utf-8')).toBe(journal);
+      expect(result).toMatchObject({
+        ok: false,
+        message: expect.stringContaining(unreadableLine.trim()),
+      });
+    }
+  );
+
+  it.each([
+    ['posting', 'postRecurringOccurrence'],
+    ['skipping', 'skipRecurringOccurrence'],
+  ] as const)(
+    '%s changes only the handled date of a rule, whatever its formatting',
+    async (_action, method) => {
+      const journalDir = getJournalDir('test-user');
+      const ruleFile = path.join(journalDir, 'recurring.ledger');
+      const ruleText = [
+        '; Rules kept by hand',
+        '',
+        '~ every 1 months from 2026/01/05',
+        '  ; :uid: 01HZX5G5KJDS9HQRYK8E5T0DJC',
+        '  ; Rent',
+        '  ; :handled: 2026-06-05',
+        '  Expenses:Rent  1,000.50 USD  ; flat 3',
+        '  Assets:Checking',
+        '',
+        '; Nothing below this line',
+        '',
+      ].join('\n');
+      await fs.writeFile(
+        path.join(journalDir, 'main.ledger'),
+        'include recurring.ledger\n'
+      );
+      await fs.writeFile(ruleFile, ruleText);
+      await push('test-user');
+      const [rule] = await service.listRecurring('test-user');
+
+      const result = await service[method]('test-user', {
+        uid: rule.uid!,
+        expectedFingerprint: rule.fingerprint,
+        dueDate: '2026-07-05',
+        today: '2026-07-16',
+      });
+
+      expect(result).toEqual({ ok: true });
+      expect(await fs.readFile(ruleFile, 'utf-8')).toBe(
+        ruleText.replace('2026-06-05', '2026-07-05')
+      );
+    }
+  );
+
+  it('adds the handled date under the uid of a rule that has none, and changes nothing else', async () => {
+    const uidLine = '  ; :uid: 01HZX5G5KJDS9HQRYK8E5T0DJC';
+    const journal = [
+      '~ every 1 months from 2026/01/05',
+      uidLine,
+      '  ; Rent',
+      '  Expenses:Rent  1,000.50 USD',
+      '  Assets:Checking',
+      '',
+    ].join('\n');
+    const file = path.join(getJournalDir('test-user'), 'main.ledger');
+    await fs.writeFile(file, journal);
+    await push('test-user');
+    const [rule] = await service.listRecurring('test-user');
+
+    const result = await service.skipRecurringOccurrence('test-user', {
+      uid: rule.uid!,
+      expectedFingerprint: rule.fingerprint,
+      dueDate: '2026-07-05',
+      today: '2026-07-05',
+    });
+
+    expect(result).toEqual({ ok: true });
+    expect(await fs.readFile(file, 'utf-8')).toBe(
+      journal.replace(uidLine, `${uidLine}\n  ; :handled: 2026-07-05`)
+    );
+  });
 });
