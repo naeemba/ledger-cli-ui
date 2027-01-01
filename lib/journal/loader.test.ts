@@ -1,7 +1,7 @@
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { RefusedJournalDirectiveError } from './confinement';
 import { resolveIncludes, parseJournal } from './loader';
 
@@ -25,18 +25,34 @@ describe('resolveIncludes', () => {
     await expect(resolveIncludes(main)).rejects.toThrow(/cycle/i);
   });
 
-  it('refuses an include the guard did not approve', async () => {
-    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'loader-'));
-    try {
+  describe('with a temporary folder', () => {
+    let directory: string;
+
+    beforeEach(async () => {
+      directory = await fs.mkdtemp(path.join(os.tmpdir(), 'loader-'));
+    });
+
+    afterEach(async () => {
+      await fs.rm(directory, { recursive: true, force: true });
+    });
+
+    it('refuses an include the guard did not approve', async () => {
       const main = path.join(directory, 'main.ledger');
       await fs.writeFile(path.join(directory, 'sub.ledger'), '');
       await fs.writeFile(main, 'include folder/../sub.ledger\n');
       await expect(resolveIncludes(main)).rejects.toBeInstanceOf(
         RefusedJournalDirectiveError
       );
-    } finally {
-      await fs.rm(directory, { recursive: true, force: true });
-    }
+    });
+
+    it("does not read an indented include outside the user's folder", async () => {
+      const main = path.join(directory, 'user', 'main.ledger');
+      await fs.mkdir(path.join(directory, 'user'));
+      await fs.mkdir(path.join(directory, 'other'));
+      await fs.writeFile(path.join(directory, 'other', 'main.ledger'), '');
+      await fs.writeFile(main, '  include ../other/main.ledger\n');
+      expect(await resolveIncludes(main)).toEqual([main]);
+    });
   });
 });
 
