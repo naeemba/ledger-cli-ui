@@ -20,7 +20,7 @@ export type RecurringOccurrenceView = {
 export type RecurringDueList = {
   due: RecurringOccurrenceView[]; // date <= today, oldest first
   upcoming: RecurringOccurrenceView[]; // today < date <= horizon
-  unsupported: { ruleUid: string | undefined; period: string }[];
+  unsupported: { period: string }[];
 };
 
 /**
@@ -44,14 +44,14 @@ export const buildDueList = (
 ): RecurringDueList => {
   const due: RecurringOccurrenceView[] = [];
   const upcoming: RecurringOccurrenceView[] = [];
-  const unsupported: { ruleUid: string | undefined; period: string }[] = [];
+  const unsupported: { period: string }[] = [];
 
   for (const rule of rules) {
     if (rule.budget) continue;
 
     const schedule = rule.uid ? parseSchedule(rule.period) : null;
     if (!rule.uid || !schedule) {
-      unsupported.push({ ruleUid: rule.uid, period: rule.period });
+      unsupported.push({ period: rule.period });
       continue;
     }
 
