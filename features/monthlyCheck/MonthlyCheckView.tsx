@@ -5,6 +5,7 @@ import { UnbookableGapWarning } from './UnbookableGapWarning';
 import { previewMonthlyCheckAction, saveMonthlyCheckAction } from './actions';
 import {
   DEFAULT_TARGET,
+  formatLedgerAmount,
   type CheckedPlace,
   type DifferenceTarget,
   type LedgerAmount,
@@ -49,9 +50,6 @@ type Outcome =
   | { kind: 'preview'; preview: MonthlyCheckPreview }
   | { kind: 'error'; message: string }
   | { kind: 'saved'; date: string };
-
-const formatLedgerAmount = (amount: LedgerAmount) =>
-  `${amount.commodity} ${amount.quantity}`;
 
 const MonthlyCheckView = ({
   balances,

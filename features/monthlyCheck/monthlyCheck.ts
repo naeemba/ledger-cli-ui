@@ -249,6 +249,9 @@ export type LedgerAmount = {
   commodity: string;
 };
 
+export const formatLedgerAmount = (amount: LedgerAmount) =>
+  `${amount.commodity} ${amount.quantity}`;
+
 /**
  * Lines of `account|quantity|commodity`. Split from the right, since an
  * account name may hold a `|`; `--group-by` heading lines have none and drop.
