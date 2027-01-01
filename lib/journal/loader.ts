@@ -2,14 +2,12 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import {
   assertJournalConfined,
+  includeTarget,
   RefusedJournalDirectiveError,
+  spelledIncludeTarget,
 } from './confinement';
 import { parseJournalFile, type ParsedJournal } from './parser';
 import type { ParsedTransaction } from '@/lib/transactions/model';
-
-// Matched against the line's trimEnd(), linear on a long run of spaces (see
-// DIRECTIVE_LINE_REGEX in ./confinement).
-const INCLUDE_LINE_REGEX = /^\s*include\s+(\S.*)$/;
 
 /** {@link resolveIncludes}, or no files when the journal is refused. */
 export const resolveIncludesUnlessRefused = (
@@ -20,8 +18,13 @@ export const resolveIncludesUnlessRefused = (
     throw error;
   });
 
+/**
+ * The main file and every file its `include` lines reach, in reading order.
+ * Callers read and write these files, so only ones the guard approved are
+ * returned. Throws {@link RefusedJournalDirectiveError} for any other.
+ */
 export const resolveIncludes = async (mainPath: string): Promise<string[]> => {
-  await assertJournalConfined(mainPath);
+  const approved = await assertJournalConfined(mainPath);
   const seen = new Set<string>();
   const order: string[] = [];
 
@@ -37,11 +40,16 @@ export const resolveIncludes = async (mainPath: string): Promise<string[]> => {
     order.push(abs);
     const text = await fs.readFile(abs, 'utf-8');
     for (const line of text.split('\n')) {
-      const includeMatch = line.trimEnd().match(INCLUDE_LINE_REGEX);
-      if (includeMatch) {
-        const target = path.resolve(path.dirname(abs), includeMatch[1]);
-        await visit(target, [...stack, abs]);
+      const spelled = spelledIncludeTarget(line);
+      const target = spelled && includeTarget(abs, spelled);
+      if (!target) continue;
+      const resolved = path.resolve(target);
+      if (!approved.has(await fs.realpath(resolved))) {
+        throw new RefusedJournalDirectiveError(
+          `"${line.trim()}" is not an include the journal may use, so the journal was refused.`
+        );
       }
+      await visit(resolved, [...stack, abs]);
     }
   };
 
