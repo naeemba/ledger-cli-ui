@@ -20,8 +20,10 @@ import type { JournalLayout } from './repository';
  *
  * A file nothing includes yet answers for the top of the main file, where
  * `ensureIncluded` puts its include line.
- * ponytail: so does a file only a pattern include reaches; match names with
- * ledgerNameMatcher if a journal ever includes its definitions that way.
+ * ponytail: only an include's literal name is followed, so a file reached by a
+ * pattern or by its name in another case also answers that way, and an option
+ * set in one is missed. Match names with ledgerNameMatcher if a journal ever
+ * includes its definitions or its option that way.
  */
 export const findDecimalCommaStart = async (
   layout: Pick<JournalLayout, 'mainPath' | 'priceDbPath' | 'userPriceDbPath'>
