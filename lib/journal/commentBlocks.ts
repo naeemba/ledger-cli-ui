@@ -1,6 +1,6 @@
 // As ledger 3.4.1 reads them: either word ends a block the other one opened,
 // and an `end  comment` with two spaces, or an indented one, ends nothing.
-const COMMENT_BLOCK_START_REGEX = /^[!@]?(?:comment|test)(?:[ \t]|\r?$)/;
+const COMMENT_BLOCK_START_REGEX = /^[!@]{0,2}(?:comment|test)(?:[ \t]|\r?$)/;
 const COMMENT_BLOCK_END_REGEX = /^end (?:comment|test)/;
 
 /**

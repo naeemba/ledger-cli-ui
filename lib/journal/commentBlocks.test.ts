@@ -9,6 +9,8 @@ describe('linesOutsideCommentBlocks', () => {
     ['test', 'end comment'],
     ['!comment', 'end comment'],
     ['@test name', 'end test'],
+    ['!!comment', 'end comment'],
+    ['@!test name', 'end test'],
     ['comment\r', 'end comment\r'],
   ])('empties the lines from %j to %j', (opening, closing) => {
     const lines = ['before', opening, 'inside', closing, 'after'];

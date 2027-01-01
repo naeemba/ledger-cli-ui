@@ -39,6 +39,7 @@ describe('declaredAccounts', () => {
           'account   Expenses:Fun  ; movies',
           '@account Expenses:At',
           '!account Expenses:Bang',
+          '!!account Expenses:Two Marks',
           '  account Expenses:Indented',
           '2026/12/01 account book',
           '    Expenses:Food    1 USD',
@@ -49,6 +50,7 @@ describe('declaredAccounts', () => {
       'Expenses:Fun',
       'Expenses:At',
       'Expenses:Bang',
+      'Expenses:Two Marks',
     ]);
   });
 });
