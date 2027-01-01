@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react';
 import { raiseDecimalsAction } from './actions';
 import { forgetDeclaredDecimals } from './declaredDecimals';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import type { CommodityRow } from '@/lib/commodities';
 import type { DecimalsWarning as Warning } from '@/lib/commodities/usedDecimals';
@@ -44,10 +45,7 @@ export default function DecimalsWarning({ row, warning, onRaised }: Props) {
   return (
     <tr className="border-b last:border-0">
       <td colSpan={6} className="pb-2">
-        <div
-          role="alert"
-          className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
-        >
+        <Alert variant="warning" className="flex flex-wrap items-center gap-2">
           <span className="flex-1">{warning.message}</span>
           {row.formatLine !== null && (
             <Button
@@ -59,7 +57,7 @@ export default function DecimalsWarning({ row, warning, onRaised }: Props) {
               Raise to {warning.target}
             </Button>
           )}
-        </div>
+        </Alert>
         {error && <p className="mt-1 text-destructive text-sm">{error}</p>}
       </td>
     </tr>

@@ -11,6 +11,7 @@ import {
 } from './monthlyCheck';
 import Combobox from '@/components/Combobox';
 import { useDecimalMark } from '@/components/DecimalMark';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { TableScroll } from '@/components/ui/table';
@@ -458,25 +459,17 @@ const MonthlyCheckView = ({
             )
           )}
           {preview.unbookable.map((gap) => (
-            <p
-              key={keyOf(gap)}
-              role="alert"
-              className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2"
-            >
+            <Alert key={keyOf(gap)} variant="warning">
               {gap.account} is off by {formatLedgerAmount(gap)}. {gap.commodity}{' '}
               shows too few decimals for the check to book that, so a save
               leaves it out. Raise the decimals of {gap.commodity} on the
               Currencies page first to book it.
-            </p>
+            </Alert>
           ))}
           {preview.gains.map((gain) => (
-            <p
-              key={gain}
-              role="alert"
-              className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2"
-            >
+            <Alert key={gain} variant="warning">
               {gain}
-            </p>
+            </Alert>
           ))}
         </div>
       )}
@@ -491,15 +484,12 @@ const MonthlyCheckView = ({
       )}
 
       {loaded && !checkable ? (
-        <p
-          role="alert"
-          className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
-        >
+        <Alert variant="warning">
           {booksDate} can&apos;t be checked. The check would go into your main
           journal file, where entries from later days come before its place, or
           earlier ones come after it, the files it includes counted in. It would
           book them as a difference that isn&apos;t there.
-        </p>
+        </Alert>
       ) : (
         <div className="flex gap-2">
           <Button variant="outline" disabled={busy} onClick={runPreview}>
