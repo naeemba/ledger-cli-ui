@@ -1,3 +1,5 @@
+import { linesOutsideCommentBlocks } from './commentBlocks';
+
 /**
  * Where a transaction belongs in one journal file's text. ledger checks
  * balance assertions in file order, so an entry written a few days late must
@@ -14,11 +16,8 @@
 const HEADER_REGEX = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?=[=\s]|$)/;
 // A whole-line comment at column 0 sits with the entry right below it.
 const COMMENT_LINE_REGEX = /^[;#%|*]/;
-// Lines between `comment`/`test` and their `end` are not journal text; an
-// entry inside `apply … end apply` takes the block's account or tag. Neither
-// is a place to insert.
-const BLOCK_START_REGEX = /^(comment|test)\b/;
-const BLOCK_END_REGEX = /^end\s+(comment|test)\b/;
+// An entry inside `apply … end apply` takes the block's account or tag, so it
+// is no place to insert.
 const APPLY_START_REGEX = /^apply\s/;
 const APPLY_END_REGEX = /^end\s+apply\b/;
 
@@ -27,17 +26,11 @@ type Header = { index: number; date: string };
 const pad = (part: string) => part.padStart(2, '0');
 
 /** Top-level transaction headers, in file order, with ISO primary dates. */
-const transactionHeaders = (lines: string[]): Header[] => {
+const transactionHeaders = (text: string): Header[] => {
   const headers: Header[] = [];
-  let inBlock = false;
   let applyDepth = 0;
-  lines.forEach((line, index) => {
-    if (inBlock) {
-      inBlock = !BLOCK_END_REGEX.test(line);
-      return;
-    }
-    if (BLOCK_START_REGEX.test(line)) inBlock = true;
-    else if (APPLY_START_REGEX.test(line)) applyDepth++;
+  linesOutsideCommentBlocks(text).forEach((line, index) => {
+    if (APPLY_START_REGEX.test(line)) applyDepth++;
     else if (APPLY_END_REGEX.test(line))
       applyDepth = Math.max(0, applyDepth - 1);
     else if (applyDepth === 0) {
@@ -79,7 +72,7 @@ export const insertInDateOrder = (
   block: string
 ): string => {
   const lines = text.split('\n');
-  const next = insertionPoint(transactionHeaders(lines), date);
+  const next = insertionPoint(transactionHeaders(text), date);
   if (!next) return appendToText(text, block);
   let at = next.index;
   while (at > 0 && COMMENT_LINE_REGEX.test(lines[at - 1])) at--;
@@ -103,7 +96,7 @@ export const replaceInDateOrder = (
 ): string => {
   const { startLine, endLine } = entry;
   const lines = text.split('\n');
-  const headers = transactionHeaders(lines);
+  const headers = transactionHeaders(text);
   const own = headers.findIndex((header) => header.index === startLine - 1);
   const target = insertionPoint(
     headers.filter((_, position) => position !== own),
