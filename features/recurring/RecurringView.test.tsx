@@ -123,7 +123,7 @@ describe('RecurringView', () => {
             uid: 'uid-1',
             period: 'every 1 months from 2026/01/05',
             fingerprint: 'fp-1',
-            unsupported: false,
+            nextDue: '2026-02-05',
             postings: [
               { account: 'Expenses:Rent', amount: '900', currency: 'USD' },
               { account: 'Assets:Checking', amount: '-700', currency: 'USD' },

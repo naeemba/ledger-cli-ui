@@ -50,7 +50,7 @@ afterEach(() => {
 it('shows the next due date of a posted rule, however far off it is', async () => {
   const html = renderToStaticMarkup(await RecurringPage());
   const nextDueCells = [
-    ...html.matchAll(/<tr class="border-t">(.*?)<\/tr>/g),
-  ].map(([, row]) => [...row.matchAll(/<td[^>]*>(.*?)<\/td>/g)][3][1]);
+    ...html.matchAll(/<td[^>]*>(\d{4}-\d{2}-\d{2})<\/td>/g),
+  ].map(([, date]) => date);
   expect(nextDueCells).toEqual(['2026-08-05', '2027-07-05']);
 });

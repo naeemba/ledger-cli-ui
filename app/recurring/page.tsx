@@ -45,22 +45,18 @@ const RecurringPage = async () => {
         paidFrom={paidFrom}
         rows={recurring
           .filter((rule) => !rule.budget)
-          .map((rule) => {
-            const nextDue = nextDueDate(rule, todayIso);
-            return {
-              uid: rule.uid,
-              period: rule.period,
-              note: rule.note,
-              fingerprint: rule.fingerprint,
-              postings: rule.postings.map(({ account, amount, currency }) => ({
-                account,
-                amount,
-                currency,
-              })),
-              nextDue: nextDue ?? undefined,
-              unsupported: nextDue === null,
-            };
-          })}
+          .map((rule) => ({
+            uid: rule.uid,
+            period: rule.period,
+            note: rule.note,
+            fingerprint: rule.fingerprint,
+            postings: rule.postings.map(({ account, amount, currency }) => ({
+              account,
+              amount,
+              currency,
+            })),
+            nextDue: nextDueDate(rule, todayIso),
+          }))}
       />
     </PageContainer>
   );

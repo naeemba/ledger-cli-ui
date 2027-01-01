@@ -31,8 +31,8 @@ export type RecurringRowView = {
   note?: string;
   fingerprint: string;
   postings: PostingRow[];
-  nextDue?: string;
-  unsupported: boolean;
+  /** Null when the schedule can't be followed. */
+  nextDue: string | null;
 };
 
 type Props = {
@@ -208,12 +208,10 @@ const RecurringView = ({ rows, baseCurrency, accounts, paidFrom }: Props) => {
                     <td>{row.note ?? ''}</td>
                     <td>{postingsText(row.postings)}</td>
                     <td className="whitespace-nowrap">
-                      {row.unsupported ? (
+                      {row.nextDue ?? (
                         <span className="text-muted-foreground text-xs">
                           unsupported schedule
                         </span>
-                      ) : (
-                        (row.nextDue ?? '')
                       )}
                     </td>
                     <td className="text-right">
