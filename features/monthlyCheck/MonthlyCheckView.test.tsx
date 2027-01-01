@@ -168,6 +168,9 @@ describe('MonthlyCheckView preview', () => {
     });
     expect(screen.queryByText(/^Nothing is missing/)).toBeNull();
     expect(screen.getByRole('alert').textContent).toContain('BTC -0.004');
+    expect(amountInput(coin).closest('tr')?.textContent).toContain(
+      'Difference -0.004'
+    );
   });
 
   it('says the differences cancel out when none goes to an expense account', async () => {

@@ -334,6 +334,7 @@ describe('monthly check against the real ledger', () => {
     expect(preview.differences).toEqual([
       { account: 'Assets:Bank', quantity: '25', commodity: 'USD' },
     ]);
+    expect(preview.unbookable).toEqual([]);
   });
 
   // Bank and Cash differ by +5 and -5 USD: as fees they cancel out, and ledger
