@@ -1,13 +1,11 @@
 import PageContainer from '@/components/PageContainer';
 import AccountHeader from '@/features/accounts/AccountHeader';
+import { accountBalance } from '@/features/accounts/accountBalance';
 import RegisterList from '@/features/transactions/row/RegisterList';
 import { registerViews } from '@/features/transactions/row/registerViews';
 import { requireUser } from '@/lib/auth/require-user';
-import { HELD_ACCOUNTS, TOTAL_FORMAT } from '@/lib/balance/parse';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency } from '@/lib/settings';
-import runLedger from '@/utils/runLedger';
-import { totalLines } from '@/utils/totalLines';
 import isValidAccount from '@/utils/validateAccount';
 import { notFound } from 'next/navigation';
 
@@ -24,25 +22,13 @@ const Account = async ({
   if (!isValidAccount(account)) notFound();
 
   const views = await registerViews([account]);
-  const balance = await runLedger(
-    [
-      'balance',
-      account,
-      '-X',
-      defaultCurrency,
-      '--collapse',
-      ...HELD_ACCOUNTS,
-      '--format',
-      TOTAL_FORMAT,
-    ],
-    { sortByDate: false }
-  );
+  const balance = await accountBalance(account, defaultCurrency);
 
   return (
     <PageContainer>
       <AccountHeader
         account={account}
-        balance={totalLines(balance)}
+        balance={balance}
         existingViewNames={existingViewNames}
       />
 

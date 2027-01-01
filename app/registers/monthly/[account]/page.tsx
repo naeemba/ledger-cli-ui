@@ -1,4 +1,5 @@
 import PageContainer from '@/components/PageContainer';
+import { accountBalance } from '@/features/accounts/accountBalance';
 import MonthlyRegister from '@/features/registers/monthly/MonthlyRegister';
 import RegisterHeader from '@/features/registers/monthly/RegisterHeader';
 import {
@@ -6,11 +7,9 @@ import {
   parseMonthlyRegister,
 } from '@/features/registers/monthly/monthlyRegister';
 import { requireUser } from '@/lib/auth/require-user';
-import { HELD_ACCOUNTS, TOTAL_FORMAT } from '@/lib/balance/parse';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency } from '@/lib/settings';
 import runLedger from '@/utils/runLedger';
-import { totalLines } from '@/utils/totalLines';
 import isValidAccount from '@/utils/validateAccount';
 import { notFound } from 'next/navigation';
 
@@ -27,22 +26,13 @@ const Monthly = async ({
   const [existingViewNames, stdout, balance] = await Promise.all([
     savedViewService.listNames(user.id),
     runLedger(monthlyRegisterArgs(account, defaultCurrency)),
-    runLedger([
-      'balance',
-      account,
-      '-X',
-      defaultCurrency,
-      '--collapse',
-      ...HELD_ACCOUNTS,
-      '--format',
-      TOTAL_FORMAT,
-    ]),
+    accountBalance(account, defaultCurrency),
   ]);
   return (
     <PageContainer>
       <RegisterHeader
         account={account}
-        balance={totalLines(balance)}
+        balance={balance}
         existingViewNames={existingViewNames}
       />
       <MonthlyRegister
