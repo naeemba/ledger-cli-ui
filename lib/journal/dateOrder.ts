@@ -104,8 +104,8 @@ export const removeBlock = (
  * Replaces `entry`, on lines `startLine`..`endLine` (1-based, inclusive),
  * with `block`, dated `date`. An edit that keeps the date changes only the
  * entry's own lines, and so does one whose new date still puts it before the
- * same transaction. Otherwise it moves to its date's place, taking one blank
- * line beside it along and leaving comments above it put.
+ * same transaction. Otherwise it moves to its date's place (see removeBlock for
+ * the blank line beside it), leaving comments above it put.
  */
 export const replaceInDateOrder = (
   text: string,
