@@ -5,7 +5,7 @@ import {
   parseSchedule,
   expandSchedule,
   nextOccurrence,
-  dayBefore,
+  handledThrough,
 } from '@/lib/journal/schedule';
 
 export type RecurringOccurrenceView = {
@@ -23,10 +23,6 @@ export type RecurringDueList = {
   unsupported: { ruleUid: string | undefined; period: string }[];
 };
 
-/** A rule never posted or skipped owes nothing from before today. */
-const handledThrough = (rule: ParsedRecurring, today: string): string =>
-  rule.handled ?? dayBefore(today);
-
 /**
  * The rule's oldest date not yet posted or skipped, past or future, or null
  * when its schedule can't be followed.
@@ -36,7 +32,9 @@ export const nextDueDate = (
   today: string
 ): string | null => {
   const schedule = rule.uid ? parseSchedule(rule.period) : null;
-  return schedule && nextOccurrence(schedule, handledThrough(rule, today));
+  return (
+    schedule && nextOccurrence(schedule, handledThrough(rule.handled, today))
+  );
 };
 
 export const buildDueList = (
@@ -57,7 +55,7 @@ export const buildDueList = (
       continue;
     }
 
-    const floor = handledThrough(rule, today);
+    const floor = handledThrough(rule.handled, today);
     const label =
       (rule.note ?? '').split('\n')[0] || rule.postings[0]?.account || '';
     const postings = rule.postings.map((posting) => ({

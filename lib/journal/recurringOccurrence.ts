@@ -12,7 +12,7 @@ import {
   type ParsedRecurring,
 } from './recurring';
 import type { JournalRepository } from './repository';
-import { dayBefore, expandSchedule, parseSchedule } from './schedule';
+import { expandSchedule, handledThrough, parseSchedule } from './schedule';
 import { generateUid } from './uid';
 import { unreadableRuleMessage } from './unreadableEntry';
 import { verifyUserJournal } from './verify';
@@ -102,7 +102,7 @@ export const handleRecurringOccurrence = async (
     };
   }
 
-  const floor = rule.handled ?? dayBefore(input.today);
+  const floor = handledThrough(rule.handled, input.today);
   const oldestDue = expandSchedule(schedule, floor, input.today)[0];
   if (oldestDue === undefined || oldestDue !== input.dueDate) {
     return {
