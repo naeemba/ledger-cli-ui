@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import RecurringPage from './page';
 import { parseRecurringFile } from '@/lib/journal/recurring';
+import { renderInDom } from '@/lib/test-utils/renderInDom';
 
 // Today is 2026-07-05. The first two rules were posted today, so neither comes
 // round again within 30 days; the third was last posted in April; the fourth
@@ -92,7 +92,7 @@ it.each([
     '2026-07-20',
   ],
 ])('shows %s as next due', async (_case, period, nextDue) => {
-  document.body.innerHTML = renderToStaticMarkup(await RecurringPage());
+  await renderInDom(await RecurringPage());
   const rows = [...document.querySelectorAll('tbody tr')].map((row) =>
     [...row.querySelectorAll('td')].map((cell) => cell.textContent)
   );
