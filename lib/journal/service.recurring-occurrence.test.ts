@@ -378,20 +378,33 @@ describe('JournalService.postRecurringOccurrence / skipRecurringOccurrence', () 
     });
   });
 
-  it.each([
-    ['posting', 'postRecurringOccurrence'],
-    ['skipping', 'skipRecurringOccurrence'],
-  ] as const)(
-    'refuses %s a rule with a line the parser cannot read, and keeps that line',
-    async (_action, method) => {
-      const unreadableLine = '    Assets:Crypto  1 BTC @ 50000 USD';
+  describe.each([
+    [
+      'a line the parser cannot read',
+      'Assets:Crypto  1 BTC @ 50000 USD',
+      ['    Assets:Crypto  1 BTC @ 50000 USD', '    Assets:Checking'],
+    ],
+    [
+      'a transaction directly under it',
+      '2026-07-01 * Groceries',
+      [
+        '    Expenses:Netflix  USD 15',
+        '    Assets:Checking',
+        '2026-07-01 * Groceries',
+        '    Expenses:Food  USD 20',
+        '    Assets:Checking',
+      ],
+    ],
+  ])('a rule with %s', (_case, unreadableLine, lines) => {
+    it.each([
+      ['posting', 'postRecurringOccurrence'],
+      ['skipping', 'skipRecurringOccurrence'],
+    ] as const)('refuses %s, and keeps every line', async (_action, method) => {
       const journal = [
         '~ every 1 months from 2026/01/05',
         '    ; :uid: 01HZX5G5KJDS9HQRYK8E5T0DJC',
         '    ; :handled: 2026-06-05',
-        '    ; Buy bitcoin',
-        unreadableLine,
-        '    Assets:Checking',
+        ...lines,
         '',
       ].join('\n');
       const file = path.join(getJournalDir('test-user'), 'main.ledger');
@@ -409,10 +422,10 @@ describe('JournalService.postRecurringOccurrence / skipRecurringOccurrence', () 
       expect(await fs.readFile(file, 'utf-8')).toBe(journal);
       expect(result).toMatchObject({
         ok: false,
-        message: expect.stringContaining(unreadableLine.trim()),
+        message: expect.stringContaining(`"${unreadableLine}"`),
       });
-    }
-  );
+    });
+  });
 
   it.each([
     ['posting', 'postRecurringOccurrence'],
