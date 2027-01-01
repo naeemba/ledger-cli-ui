@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
+import { UnbookableGapWarning } from './UnbookableGapWarning';
 import { previewMonthlyCheckAction, saveMonthlyCheckAction } from './actions';
 import {
   DEFAULT_TARGET,
@@ -459,12 +460,7 @@ const MonthlyCheckView = ({
             )
           )}
           {preview.unbookable.map((gap) => (
-            <Alert key={keyOf(gap)} variant="warning">
-              {gap.account} is off by {formatLedgerAmount(gap)}. {gap.commodity}{' '}
-              shows too few decimals for the check to book that, so a save
-              leaves it out. Raise the decimals of {gap.commodity} on the
-              Currencies page first to book it.
-            </Alert>
+            <UnbookableGapWarning key={keyOf(gap)} gap={gap} />
           ))}
           {preview.gains.map((gain) => (
             <Alert key={gain} variant="warning">

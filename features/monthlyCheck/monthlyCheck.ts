@@ -176,7 +176,7 @@ export const PREVIEW_ARGS = taggedPostingsArgs(
 );
 
 /** The typed balances under the names ledger knows their places by, a 0 too. */
-export const TYPED_PLACES_ARGS = [
+const TYPED_PLACES_ARGS = [
   ...taggedPostingsArgs(TYPED_TAG, `has_tag("${TYPED_TAG}") and actual`),
   '--empty',
 ];
@@ -188,7 +188,7 @@ type TypedPlace = { account: string; commodity: string; index: string };
  * The places {@link TYPED_PLACES_ARGS} printed. Two rows can name one place, by
  * an alias; the last one counts, since its assignment replaces the others'.
  */
-export const parseTypedPlaces = (stdout: string): TypedPlace[] => [
+const parseTypedPlaces = (stdout: string): TypedPlace[] => [
   ...new Map(
     parseTaggedAmounts(stdout).map(
       ({ tag, amount: { account, commodity } }): [string, TypedPlace] => [
@@ -210,7 +210,7 @@ export const parseTypedPlaces = (stdout: string): TypedPlace[] => [
  * with no declared format; that save raises the decimals, so the next check
  * books it.
  */
-export const unbookableArgs = (places: TypedPlace[]): string[] => {
+const unbookableArgs = (places: TypedPlace[]): string[] => {
   const typed = `has_tag("${TYPED_TAG}")`;
   const checked = places
     .map(({ account, commodity, index }) =>
@@ -229,6 +229,14 @@ export const unbookableArgs = (places: TypedPlace[]): string[] => {
     '--limit',
     checked
   );
+};
+
+/** Each gap of {@link unbookableArgs}, on a journal that ends in {@link typedBalances}. */
+export const readUnbookable = async (
+  run: (args: string[]) => Promise<string>
+): Promise<LedgerAmount[]> => {
+  const places = parseTypedPlaces(await run(TYPED_PLACES_ARGS));
+  return parseLedgerAmounts(await run(unbookableArgs(places)));
 };
 
 /** One amount as ledger printed it: its account, quantity and commodity. */
