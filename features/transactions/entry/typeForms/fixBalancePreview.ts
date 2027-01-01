@@ -1,9 +1,7 @@
-import {
-  NOT_TYPED,
-  type LedgerAmount,
-} from '@/features/monthlyCheck/monthlyCheck';
 import { groupAmountInput } from '@/features/transactions/AmountInput.util';
+import type { LedgerAmount } from '@/lib/balance/ledgerAmounts';
 import { parseBalanceRows, rowAmounts } from '@/lib/balance/parse';
+import { NOT_TYPED } from '@/lib/balance/unbookable';
 import { quotedLedgerString } from '@/lib/ledger/valuation';
 
 /** What a balance assignment on an account would do, as ledger reads it. */

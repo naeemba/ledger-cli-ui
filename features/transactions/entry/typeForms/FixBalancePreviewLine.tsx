@@ -5,7 +5,7 @@ import {
   getFixBalancePreview,
   type FixBalancePreviewResult,
 } from '../actions/getFixBalancePreview';
-import { UnbookableGapWarning } from '@/features/monthlyCheck/UnbookableGapWarning';
+import UnbookableGapWarning from '@/components/UnbookableGapWarning';
 
 type Props = {
   account: string;

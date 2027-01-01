@@ -1,8 +1,11 @@
-import { formatLedgerAmount, type LedgerAmount } from './monthlyCheck';
 import { Alert } from '@/components/ui/alert';
+import {
+  formatLedgerAmount,
+  type LedgerAmount,
+} from '@/lib/balance/ledgerAmounts';
 
 /** Says how far off a typed balance is when ledger would book nothing for it. */
-export function UnbookableGapWarning({
+export default function UnbookableGapWarning({
   gap,
 }: {
   gap: LedgerAmount;

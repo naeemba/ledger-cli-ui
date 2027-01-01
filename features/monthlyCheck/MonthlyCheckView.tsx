@@ -1,18 +1,16 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
-import { UnbookableGapWarning } from './UnbookableGapWarning';
 import { previewMonthlyCheckAction, saveMonthlyCheckAction } from './actions';
 import {
   DEFAULT_TARGET,
-  formatLedgerAmount,
   type CheckedPlace,
   type DifferenceTarget,
-  type LedgerAmount,
   type MonthlyCheckPreview,
 } from './monthlyCheck';
 import Combobox from '@/components/Combobox';
 import { useDecimalMark } from '@/components/DecimalMark';
+import UnbookableGapWarning from '@/components/UnbookableGapWarning';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,6 +22,10 @@ import {
   AccountField,
   Field,
 } from '@/features/transactions/entry/typeForms/fields';
+import {
+  formatLedgerAmount,
+  type LedgerAmount,
+} from '@/lib/balance/ledgerAmounts';
 import { dateSchema } from '@/lib/transactions/schema';
 import { toISODate } from '@/utils/date';
 import { useRouter } from 'next/navigation';

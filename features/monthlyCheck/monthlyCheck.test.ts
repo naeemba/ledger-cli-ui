@@ -7,10 +7,10 @@ import {
   buildMonthlyCheckDrafts,
   DEFAULT_FEE_ACCOUNT,
   DEFAULT_UNEXPLAINED_ACCOUNT,
-  parseLedgerAmounts,
   type CheckedPlace,
 } from './monthlyCheck';
 import { previewMonthlyCheck } from './preview';
+import { parseLedgerAmounts } from '@/lib/balance/ledgerAmounts';
 import { insertInDateOrder } from '@/lib/journal/dateOrder';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 import { TINY_HOLDING_JOURNAL } from '@/lib/test-utils/tinyHoldingJournal';
