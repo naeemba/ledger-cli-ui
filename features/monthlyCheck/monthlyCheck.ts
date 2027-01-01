@@ -203,7 +203,12 @@ export const parseTypedPlaces = (stdout: string): TypedPlace[] => [
  * What is left between each typed balance and the one its assignment gives the
  * place: a gap that rounds to zero at the commodity's decimals, for which the
  * assignment books nothing. Picking typed postings by index leaves out what an
- * automated transaction adds to them.
+ * automated transaction adds to them. A gap that does not round to zero is one
+ * an automated transaction opened after the assignment was met.
+ * ponytail: this rounds at the decimals ledger knows after the last row, so a
+ * later row typed with more decimals hides an earlier row's gap in a commodity
+ * with no declared format; that save raises the decimals, so the next check
+ * books it.
  */
 export const unbookableArgs = (places: TypedPlace[]): string[] => {
   const typed = `has_tag("${TYPED_TAG}")`;
@@ -218,7 +223,7 @@ export const unbookableArgs = (places: TypedPlace[]): string[] => {
     )
     .join(' or ');
   return ownBalancesArgs(
-    EXACT_AMOUNT,
+    `${EXACT_AMOUNT} and not (${SHOWN_AMOUNT})`,
     '--amount',
     `${typed} ? amount : -amount`,
     '--limit',

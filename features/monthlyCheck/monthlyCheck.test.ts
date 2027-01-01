@@ -461,12 +461,19 @@ describe('monthly check against the real ledger', () => {
     }
   );
 
-  it.each([
-    '(Assets:Envelope)  0.1',
-    'Assets:Envelope  0.1\n    Equity:Rule  -0.1',
-  ])(
-    'leaves out what an automated transaction adds to the typed balances: %s',
-    async (rule) => {
+  // At 0.50 the rule moves the envelope by -0.041 after its assignment was met:
+  // two decimals can book that, so it is not a gap too small to book.
+  it.each(
+    [
+      '(Assets:Envelope)  0.1',
+      'Assets:Envelope  0.1\n    Equity:Rule  -0.1',
+    ].flatMap((rule) => [
+      { rule, wallet: '0.91' },
+      { rule, wallet: '0.50' },
+    ])
+  )(
+    'leaves out what an automated transaction adds to the typed balances: $wallet, $rule',
+    async ({ rule, wallet }) => {
       const opening = [
         'commodity BTC',
         '    format BTC 1.00',
@@ -483,7 +490,7 @@ describe('monthly check against the real ledger', () => {
         `${opening}\n= /^Assets:Wallet$/\n    ${rule}\n`
       );
       const preview = await previewOf(rulePath, [
-        place('Assets:Wallet', 'BTC', '0.91'),
+        place('Assets:Wallet', 'BTC', wallet),
         place('Assets:Envelope', 'BTC', '1'),
       ]);
       expect(preview.before).toEqual([
