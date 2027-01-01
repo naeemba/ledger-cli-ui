@@ -10,6 +10,14 @@ const JOURNAL = `${TINY_HOLDING_JOURNAL}
     Assets:Bank               BTC 0.91
     Assets:Bank:Dust          USDT 0.00315853
     Equity:Opening
+
+2026/07/05 Salary
+    Assets:Wallet             BTC 3.00
+    Income:Salary
+
+2026/07/06 Tax withheld
+    Expenses:Income Tax       USDT 0.003
+    Equity:Opening
 `;
 
 vi.mock('@/utils/runLedger', () => ({
@@ -47,4 +55,12 @@ it('shows one balance for an account with a small sub-account (ledger 3.4.1)', a
   expect(text.split(' Bank opening')[0]).toBe(
     ' Account Assets:Bank Balance BTC 0.91'
   );
+});
+
+it('leaves out an account in another section whose name contains this one (ledger 3.4.1)', async () => {
+  const params = Promise.resolve({ account: 'Income' });
+  const html = renderToStaticMarkup(await Account({ params }));
+  const text = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  expect(text.split(' Salary')[0]).toBe(' Account Income Balance BTC (3.00)');
+  expect(text).not.toContain('Tax withheld');
 });

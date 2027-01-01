@@ -1,5 +1,6 @@
 import 'server-only';
 import { HELD_ACCOUNTS, TOTAL_FORMAT } from '@/lib/balance/parse';
+import { accountPatterns } from '@/lib/ledger/accountPatterns';
 import runLedger from '@/utils/runLedger';
 import { totalLines } from '@/utils/totalLines';
 
@@ -15,7 +16,7 @@ export const accountBalance = async (
     await runLedger(
       [
         'balance',
-        account,
+        ...accountPatterns(account),
         '-X',
         base,
         '--collapse',

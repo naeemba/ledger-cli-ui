@@ -59,10 +59,10 @@ describe('personRegister', () => {
     // Everything after `--` is a pattern, so a person name can't be a flag.
     const patterns = args.slice(args.indexOf('--') + 1);
     expect(patterns).toEqual([
-      'Assets:Receivable:Bob$',
-      'Assets:Receivable:Bob:',
-      'Liabilities:Payable:Bob$',
-      'Liabilities:Payable:Bob:',
+      '^Assets:Receivable:Bob$',
+      '^Assets:Receivable:Bob:',
+      '^Liabilities:Payable:Bob$',
+      '^Liabilities:Payable:Bob:',
     ]);
   });
 
