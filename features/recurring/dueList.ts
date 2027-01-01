@@ -31,7 +31,7 @@ export const nextDueDate = (
   rule: ParsedRecurring,
   today: string
 ): string | null => {
-  const schedule = rule.uid ? parseSchedule(rule.period) : null;
+  const schedule = parseSchedule(rule.period);
   return (
     schedule && nextOccurrence(schedule, handledThrough(rule.handled, today))
   );

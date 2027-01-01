@@ -3,8 +3,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import RecurringPage from './page';
 import { parseRecurringFile } from '@/lib/journal/recurring';
 
-// Both rules were posted today, so neither comes round again within 30 days.
-const POSTED_RULES = `~ every 1 months from 2026/01/05
+// Today is 2026-07-05. The first two rules were posted today, so neither comes
+// round again within 30 days; the third was last posted in April; the fourth
+// has no start date to count from; the fifth was written by hand, with no uid.
+const RULES = `~ every 1 months from 2026/01/05
     ; :uid: 01HZX5G5KJDS9HQRYK8E5T0DJC
     ; :handled: 2026-07-05
     Expenses:Netflix                            USD 15
@@ -15,6 +17,21 @@ const POSTED_RULES = `~ every 1 months from 2026/01/05
     ; :handled: 2026-07-05
     Expenses:Insurance                          USD 300
     Assets:Checking                             USD -300
+
+~ every 1 months from 2026/02/05
+    ; :uid: 01HZX5G5KJDS9HQRYK8E5T0DMA
+    ; :handled: 2026-04-05
+    Expenses:Rent                               USD 900
+    Assets:Checking                             USD -900
+
+~ Monthly
+    ; :uid: 01HZX5G5KJDS9HQRYK8E5T0DNB
+    Expenses:Gym                                USD 40
+    Assets:Checking                             USD -40
+
+~ every 1 months from 2026/01/20
+    Expenses:Phone                              USD 25
+    Assets:Checking                             USD -25
 `;
 
 vi.mock('@/lib/auth/require-user', () => ({
@@ -23,7 +40,7 @@ vi.mock('@/lib/auth/require-user', () => ({
 vi.mock('@/lib/journal', () => ({
   journalRepository: {},
   journalService: {
-    listRecurring: async () => parseRecurringFile('main.ledger', POSTED_RULES),
+    listRecurring: async () => parseRecurringFile('main.ledger', RULES),
   },
 }));
 vi.mock('@/lib/settings', () => ({ getBaseCurrency: async () => 'USD' }));
@@ -47,10 +64,39 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it('shows the next due date of a posted rule, however far off it is', async () => {
+it.each([
+  [
+    'the next date of a posted monthly rule',
+    'every 1 months from 2026/01/05',
+    '2026-08-05',
+  ],
+  [
+    'the next date of a posted yearly rule, however far off it is',
+    'every 1 years from 2025/07/05',
+    '2027-07-05',
+  ],
+  [
+    'the oldest unhandled date of an overdue rule',
+    'every 1 months from 2026/02/05',
+    '2026-05-05',
+  ],
+  [
+    'an unsupported schedule for a rule with no start date',
+    'Monthly',
+    'unsupported schedule',
+  ],
+  [
+    'the next date of a rule without a uid',
+    'every 1 months from 2026/01/20',
+    '2026-07-20',
+  ],
+])('shows %s as next due', async (_case, period, nextDue) => {
   const html = renderToStaticMarkup(await RecurringPage());
-  const nextDueCells = [
-    ...html.matchAll(/<td[^>]*>(\d{4}-\d{2}-\d{2})<\/td>/g),
-  ].map(([, date]) => date);
-  expect(nextDueCells).toEqual(['2026-08-05', '2027-07-05']);
+  const rows = [...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map(([, row]) =>
+    [...row.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map(([, cell]) =>
+      cell.replace(/<[^>]*>/g, '')
+    )
+  );
+  const row = rows.find(([repeats]) => repeats === period);
+  expect(row?.[3]).toBe(nextDue);
 });
