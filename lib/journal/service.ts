@@ -615,9 +615,9 @@ export class JournalService {
     for (const block of splitBlocks(lines, HEADER_START_REGEX)) {
       if (findUidInBlock(block.lines.join('\n')) !== null) continue;
       const indent = detectFirstPostingIndent(block.lines);
-      // Each uid line already added moved this block down by one.
-      const at = block.start + 1 + uidsAdded;
-      lines.splice(at, 0, `${indent}; :uid: ${generateUid()}`);
+      // Joined to the header, not spliced in: a splice shifts every later line,
+      // which takes most of a minute on a large upload.
+      lines[block.start] += `\n${indent}; :uid: ${generateUid()}`;
       uidsAdded++;
     }
 
