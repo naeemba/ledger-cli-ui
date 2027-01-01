@@ -111,8 +111,9 @@ export const addBlock = (
  * insertInDateOrder), as one write: either every one lands
  * and is pushed, or the journal is put back as it was. A caller whose
  * transactions only make sense together (the monthly check's balance
- * assignments, one transaction per account the difference goes to) gets no
- * half-saved state. Field errors are keyed by the first failing draft's path.
+ * assignments, one transaction per commodity and account the difference goes
+ * to) gets no half-saved state. Field errors are keyed by the first failing
+ * draft's path.
  */
 export const appendTransactions = async (
   repository: JournalRepository,
