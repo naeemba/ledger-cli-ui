@@ -10,7 +10,7 @@ import {
   type AddTransactionsResult,
 } from './appendTransactions';
 import { setsDecimalComma } from './confinement';
-import { appendToText } from './dateOrder';
+import { appendToText, removeBlock } from './dateOrder';
 import {
   editTransaction,
   type WriteEditInput,
@@ -25,7 +25,12 @@ import {
 } from './layout';
 import { resolveIncludes, resolveIncludesUnlessRefused } from './loader';
 import { withUserLock } from './mutex';
-import { parseJournalFile, type ParsedJournal } from './parser';
+import {
+  HEADER_START_REGEX,
+  parseJournalFile,
+  type ParsedJournal,
+  splitBlocks,
+} from './parser';
 import { journalQuotaBytes } from './quota';
 import {
   formatRecurring,
@@ -53,7 +58,6 @@ export type {
 } from './appendTransactions';
 export type { WriteEditInput, WriteResult } from './editTransaction';
 
-const HEADER_START_REGEX = /^\d{4}[-/]\d{2}[-/]\d{2}/;
 const PATH_TRAVERSAL = /(^|[/\\])\.\.([/\\]|$)/;
 
 export type WriteDeleteInput = {
@@ -328,18 +332,7 @@ export class JournalService {
         };
       }
 
-      const lines = text.split('\n');
-      let removeStart = current.startLine - 1;
-      let removeEnd = current.endLine - 1;
-      if (lines[removeEnd + 1] === '') {
-        removeEnd++;
-      } else if (removeStart > 0 && lines[removeStart - 1] === '') {
-        removeStart--;
-      }
-      const next = [
-        ...lines.slice(0, removeStart),
-        ...lines.slice(removeEnd + 1),
-      ].join('\n');
+      const next = removeBlock(text, current);
       await this.repo.writeFileAtomic(current.file, next);
 
       const verify = await verifyUserJournal(layout);
@@ -575,18 +568,7 @@ export class JournalService {
       };
     }
 
-    const lines = text.split('\n');
-    let removeStart = current.startLine - 1;
-    let removeEnd = current.endLine - 1;
-    if (lines[removeEnd + 1] === '') {
-      removeEnd++;
-    } else if (removeStart > 0 && lines[removeStart - 1] === '') {
-      removeStart--;
-    }
-    const next = [
-      ...lines.slice(0, removeStart),
-      ...lines.slice(removeEnd + 1),
-    ].join('\n');
+    const next = removeBlock(text, current);
     await this.repo.writeFileAtomic(tx.file, next);
 
     const verify = await verifyUserJournal(await this.repo.getLayout(userId));
@@ -629,46 +611,17 @@ export class JournalService {
   private async backfillFile(filePath: string): Promise<BackfillFileResult> {
     const original = await this.repo.readFile(filePath);
     const lines = original.split('\n');
-    const output: string[] = [];
-    let inBlock = false;
-    let blockBuf: string[] = [];
     let uidsAdded = 0;
-
-    const flushBlock = () => {
-      if (blockBuf.length === 0) return;
-      const blockText = blockBuf.join('\n');
-      if (findUidInBlock(blockText) === null) {
-        const indent = detectFirstPostingIndent(blockBuf);
-        const uidLine = `${indent}; :uid: ${generateUid()}`;
-        output.push(blockBuf[0], uidLine, ...blockBuf.slice(1));
-        uidsAdded++;
-      } else {
-        output.push(...blockBuf);
-      }
-      blockBuf = [];
-      inBlock = false;
-    };
-
-    for (const line of lines) {
-      if (!inBlock) {
-        if (HEADER_START_REGEX.test(line)) {
-          inBlock = true;
-          blockBuf = [line];
-        } else {
-          output.push(line);
-        }
-        continue;
-      }
-      if (line.trim() === '') {
-        flushBlock();
-        output.push(line);
-        continue;
-      }
-      blockBuf.push(line);
+    for (const block of splitBlocks(lines, HEADER_START_REGEX)) {
+      if (findUidInBlock(block.lines.join('\n')) !== null) continue;
+      const indent = detectFirstPostingIndent(block.lines);
+      // Joined to the header, not spliced in: a splice shifts every later line,
+      // which takes most of a minute on a large upload.
+      lines[block.start] += `\n${indent}; :uid: ${generateUid()}`;
+      uidsAdded++;
     }
-    flushBlock();
 
-    const next = output.join('\n');
+    const next = lines.join('\n');
     if (next === original) {
       return { uidsAdded: 0, fileTouched: false };
     }

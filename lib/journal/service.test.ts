@@ -448,6 +448,30 @@ describe('JournalService.deleteTransaction', () => {
     );
   });
 
+  it('keeps a transaction written directly under it, and the blank line above', async () => {
+    const userId = 'test-user';
+    const file = path.join(getJournalDir(userId), 'main.ledger');
+    await fs.mkdir(getJournalDir(userId), { recursive: true });
+    const uid = '01HZX5G5KJDS9HQRYK8E5T0DJC';
+    const above =
+      '2024-08-31 rent\n    Expenses:Rent  USD 900\n    Assets:Cash\n\n';
+    const lunch = `2024-09-01 lunch\n    ; :uid: ${uid}\n    Expenses:Food  USD 10\n    Assets:Cash\n`;
+    const directlyUnder =
+      '2024-09-02 coffee\n    Expenses:Coffee  USD 4\n    Assets:Cash\n';
+    await fs.writeFile(file, above + lunch + directlyUnder);
+    await push(userId);
+    const found = await service.findTransaction(userId, uid);
+
+    const result = await service.deleteTransaction(userId, {
+      kind: 'delete',
+      uid,
+      expectedFingerprint: found!.fingerprint!,
+    });
+
+    expect(result).toEqual({ ok: true });
+    expect(await fs.readFile(file, 'utf-8')).toBe(above + directlyUnder);
+  });
+
   // Guards the undo path (undoTransactionAction): the fingerprint resolved via
   // findTransaction(uid) must live in the same space the delete stale-guard
   // compares against, so undo actually removes the row. A getFingerprint-style
@@ -519,6 +543,27 @@ describe('JournalService.backfillUids', () => {
     const result = await service.backfillUids(userId);
     expect(result.uidsAdded).toBe(2);
     expect(result.filesTouched).toBe(1);
+  });
+
+  it('gives two transactions with no blank line between them a uid each', async () => {
+    const userId = 'test-user';
+    const file = path.join(getJournalDir(userId), 'main.ledger');
+    await fs.mkdir(getJournalDir(userId), { recursive: true });
+    const postings = '    Expenses:Food  USD 10\n    Assets:Cash\n';
+    await fs.writeFile(
+      file,
+      `2024-09-01 lunch\n${postings}2024-09-02 coffee\n${postings}`
+    );
+
+    const result = await service.backfillUids(userId);
+
+    const uidLine = '    ; :uid: [0-9A-Z]{26}\n';
+    expect(await fs.readFile(file, 'utf-8')).toMatch(
+      new RegExp(
+        `^2024-09-01 lunch\n${uidLine}${postings}2024-09-02 coffee\n${uidLine}${postings}$`
+      )
+    );
+    expect(result.uidsAdded).toBe(2);
   });
 
   it('is idempotent — a second pass adds nothing', async () => {

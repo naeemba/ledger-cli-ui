@@ -53,6 +53,23 @@ describe('formatRecurring / parseRecurringFile round-trip', () => {
     expect(parsed[0].uid).toBeUndefined();
   });
 
+  it('parses adjacent rules with no blank line between them as two', () => {
+    const coffee = '~ Weekly\n    Expenses:Coffee  USD 5.00\n    Assets:Cash';
+    const rent =
+      '~ Monthly\n    Expenses:Rent  USD 900.00\n    Assets:Checking';
+    const parsed = parseRecurringFile('main.ledger', `${coffee}\n${rent}`);
+    expect(
+      parsed.map(({ startLine, endLine, rawBlock }) => ({
+        startLine,
+        endLine,
+        rawBlock,
+      }))
+    ).toEqual([
+      { startLine: 1, endLine: 3, rawBlock: coffee },
+      { startLine: 4, endLine: 6, rawBlock: rent },
+    ]);
+  });
+
   it('fingerprint changes when the period changes', () => {
     expect(fingerprintRecurring(draft)).not.toBe(
       fingerprintRecurring({ ...draft, period: 'Weekly' })

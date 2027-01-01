@@ -82,11 +82,30 @@ export const insertInDateOrder = (
 };
 
 /**
+ * Removes the block on lines `startLine`..`endLine` (1-based, inclusive) with
+ * the blank line after it, or the one before it when the block ends the file.
+ * With another block directly under it, the blank line before it stays, to
+ * separate the neighbours.
+ */
+export const removeBlock = (
+  text: string,
+  { startLine, endLine }: { startLine: number; endLine: number }
+): string => {
+  const lines = text.split('\n');
+  const isBlank = (index: number) => lines[index]?.trim() === '';
+  const endsFile = endLine === lines.length;
+  const from =
+    endsFile && isBlank(startLine - 2) ? startLine - 2 : startLine - 1;
+  const to = isBlank(endLine) ? endLine + 1 : endLine;
+  return lines.toSpliced(from, to - from).join('\n');
+};
+
+/**
  * Replaces `entry`, on lines `startLine`..`endLine` (1-based, inclusive),
  * with `block`, dated `date`. An edit that keeps the date changes only the
  * entry's own lines, and so does one whose new date still puts it before the
- * same transaction. Otherwise it moves to its date's place, taking one blank
- * line beside it along and leaving comments above it put.
+ * same transaction. Otherwise it moves to its date's place (see removeBlock for
+ * the blank line beside it), leaving comments above it put.
  */
 export const replaceInDateOrder = (
   text: string,
@@ -106,10 +125,5 @@ export const replaceInDateOrder = (
     lines.splice(startLine - 1, endLine - startLine + 1, ...block.split('\n'));
     return lines.join('\n');
   }
-  const blankAfter = lines[endLine]?.trim() === '';
-  const blankBefore = startLine > 1 && lines[startLine - 2].trim() === '';
-  const from = blankAfter || !blankBefore ? startLine - 1 : startLine - 2;
-  const count = endLine - startLine + 1 + (blankAfter || blankBefore ? 1 : 0);
-  lines.splice(from, count);
-  return insertInDateOrder(lines.join('\n'), date, block);
+  return insertInDateOrder(removeBlock(text, entry), date, block);
 };
