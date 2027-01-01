@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import RecurringPage from './page';
@@ -91,11 +92,9 @@ it.each([
     '2026-07-20',
   ],
 ])('shows %s as next due', async (_case, period, nextDue) => {
-  const html = renderToStaticMarkup(await RecurringPage());
-  const rows = [...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map(([, row]) =>
-    [...row.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map(([, cell]) =>
-      cell.replace(/<[^>]*>/g, '')
-    )
+  document.body.innerHTML = renderToStaticMarkup(await RecurringPage());
+  const rows = [...document.querySelectorAll('tbody tr')].map((row) =>
+    [...row.querySelectorAll('td')].map((cell) => cell.textContent)
   );
   const row = rows.find(([repeats]) => repeats === period);
   expect(row?.[3]).toBe(nextDue);
