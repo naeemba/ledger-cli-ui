@@ -1,4 +1,6 @@
 import {
+  HELD_ACCOUNTS,
+  HELD_AMOUNTS,
   inBaseField,
   parseQuantity,
   shownAmount,
@@ -25,6 +27,7 @@ export const highestExpenseArgs = (currency: string): string[] => [
   '--monthly',
   '-X',
   currency,
+  ...HELD_AMOUNTS,
   '--format',
   `NNN%A|${inBaseField(currency, 'display_amount')}|%${shownQuantity('display_amount')}|%${shownAmount('display_amount')}\n`,
 ];
@@ -139,6 +142,7 @@ export const getSafeToSpend = async (
     '-X',
     currency,
     '--collapse',
+    ...HELD_ACCOUNTS,
     '--format',
     TOTAL_FORMAT,
   ]);

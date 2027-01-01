@@ -1,12 +1,12 @@
 import PageContainer from '@/components/PageContainer';
 import AccountHeader from '@/features/accounts/AccountHeader';
+import { accountBalance } from '@/features/accounts/accountBalance';
 import RegisterList from '@/features/transactions/row/RegisterList';
 import { registerViews } from '@/features/transactions/row/registerViews';
 import { requireUser } from '@/lib/auth/require-user';
-import { TOTAL_FORMAT } from '@/lib/balance/parse';
+import { accountPattern } from '@/lib/ledger/accountPattern';
 import { savedViewService } from '@/lib/savedViews';
 import { getBaseCurrency } from '@/lib/settings';
-import runLedger from '@/utils/runLedger';
 import isValidAccount from '@/utils/validateAccount';
 import { notFound } from 'next/navigation';
 
@@ -22,11 +22,8 @@ const Account = async ({
   const account = decodeURIComponent(accountParam);
   if (!isValidAccount(account)) notFound();
 
-  const views = await registerViews([account]);
-  const balance = await runLedger(
-    ['balance', account, '-X', defaultCurrency, '--format', TOTAL_FORMAT],
-    { sortByDate: false }
-  );
+  const views = await registerViews([accountPattern(account)]);
+  const balance = await accountBalance(account, defaultCurrency);
 
   return (
     <PageContainer>

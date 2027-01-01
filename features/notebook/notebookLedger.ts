@@ -16,7 +16,12 @@ import {
   splitRegisterRows,
 } from '@/features/transactions/row/registerRows';
 import type { TransactionRowView } from '@/features/transactions/row/rowView';
-import { TOTAL_FORMAT, shownAmount } from '@/lib/balance/parse';
+import {
+  HELD_ACCOUNTS,
+  HELD_AMOUNTS,
+  TOTAL_FORMAT,
+  shownAmount,
+} from '@/lib/balance/parse';
 import { unquote } from '@/lib/commodities/blocks';
 import { totalLines } from '@/utils/totalLines';
 import { unstable_rethrow } from 'next/navigation';
@@ -43,6 +48,7 @@ export const monthTotalArgs = (query: string[], base: string): string[] => [
   '-X',
   base,
   '--collapse',
+  ...HELD_ACCOUNTS,
   '--format',
   TOTAL_FORMAT,
   ...query,
@@ -60,6 +66,7 @@ export const spentByCategoryArgs = (base: string): string[] => [
   base,
   '--flat',
   '--no-total',
+  ...HELD_AMOUNTS,
   '--format',
   `${RECORD_SEPARATOR}%A${FIELD_SEPARATOR}%${shownAmount('display_amount')}\n`,
   ...SPENT_QUERY,
@@ -123,9 +130,15 @@ export const loadPeople = async (
 
 // Ascending, so within one day the entry written last stays last; callers
 // read it backwards for newest first.
-const MONTH_FORMAT = registerFormat(['%D', '%P', '%A', '%t']);
+const MONTH_FORMAT = registerFormat([
+  '%D',
+  '%P',
+  '%A',
+  `%${shownAmount('display_amount')}`,
+]);
 export const monthEntriesArgs = (): string[] => [
   'register',
+  ...HELD_AMOUNTS,
   '--format',
   MONTH_FORMAT,
   '--sort',

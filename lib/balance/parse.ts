@@ -219,6 +219,17 @@ export const HELD_ACCOUNTS = [
   'unrounded(scrub(total)) or unrounded(scrub(amount))',
 ];
 
+/**
+ * {@link HELD_ACCOUNTS} for a report that shows each row's own amount: a
+ * `register`, or a `balance` printing `display_amount`. Also leaves out the
+ * `<None>` row `--empty` gives a month with no entry.
+ */
+export const HELD_AMOUNTS = [
+  '--empty',
+  '--display',
+  'unrounded(scrub(amount))',
+];
+
 /** `%A|<in base>|<total>`, the in-base flag decided by ledger. */
 export const balanceFormat = (base: string): string =>
   `%A|${inBaseField(base, 'display_total')}|${TOTAL_FORMAT}`;

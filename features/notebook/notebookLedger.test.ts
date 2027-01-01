@@ -18,6 +18,7 @@ import {
 } from './notebookLedger';
 import { parseNet } from '@/features/debts/parse';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { TINY_HOLDING_JOURNAL } from '@/lib/test-utils/tinyHoldingJournal';
 import { totalLines } from '@/utils/totalLines';
 
 // Three currencies bridged to USD through price directives; one entry last
@@ -66,6 +67,21 @@ const UNPRICED_JOURNAL = `P 2026/11/01 EUR 1.10 USD
 2026/12/02 borrowed
     Assets:Bank
     Liabilities:Payable:Sara   GBP -20
+`;
+
+// Spending too small to show at BTC's decimals, beside a category refunded whole.
+const TINY_SPENDING_JOURNAL = `${TINY_HOLDING_JOURNAL}
+2026/12/01 Sticker
+    Expenses:Stickers   USDT 0.00315853
+    Assets:Cash
+
+2026/12/02 Shoes
+    Expenses:Clothes    USDT 5
+    Assets:Cash
+
+2026/12/03 Shoes returned
+    Expenses:Clothes    USDT -5
+    Assets:Cash
 `;
 
 // Pin "this month" to December 2026 whatever day the suite runs.
@@ -140,6 +156,22 @@ describe('notebook ledger queries', () => {
       ]);
     }));
 
+  it("shows a month's total that rounds to zero in the base currency", () =>
+    withLedgerJournal(TINY_SPENDING_JOURNAL, async (run) => {
+      const spent = await run([...NOW, ...monthTotalArgs(SPENT_QUERY, 'BTC')]);
+      expect(totalLines(spent)).toEqual(['BTC 0.00000003']);
+    }));
+
+  it('lists a category whose spending rounds to zero, and not a refunded one', () =>
+    withLedgerJournal(TINY_SPENDING_JOURNAL, async (run) => {
+      const rows = parseCategoryRows(
+        await run([...NOW, ...spentByCategoryArgs('BTC')])
+      );
+      expect(rows).toEqual([
+        { account: 'Expenses:Stickers', lines: ['BTC 0.00000003'] },
+      ]);
+    }));
+
   it('nets the people total as one amount when ledger can convert it', () =>
     withLedgerJournal(JOURNAL, async (run) => {
       const people = await loadPeople('USD', (args) => run([...NOW, ...args]));
@@ -172,6 +204,18 @@ describe('notebook ledger queries', () => {
         'groceries Expenses:Food:Groceries',
         'wire fee Expenses:Fees',
         'coffee Expenses:Food',
+      ]);
+    }));
+
+  it("lists this month's expense too small to show at its currency's decimals", () =>
+    withLedgerJournal(TINY_SPENDING_JOURNAL, async (run) => {
+      const rows = monthViews(await run([...NOW, ...monthEntriesArgs()])).map(
+        ({ payee, amount }) => `${payee} ${amount}`
+      );
+      expect(rows).toEqual([
+        'Shoes returned USDT -5.00',
+        'Shoes USDT 5.00',
+        'Sticker USDT 0.00315853',
       ]);
     }));
 

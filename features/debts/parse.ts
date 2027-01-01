@@ -8,6 +8,7 @@ import {
   parseQuantity,
   shownAmount,
 } from '@/lib/balance/parse';
+import { accountPattern } from '@/lib/ledger/accountPattern';
 
 export const RECEIVABLE_ROOT = 'Assets:Receivable';
 export const PAYABLE_ROOT = 'Liabilities:Payable';
@@ -55,19 +56,6 @@ const PERSON_ACCOUNT = /^(?:Assets:Receivable|Liabilities:Payable):([^:]+)/;
 export const isPersonAccount = (account: string): boolean =>
   PERSON_ACCOUNT.test(account);
 
-// Ledger treats a register account argument as an UNANCHORED regex, so a bare
-// `Root:Bob` also matches `Root:Bobby`, and metacharacters in a name are live
-// (`A.C` matches `AXC`). Two things guard against that leak:
-//
-//  1. Escape the name's regex metacharacters. Ledger un-escapes the arg ONCE
-//     before its regex engine sees it, so a single `\` becomes a wildcard again
-//     — the escape must be a DOUBLE backslash to survive as a literal.
-//  2. Anchor with two patterns per root: `Root:name$` (the exact account) and
-//     `Root:name:` (its sub-accounts). Ledger's `(:|$)` alternation over-matches
-//     here (the `$` branch leaks siblings), so the two-pattern form is required.
-const escapeLedgerRegex = (value: string): string =>
-  value.replace(/[.*+?^${}()|[\]\\]/g, '\\\\$&');
-
 /** Text color for a debt direction — money owed to you reads positive. */
 export const directionClass = (direction: DebtAmount['direction']): string =>
   direction === 'owes-you' ? 'text-positive' : 'text-negative';
@@ -76,19 +64,14 @@ export const directionClass = (direction: DebtAmount['direction']): string =>
 export const directionLabel = (direction: DebtAmount['direction']): string =>
   direction === 'owes-you' ? 'owes you' : 'you owe';
 
-/** Two anchored register patterns matching exactly one person's account tree. */
-export const personAccountPatterns = (
-  root: string,
-  person: string
-): [string, string] => {
-  const name = `${root}:${escapeLedgerRegex(person)}`;
-  return [`${name}$`, `${name}:`];
-};
+/** The register pattern matching exactly one person's account tree. */
+export const personAccountPattern = (root: string, person: string): string =>
+  accountPattern(`${root}:${person}`);
 
 /** Both sides of one person's ledger: what they owe and what you owe them. */
 export const personPatterns = (person: string): string[] => [
-  ...personAccountPatterns(RECEIVABLE_ROOT, person),
-  ...personAccountPatterns(PAYABLE_ROOT, person),
+  personAccountPattern(RECEIVABLE_ROOT, person),
+  personAccountPattern(PAYABLE_ROOT, person),
 ];
 
 /** Distinct person names holding any receivable/payable account. */

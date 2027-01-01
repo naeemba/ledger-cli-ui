@@ -237,4 +237,25 @@ P 2026/10/01 USD 119042.9090 Kirt
       'month,net_worth,currency\n2026-10,14314919.8072,KIRT\n'
     );
   });
+
+  it('has a close for a month whose converted total rounds to zero', async () => {
+    const journal = `commodity BTC
+    format BTC 1.00
+commodity USDT
+    format USDT 1.00
+
+P 2026/07/01 USDT BTC 0.00001
+
+2026/07/02 Opening
+    Assets:Wallet    USDT 0.00315853
+    Equity:Opening
+`;
+    const today = new Date(2026, 6, 20);
+    const stdout = await withLedgerJournal(journal, (run) =>
+      run(netWorthRegisterArguments('BTC', today))
+    );
+    expect(parseNetWorthRows(stdout, today)).toEqual([
+      { date: '2026/07/01', value: 0.00000003, amount: 'BTC 0.00000003' },
+    ]);
+  });
 });

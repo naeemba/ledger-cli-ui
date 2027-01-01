@@ -35,6 +35,7 @@
 > | A4 | ✅ DONE | [#65](https://github.com/naeemba/ledger-cli-ui/pull/65) | `refactor/txn-model-consolidation` | 2026-07-04 |
 > | G3 | ✅ DONE | [#65](https://github.com/naeemba/ledger-cli-ui/pull/65) | `refactor/txn-model-consolidation` | 2026-07-04 |
 > | A5 | ✅ DONE | [#66](https://github.com/naeemba/ledger-cli-ui/pull/66) | `fix/review-a5-template-blank-rows` | 2026-07-05 |
+> | A13 | ✅ DONE | [#306](https://github.com/naeemba/ledger-cli-ui/pull/306) | `bug-other-reports-still-leave-out-an-amount` | 2027-01-01 |
 
 A complete, implementation-ready review of ledger-cli-ui covering performance, correctness, error handling, architecture, UX consistency, and dead code. **Security was deliberately excluded** (covered by a separate review). Test files were not reviewed.
 
@@ -277,6 +278,8 @@ magnitudeByCurrency sums posting amounts as floats and renders `amt.toFixed(2)`.
 > **Verifier notes** (independent adversarial check, confidence: high): Confirmed. features/transactions/TransactionRowItem.tsx lines 74 and 95 render formatAmount(`${ccy} ${amt.toFixed(2)}`, true) where amt is a float sum of Number(p.amount) over postings (magnitudeByCurrency, lines 19-28). High-precision commodities (e.g. 0.005 BTC) display as 0.01/0.00 — a different number than the journal. utils/formatAmount.tsx's groupThousands docstring confirms the codebase elsewhere deliberately preserves ledger's string precision including trailing zeros, so this path is an outlier. Low severity and S effort are appropriate (display-only, list summary column).
 
 ### A13. Account names are passed to ledger as unescaped regex queries — metacharacters produce empty or wrong reports
+
+**Status:** ✅ DONE — [PR #306](https://github.com/naeemba/ledger-cli-ui/pull/306) (`bug-other-reports-still-leave-out-an-amount`) — 2027-01-01. `accountPattern` (`lib/ledger/accountPattern.ts`) builds the query for one exact account and its sub-accounts. It writes punctuation as regex hex codes, because ledger does not accept the backslash escaping suggested below.
 
 **Severity:** MEDIUM · **Effort:** M (half day) · **Location:** `app/accounts/[account]/page.tsx:25`
 

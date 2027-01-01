@@ -14,6 +14,7 @@ import {
 import { parseAliasMap } from '@/lib/prices/definitions';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 import { SEVERAL_COMMODITIES_JOURNAL } from '@/lib/test-utils/severalCommoditiesJournal';
+import { TINY_HOLDING_JOURNAL } from '@/lib/test-utils/tinyHoldingJournal';
 
 // Routes `runLedger` to the real binary on the test's journal.
 const ledger = vi.hoisted(() => ({
@@ -94,6 +95,30 @@ ${month}-01 Month
         ['Expenses:Travel', '900 AU$'],
       ]
     );
+  });
+
+  it('ranks accounts whose converted amounts round to zero, on real ledger', async () => {
+    const journal = `${TINY_HOLDING_JOURNAL}
+2026/12/01 Snacks
+    Expenses:Sweets    USDT 0.00315853
+    Expenses:Tea       USDT 0.02
+    Assets:Cash
+`;
+    const { top } = await withLedgerJournal(journal, async (run) =>
+      getHighestExpense(
+        await run([
+          '--now',
+          '2026/12/15',
+          ...highestExpenseArgs('BTC'),
+          '--sort',
+          '-date',
+        ])
+      )
+    );
+    expect(top).toMatchObject({
+      account: 'Expenses:Tea',
+      amount: 'BTC 0.0000002',
+    });
   });
 });
 
@@ -215,5 +240,18 @@ ${SEVERAL_COMMODITIES_JOURNAL}
       );
     });
     expect(safeToSpend.amounts).toEqual(['300 AU$', '13795.00 USD']);
+  });
+
+  it('shows cash whose converted total rounds to zero', async () => {
+    const safeToSpend = await withLedgerJournal(TINY_HOLDING_JOURNAL, (run) => {
+      ledger.run = (args) => run(['--now', '2026-07-15', ...args]);
+      return getSafeToSpend(
+        'BTC',
+        '2026-07-16',
+        '2026-08-15',
+        Promise.resolve(['^Assets:Tangem Second'])
+      );
+    });
+    expect(safeToSpend.amounts).toEqual(['BTC 0.00000003']);
   });
 });

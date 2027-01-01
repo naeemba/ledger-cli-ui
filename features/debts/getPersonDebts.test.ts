@@ -8,7 +8,7 @@ import {
 } from './getPersonDebts';
 import {
   parseNet,
-  personAccountPatterns,
+  personAccountPattern,
   personPatterns,
   RECEIVABLE_ROOT,
 } from './parse';
@@ -19,6 +19,7 @@ import {
   parseAccountRegister,
 } from '@/features/transactions/row/registerRows';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
+import { TINY_HOLDING_JOURNAL } from '@/lib/test-utils/tinyHoldingJournal';
 
 const runLedger = vi.hoisted(() => vi.fn());
 vi.mock('@/utils/runLedger', () => ({ default: runLedger }));
@@ -58,10 +59,8 @@ describe('personRegister', () => {
     // Everything after `--` is a pattern, so a person name can't be a flag.
     const patterns = args.slice(args.indexOf('--') + 1);
     expect(patterns).toEqual([
-      'Assets:Receivable:Bob$',
-      'Assets:Receivable:Bob:',
-      'Liabilities:Payable:Bob$',
-      'Liabilities:Payable:Bob:',
+      '/(?-i)^Assets:Receivable:Bob(:|$)/',
+      '/(?-i)^Liabilities:Payable:Bob(:|$)/',
     ]);
   });
 
@@ -90,6 +89,26 @@ describe('personRegister', () => {
     expect(await personRegister('usd', '--version')).toEqual([]);
     expect(runLedger).not.toHaveBeenCalled();
   });
+
+  it('lists a loan that rounds to zero in the base, and not a posting of nothing (ledger 3.4.1)', async () => {
+    useJournal(`${TINY_HOLDING_JOURNAL}
+2026/07/04 Lent Nima
+    Assets:Receivable:Nima    USDT 0.00315853
+    Assets:Cash
+
+2026/07/05 Nothing lent
+    Assets:Receivable:Nima    USDT 0
+    Assets:Cash               USDT 0
+`);
+    const views = await personRegister('BTC', 'Nima');
+    expect(
+      views.map(({ payee, amount, runningTotal }) => [
+        payee,
+        amount,
+        runningTotal,
+      ])
+    ).toEqual([['Lent Nima', 'BTC 0.00000003', 'BTC 0.00000003']]);
+  });
 });
 
 // Bob is lent $30, then EUR 10; EUR moves 1.00 -> 1.50 -> 3.00, the last move
@@ -116,7 +135,7 @@ const JOURNAL = [
 ].join('\n');
 
 describe('ledger 3.4.1: the list total and the header net agree', () => {
-  const patterns = ['--', ...personAccountPatterns(RECEIVABLE_ROOT, 'Bob')];
+  const patterns = ['--', personAccountPattern(RECEIVABLE_ROOT, 'Bob')];
 
   it('ends the register on the same figure the collapsed net reports', () =>
     withLedgerJournal(JOURNAL, async (ledger) => {
@@ -134,7 +153,7 @@ describe('ledger 3.4.1: the list total and the header net agree', () => {
       );
       const net = parseNet(
         await ledger(
-          netArgs('$', personAccountPatterns(RECEIVABLE_ROOT, 'Bob'))
+          netArgs('$', [personAccountPattern(RECEIVABLE_ROOT, 'Bob')])
         )
       );
 

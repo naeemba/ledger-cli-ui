@@ -283,12 +283,14 @@ query. Verified by attempting (and failing) the candidate replacements.
   `--depth 1` prints nothing for `Liabilities`, `--depth 1 --empty` prints
   `Liabilities|0`. Verified on 3.4.1-20251025 (card
   429b18e5).
-- An account query is a regex, and it cannot be escaped to match one account
-  literally: the query lexer splits on `(`/`)` even when backslashed (`^Assets:Bank
-  \(Old\)$` errors with `Incomplete escape sequence`), and `--limit 'account =~
-  /…/'` matches nothing for the same name. To read one account's own total,
-  pass no query and look its row up by name under `--depth <its segment count>`
-  (`ownBalanceArgs`). Verified on 3.4.1-20251025 (card 56ae1125).
+- An account query is an unanchored regex that ignores case, and a backslash
+  does not escape a character in it: the query lexer splits on `(`/`)` even when
+  backslashed (`^Assets:Bank \(Old\)$` errors with `Incomplete escape
+  sequence`). A hex code between slashes does work, so to query one account and
+  its sub-accounts, and no other, use `accountPattern`
+  (`lib/ledger/accountPattern.ts`). To read one account's own total without its
+  sub-accounts, pass no query and look its row up by name under `--depth <its
+  segment count>` (`ownBalanceArgs`). Verified on 3.4.1-20251025 (card 56ae1125).
 - A balance assignment (`Account  = X`) settles against the account's own
   amount, excluding sub-accounts (and other commodities). With
   `Expenses:Fees:Bank 5.00 USD` and `Expenses:Fees 1.00 USD` on the books,
@@ -397,7 +399,10 @@ query. Verified by attempting (and failing) the candidate replacements.
   Add `--display 'unrounded(scrub(total)) or unrounded(scrub(amount))'`
   (`HELD_ACCOUNTS`) to leave the empty ones out: both are the balance before
   conversion, and `amount` keeps a parent its sub-accounts cancel under
-  `--flat` (Bank -20, Bank:Savings 20). `--unround` is no substitute: it drops
+  `--flat` (Bank -20, Bank:Savings 20). A `register`, whose rows show their
+  own amount, takes `--display 'unrounded(scrub(amount))'` (`HELD_AMOUNTS`),
+  which also leaves out the `<None>` months of `-M --empty`. `budget` takes
+  `--empty` alone: its rows are all budget lines. `--unround` is no substitute: it drops
   the tiny row when the price is `P … USDT BTC 0.00001`. Verified on
   3.4.1-20251025 (cards d019c18f, 0d5ba561).
 - `to_string(x)` of a balance drops a part too small to show at its

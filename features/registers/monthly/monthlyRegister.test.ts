@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { monthlyRegisterArgs, parseMonthlyRegister } from './monthlyRegister';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 import { SEVERAL_COMMODITIES_JOURNAL } from '@/lib/test-utils/severalCommoditiesJournal';
+import { TINY_HOLDING_JOURNAL } from '@/lib/test-utils/tinyHoldingJournal';
 
 // EUR, BTC and KIRT are priced in USD; AU$ (typed as AUD) is not.
 const JOURNAL = `P 2026/01/01 EUR 2 USD
@@ -123,6 +124,46 @@ P 2026/01/01 BTC 12000000000 KIRT
         lines: ['BTC 0.0000000033333333', '5 EUR'],
         inBaseCurrency: false,
         quantity: 0,
+      },
+    ]);
+  });
+
+  it('lists the months whose converted amount rounds to zero, and no idle or cancelled one', async () => {
+    // June has no entry, and August's two cancel out.
+    const journal = `${TINY_HOLDING_JOURNAL}
+2026/05/02 Dust
+    Assets:Phone    USDT 0.00315853
+    Equity:Opening
+
+2026/07/04 More dust
+    Assets:Phone    USDT 0.02
+    Equity:Opening
+
+2026/08/01 In
+    Assets:Phone    USDT 5
+    Equity:Opening
+
+2026/08/02 Out again
+    Assets:Phone    USDT -5
+    Equity:Opening
+`;
+    const months = await withLedgerJournal(journal, async (run) =>
+      parseMonthlyRegister(
+        await run(monthlyRegisterArgs('Assets:Phone', 'BTC'))
+      )
+    );
+    expect(months).toEqual([
+      {
+        month: '2026/05/01',
+        lines: ['BTC 0.00000003'],
+        inBaseCurrency: true,
+        quantity: 0.00000003,
+      },
+      {
+        month: '2026/07/01',
+        lines: ['BTC 0.0000002'],
+        inBaseCurrency: true,
+        quantity: 0.0000002,
       },
     ]);
   });

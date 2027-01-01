@@ -1,9 +1,11 @@
 import {
+  HELD_AMOUNTS,
   inBaseField,
   parseQuantity,
   shownAmount,
   shownQuantity,
 } from '@/lib/balance/parse';
+import { accountPattern } from '@/lib/ledger/accountPattern';
 import { valuedAtEndOf } from '@/lib/ledger/valuation';
 import { totalLines } from '@/utils/totalLines';
 
@@ -33,9 +35,10 @@ export const monthlyRegisterArgs = (
   base: string
 ): string[] => [
   'register',
-  account,
+  accountPattern(account),
   '-M',
   '--collapse',
+  ...HELD_AMOUNTS,
   ...valuedAtEndOf(base),
   '--format',
   `NNN%D|${inBaseField(base, 'display_amount')}|%${shownQuantity('display_amount', base)}|%${shownAmount('display_amount', base)}\n`,
