@@ -17,13 +17,12 @@ export type FixBalancePreview = {
  * name — the amount a balance assignment (`Account  = X`) settles against,
  * which excludes sub-accounts. No account query: ledger folds a parent with
  * one child into the child's row (`Expenses:Fees:Bank`, never
- * `Expenses:Fees`), and a query is a regex whose escaping ledger's query
- * parser mangles (`Assets:Bank (Old)`). `--depth` at the account's own depth
- * keeps its row under its exact name, and `display_amount` (not `%T`) prints
- * its own postings without the children rolled up beneath it. `--empty`
- * keeps a row whose total is zero but whose own amount is not (a parent
- * cancelled by its sub-accounts), which `balance` would otherwise hide.
- * `--real` leaves out virtual postings, as a balance assignment does.
+ * `Expenses:Fees`). `--depth` at the account's own depth keeps its row under
+ * its exact name, and `display_amount` (not `%T`) prints its own postings
+ * without the children rolled up beneath it. `--empty` keeps a row whose total
+ * is zero but whose own amount is not (a parent cancelled by its
+ * sub-accounts), which `balance` would otherwise hide. `--real` leaves out
+ * virtual postings, as a balance assignment does.
  */
 const ownRowArgs = (account: string): string[] => [
   'balance',

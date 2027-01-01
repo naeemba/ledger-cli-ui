@@ -283,12 +283,14 @@ query. Verified by attempting (and failing) the candidate replacements.
   `--depth 1` prints nothing for `Liabilities`, `--depth 1 --empty` prints
   `Liabilities|0`. Verified on 3.4.1-20251025 (card
   429b18e5).
-- An account query is a regex, and it cannot be escaped to match one account
-  literally: the query lexer splits on `(`/`)` even when backslashed (`^Assets:Bank
-  \(Old\)$` errors with `Incomplete escape sequence`), and `--limit 'account =~
-  /…/'` matches nothing for the same name. To read one account's own total,
-  pass no query and look its row up by name under `--depth <its segment count>`
-  (`ownBalanceArgs`). Verified on 3.4.1-20251025 (card 56ae1125).
+- An account query is an unanchored regex that ignores case, and a backslash
+  does not escape a character in it: the query lexer splits on `(`/`)` even when
+  backslashed (`^Assets:Bank \(Old\)$` errors with `Incomplete escape
+  sequence`). A hex code between slashes does work, so to query one account and
+  its sub-accounts, and no other, use `accountPattern`
+  (`lib/ledger/accountPattern.ts`). To read one account's own total without its
+  sub-accounts, pass no query and look its row up by name under `--depth <its
+  segment count>` (`ownBalanceArgs`). Verified on 3.4.1-20251025 (card 56ae1125).
 - A balance assignment (`Account  = X`) settles against the account's own
   amount, excluding sub-accounts (and other commodities). With
   `Expenses:Fees:Bank 5.00 USD` and `Expenses:Fees 1.00 USD` on the books,
