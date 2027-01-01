@@ -98,7 +98,7 @@ describe('serializeCommodityBlock', () => {
   };
 
   it('emits canonical field order', () => {
-    expect(serializeCommodityBlock(base)).toBe(
+    expect(serializeCommodityBlock(base, '.')).toBe(
       [
         'commodity KIRT',
         '\tnote Iranian Thousand Toman',
@@ -111,14 +111,17 @@ describe('serializeCommodityBlock', () => {
 
   it('quotes symbols containing separators, symbol-after form', () => {
     expect(
-      serializeCommodityBlock({
-        symbol: 'د.إ',
-        note: '',
-        aliases: [],
-        decimalPlaces: 2,
-        nomarket: true,
-        isDefault: false,
-      })
+      serializeCommodityBlock(
+        {
+          symbol: 'د.إ',
+          note: '',
+          aliases: [],
+          decimalPlaces: 2,
+          nomarket: true,
+          isDefault: false,
+        },
+        '.'
+      )
     ).toBe(
       ['commodity "د.إ"', '\tformat 1,000.00 "د.إ"', '\tnomarket'].join('\n')
     );
@@ -127,14 +130,14 @@ describe('serializeCommodityBlock', () => {
   // ledger keeps an alias's quotes, so `alias "S&P"` would not resolve.
   it('writes aliases unquoted', () => {
     expect(
-      serializeCommodityBlock({ ...base, aliases: ['S&P', 'AU-1'] })
+      serializeCommodityBlock({ ...base, aliases: ['S&P', 'AU-1'] }, '.')
     ).toContain('\talias S&P\n\talias AU-1\n');
   });
 
   it('rewrites only the number of an existing format line', () => {
     const raise = (text: string) => {
       const [block] = parseCommodityBlocks(text);
-      return serializeCommodityBlock({ ...block, decimalPlaces: 8 });
+      return serializeCommodityBlock({ ...block, decimalPlaces: 8 }, '.');
     };
     expect(raise('commodity BTC\n\tformat BTC 1,000.00 ₿')).toBe(
       'commodity BTC\n\tformat BTC 1,000.00000000 ₿'
@@ -151,7 +154,7 @@ describe('serializeCommodityBlock', () => {
   });
 
   it('round-trips: parse(serialize(definition)) equals definition', () => {
-    const [block] = parseCommodityBlocks(serializeCommodityBlock(base));
+    const [block] = parseCommodityBlocks(serializeCommodityBlock(base, '.'));
     expect(block).toMatchObject(base);
     expect(block.opaque).toBe(false);
   });
@@ -172,10 +175,10 @@ describe('withDecimalPlaces', () => {
     const [wide] = parseCommodityBlocks('commodity X\n\tformat X 1.0000000000');
     expect(wide.opaque).toBe(true);
 
-    expect(() => withDecimalPlaces('\tformat BTC 1,000.00 ₿', 9)).toThrow(
+    expect(() => withDecimalPlaces('\tformat BTC 1,000.00 ₿', 9, '.')).toThrow(
       RangeError
     );
-    expect(() => withDecimalPlaces('\tformat BTC 1,000.00 ₿', -1)).toThrow(
+    expect(() => withDecimalPlaces('\tformat BTC 1,000.00 ₿', -1, '.')).toThrow(
       RangeError
     );
   });

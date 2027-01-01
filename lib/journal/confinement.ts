@@ -38,6 +38,10 @@ const optionName = (line: string): string =>
 const isParsingOption = (line: string): boolean =>
   PARSING_OPTIONS.has(optionName(line));
 
+/** Whether `line` sets `--decimal-comma`, in any spelling ledger accepts. */
+export const isDecimalCommaLine = (line: string): boolean =>
+  line.startsWith('-') && optionName(line) === 'decimal_comma';
+
 /** A journal line refused before ledger may run it. */
 export class RefusedJournalDirectiveError extends Error {
   name = 'RefusedJournalDirectiveError';
@@ -268,12 +272,7 @@ export const setsDecimalComma = async ({
   for (const file of [mainPath, priceDbPath, userPriceDbPath, ...included]) {
     if (!file) continue;
     const text = await fs.readFile(file, 'utf-8').catch(() => '');
-    const isSet = text
-      .split('\n')
-      .some(
-        (line) => line.startsWith('-') && optionName(line) === 'decimal_comma'
-      );
-    if (isSet) return true;
+    if (text.split('\n').some(isDecimalCommaLine)) return true;
   }
   return false;
 };

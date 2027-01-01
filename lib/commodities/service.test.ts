@@ -440,6 +440,68 @@ describe('CommodityDefinitionService', () => {
     expect(await display(suffix)).toBe('0.00003744 BTC\n');
   });
 
+  describe('in a --decimal-comma journal', () => {
+    const btc = {
+      symbol: 'BTC',
+      note: '',
+      aliases: [],
+      nomarket: false,
+      isDefault: false,
+    };
+    const fee = [
+      '2026/01/01 fee',
+      '    Expenses:Fees    1234,5 BTC',
+      '    Assets:Wallet',
+      '',
+    ].join('\n');
+    const store = async (main: string) => {
+      await fs.writeFile(path.join(dir, 'main.ledger'), main);
+      await push(USER);
+    };
+    const definitions = () =>
+      fs.readFile(path.join(dir, 'definitions.ledger'), 'utf-8');
+
+    // ledger reads `1.000` as 1000 only once it has passed the option, and the
+    // app puts its include line above it.
+    it.each([
+      ['above', `--decimal-comma\n\n${fee}`],
+      ['below', `--decimal-comma\ninclude ./definitions.ledger\n\n${fee}`],
+    ])(
+      'shows the decimals asked for, its include line %s the option',
+      async (_position, main) => {
+        for (const [decimalPlaces, shown] of [
+          [0, 'BTC 1.234'],
+          [2, 'BTC 1.234,50'],
+        ] as const) {
+          await fs.rm(path.join(dir, 'definitions.ledger'), { force: true });
+          await store(main);
+          expect(await service.create(USER, { ...btc, decimalPlaces })).toEqual(
+            { ok: true }
+          );
+          const { stdout } = await execHermeticLedger(
+            { mainPath: path.join(dir, 'main.ledger') },
+            ['register', 'Expenses:Fees', '--format', '%(display_amount)\n']
+          );
+          expect(stdout).toBe(`${shown}\n`);
+        }
+      }
+    );
+
+    it('writes the format sample with a decimal comma, and reads it back', async () => {
+      await store(`--decimal-comma\ninclude ./definitions.ledger\n\n${fee}`);
+      await service.create(USER, { ...btc, decimalPlaces: 2 });
+      expect(await definitions()).toContain('\tformat BTC 1.000,00\n');
+      expect(await service.list(USER)).toMatchObject([
+        { symbol: 'BTC', decimalPlaces: 2, opaque: false },
+      ]);
+
+      expect(
+        await service.raiseDecimals(USER, 'definitions.ledger', 'BTC', 8)
+      ).toEqual({ ok: true });
+      expect(await definitions()).toContain('\tformat BTC 1.000,00000000\n');
+    });
+  });
+
   it.each(['price-db.ledger', 'main.ledger'])(
     'raises only the format line of BTC declared in %s, in that file',
     async (file) => {
