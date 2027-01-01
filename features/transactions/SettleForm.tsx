@@ -96,10 +96,9 @@ export const SettleForm = ({
       setHint(balanceHint(name, open));
       if (amountTyped() || open.length !== 1) return;
       const [{ commodity, magnitude, direction }] = open;
-      // `12,5`, from a --decimal-comma journal, is an amount this form refuses.
-      if (!isPositive(magnitude)) return;
       update({
-        amount: magnitude,
+        // `12,5`, from a --decimal-comma journal, is an amount this form refuses.
+        ...(isPositive(magnitude) && { amount: magnitude }),
         currency: commodity,
         direction: direction === 'owes-you' ? 'they-paid-you' : 'you-paid-them',
       });

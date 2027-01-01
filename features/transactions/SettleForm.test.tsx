@@ -62,9 +62,9 @@ const JOURNAL = [
 
 const DECIMAL_COMMA_JOURNAL = `--decimal-comma
 
-2026/12/11 Lent to Alex
-    Assets:Receivable:Alex                12,50 USD
-    Assets:Checking
+2026/12/12 Fred covered a bill
+    Expenses:Bills                        12,50 EUR
+    Liabilities:Payable:Fred
 `;
 
 const { replies, ledgerGate } = vi.hoisted(() => ({
@@ -311,12 +311,14 @@ describe('settle up suggests the open balance (ledger 3.4.1)', () => {
     }
   );
 
-  // The field refuses decimals in such a journal, so there is nothing to fill.
-  it('shows a balance with decimals in a --decimal-comma journal', async () => {
+  // The field refuses decimals in such a journal, so the amount is left to type.
+  it('fills all but the amount for a balance with decimals in a --decimal-comma journal', async () => {
     ledgerGate.journal = DECIMAL_COMMA_JOURNAL;
-    await pick('Alex');
+    await pick('Fred');
     await answered();
-    expect(hint()).toBe('Alex owes you 12,50 USD');
+    expect(hint()).toBe('You owe Fred 12,50 EUR');
     expect(amount().value).toBe('');
+    expect(currency().textContent).toBe('EUR');
+    expect(pressed()).toEqual(['You paid them back']);
   });
 });
