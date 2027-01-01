@@ -376,8 +376,8 @@ export class CommodityDefinitionService {
    * verify with ledger, roll back on rejection, push. Splicing (rather than
    * rebuilding the file from blocks) preserves any non-commodity content
    * that sits between or after blocks. `endDecimalMark` is the mark ledger
-   * reads the file's end with, where a new block goes. Mirrors JournalService.addTransaction's
-   * write flow.
+   * reads the file's end with, where a new block goes. Mirrors
+   * JournalService.addTransaction's write flow.
    */
   private mutate(
     userId: string,

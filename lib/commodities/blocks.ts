@@ -44,8 +44,9 @@ export const renderSymbol = (symbol: string): string =>
   needsQuoting(symbol) ? `"${symbol}"` : symbol;
 
 // Only a thousands-grouped sample is editable: serialization always emits
-// `1,000...` (`1.000...` under a decimal comma), so accepting a non-grouped sample (`100000`) would silently
-// switch the commodity to grouped display on the first edit.
+// `1,000...` (`1.000...` under a decimal comma), so accepting a non-grouped
+// sample (`100000`) would silently switch the commodity to grouped display on
+// the first edit.
 const GROUPED_NUMBER_TOKENS: Record<DecimalMark, RegExp> = {
   '.': /\d{1,3}(?:,\d{3})+(?:\.(\d+))?/,
   ',': /\d{1,3}(?:\.\d{3})+(?:,(\d+))?/,
