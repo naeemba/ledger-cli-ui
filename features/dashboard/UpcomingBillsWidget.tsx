@@ -143,7 +143,8 @@ const UpcomingBillsWidget = ({ dueList }: Props) => {
           {unsupported.length > 0 && (
             <p className="text-sm text-muted-foreground">
               <Link href="/recurring" className="underline">
-                {unsupported.length} rules can&apos;t be listed here.
+                {unsupported.length} rule{unsupported.length === 1 ? '' : 's'}{' '}
+                can&apos;t be listed here.
               </Link>
             </p>
           )}
