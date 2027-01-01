@@ -67,10 +67,13 @@ const DECIMAL_COMMA_JOURNAL = `--decimal-comma
     Liabilities:Payable:Fred
 `;
 
-const { replies, ledgerGate } = vi.hoisted(() => ({
+const { replies, ledgerStub } = vi.hoisted(() => ({
   replies: [] as Promise<string>[],
-  // A test that types before ledger answers holds the answer back with this.
-  ledgerGate: { opened: Promise.resolve(), journal: '' },
+  ledgerStub: {
+    // A test that types before ledger answers holds the answer back with this.
+    opened: Promise.resolve(),
+    journal: '',
+  },
 }));
 
 vi.mock('@/lib/auth/require-user', () => ({
@@ -78,8 +81,8 @@ vi.mock('@/lib/auth/require-user', () => ({
 }));
 vi.mock('@/utils/runLedger', () => ({
   default: (args: string[]) => {
-    const reply = ledgerGate.opened.then(() =>
-      withLedgerJournal(ledgerGate.journal, (ledger) =>
+    const reply = ledgerStub.opened.then(() =>
+      withLedgerJournal(ledgerStub.journal, (ledger) =>
         ledger(['--sort', '-date', ...args])
       )
     );
@@ -146,8 +149,8 @@ const answered = async () => {
 describe('settle up suggests the open balance (ledger 3.4.1)', () => {
   beforeEach(async () => {
     replies.length = 0;
-    ledgerGate.opened = Promise.resolve();
-    ledgerGate.journal = JOURNAL;
+    ledgerStub.opened = Promise.resolve();
+    ledgerStub.journal = JOURNAL;
     await renderInDom(
       <Dialog open>
         <QuickTypeForm
@@ -208,7 +211,7 @@ describe('settle up suggests the open balance (ledger 3.4.1)', () => {
 
   it('keeps an amount typed before ledger answers, with its currency and direction', async () => {
     let open = () => {};
-    ledgerGate.opened = new Promise((resolve) => (open = resolve));
+    ledgerStub.opened = new Promise((resolve) => (open = resolve));
     await pick('Shayan_Vahdati');
     await typeIntoInput(amount(), '50');
     expect(hint()).toBeNull();
@@ -242,7 +245,7 @@ describe('settle up suggests the open balance (ledger 3.4.1)', () => {
 
   it('drops a reply for a name since changed', async () => {
     let open = () => {};
-    ledgerGate.opened = new Promise((resolve) => (open = resolve));
+    ledgerStub.opened = new Promise((resolve) => (open = resolve));
     await pick('Shayan_Vahdati');
     await pick('Stranger');
     open();
@@ -313,7 +316,7 @@ describe('settle up suggests the open balance (ledger 3.4.1)', () => {
 
   // The field refuses decimals in such a journal, so the amount is left to type.
   it('fills all but the amount for a balance with decimals in a --decimal-comma journal', async () => {
-    ledgerGate.journal = DECIMAL_COMMA_JOURNAL;
+    ledgerStub.journal = DECIMAL_COMMA_JOURNAL;
     await pick('Fred');
     await answered();
     expect(hint()).toBe('You owe Fred 12,50 EUR');
