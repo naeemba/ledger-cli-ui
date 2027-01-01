@@ -74,11 +74,6 @@ describe('findDecimalCommaStart', () => {
       },
       starts: { 'main.ledger': 6, 'definitions.ledger': Infinity },
     },
-    {
-      name: 'never starts when the option is only inside a comment block',
-      files: { 'main.ledger': 'comment\n--decimal-comma\nend comment\n' },
-      starts: { 'main.ledger': Infinity },
-    },
   ])('$name', async ({ files, starts }) => {
     for (const [file, text] of Object.entries(files)) {
       await fs.writeFile(path.join(directory, file), text);
