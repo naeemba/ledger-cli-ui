@@ -242,14 +242,12 @@ describe('monthly check against the real ledger', () => {
     }
   );
 
-  // The two rows get a transaction each: ledger refuses one transaction whose
-  // assignments are all met in more than one commodity.
   it('reports a whole holding too small to book, and not a place that matches', async () => {
     const tinyPath = path.join(directory, 'tiny.ledger');
     await fs.writeFile(tinyPath, TINY_HOLDING_JOURNAL);
     const preview = await previewOf(tinyPath, [
       place('Assets:Tangem First', 'BTC', '0.91'),
-      { ...place('Assets:Tangem Second', 'USDT', '0'), target: 'unexplained' },
+      place('Assets:Tangem Second', 'USDT', '0'),
     ]);
     const tiny = { account: 'Assets:Tangem Second', commodity: 'USDT' };
     expect(preview.before).toContainEqual({ ...tiny, quantity: '0.00315853' });
