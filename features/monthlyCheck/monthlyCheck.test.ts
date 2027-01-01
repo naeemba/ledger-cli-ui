@@ -413,7 +413,81 @@ describe('monthly check against the real ledger', () => {
     expect(typedAsAlias.unbookable).toEqual([
       { account: 'Assets:Bank', quantity: '0.004', commodity: 'AU$' },
     ]);
+
+    // Each assignment sets the one balance, so only the last typed one holds.
+    const typedTwice = await previewOf(
+      aliasedPath,
+      [
+        place('Assets:Bank', 'AU$', '290'),
+        place('Assets:Bank', 'AUD', '290.004'),
+      ],
+      priceDbPath
+    );
+    expect(typedTwice.unbookable).toEqual(typedAsAlias.unbookable);
   });
+
+  it.each([
+    { typed: '0.906', gaps: ['-0.004'] },
+    { typed: '0.91', gaps: [] },
+  ])(
+    'finds the gaps $gaps for $typed of a quoted commodity under an account alias',
+    async ({ typed, gaps }) => {
+      const quotedPath = path.join(directory, 'quoted.ledger');
+      await fs.writeFile(
+        quotedPath,
+        [
+          'commodity "1INCH"',
+          '    format 1.00 "1INCH"',
+          'account Assets:Wallet',
+          '    alias Wal',
+          '',
+          '2026/01/01 Opening',
+          '    Assets:Wallet                    0.91 "1INCH"',
+          '    Equity:Opening',
+          '',
+        ].join('\n')
+      );
+      const preview = await previewOf(quotedPath, [
+        place('Wal', '"1INCH"', typed),
+      ]);
+      expect(preview.unbookable).toEqual(
+        gaps.map((quantity) => ({
+          account: 'Assets:Wallet',
+          quantity,
+          commodity: '"1INCH"',
+        }))
+      );
+    }
+  );
+
+  it.each([
+    '(Assets:Envelope)  0.1',
+    'Assets:Envelope  0.1\n    Equity:Rule  -0.1',
+  ])(
+    'leaves out what an automated transaction adds to the typed balances: %s',
+    async (rule) => {
+      const opening = [
+        'commodity BTC',
+        '    format BTC 1.00',
+        '',
+        '2026/01/01 Opening',
+        '    Assets:Wallet                    BTC 0.91',
+        '    Assets:Envelope                  BTC 1',
+        '    Equity:Opening',
+        '',
+      ].join('\n');
+      const rulePath = path.join(directory, 'rule.ledger');
+      await fs.writeFile(
+        rulePath,
+        `${opening}\n= /^Assets:Wallet$/\n    ${rule}\n`
+      );
+      const preview = await previewOf(rulePath, [
+        place('Assets:Wallet', 'BTC', '0.91'),
+        place('Assets:Envelope', 'BTC', '1'),
+      ]);
+      expect(preview.unbookable).toEqual([]);
+    }
+  );
 });
 
 describe('buildMonthlyCheckDrafts', () => {

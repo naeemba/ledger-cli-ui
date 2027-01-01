@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { classifyAccount } from '@/features/transactions/entry/types/accountRole';
+import { unquote } from '@/lib/commodities/blocks';
 import { quotedLedgerString } from '@/lib/ledger/valuation';
 import {
   transactionDraftSchema,
@@ -129,13 +130,18 @@ export const balancesBeforeArgs = (drafts: TransactionDraft[]): string[] => {
   );
 };
 
-/** Marks the transaction {@link typedBalances} adds to a preview run. */
+/**
+ * Marks the transaction {@link typedBalances} adds to a preview run. On each of
+ * its postings the value is the posting's index, in the order ledger settles
+ * the assignments.
+ */
 const TYPED_TAG = 'LedgeriaMonthlyCheckTyped';
 
 /**
  * The typed balances as virtual postings, for {@link unbookableArgs} to
  * subtract from. Goes after the candidates: virtual postings move no balance
- * an assignment settles against.
+ * an assignment settles against. The transaction is tagged too, which marks
+ * what the owner's automated transactions add to it.
  */
 export const typedBalances = (
   drafts: TransactionDraft[]
@@ -143,25 +149,72 @@ export const typedBalances = (
   date: drafts[0].date,
   payee: MONTHLY_CHECK_PAYEE,
   status: 'none',
-  note: `${TYPED_TAG}: 1`,
-  postings: assignmentsOf(drafts).map(({ account, amount, currency }) => ({
-    account: `(${account})`,
-    amount,
-    currency,
-  })),
+  note: `:${TYPED_TAG}:`,
+  postings: assignmentsOf(drafts).map(
+    ({ account, amount, currency }, index) => ({
+      account: `(${account})`,
+      amount,
+      currency,
+      comment: `${TYPED_TAG}: ${index}`,
+    })
+  ),
 });
+
+/** Every posting `limit` picks, led by its value for `tag`. */
+const taggedPostingsArgs = (tag: string, limit: string): string[] => [
+  'register',
+  '--limit',
+  limit,
+  '--format',
+  `%(tag("${tag}"))|${amountPartsFormat('display_amount')}`,
+];
+
+/** Every posting ledger computed for the candidates, led by its draft's index. */
+export const PREVIEW_ARGS = taggedPostingsArgs(
+  PREVIEW_TAG,
+  `has_tag("${PREVIEW_TAG}")`
+);
+
+/** The typed balances under the names ledger knows their places by, a 0 too. */
+export const TYPED_PLACES_ARGS = [
+  ...taggedPostingsArgs(TYPED_TAG, `has_tag("${TYPED_TAG}") and actual`),
+  '--empty',
+];
+
+/** A checked place under ledger's own names, and its typed posting's index. */
+type TypedPlace = { account: string; commodity: string; index: string };
+
+/**
+ * The places {@link TYPED_PLACES_ARGS} printed. Two rows can name one place, by
+ * an alias; the last one counts, since its assignment replaces the others'.
+ */
+export const parseTypedPlaces = (stdout: string): TypedPlace[] => [
+  ...new Map(
+    parseTaggedAmounts(stdout).map(
+      ({ tag, amount: { account, commodity } }): [string, TypedPlace] => [
+        `${account}|${commodity}`,
+        { account, commodity, index: tag },
+      ]
+    )
+  ).values(),
+];
 
 /**
  * What is left between each typed balance and the one its assignment gives the
  * place: a gap that rounds to zero at the commodity's decimals, for which the
- * assignment books nothing. `commodity({1 "AUD"})` resolves an alias.
+ * assignment books nothing. Picking typed postings by index leaves out what an
+ * automated transaction adds to them.
  */
-export const unbookableArgs = (drafts: TransactionDraft[]): string[] => {
+export const unbookableArgs = (places: TypedPlace[]): string[] => {
   const typed = `has_tag("${TYPED_TAG}")`;
-  const checked = assignmentsOf(drafts)
-    .map(
-      ({ account, currency }) =>
-        `(account == ${quotedLedgerString(account)} and commodity == commodity({1 ${quotedLedgerString(currency)}}))`
+  const checked = places
+    .map(({ account, commodity, index }) =>
+      [
+        `(account == ${quotedLedgerString(account)}`,
+        // ledger prints the quotes a name needs, but names it without them.
+        `commodity == commodity({1 ${quotedLedgerString(unquote(commodity))}})`,
+        `(${typed} ? tag("${TYPED_TAG}") == "${index}" : real))`,
+      ].join(' and ')
     )
     .join(' or ');
   return ownBalancesArgs(
@@ -169,18 +222,9 @@ export const unbookableArgs = (drafts: TransactionDraft[]): string[] => {
     '--amount',
     `${typed} ? amount : -amount`,
     '--limit',
-    `(real or ${typed}) and (${checked})`
+    checked
   );
 };
-
-/** Every posting ledger computed for the candidates, led by its draft's index. */
-export const PREVIEW_ARGS = [
-  'register',
-  '--limit',
-  `has_tag("${PREVIEW_TAG}")`,
-  '--format',
-  `%(tag("${PREVIEW_TAG}"))|${amountPartsFormat('display_amount')}`,
-];
 
 /** One amount as ledger printed it: its account, quantity and commodity. */
 export type LedgerAmount = {
@@ -205,6 +249,16 @@ export const parseLedgerAmounts = (stdout: string): LedgerAmount[] =>
         commodity: line.slice(commodityAt + 1),
       },
     ];
+  });
+
+/** Lines of {@link taggedPostingsArgs}, each split into its tag and amount. */
+const parseTaggedAmounts = (stdout: string) =>
+  stdout.split('\n').flatMap((line) => {
+    const tagEnd = line.indexOf('|');
+    return parseLedgerAmounts(line.slice(tagEnd + 1)).map((amount) => ({
+      tag: line.slice(0, tagEnd),
+      amount,
+    }));
   });
 
 /**
@@ -385,18 +439,12 @@ export const summarizePreview = (
   targetAccounts: string[]
 ): CheckSummary => {
   const postingsByDraft = Map.groupBy(
-    stdout.split('\n').flatMap((line) => {
-      const indexEnd = line.indexOf('|');
-      return parseLedgerAmounts(line.slice(indexEnd + 1)).map((posting) => ({
-        draft: line.slice(0, indexEnd),
-        posting,
-      }));
-    }),
-    (line) => line.draft
+    parseTaggedAmounts(stdout),
+    (line) => line.tag
   );
   const summaries = [...postingsByDraft.values()].map((lines) =>
     summarizeTransaction(
-      lines.map((line) => line.posting),
+      lines.map((line) => line.amount),
       targetAccounts
     )
   );

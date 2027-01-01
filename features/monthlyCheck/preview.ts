@@ -2,9 +2,11 @@ import 'server-only';
 import {
   balancesBeforeArgs,
   parseLedgerAmounts,
+  parseTypedPlaces,
   PREVIEW_ARGS,
   PREVIEW_TAG,
   summarizePreview,
+  TYPED_PLACES_ARGS,
   typedBalances,
   unbookableArgs,
   type MonthlyCheckPreview,
@@ -52,11 +54,14 @@ export const previewMonthlyCheck = async (
     layout,
     { date, text },
     async (run) => {
-      const [postings, before, unbookable] = await Promise.all([
+      const [postings, before, typedPlaces] = await Promise.all([
         run(PREVIEW_ARGS),
         run(balancesBeforeArgs(drafts)),
-        run(unbookableArgs(drafts)),
+        run(TYPED_PLACES_ARGS),
       ]);
+      const unbookable = await run(
+        unbookableArgs(parseTypedPlaces(typedPlaces))
+      );
       return {
         ...summarizePreview(postings, targetAccounts),
         date,
