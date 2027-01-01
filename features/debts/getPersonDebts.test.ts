@@ -8,7 +8,7 @@ import {
 } from './getPersonDebts';
 import {
   parseNet,
-  personAccountPatterns,
+  personAccountPattern,
   personPatterns,
   RECEIVABLE_ROOT,
 } from './parse';
@@ -59,10 +59,8 @@ describe('personRegister', () => {
     // Everything after `--` is a pattern, so a person name can't be a flag.
     const patterns = args.slice(args.indexOf('--') + 1);
     expect(patterns).toEqual([
-      '^Assets:Receivable:Bob$',
-      '^Assets:Receivable:Bob:',
-      '^Liabilities:Payable:Bob$',
-      '^Liabilities:Payable:Bob:',
+      '/(?-i)^Assets:Receivable:Bob(:|$)/',
+      '/(?-i)^Liabilities:Payable:Bob(:|$)/',
     ]);
   });
 
@@ -137,7 +135,7 @@ const JOURNAL = [
 ].join('\n');
 
 describe('ledger 3.4.1: the list total and the header net agree', () => {
-  const patterns = ['--', ...personAccountPatterns(RECEIVABLE_ROOT, 'Bob')];
+  const patterns = ['--', personAccountPattern(RECEIVABLE_ROOT, 'Bob')];
 
   it('ends the register on the same figure the collapsed net reports', () =>
     withLedgerJournal(JOURNAL, async (ledger) => {
@@ -155,7 +153,7 @@ describe('ledger 3.4.1: the list total and the header net agree', () => {
       );
       const net = parseNet(
         await ledger(
-          netArgs('$', personAccountPatterns(RECEIVABLE_ROOT, 'Bob'))
+          netArgs('$', [personAccountPattern(RECEIVABLE_ROOT, 'Bob')])
         )
       );
 

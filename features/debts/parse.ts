@@ -8,7 +8,7 @@ import {
   parseQuantity,
   shownAmount,
 } from '@/lib/balance/parse';
-import { accountPatterns } from '@/lib/ledger/accountPatterns';
+import { accountPattern } from '@/lib/ledger/accountPattern';
 
 export const RECEIVABLE_ROOT = 'Assets:Receivable';
 export const PAYABLE_ROOT = 'Liabilities:Payable';
@@ -64,16 +64,14 @@ export const directionClass = (direction: DebtAmount['direction']): string =>
 export const directionLabel = (direction: DebtAmount['direction']): string =>
   direction === 'owes-you' ? 'owes you' : 'you owe';
 
-/** Two anchored register patterns matching exactly one person's account tree. */
-export const personAccountPatterns = (
-  root: string,
-  person: string
-): [string, string] => accountPatterns(`${root}:${person}`);
+/** The register pattern matching exactly one person's account tree. */
+export const personAccountPattern = (root: string, person: string): string =>
+  accountPattern(`${root}:${person}`);
 
 /** Both sides of one person's ledger: what they owe and what you owe them. */
 export const personPatterns = (person: string): string[] => [
-  ...personAccountPatterns(RECEIVABLE_ROOT, person),
-  ...personAccountPatterns(PAYABLE_ROOT, person),
+  personAccountPattern(RECEIVABLE_ROOT, person),
+  personAccountPattern(PAYABLE_ROOT, person),
 ];
 
 /** Distinct person names holding any receivable/payable account. */

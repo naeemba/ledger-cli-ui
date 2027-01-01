@@ -5,7 +5,7 @@ import {
   shownAmount,
   shownQuantity,
 } from '@/lib/balance/parse';
-import { accountPatterns } from '@/lib/ledger/accountPatterns';
+import { accountPattern } from '@/lib/ledger/accountPattern';
 import { valuedAtEndOf } from '@/lib/ledger/valuation';
 import { totalLines } from '@/utils/totalLines';
 
@@ -35,7 +35,7 @@ export const monthlyRegisterArgs = (
   base: string
 ): string[] => [
   'register',
-  ...accountPatterns(account),
+  accountPattern(account),
   '-M',
   '--collapse',
   ...HELD_AMOUNTS,

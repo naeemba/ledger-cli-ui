@@ -4,21 +4,11 @@ import {
   parseNet,
   parseNetByCommodity,
   peopleFromBalance,
-  personAccountPatterns,
 } from './parse';
 import {
   FIELD_SEPARATOR,
   RECORD_SEPARATOR,
 } from '@/features/transactions/row/registerRows';
-
-describe('personAccountPatterns anchors a person to their own account tree', () => {
-  it('emits an exact-account and a sub-account pattern', () => {
-    expect(personAccountPatterns('Assets:Receivable', 'Bob')).toEqual([
-      '^Assets:Receivable:Bob$',
-      '^Assets:Receivable:Bob:',
-    ]);
-  });
-});
 
 describe('peopleFromBalance', () => {
   it('collects distinct names from both roots, ignoring other accounts', () => {

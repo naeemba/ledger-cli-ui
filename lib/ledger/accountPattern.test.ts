@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { accountPatterns } from './accountPatterns';
+import { accountPattern } from './accountPattern';
 import { withLedgerJournal } from '@/lib/test-utils/ledger';
 
 const NAMES = [
@@ -18,6 +18,7 @@ const NAMES = [
 const LOOKALIKES = [
   'Expenses:Income Tax',
   'Incomes',
+  'income',
   'Expenses:Food X Dining',
   'Liabilities:Loan 2024',
   'Assets:AXC',
@@ -40,7 +41,7 @@ it.each(NAMES)(
         'register',
         '--format',
         '%(account)\n',
-        ...accountPatterns(name),
+        accountPattern(name),
       ]);
       expect(stdout.trim().split('\n')).toEqual([name, `${name}:Sub`]);
     })
