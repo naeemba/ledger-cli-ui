@@ -7,7 +7,7 @@ import {
   taggedPostingsArgs,
   type LedgerAmount,
 } from './ledgerAmounts';
-import { unquote } from '@/lib/commodities/blocks';
+import { renderSymbol, unquote } from '@/lib/commodities/blocks';
 import { quotedLedgerString } from '@/lib/ledger/valuation';
 import type { TransactionDraft } from '@/lib/transactions/schema';
 
@@ -46,7 +46,8 @@ export const typedBalances = (
     ({ account, amount, currency }, index) => ({
       account: `(${account})`,
       amount,
-      currency,
+      // A name typed bare that ledger must have quoted would fail every read.
+      currency: renderSymbol(unquote(currency)),
       comment: `${TYPED_TAG}: ${index}`,
     })
   ),

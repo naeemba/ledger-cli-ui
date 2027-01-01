@@ -326,6 +326,26 @@ describe('getFixBalancePreview', () => {
     });
   });
 
+  it.each(['BTC2', '"BTC2"'])(
+    'reads a commodity whose name ledger needs quoted, typed as %s',
+    async (targetCurrency) => {
+      await write({
+        'main.ledger': (TWO_DECIMALS + COINS).replaceAll('BTC', '"BTC2"'),
+      });
+      expect(
+        await getFixBalancePreview({
+          account: 'Assets:Wallet',
+          targetAmount: '0.906',
+          targetCurrency,
+          date: '2026-01-03',
+        })
+      ).toMatchObject({
+        before: ['"BTC2" 0.91'],
+        unbookable: { quantity: '-0.004' },
+      });
+    }
+  );
+
   it('reads only the balance without a number to aim at', async () => {
     await write({ 'main.ledger': OPENING });
     expect(figures(await preview('2026-01-03', 'abc'))).toEqual({
