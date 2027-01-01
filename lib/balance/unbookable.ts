@@ -31,9 +31,9 @@ export const NOT_TYPED = `not has_tag("${TYPED_TAG}")`;
 
 /**
  * The typed balances as virtual postings, for {@link unbookableArgs} to
- * subtract from. Goes after the candidates: virtual postings move no balance
- * an assignment settles against. The transaction is tagged too, which marks
- * what the owner's automated transactions add to it.
+ * subtract from. Goes last, after any drafts under preview: virtual postings
+ * move no balance an assignment settles against. The transaction is tagged too,
+ * which marks what the owner's automated transactions add to it.
  */
 export const typedBalances = (
   drafts: TransactionDraft[]
@@ -85,7 +85,7 @@ const parseTypedPlaces = (stdout: string): TypedPlace[] => [
  * an automated transaction opened after the assignment was met.
  * ponytail: this rounds at the decimals ledger knows after the last row, so a
  * later row typed with more decimals hides an earlier row's gap in a commodity
- * with no declared format; that save raises the decimals, so the next check
+ * with no declared format; that save raises the decimals, so the next save
  * books it.
  */
 const unbookableArgs = (places: TypedPlace[]): string[] => {

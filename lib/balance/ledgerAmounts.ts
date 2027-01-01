@@ -36,8 +36,7 @@ export const ownBalancesArgs = (
 /**
  * Holds for an amount that is not zero as displayed: ledger takes an assignment
  * as met when the gap rounds to zero at the commodity's decimals, so typing 0
- * for USDT 0.00315853 would book nothing and the row would come back every
- * month.
+ * for USDT 0.00315853 would book nothing.
  */
 export const SHOWN_AMOUNT = 'scrub(amount)';
 
