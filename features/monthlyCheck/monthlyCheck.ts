@@ -299,9 +299,10 @@ export type MonthlyCheckInput = z.input<typeof monthlyCheckInputSchema>;
 /**
  * The transactions the check writes: a balance assignment (`= CUR amt`, blank
  * amount) per place the owner typed, and one blank posting that takes the
- * difference in every commodity at once. ledger allows one blank posting per
- * transaction, so each account a difference goes to gets its own transaction,
- * holding the places marked for it. Places left empty write nothing.
+ * difference. ledger allows one blank posting per transaction, so each account
+ * a difference goes to gets its own. So does each commodity: ledger refuses a
+ * transaction whose assignments are all met in two or more ("There cannot be
+ * null amounts after balancing a transaction"). Places left empty write nothing.
  */
 export const buildMonthlyCheckDrafts = (
   body: unknown
@@ -341,7 +342,12 @@ export const buildMonthlyCheckDrafts = (
     (place) => accountFor[place.target]
   );
   const drafts: TransactionDraft[] = [];
-  for (const [targetAccount, places] of placesByAccount) {
+  const groups = [...placesByAccount].flatMap(([targetAccount, places]) =>
+    [...Map.groupBy(places, (place) => place.commodity).values()].map(
+      (sameCommodity) => ({ targetAccount, places: sameCommodity })
+    )
+  );
+  for (const { targetAccount, places } of groups) {
     const parsed = transactionDraftSchema.safeParse({
       date: input.date,
       payee: MONTHLY_CHECK_PAYEE,
