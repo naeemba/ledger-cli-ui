@@ -8,6 +8,7 @@ import {
   type CommodityDefinition,
 } from './blocks';
 import { LockedError } from '@/lib/crypto/sessionKeys';
+import { findDecimalCommaStart } from '@/lib/journal/decimalCommaStart';
 import { ensureIncluded } from '@/lib/journal/include';
 import {
   DEFINITIONS_NAME,
@@ -15,12 +16,16 @@ import {
   VALID_EXTS,
 } from '@/lib/journal/layout';
 import { withUserLock } from '@/lib/journal/mutex';
-import type { JournalRepository } from '@/lib/journal/repository';
+import type {
+  JournalLayout,
+  JournalRepository,
+} from '@/lib/journal/repository';
 import { detectFirstPostingIndent } from '@/lib/journal/uid';
 import { verifyUserJournal } from '@/lib/journal/verify';
 import { createLogger } from '@/lib/log';
 import { DEFINITIONS_BANNER } from '@/lib/prices/formatter';
 import { pull, push, storageFailureMessage } from '@/lib/storage';
+import type { DecimalMark } from '@/utils/amountParts';
 
 const log = createLogger('commodities');
 
@@ -109,7 +114,8 @@ export class CommodityDefinitionService {
     await pull(userId).catch((error: unknown) => {
       if (error instanceof LockedError) throw error;
     });
-    return this.readRows(await this.repo.ensureLayout(userId));
+    const layout = await this.repo.ensureLayout(userId);
+    return this.readRows(layout, await findDecimalCommaStart(layout));
   }
 
   /**
@@ -136,7 +142,12 @@ export class CommodityDefinitionService {
     );
   }
 
-  private async readRows(layout: { dir: string }): Promise<CommodityRow[]> {
+  /** Without `decimalCommaStart`, a comma journal's decimals are misread: only
+   * for a caller that ignores them, as finding it reads the whole journal. */
+  private async readRows(
+    layout: Pick<JournalLayout, 'dir'>,
+    decimalCommaStart?: (file: string) => number
+  ): Promise<CommodityRow[]> {
     const entries = await fs.readdir(layout.dir).catch(() => [] as string[]);
     const files = await Promise.all(
       entries.filter(isListedFile).map(async (name) => ({
@@ -147,7 +158,10 @@ export class CommodityDefinitionService {
       }))
     );
     const rows: CommodityRow[] = files.flatMap(({ name, text }) =>
-      parseCommodityBlocks(text).map((block) => ({
+      parseCommodityBlocks(
+        text,
+        decimalCommaStart?.(path.join(layout.dir, name))
+      ).map((block) => ({
         ...block,
         file: name,
         editable: name === DEFINITIONS_NAME,
@@ -160,7 +174,7 @@ export class CommodityDefinitionService {
     userId: string,
     definition: CommodityDefinition
   ): Promise<CommodityWriteResult> {
-    return this.mutate(userId, (blocks, current) => {
+    return this.mutate(userId, (blocks, _current, endDecimalMark) => {
       if (blocks.some((block) => block.symbol === definition.symbol)) {
         return { error: `${definition.symbol} is already defined` };
       }
@@ -169,7 +183,7 @@ export class CommodityDefinitionService {
         startLine: Number.MAX_SAFE_INTEGER,
         endLine: Number.MAX_SAFE_INTEGER,
         text: null,
-        append: serializeCommodityBlock(definition),
+        append: serializeCommodityBlock(definition, endDecimalMark),
       });
       return { splices };
     });
@@ -206,7 +220,8 @@ export class CommodityDefinitionService {
         text: serializeCommodityBlock(
           next.symbol === target.symbol
             ? { ...next, format: target.format }
-            : next
+            : next,
+          target.decimalMark
         ),
       });
       return { splices };
@@ -235,7 +250,7 @@ export class CommodityDefinitionService {
           {
             startLine: index,
             endLine: index,
-            text: withDecimalPlaces(line, decimalPlaces),
+            text: withDecimalPlaces(line, decimalPlaces, target.decimalMark),
           },
         ],
       };
@@ -346,7 +361,10 @@ export class CommodityDefinitionService {
               .split('\n')
               .filter((line) => !/^\s+default\s*$/.test(line))
               .join('\n')
-          : serializeCommodityBlock({ ...block, isDefault: false }),
+          : serializeCommodityBlock(
+              { ...block, isDefault: false },
+              block.decimalMark
+            ),
       }));
   }
 
@@ -357,12 +375,17 @@ export class CommodityDefinitionService {
    * source text, apply them bottom-up so earlier line numbers stay valid,
    * verify with ledger, roll back on rejection, push. Splicing (rather than
    * rebuilding the file from blocks) preserves any non-commodity content
-   * that sits between or after blocks. Mirrors JournalService.addTransaction's
-   * write flow.
+   * that sits between or after blocks. `endDecimalMark` is the mark ledger
+   * reads the file's end with, where a new block goes. Mirrors
+   * JournalService.addTransaction's write flow.
    */
   private mutate(
     userId: string,
-    change: (blocks: CommodityBlock[], current: string) => BlockChange,
+    change: (
+      blocks: CommodityBlock[],
+      current: string,
+      endDecimalMark: DecimalMark
+    ) => BlockChange,
     file: string = DEFINITIONS_NAME
   ): Promise<CommodityWriteResult> {
     return withUserLock(userId, async (): Promise<CommodityWriteResult> => {
@@ -384,8 +407,13 @@ export class CommodityDefinitionService {
         : null;
 
       const current = original ?? '';
-      const blocks = parseCommodityBlocks(current);
-      const outcome = change(blocks, current);
+      const decimalCommaStart = (await findDecimalCommaStart(layout))(filePath);
+      const blocks = parseCommodityBlocks(current, decimalCommaStart);
+      const outcome = change(
+        blocks,
+        current,
+        decimalCommaStart === Infinity ? '.' : ','
+      );
       if ('error' in outcome) return { ok: false, message: outcome.error };
       // Already as asked (a stale page): nothing to write, rebuild or upload.
       if (outcome.splices.length === 0) return { ok: true };

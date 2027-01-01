@@ -1,3 +1,5 @@
+import { groupMagnitude, type DecimalMark } from '@/utils/amountParts';
+
 export type CommodityDefinition = {
   symbol: string;
   note: string;
@@ -11,6 +13,8 @@ export type CommodityDefinition = {
 export const MAX_DECIMAL_PLACES = 8;
 
 export type CommodityBlock = CommodityDefinition & {
+  /** The decimal mark ledger reads the block with. */
+  decimalMark: DecimalMark;
   /** The `format` argument as written (`BTC 1,000.00 ₿`), or null without one. */
   format: string | null;
   /** Line index of the block's only `format` line; null when it has none,
@@ -40,18 +44,33 @@ export const renderSymbol = (symbol: string): string =>
   needsQuoting(symbol) ? `"${symbol}"` : symbol;
 
 // Only a thousands-grouped sample is editable: serialization always emits
-// `1,000...`, so accepting a non-grouped sample (`100000`) would silently
-// switch the commodity to grouped display on the first edit.
-const GROUPED_NUMBER_TOKEN = /\d{1,3}(?:,\d{3})+(?:\.(\d+))?/;
+// `1,000...` (`1.000...` under a decimal comma), so accepting a non-grouped
+// sample (`100000`) would silently switch the commodity to grouped display on
+// the first edit.
+const GROUPED_NUMBER_TOKENS: Record<DecimalMark, RegExp> = {
+  '.': /\d{1,3}(?:,\d{3})+(?:\.(\d+))?/,
+  ',': /\d{1,3}(?:\.\d{3})+(?:,(\d+))?/,
+};
 
 /** Decimal places of a format sample, or null when it has no grouped numeric token. */
-const sampleDecimalPlaces = (sample: string): number | null => {
-  const match = GROUPED_NUMBER_TOKEN.exec(sample);
+const sampleDecimalPlaces = (
+  sample: string,
+  decimalMark: DecimalMark
+): number | null => {
+  const match = GROUPED_NUMBER_TOKENS[decimalMark].exec(sample);
   if (!match) return null;
   return match[1]?.length ?? 0;
 };
 
-export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
+/**
+ * The `commodity` blocks of a journal file. From line `decimalCommaStart` on
+ * (see findDecimalCommaStart) format samples are read with a decimal comma;
+ * only a caller that uses neither decimals nor marks may leave it out.
+ */
+export const parseCommodityBlocks = (
+  text: string,
+  decimalCommaStart = Infinity
+): CommodityBlock[] => {
   const lines = text.split('\n');
   const blocks: CommodityBlock[] = [];
   let current: (CommodityBlock & { lines: string[] }) | null = null;
@@ -86,6 +105,7 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
         note: '',
         aliases: [],
         decimalPlaces: null,
+        decimalMark: index >= decimalCommaStart ? ',' : '.',
         format: null,
         formatLine: null,
         nomarketLines: [],
@@ -124,7 +144,7 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
       current.formatLine = null;
       if (current.decimalPlaces !== null) current.opaque = true;
       else {
-        const decimals = sampleDecimalPlaces(argument);
+        const decimals = sampleDecimalPlaces(argument, current.decimalMark);
         // Past the cap the writer refuses, so leave the block as written.
         if (decimals === null || decimals > MAX_DECIMAL_PLACES) {
           current.opaque = true;
@@ -140,7 +160,10 @@ export const parseCommodityBlocks = (text: string): CommodityBlock[] => {
   return blocks;
 };
 
-const formatSample = (decimalPlaces: number): string => {
+const formatSample = (
+  decimalPlaces: number,
+  decimalMark: DecimalMark
+): string => {
   if (
     !Number.isInteger(decimalPlaces) ||
     decimalPlaces < 0 ||
@@ -150,7 +173,9 @@ const formatSample = (decimalPlaces: number): string => {
       `decimalPlaces must be an integer from 0 to ${MAX_DECIMAL_PLACES}, got ${decimalPlaces}`
     );
   }
-  return decimalPlaces > 0 ? `1,000.${'0'.repeat(decimalPlaces)}` : '1,000';
+  const decimals =
+    decimalPlaces > 0 ? `${decimalMark}${'0'.repeat(decimalPlaces)}` : '';
+  return groupMagnitude(`1000${decimals}`, decimalMark);
 };
 
 /**
@@ -160,8 +185,13 @@ const formatSample = (decimalPlaces: number): string => {
  */
 export const withDecimalPlaces = (
   text: string,
-  decimalPlaces: number
-): string => text.replace(GROUPED_NUMBER_TOKEN, formatSample(decimalPlaces));
+  decimalPlaces: number,
+  decimalMark: DecimalMark
+): string =>
+  text.replace(
+    GROUPED_NUMBER_TOKENS[decimalMark],
+    formatSample(decimalPlaces, decimalMark)
+  );
 
 /**
  * Serializes a block. Given the `format` argument it was read with, the
@@ -169,7 +199,8 @@ export const withDecimalPlaces = (
  * symbol (`1,000.00 BTC`) or trailing text (`BTC 1,000.00 ₿`) stays put.
  */
 export const serializeCommodityBlock = (
-  definition: CommodityDefinition & { format?: string | null }
+  definition: CommodityDefinition & { format?: string | null },
+  decimalMark: DecimalMark
 ): string => {
   const lines = [`commodity ${renderSymbol(definition.symbol)}`];
   if (definition.note) lines.push(`\tnote ${definition.note}`);
@@ -179,11 +210,15 @@ export const serializeCommodityBlock = (
     lines.push(`\talias ${alias}`);
   }
   if (definition.decimalPlaces !== null) {
-    const sample = formatSample(definition.decimalPlaces);
+    const sample = formatSample(definition.decimalPlaces, decimalMark);
     // A quoted symbol goes after the sample (the form ledger accepts for
     // symbols containing separator characters); a plain one prefixes it.
     const argument = definition.format
-      ? withDecimalPlaces(definition.format, definition.decimalPlaces)
+      ? withDecimalPlaces(
+          definition.format,
+          definition.decimalPlaces,
+          decimalMark
+        )
       : needsQuoting(definition.symbol)
         ? `${sample} ${renderSymbol(definition.symbol)}`
         : `${definition.symbol} ${sample}`;

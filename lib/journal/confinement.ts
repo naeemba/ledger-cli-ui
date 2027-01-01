@@ -1,6 +1,7 @@
 import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
+import { linesOutsideCommentBlocks } from './commentBlocks';
 import { isInsideDirectory, journalDirectoryOf } from './layout';
 import { ledgerNameMatcher } from './ledgerNameMatcher';
 import type { JournalLayout } from './repository';
@@ -38,12 +39,16 @@ const optionName = (line: string): string =>
 const isParsingOption = (line: string): boolean =>
   PARSING_OPTIONS.has(optionName(line));
 
+/** Whether `line` sets `--decimal-comma`, in any spelling ledger accepts. */
+export const isDecimalCommaLine = (line: string): boolean =>
+  line.startsWith('-') && optionName(line) === 'decimal_comma';
+
 /** A journal line refused before ledger may run it. */
 export class RefusedJournalDirectiveError extends Error {
   name = 'RefusedJournalDirectiveError';
 }
 
-const realpathOrNull = (file: string): Promise<string | null> =>
+export const realpathOrNull = (file: string): Promise<string | null> =>
   fs.realpath(file).catch(() => null);
 
 const isRegularFile = (file: string): Promise<boolean> =>
@@ -57,7 +62,7 @@ const isRegularFile = (file: string): Promise<boolean> =>
 // `..` after a symlinked folder climbs from where the link points, not from
 // where it sits. path.resolve would normalize it away and judge a different
 // file than the one ledger opens.
-const physicalPath = async (file: string): Promise<string | null> => {
+export const physicalPath = async (file: string): Promise<string | null> => {
   const folder = await realpathOrNull(path.dirname(file));
   return folder && `${folder}/${path.basename(file)}`;
 };
@@ -243,8 +248,8 @@ export const assertJournalConfined = async (
  * Whether any file ledger reads for this journal sets `--decimal-comma`. Read
  * from the text, so a journal ledger rejects (one an edit is about to fix)
  * still answers. False for a refused journal, which no save gets past.
- * ponytail: an option inside a `comment` block counts too; have ledger print
- * `%(1/2)` if a journal ever hides one there.
+ * ponytail: a file only a commented-out include names is read too; have
+ * ledger print `%(1/2)` if a journal ever hides the option there.
  */
 export const setsDecimalComma = async ({
   mainPath,
@@ -268,12 +273,7 @@ export const setsDecimalComma = async ({
   for (const file of [mainPath, priceDbPath, userPriceDbPath, ...included]) {
     if (!file) continue;
     const text = await fs.readFile(file, 'utf-8').catch(() => '');
-    const isSet = text
-      .split('\n')
-      .some(
-        (line) => line.startsWith('-') && optionName(line) === 'decimal_comma'
-      );
-    if (isSet) return true;
+    if (linesOutsideCommentBlocks(text).some(isDecimalCommaLine)) return true;
   }
   return false;
 };

@@ -240,6 +240,11 @@ describe('saving an entry by its decimal mark', () => {
     expect(await service.usesDecimalComma(USER)).toBe(false);
   });
 
+  it('ignores an option inside a comment block', async () => {
+    await store('comment\n--decimal-comma\nend comment\n');
+    expect(await service.usesDecimalComma(USER)).toBe(false);
+  });
+
   // The local folder is only a cache, and is empty after a deploy.
   it('finds the option of a stored journal not yet on local disk', async () => {
     await store('--decimal-comma\n');

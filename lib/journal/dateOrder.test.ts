@@ -47,26 +47,29 @@ describe('insertInDateOrder', () => {
     );
   });
 
-  it('skips dates inside comment blocks and apply blocks', () => {
-    const text = journal(
-      'comment',
-      '2026/12/20 Commented out',
-      'end comment',
-      '',
-      'apply account Personal',
-      '2026/12/18 Inside apply',
-      '    A  1 X',
-      '    B',
-      'end apply account',
-      '',
-      '2026/12/16 Sixteen',
-      '    A  1 X',
-      '    B'
-    );
-    expect(insertInDateOrder(text, '2026-12-13', NEW)).toBe(
-      text.replace('2026/12/16', `${NEW}\n\n2026/12/16`)
-    );
-  });
+  it.each(['comment', '!comment'])(
+    'skips dates inside %s and apply blocks',
+    (opening) => {
+      const text = journal(
+        opening,
+        '2026/12/20 Commented out',
+        'end comment',
+        '',
+        'apply account Personal',
+        '2026/12/18 Inside apply',
+        '    A  1 X',
+        '    B',
+        'end apply account',
+        '',
+        '2026/12/16 Sixteen',
+        '    A  1 X',
+        '    B'
+      );
+      expect(insertInDateOrder(text, '2026-12-13', NEW)).toBe(
+        text.replace('2026/12/16', `${NEW}\n\n2026/12/16`)
+      );
+    }
+  );
 
   it('reads the primary date of an aux-dated header and pads short parts', () => {
     const text = journal('2026/12/14=2026/12/01 Aux', '    A  1 X', '    B');
