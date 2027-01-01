@@ -19,6 +19,7 @@ import {
 import Combobox from '@/components/Combobox';
 import { personBalancesAction } from '@/features/debts/actions/personBalances';
 import type { OpenBalance } from '@/features/debts/parse';
+import { parseQuantity } from '@/lib/balance/parse';
 
 // A debt lives in one currency, but the repayment may move another (an AUD debt
 // paid back in USDT). Then `amount`/`currency` is how much of the debt it
@@ -89,12 +90,15 @@ export const SettleForm = ({
     void personBalancesAction(name).then((balances) => {
       if (latestPerson.current !== name) return;
       // A balance too small to show at its commodity's precision reads 0.
-      const open = balances.filter(({ magnitude }) => isPositive(magnitude));
+      const open = balances.filter(
+        ({ magnitude }) => parseQuantity(magnitude) > 0
+      );
       setHint(balanceHint(name, open));
       if (amountTyped() || open.length !== 1) return;
       const [{ commodity, magnitude, direction }] = open;
       update({
-        amount: magnitude,
+        // `12,5`, from a --decimal-comma journal, is an amount this form refuses.
+        ...(isPositive(magnitude) && { amount: magnitude }),
         currency: commodity,
         direction: direction === 'owes-you' ? 'they-paid-you' : 'you-paid-them',
       });
