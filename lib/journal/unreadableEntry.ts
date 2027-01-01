@@ -36,8 +36,7 @@ export const unreadableLineMessage = (line: string): string =>
 
 export const unreadableRuleMessage = (line: string): string =>
   `This recurring entry has a line the app cannot read: "${line.trim()}". ` +
-  'It cannot be posted or skipped here. Change that line in the journal file, ' +
-  'or add a blank line above it if it is not part of this entry.';
+  'It cannot be posted or skipped here. Change that line in the journal file.';
 
 /** Why the entry is shown read-only. */
 export const lockedEntryMessage = (entry: UnreadableEntry): string =>

@@ -378,33 +378,19 @@ describe('JournalService.postRecurringOccurrence / skipRecurringOccurrence', () 
     });
   });
 
-  describe.each([
-    [
-      'a line the parser cannot read',
-      'Assets:Crypto  1 BTC @ 50000 USD',
-      ['    Assets:Crypto  1 BTC @ 50000 USD', '    Assets:Checking'],
-    ],
-    [
-      'a transaction directly under it',
-      '2026-07-01 * Groceries',
-      [
-        '    Expenses:Netflix  USD 15',
-        '    Assets:Checking',
-        '2026-07-01 * Groceries',
-        '    Expenses:Food  USD 20',
-        '    Assets:Checking',
-      ],
-    ],
-  ])('a rule with %s', (_case, unreadableLine, lines) => {
-    it.each([
-      ['posting', 'postRecurringOccurrence'],
-      ['skipping', 'skipRecurringOccurrence'],
-    ] as const)('refuses %s, and keeps every line', async (_action, method) => {
+  it.each([
+    ['posting', 'postRecurringOccurrence'],
+    ['skipping', 'skipRecurringOccurrence'],
+  ] as const)(
+    'refuses %s a rule with a line the parser cannot read, and keeps every line',
+    async (_action, method) => {
+      const unreadableLine = 'Assets:Crypto  1 BTC @ 50000 USD';
       const journal = [
         '~ every 1 months from 2026/01/05',
         '    ; :uid: 01HZX5G5KJDS9HQRYK8E5T0DJC',
         '    ; :handled: 2026-06-05',
-        ...lines,
+        `    ${unreadableLine}`,
+        '    Assets:Checking',
         '',
       ].join('\n');
       const file = path.join(getJournalDir('test-user'), 'main.ledger');
@@ -424,8 +410,46 @@ describe('JournalService.postRecurringOccurrence / skipRecurringOccurrence', () 
         ok: false,
         message: expect.stringContaining(`"${unreadableLine}"`),
       });
-    });
-  });
+    }
+  );
+
+  it.each([
+    ['posting', 'postRecurringOccurrence'],
+    ['skipping', 'skipRecurringOccurrence'],
+  ] as const)(
+    '%s leaves a transaction directly under the rule as it was',
+    async (_action, method) => {
+      const journal = [
+        '~ every 1 months from 2026/01/05',
+        '    ; :uid: 01HZX5G5KJDS9HQRYK8E5T0DJC',
+        '    ; :handled: 2026-06-05',
+        '    Expenses:Netflix  USD 15',
+        '    Assets:Checking',
+        '2026-07-01 * Groceries',
+        '    Expenses:Food  USD 20',
+        '    Assets:Checking',
+        '',
+      ].join('\n');
+      const file = path.join(getJournalDir('test-user'), 'main.ledger');
+      await fs.writeFile(file, journal);
+      await push('test-user');
+      const [rule] = await service.listRecurring('test-user');
+
+      const result = await service[method]('test-user', {
+        uid: rule.uid!,
+        expectedFingerprint: rule.fingerprint,
+        dueDate: '2026-07-05',
+        today: '2026-07-16',
+      });
+
+      expect(result).toEqual({ ok: true });
+      const advanced = journal.replace('2026-06-05', '2026-07-05');
+      const text = await fs.readFile(file, 'utf-8');
+      expect(text.slice(0, advanced.length)).toBe(advanced);
+      // What posting adds comes from the rule alone.
+      expect(text.slice(advanced.length)).not.toContain('Expenses:Food');
+    }
+  );
 
   it.each([
     ['posting', 'postRecurringOccurrence'],

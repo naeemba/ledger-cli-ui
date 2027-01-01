@@ -221,7 +221,13 @@ export type ParsedJournal = {
   transactions: ParsedTransaction[];
 };
 
-const HEADER_START_REGEX = /^\d{4}[-/]\d{2}[-/]\d{2}/;
+export const HEADER_START_REGEX = /^\d{4}[-/]\d{2}[-/]\d{2}/;
+
+/**
+ * Whether `line` belongs to the transaction or rule above it. As in ledger,
+ * any line that is not indented ends the block, not only a blank one.
+ */
+export const continuesBlock = (line: string): boolean => /^\s+\S/.test(line);
 
 export const parseJournalFile = (
   filePath: string,
@@ -269,18 +275,15 @@ export const parseJournalFile = (
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (blockStart === null) {
-      if (HEADER_START_REGEX.test(line)) {
-        blockStart = i;
-        blockLines = [line];
-      }
+    if (blockStart !== null && continuesBlock(line)) {
+      blockLines.push(line);
       continue;
     }
-    if (line.trim() === '') {
-      flush(i - 1);
-      continue;
+    flush(i - 1);
+    if (HEADER_START_REGEX.test(line)) {
+      blockStart = i;
+      blockLines = [line];
     }
-    blockLines.push(line);
   }
   flush(lines.length - 1);
   return transactions;

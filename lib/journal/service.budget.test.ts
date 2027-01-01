@@ -162,6 +162,44 @@ describe('JournalService.addBudget / listBudgets', () => {
     expect(await service.listBudgets('test-user')).toHaveLength(1);
   });
 
+  it('deletes only the rule, and keeps a transaction written directly under it', async () => {
+    const file = path.join(getJournalDir('test-user'), 'main.ledger');
+    const before = [
+      '2026-06-30 * Rent',
+      '    Expenses:Rent  USD 900',
+      '    Assets:Checking',
+      '',
+    ];
+    const rule = [
+      '~ every 1 months from 2026/01/05',
+      '    ; :uid: 01HZX5G5KJDS9HQRYK8E5T0DJC',
+      '    ; Netflix',
+      '    Expenses:Netflix  USD 15',
+      '    Assets:Checking',
+    ];
+    const directlyUnder = [
+      '2026-07-01 * Groceries',
+      '    Expenses:Food  USD 20',
+      '    Assets:Checking',
+      '',
+    ];
+    await fs.writeFile(file, [...before, ...rule, ...directlyUnder].join('\n'));
+    await push('test-user');
+    const [listed] = await service.listRecurring('test-user');
+
+    const result = await service.deleteRecurring('test-user', {
+      kind: 'delete',
+      uid: listed.uid!,
+      expectedFingerprint: listed.fingerprint,
+      ruleKind: 'recurring',
+    });
+
+    expect(result).toEqual({ ok: true });
+    expect(await fs.readFile(file, 'utf-8')).toBe(
+      [...before, ...directlyUnder].join('\n')
+    );
+  });
+
   it('still lists a budget line saved earlier with two paying lines, as written', async () => {
     // Written with an amount on each paying line, as the form never writes
     // one. A line saved earlier is never read back into the form.

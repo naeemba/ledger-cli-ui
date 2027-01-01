@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { parseHeader, parsePostingLine, parseBlock } from './parser';
+import {
+  parseHeader,
+  parseJournalFile,
+  parsePostingLine,
+  parseBlock,
+} from './parser';
 import { expectLinearTime, longRunOfSpaces } from '@/lib/test-utils/linearTime';
 
 describe('parseHeader', () => {
@@ -116,6 +121,35 @@ describe('parsePostingLine', () => {
     expect(parsePostingLine('2024-09-01 lunch')).toBeNull();
     expect(parsePostingLine('    ; note')).toBeNull();
     expect(parsePostingLine('')).toBeNull();
+  });
+});
+
+describe('parseJournalFile', () => {
+  it('ends a transaction at the next line that is not indented', () => {
+    const lunch = [
+      '2024-09-01 lunch',
+      '    Expenses:Food  USD 10',
+      '    Assets:Cash',
+    ];
+    const coffee = [
+      '2024-09-02 coffee',
+      '    Expenses:Coffee  USD 4',
+      '    Assets:Cash',
+    ];
+    const text = [...lunch, ...coffee, '; September, week two', ''].join('\n');
+
+    const transactions = parseJournalFile('main.ledger', text);
+
+    expect(
+      transactions.map(({ startLine, endLine, rawBlock }) => ({
+        startLine,
+        endLine,
+        rawBlock,
+      }))
+    ).toEqual([
+      { startLine: 1, endLine: 3, rawBlock: lunch.join('\n') },
+      { startLine: 4, endLine: 6, rawBlock: coffee.join('\n') },
+    ]);
   });
 });
 

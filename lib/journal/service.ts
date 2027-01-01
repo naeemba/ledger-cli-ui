@@ -10,7 +10,7 @@ import {
   type AddTransactionsResult,
 } from './appendTransactions';
 import { setsDecimalComma } from './confinement';
-import { appendToText } from './dateOrder';
+import { appendToText, removeBlock } from './dateOrder';
 import {
   editTransaction,
   type WriteEditInput,
@@ -25,7 +25,12 @@ import {
 } from './layout';
 import { resolveIncludes, resolveIncludesUnlessRefused } from './loader';
 import { withUserLock } from './mutex';
-import { parseJournalFile, type ParsedJournal } from './parser';
+import {
+  continuesBlock,
+  HEADER_START_REGEX,
+  parseJournalFile,
+  type ParsedJournal,
+} from './parser';
 import { journalQuotaBytes } from './quota';
 import {
   formatRecurring,
@@ -53,7 +58,6 @@ export type {
 } from './appendTransactions';
 export type { WriteEditInput, WriteResult } from './editTransaction';
 
-const HEADER_START_REGEX = /^\d{4}[-/]\d{2}[-/]\d{2}/;
 const PATH_TRAVERSAL = /(^|[/\\])\.\.([/\\]|$)/;
 
 export type WriteDeleteInput = {
@@ -328,18 +332,7 @@ export class JournalService {
         };
       }
 
-      const lines = text.split('\n');
-      let removeStart = current.startLine - 1;
-      let removeEnd = current.endLine - 1;
-      if (lines[removeEnd + 1] === '') {
-        removeEnd++;
-      } else if (removeStart > 0 && lines[removeStart - 1] === '') {
-        removeStart--;
-      }
-      const next = [
-        ...lines.slice(0, removeStart),
-        ...lines.slice(removeEnd + 1),
-      ].join('\n');
+      const next = removeBlock(text, current);
       await this.repo.writeFileAtomic(current.file, next);
 
       const verify = await verifyUserJournal(layout);
@@ -575,18 +568,7 @@ export class JournalService {
       };
     }
 
-    const lines = text.split('\n');
-    let removeStart = current.startLine - 1;
-    let removeEnd = current.endLine - 1;
-    if (lines[removeEnd + 1] === '') {
-      removeEnd++;
-    } else if (removeStart > 0 && lines[removeStart - 1] === '') {
-      removeStart--;
-    }
-    const next = [
-      ...lines.slice(0, removeStart),
-      ...lines.slice(removeEnd + 1),
-    ].join('\n');
+    const next = removeBlock(text, current);
     await this.repo.writeFileAtomic(tx.file, next);
 
     const verify = await verifyUserJournal(await this.repo.getLayout(userId));
@@ -630,7 +612,6 @@ export class JournalService {
     const original = await this.repo.readFile(filePath);
     const lines = original.split('\n');
     const output: string[] = [];
-    let inBlock = false;
     let blockBuf: string[] = [];
     let uidsAdded = 0;
 
@@ -646,25 +627,16 @@ export class JournalService {
         output.push(...blockBuf);
       }
       blockBuf = [];
-      inBlock = false;
     };
 
     for (const line of lines) {
-      if (!inBlock) {
-        if (HEADER_START_REGEX.test(line)) {
-          inBlock = true;
-          blockBuf = [line];
-        } else {
-          output.push(line);
-        }
+      if (blockBuf.length > 0 && continuesBlock(line)) {
+        blockBuf.push(line);
         continue;
       }
-      if (line.trim() === '') {
-        flushBlock();
-        output.push(line);
-        continue;
-      }
-      blockBuf.push(line);
+      flushBlock();
+      if (HEADER_START_REGEX.test(line)) blockBuf = [line];
+      else output.push(line);
     }
     flushBlock();
 

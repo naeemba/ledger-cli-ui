@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 import { z } from 'zod';
-import { attachCommentLine, parsePostingLine } from './parser';
+import { attachCommentLine, continuesBlock, parsePostingLine } from './parser';
 import type { ParsedPosting } from './parser';
 import { UID_LINE_REGEX } from './uid';
 import {
@@ -236,18 +236,15 @@ export const parseRecurringFile = (
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (blockStart === null) {
-      if (RECURRING_HEADER_REGEX.test(line)) {
-        blockStart = i;
-        blockLines = [line];
-      }
+    if (blockStart !== null && continuesBlock(line)) {
+      blockLines.push(line);
       continue;
     }
-    if (line.trim() === '') {
-      flush(i - 1);
-      continue;
+    flush(i - 1);
+    if (RECURRING_HEADER_REGEX.test(line)) {
+      blockStart = i;
+      blockLines = [line];
     }
-    blockLines.push(line);
   }
   flush(lines.length - 1);
   return result;

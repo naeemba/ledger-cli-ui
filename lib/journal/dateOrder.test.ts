@@ -162,6 +162,17 @@ describe('replaceInDateOrder', () => {
     );
   });
 
+  it('keeps the blank line above a moved entry when another is directly under it', () => {
+    const above = journal('2026/12/10 Ten', '    A  1 X', '    B', '');
+    const under = journal('2026/12/18 Eighteen', '    A  1 X', '    B');
+    const moved = journal('2026/12/16 Sixteen', '    A  1 X', '    B');
+    const block = '2026-12-20 Twenty\n    A  1 X\n    B';
+    const sixteen = { startLine: 5, endLine: 7, date: '2026-12-16' };
+    expect(
+      replaceInDateOrder(above + moved + under, sixteen, '2026-12-20', block)
+    ).toBe(`${above}${under}\n${block}\n`);
+  });
+
   it('removes only the blank line above an entry that ends the file', () => {
     const unterminated = text.slice(0, -1);
     const block = '2026-12-01 First\n    A  1 X\n    B';
