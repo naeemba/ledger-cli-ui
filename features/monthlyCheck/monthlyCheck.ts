@@ -66,6 +66,13 @@ const ownBalancesArgs = (display: string, ...selection: string[]): string[] => [
 const SHOWN_AMOUNT = 'scrub(amount)';
 
 /**
+ * Holds for an amount that is not zero, however small: a plain `amount` is
+ * tested at its commodity's decimals. `scrub` joins lots of one commodity,
+ * which `quantity` refuses apart.
+ */
+const EXACT_AMOUNT = 'quantity(scrub(amount))';
+
+/**
  * Every Assets account except receivables: money owed to the owner is not in
  * a place they can look at.
  */
@@ -84,16 +91,23 @@ export const BOOK_BALANCES_ARGS = ownBalancesArgs(
  * `(:|$)` keeps in a root that only starts alike (`EquityBank:Savings`). Without
  * the slashes ledger reads the brackets as its own and matches nothing.
  * An assignment skips virtual postings.
- * `quantity` tests the exact number. A plain `amount` is tested at the decimals
- * ledger has seen its commodity with, which entries after the day can raise.
- * `scrub` joins lots of one commodity, which `quantity` refuses apart.
+ * Tested exactly: the decimals ledger has seen a commodity with can be raised
+ * by entries after the day.
  */
 export const CHECKABLE_BALANCES_ARGS = ownBalancesArgs(
-  'quantity(scrub(amount))',
+  EXACT_AMOUNT,
   'not',
   '/^(Income|Expenses|Equity)(:|$)/',
   '--real'
 );
+
+/** Each place the drafts check, with the balance typed for it. */
+const assignmentsOf = (drafts: TransactionDraft[]) =>
+  drafts
+    .flatMap((draft) => draft.postings)
+    .flatMap(({ account, assertion }) =>
+      assertion ? [{ account, ...assertion }] : []
+    );
 
 /**
  * What the candidates' balance assignments settle against: each checked
@@ -101,16 +115,61 @@ export const CHECKABLE_BALANCES_ARGS = ownBalancesArgs(
  * postings. `--empty` keeps a parent its sub-accounts cancel to zero, whose
  * own balance is not.
  */
-export const balancesBeforeArgs = (accounts: string[]): string[] => {
+export const balancesBeforeArgs = (drafts: TransactionDraft[]): string[] => {
+  const accounts = assignmentsOf(drafts).map(({ account }) => account);
   const checked = [...new Set(accounts)]
     .map((account) => `account == ${quotedLedgerString(account)}`)
     .join(' or ');
   return ownBalancesArgs(
-    SHOWN_AMOUNT,
+    EXACT_AMOUNT,
     '--real',
     '--empty',
     '--limit',
     `not has_tag("${PREVIEW_TAG}") and (${checked})`
+  );
+};
+
+/** Marks the transaction {@link typedBalances} adds to a preview run. */
+const TYPED_TAG = 'LedgeriaMonthlyCheckTyped';
+
+/**
+ * The typed balances as virtual postings, for {@link unbookableArgs} to
+ * subtract from. Goes after the candidates: virtual postings move no balance
+ * an assignment settles against.
+ */
+export const typedBalances = (
+  drafts: TransactionDraft[]
+): TransactionDraft => ({
+  date: drafts[0].date,
+  payee: MONTHLY_CHECK_PAYEE,
+  status: 'none',
+  note: `${TYPED_TAG}: 1`,
+  postings: assignmentsOf(drafts).map(({ account, amount, currency }) => ({
+    account: `(${account})`,
+    amount,
+    currency,
+  })),
+});
+
+/**
+ * What is left between each typed balance and the one its assignment gives the
+ * place: a gap that rounds to zero at the commodity's decimals, for which the
+ * assignment books nothing. `commodity({1 "AUD"})` resolves an alias.
+ */
+export const unbookableArgs = (drafts: TransactionDraft[]): string[] => {
+  const typed = `has_tag("${TYPED_TAG}")`;
+  const checked = assignmentsOf(drafts)
+    .map(
+      ({ account, currency }) =>
+        `(account == ${quotedLedgerString(account)} and commodity == commodity({1 ${quotedLedgerString(currency)}}))`
+    )
+    .join(' or ');
+  return ownBalancesArgs(
+    EXACT_AMOUNT,
+    '--amount',
+    `${typed} ? amount : -amount`,
+    '--limit',
+    `(real or ${typed}) and (${checked})`
   );
 };
 
@@ -275,6 +334,8 @@ export type MonthlyCheckPreview = CheckSummary & {
   date: string;
   /** Each checked account's own balance ahead of the check, by commodity. */
   before: LedgerAmount[];
+  /** Each typed balance's exact gap that is too small for its assignment to book. */
+  unbookable: LedgerAmount[];
 };
 
 const leafName = (account: string) => account.split(':').at(-1) ?? account;

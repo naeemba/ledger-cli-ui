@@ -198,6 +198,57 @@ describe('monthly check against the real ledger', () => {
     expect(preview).toMatchObject({ differences: [], booked: [], gains: [] });
   });
 
+  // ledger takes an assignment as met when the gap rounds to zero at the
+  // commodity's decimals, so it books nothing for 0.004 BTC.
+  it.each([
+    { held: '0.91', typed: '0.906', gap: '-0.004' },
+    { held: '0.906', typed: '0.91', gap: '0.004' },
+  ])(
+    'reports the gap ledger cannot book when $typed BTC is typed for $held',
+    async ({ held, typed, gap }) => {
+      const twoDecimalsPath = path.join(directory, `btc-${held}.ledger`);
+      await fs.writeFile(
+        twoDecimalsPath,
+        [
+          'commodity BTC',
+          '    format BTC 1.00',
+          '',
+          '2026/01/01 Opening',
+          `    Assets:Wallet                    BTC ${held}`,
+          '    Equity:Opening',
+          '',
+        ].join('\n')
+      );
+      const preview = await previewOf(twoDecimalsPath, [
+        place('Assets:Wallet', 'BTC', typed),
+      ]);
+      expect(preview).toMatchObject({
+        before: [
+          { account: 'Assets:Wallet', quantity: held, commodity: 'BTC' },
+        ],
+        differences: [],
+        booked: [],
+        unbookable: [
+          { account: 'Assets:Wallet', quantity: gap, commodity: 'BTC' },
+        ],
+      });
+    }
+  );
+
+  // The two rows get a transaction each: ledger refuses one transaction whose
+  // assignments are all met in more than one commodity.
+  it('reports a whole holding too small to book, and not a place that matches', async () => {
+    const tinyPath = path.join(directory, 'tiny.ledger');
+    await fs.writeFile(tinyPath, TINY_HOLDING_JOURNAL);
+    const preview = await previewOf(tinyPath, [
+      place('Assets:Tangem First', 'BTC', '0.91'),
+      { ...place('Assets:Tangem Second', 'USDT', '0'), target: 'unexplained' },
+    ]);
+    const tiny = { account: 'Assets:Tangem Second', commodity: 'USDT' };
+    expect(preview.before).toContainEqual({ ...tiny, quantity: '0.00315853' });
+    expect(preview.unbookable).toEqual([{ ...tiny, quantity: '-0.00315853' }]);
+  });
+
   // ledger takes one blank posting per transaction, so the fee and the
   // unexplained gap each get a transaction of their own.
   const SPLIT_PLACES: CheckedPlace[] = [
@@ -326,9 +377,13 @@ describe('monthly check against the real ledger', () => {
     const aliasedPath = path.join(directory, 'aliased.ledger');
     await fs.writeFile(
       priceDbPath,
-      ['commodity AU$', '    alias AUD', 'P 2026-01-01 AU$ 0.5 USD', ''].join(
-        '\n'
-      )
+      [
+        'commodity AU$',
+        '    alias AUD',
+        '    format 1.00 AU$',
+        'P 2026-01-01 AU$ 0.5 USD',
+        '',
+      ].join('\n')
     );
     await fs.writeFile(
       aliasedPath,
@@ -349,6 +404,15 @@ describe('monthly check against the real ledger', () => {
       { account: DEFAULT_FEE_ACCOUNT, quantity: '10', commodity: 'AU$' },
     ]);
     expect(preview.gains).toEqual([]);
+
+    const typedAsAlias = await previewOf(
+      aliasedPath,
+      [place('Assets:Bank', 'AUD', '300.004')],
+      priceDbPath
+    );
+    expect(typedAsAlias.unbookable).toEqual([
+      { account: 'Assets:Bank', quantity: '0.004', commodity: 'AU$' },
+    ]);
   });
 });
 

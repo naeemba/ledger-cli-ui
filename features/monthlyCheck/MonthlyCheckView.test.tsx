@@ -105,6 +105,7 @@ const showPreview = async (answer: Partial<MonthlyCheckPreview>) => {
     differences: [],
     booked: [],
     gains: [],
+    unbookable: [],
     ...answer,
   });
   await act(async () =>
@@ -154,6 +155,19 @@ describe('MonthlyCheckView preview', () => {
       'Nothing is missing: every place you typed matches its balance on 2026-12-30.'
     );
     expect(screen.queryByText(/differences cancel out/)).toBeNull();
+  });
+
+  it('warns of a gap ledger cannot book instead of calling it a match', async () => {
+    const coin = { account: 'Assets:Wallet', commodity: 'BTC' };
+    const balances = [{ ...coin, quantity: '0.91' }];
+    await renderView(balances);
+    await typeIntoInput(amountInput(coin), '0.906');
+    await showPreview({
+      before: balances,
+      unbookable: [{ ...coin, quantity: '-0.004' }],
+    });
+    expect(screen.queryByText(/^Nothing is missing/)).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('BTC -0.004');
   });
 
   it('says the differences cancel out when none goes to an expense account', async () => {
@@ -237,6 +251,7 @@ describe('MonthlyCheckView date', () => {
     differences: [],
     booked: [],
     gains: [],
+    unbookable: [],
   };
 
   beforeEach(() => {
