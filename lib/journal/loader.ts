@@ -4,10 +4,14 @@ import {
   assertJournalConfined,
   includeTarget,
   RefusedJournalDirectiveError,
-  spelledIncludeTarget,
 } from './confinement';
 import { parseJournalFile, type ParsedJournal } from './parser';
 import type { ParsedTransaction } from '@/lib/transactions/model';
+
+// Matched against the line's trimEnd(), linear on a long run of spaces (see
+// DIRECTIVE_LINE_REGEX in ./confinement). Leaves out `!include`, which may name
+// a pattern, as this loader opens only literal names.
+const INCLUDE_LINE_REGEX = /^include\s+(\S.*)$/;
 
 /** {@link resolveIncludes}, or no files when the journal is refused. */
 export const resolveIncludesUnlessRefused = (
@@ -40,7 +44,7 @@ export const resolveIncludes = async (mainPath: string): Promise<string[]> => {
     order.push(abs);
     const text = await fs.readFile(abs, 'utf-8');
     for (const line of text.split('\n')) {
-      const spelled = spelledIncludeTarget(line);
+      const spelled = line.trimEnd().match(INCLUDE_LINE_REGEX)?.[1];
       const target = spelled && includeTarget(abs, spelled);
       if (!target) continue;
       const resolved = path.resolve(target);
