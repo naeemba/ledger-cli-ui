@@ -346,6 +346,35 @@ describe('getFixBalancePreview', () => {
     }
   );
 
+  it('still reads the balance for an account a save would refuse', async () => {
+    await write({ 'main.ledger': OPENING });
+    expect(
+      await getFixBalancePreview({
+        account: 'Assets:Wallet  x',
+        targetAmount: '100',
+        targetCurrency: 'USDT',
+        date: '2026-01-03',
+      })
+    ).toMatchObject({ before: ['0'], unbookable: null });
+  });
+
+  it('never follows an include put in the account', async () => {
+    await write({ 'main.ledger': OPENING });
+    const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'fix-outside-'));
+    onTestFinished(() => fs.rm(outside, { recursive: true, force: true }));
+    const secret = path.join(outside, 'secret.ledger');
+    // ledger cannot parse it, so following the include fails the preview.
+    await fs.writeFile(secret, '2026/01/01 Broken\n    A  1 USDT\n');
+    expect(
+      await getFixBalancePreview({
+        account: `Assets:Wallet)  USDT 1\ninclude ${secret}\n2026-01-03 More\n    (Assets:Wallet`,
+        targetAmount: '100',
+        targetCurrency: 'USDT',
+        date: '2026-01-03',
+      })
+    ).toMatchObject({ before: ['0'], unbookable: null });
+  });
+
   it('reads only the balance without a number to aim at', async () => {
     await write({ 'main.ledger': OPENING });
     expect(figures(await preview('2026-01-03', 'abc'))).toEqual({
