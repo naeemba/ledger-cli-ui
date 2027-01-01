@@ -60,10 +60,17 @@ const JOURNAL = [
   '',
 ].join('\n');
 
+const DECIMAL_COMMA_JOURNAL = `--decimal-comma
+
+2026/12/11 Lent to Alex
+    Assets:Receivable:Alex                12,50 USD
+    Assets:Checking
+`;
+
 const { replies, ledgerGate } = vi.hoisted(() => ({
   replies: [] as Promise<string>[],
   // A test that types before ledger answers holds the answer back with this.
-  ledgerGate: { opened: Promise.resolve() },
+  ledgerGate: { opened: Promise.resolve(), journal: '' },
 }));
 
 vi.mock('@/lib/auth/require-user', () => ({
@@ -72,7 +79,7 @@ vi.mock('@/lib/auth/require-user', () => ({
 vi.mock('@/utils/runLedger', () => ({
   default: (args: string[]) => {
     const reply = ledgerGate.opened.then(() =>
-      withLedgerJournal(JOURNAL, (ledger) =>
+      withLedgerJournal(ledgerGate.journal, (ledger) =>
         ledger(['--sort', '-date', ...args])
       )
     );
@@ -140,6 +147,7 @@ describe('settle up suggests the open balance (ledger 3.4.1)', () => {
   beforeEach(async () => {
     replies.length = 0;
     ledgerGate.opened = Promise.resolve();
+    ledgerGate.journal = JOURNAL;
     await renderInDom(
       <Dialog open>
         <QuickTypeForm
@@ -302,4 +310,13 @@ describe('settle up suggests the open balance (ledger 3.4.1)', () => {
       expect(hint()).toBe(shown);
     }
   );
+
+  // The field refuses decimals in such a journal, so there is nothing to fill.
+  it('shows a balance with decimals in a --decimal-comma journal', async () => {
+    ledgerGate.journal = DECIMAL_COMMA_JOURNAL;
+    await pick('Alex');
+    await answered();
+    expect(hint()).toBe('Alex owes you 12,50 USD');
+    expect(amount().value).toBe('');
+  });
 });
