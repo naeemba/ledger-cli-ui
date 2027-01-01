@@ -7,14 +7,14 @@ import { resolveIncludes } from './loader';
 import { journalQuotaMb, rewriteExceedsQuota } from './quota';
 import {
   formatOccurrence,
-  formatRecurring,
+  markHandled,
   parseRecurringFile,
   type ParsedRecurring,
-  type RecurringDraft,
 } from './recurring';
 import type { JournalRepository } from './repository';
 import { dayBefore, expandSchedule, parseSchedule } from './schedule';
 import { generateUid } from './uid';
+import { unreadableRuleMessage } from './unreadableEntry';
 import { verifyUserJournal } from './verify';
 import { pull, push, storageFailureMessage } from '@/lib/storage';
 
@@ -77,12 +77,21 @@ export const handleRecurringOccurrence = async (
     };
   }
 
-  // Posting and skipping both write the rule back from its parsed amounts.
+  // An entry is posted from the rule's parsed lines. Skipping is refused too,
+  // so the occurrence stays due until the rule can be read.
   const misread = decimalCommaRefusal(
     rule.rawBlock,
     await setsDecimalComma(layout)
   );
   if (misread) return { ok: false, reason: 'invalid', message: misread };
+  const [unreadable] = rule.unparsedLines;
+  if (unreadable !== undefined) {
+    return {
+      ok: false,
+      reason: 'invalid',
+      message: unreadableRuleMessage(unreadable),
+    };
+  }
 
   const schedule = parseSchedule(rule.period);
   if (!schedule) {
@@ -149,20 +158,14 @@ export const handleRecurringOccurrence = async (
       (current) => current.uid === rule.uid
     ) ?? rule;
 
-  const ruleDraft: RecurringDraft = {
-    period: rule.period,
-    note: rule.note,
-    uid: rule.uid,
-    handled: input.dueDate,
-    postings: rule.postings,
-  };
-  const lines = currentRuleFileText.split('\n');
-  const before = lines.slice(0, placed.startLine - 1).join('\n');
-  const after = lines.slice(placed.endLine).join('\n');
-  const next =
-    (before ? before + '\n' : '') +
-    formatRecurring(ruleDraft) +
-    (after ? '\n' + after : '');
+  const next = currentRuleFileText
+    .split('\n')
+    .toSpliced(
+      placed.startLine - 1,
+      placed.endLine - placed.startLine + 1,
+      markHandled(placed.rawBlock, input.dueDate)
+    )
+    .join('\n');
   try {
     await repository.writeFileAtomic(rule.file, next);
   } catch (error) {

@@ -192,7 +192,6 @@ describe('saving an entry by its decimal mark', () => {
     expect(await fs.readFile(file, 'utf-8')).toBe(journal);
   });
 
-  // Both write the rule back from its parsed amounts.
   it.each(['87,75', '1.234,50', '1,234'])(
     'refuses to post or skip a recurring entry of %s',
     async (amount) => {
