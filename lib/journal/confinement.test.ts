@@ -126,6 +126,13 @@ describe('assertJournalConfined, before ledger runs', () => {
     await expectRefused('include ~root/x.ledger');
   });
 
+  it('refuses an include that starts with a backslash', async () => {
+    await write('journal/main.ledger', 'include \\a.ledger\n');
+    await expect(assertJournalConfined(main)).rejects.toBeInstanceOf(
+      RefusedJournalDirectiveError
+    );
+  });
+
   it('judges a glob by the files it can match', async () => {
     await write('journal/a.ledger', transaction('A'));
     await write('journal/main.ledger', 'include ../other/*.ledger\n');

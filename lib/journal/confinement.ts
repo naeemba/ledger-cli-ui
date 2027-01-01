@@ -199,6 +199,11 @@ export const assertJournalConfined = async (
       if (UNREADABLE_TARGET_REGEX.test(line)) {
         throw refuse('names a file with characters that cannot be read');
       }
+      // ledger looks a leading `\` up from the server's working directory, not
+      // from the host file's folder.
+      if (match[2]?.startsWith('\\')) {
+        throw refuse('includes a file outside your journal folder');
+      }
       const joined = includeTarget(file, match[2] ?? '');
       if (!joined) throw refuse("reads another account's home folder");
       const pattern = joined.endsWith('/') ? null : path.basename(joined);
